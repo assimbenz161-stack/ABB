@@ -11,6 +11,7 @@ import {
   pickEnemySummonSlot,
   resolveBoardUnitAttack,
   resolveBoardUnitSupportAction,
+  resolveBoardWheelEffectTrigger,
   summonCardToSlot,
 } from './battleGridLogic';
 import { SEED_CARDS } from '../data/seedCards';
@@ -157,3 +158,66 @@ test('resolveBoardUnitSupportAction heals or shields injured friendly allies on 
   assert.ok((healed.nextState.playerBoard[2]?.currentHealth ?? 0) > 200);
   assert.equal(healed.nextState.playerBoard[CENTER_SLOT_INDEX]?.hasAttacked, true);
 });
+
+test('resolveBoardWheelEffectTrigger executes draw, heal, shield, burn, curse, and overcharge effects', () => {
+  const base = createInitialBattleGridState(SEED_CARDS, ['card-shadow-fiend']);
+
+  // DRAW (+3 cards when hand has room under MAX_HAND_SIZE)
+  const lowHandState = {
+    ...base,
+    playerHand: base.playerHand.slice(0, 2),
+  };
+  const drawRes = resolveBoardWheelEffectTrigger(lowHandState, 'player', CENTER_SLOT_INDEX, 'draw', false);
+  assert.equal(drawRes.triggered, true);
+  assert.equal(drawRes.intendedDraw, 3);
+  assert.equal(drawRes.nextState.playerHand.length, lowHandState.playerHand.length + 3);
+  assert.equal(drawRes.nextState.playerBoard[CENTER_SLOT_INDEX]?.hasAttacked, true);
+
+  // HEAL (+200 HP to wounded caster)
+  const wounded = {
+    ...base,
+    playerBoard: base.playerBoard.map((u, idx) =>
+      idx === CENTER_SLOT_INDEX && u ? { ...u, currentHealth: 400 } : u
+    ),
+  };
+  const healRes = resolveBoardWheelEffectTrigger(wounded, 'player', CENTER_SLOT_INDEX, 'heal');
+  assert.equal(healRes.triggered, true);
+  assert.equal(healRes.event?.heal, 200);
+  assert.equal(healRes.nextState.playerBoard[CENTER_SLOT_INDEX]?.currentHealth, 600);
+
+  // SHIELD (+180 Shield fortify)
+  const shieldRes = resolveBoardWheelEffectTrigger(base, 'player', CENTER_SLOT_INDEX, 'shield');
+  assert.equal(shieldRes.triggered, true);
+  assert.equal(shieldRes.event?.shieldAmount, 180);
+  assert.equal(
+    shieldRes.nextState.playerBoard[CENTER_SLOT_INDEX]?.currentHealth,
+    (base.playerBoard[CENTER_SLOT_INDEX]?.currentHealth ?? 0) + 180
+  );
+
+  // BURN (deals damage + burn bonus to opposing enemy)
+  const burnRes = resolveBoardWheelEffectTrigger(base, 'player', CENTER_SLOT_INDEX, 'burn');
+  assert.equal(burnRes.triggered, true);
+  assert.ok((burnRes.event?.damage ?? 0) > 0);
+  assert.ok(
+    (burnRes.nextState.enemyBoard[CENTER_SLOT_INDEX]?.currentHealth ?? 9999) <
+      (base.enemyBoard[CENTER_SLOT_INDEX]?.currentHealth ?? 0)
+  );
+
+  // CURSE (-25% Enemy ATK)
+  const curseRes = resolveBoardWheelEffectTrigger(base, 'player', CENTER_SLOT_INDEX, 'curse');
+  assert.equal(curseRes.triggered, true);
+  assert.equal(
+    curseRes.nextState.enemyBoard[CENTER_SLOT_INDEX]?.attack,
+    Math.round((base.enemyBoard[CENTER_SLOT_INDEX]?.attack ?? 0) * 0.75)
+  );
+
+  // OVERCHARGE (+35% caster ATK + strike damage)
+  const overRes = resolveBoardWheelEffectTrigger(base, 'player', CENTER_SLOT_INDEX, 'overcharge');
+  assert.equal(overRes.triggered, true);
+  assert.equal(
+    overRes.nextState.playerBoard[CENTER_SLOT_INDEX]?.attack,
+    Math.round((base.playerBoard[CENTER_SLOT_INDEX]?.attack ?? 0) * 1.35)
+  );
+  assert.ok((overRes.event?.damage ?? 0) > 0);
+});
+

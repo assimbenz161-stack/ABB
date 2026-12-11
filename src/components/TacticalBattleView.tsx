@@ -7,6 +7,7 @@ import type {
   EffectModeId,
   GameSettings,
   SkillVfxType,
+  WheelEffectId,
 } from '../types/game';
 import {
   beginNextPlayerTurn,
@@ -19,14 +20,25 @@ import {
   pickEnemySummonSlot,
   resolveBoardUnitAttack,
   resolveBoardUnitSupportAction,
+  resolveBoardWheelEffectTrigger,
   summonCardToSlot,
   type BattleGridState,
   type GridCombatHitEvent,
 } from '../game/battleGridLogic';
-import { getExplainBannerText, stepScrollWheelIndex } from '../game/cardLogic';
-import { effectAuraForMode, effectDurationForMode } from '../game/effectVisuals';
+import { getExplainBannerText } from '../game/cardLogic';
+import {
+  WHEEL_EFFECT_META,
+  cardWheelAura,
+  cardWheelDurationMs,
+  effectAuraForMode,
+  effectDurationForMode,
+  findFirstActiveWheelSlot,
+  getCardWheelSlots,
+  stepNonEmptyWheelSlot,
+  wheelEffectToModeId,
+} from '../game/effectVisuals';
 import { summonArtColors } from '../game/summonVisuals';
-import { resolveBattleModeActionVisual } from '../game/attackVisuals';
+import { cardWheelAttackSpec, resolveBattleModeActionVisual } from '../game/attackVisuals';
 import {
   BASE_MONSTER_WIDTH,
   BASE_HERO_WIDTH,
@@ -36,7 +48,7 @@ import {
   GraveyardPileWidget,
   OrnateCardBack,
 } from './BattleCardTile';
-import { SCROLL_WHEEL_SLOTS, getScrollWheelModeTitle } from './CardScrollWheel';
+import { getScrollWheelModeTitle } from './CardScrollWheel';
 import { ElementEmblem, RarityGemIcon } from './PowerSocketIcon';
 import { FantasyArt } from './FantasyArt';
 import { GameCard } from './GameCard';
@@ -179,17 +191,34 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
   const suppressHandClickRef = useRef(false);
   const [selectedAttackerSlot, setSelectedAttackerSlot] = useState<number | null>(null);
   const [effectOpenKeys, setEffectOpenKeys] = useState<Record<string, boolean>>({});
-  const [fieldWheel, setFieldWheel] = useState<{ key: string; index: number } | null>(null);
+  const [fieldWheel, setFieldWheel] = useState<{
+    key: string;
+    cardId: string;
+    index: number;
+  } | null>(null);
   const [activeFieldEffectModes, setActiveFieldEffectModes] = useState<
     Record<string, EffectModeId>
   >({});
+  const [activeFieldWheelEffects, setActiveFieldWheelEffects] = useState<
+    Record<string, WheelEffectId>
+  >({});
   const [unitWheelModes, setUnitWheelModes] = useState<Record<string, EffectModeId>>({});
+  const [unitWheelEffects, setUnitWheelEffects] = useState<Record<string, WheelEffectId>>({});
   const fieldEffectTimersRef = useRef<Record<string, number>>({});
   // Remember the last effect selected for each field card. Reopening a wheel for
   // the same card continues from that effect instead of jumping back to Strike.
   const fieldWheelIndexByKeyRef = useRef<Record<string, number>>({});
   const [summoningKeys, setSummoningKeys] = useState<Record<string, boolean>>({});
   const wheelHideTimerRef = useRef<number | null>(null);
+  const wheelTriggerTimerRef = useRef<number | null>(null);
+  const gridRef = useRef(grid);
+  gridRef.current = grid;
+  const phaseRef = useRef(phase);
+  phaseRef.current = phase;
+  const isPausedRef = useRef(isPaused);
+  isPausedRef.current = isPaused;
+  const resultSnapshotRef = useRef(resultSnapshot);
+  resultSnapshotRef.current = resultSnapshot;
   const [hoverCardExplain, setHoverCardExplain] = useState<string | null>(null);
   const [hoverPreview, setHoverPreview] = useState<HoverPreviewTarget | null>(null);
   const [hoverPreviewVisible, setHoverPreviewVisible] = useState(false);
@@ -782,6 +811,7 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
       if (hoverOpenTimerRef.current !== null) clearTimeout(hoverOpenTimerRef.current);
       if (hoverCloseTimerRef.current !== null) clearTimeout(hoverCloseTimerRef.current);
       if (wheelHideTimerRef.current !== null) clearTimeout(wheelHideTimerRef.current);
+      if (wheelTriggerTimerRef.current !== null) clearTimeout(wheelTriggerTimerRef.current);
       Object.values(fieldEffectTimersRef.current).forEach((id) => clearTimeout(id));
       fieldEffectTimersRef.current = {};
     };
@@ -1002,7 +1032,8 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
     (
       ev: GridCombatHitEvent,
       cardOrElement: CardData | CardData['element'],
-      modeOverride?: EffectModeId
+      modeOverride?: EffectModeId,
+      wheelEffectOverride?: WheelEffectId
     ) => {
       const isSupportEvent = Boolean(ev.heal && ev.damage === 0);
       const targetSide = isSupportEvent ? ev.side : ev.side === 'player' ? 'enemy' : 'player';
@@ -1012,7 +1043,11 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
       const cardObj = typeof cardOrElement === 'string' ? null : cardFromLibrary(cardOrElement);
       const cardElement = typeof cardOrElement === 'string' ? cardOrElement : cardObj!.element;
       const effectiveMode = modeOverride ?? ev.mode;
-      const attackSpec = cardObj ? resolveBattleModeActionVisual(cardObj, effectiveMode) : null;
+      const attackSpec = cardObj
+        ? wheelEffectOverride
+          ? cardWheelAttackSpec(cardObj, wheelEffectOverride)
+          : resolveBattleModeActionVisual(cardObj, effectiveMode)
+        : null;
       const vfxType = attackSpec ? attackSpec.vfxType : mapElementToVfx(cardElement);
       const beamColor = attackSpec ? attackSpec.beamColor : ev.color;
       const beamSecondary = attackSpec ? attackSpec.beamSecondary : ev.secondary;
@@ -1075,12 +1110,22 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
 
   const getUnitActiveMode = (cardKey: string, card: CardData): EffectModeId => {
     const libCard = cardFromLibrary(card);
-    return (
-      unitWheelModes[cardKey] ??
-      libCard.attackMode ??
-      libCard.effectTrigger?.mode ??
-      'strike'
-    );
+    if (unitWheelModes[cardKey]) return unitWheelModes[cardKey];
+    const slots = getCardWheelSlots(libCard);
+    const firstActiveIdx = findFirstActiveWheelSlot(slots);
+    if (firstActiveIdx >= 0 && slots[firstActiveIdx]?.effectId) {
+      return wheelEffectToModeId(slots[firstActiveIdx].effectId);
+    }
+    return libCard.attackMode ?? libCard.effectTrigger?.mode ?? 'strike';
+  };
+
+  const getUnitActiveWheelEffect = (cardKey: string, card: CardData): WheelEffectId | null => {
+    if (unitWheelEffects[cardKey]) return unitWheelEffects[cardKey];
+    const libCard = cardFromLibrary(card);
+    const slots = getCardWheelSlots(libCard);
+    const firstActiveIdx = findFirstActiveWheelSlot(slots);
+    if (firstActiveIdx < 0) return null;
+    return slots[firstActiveIdx]?.effectId ?? null;
   };
 
   const activateFieldEffect = (cardKey: string, card: CardData, mode: EffectModeId) => {
@@ -1117,7 +1162,217 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
     fieldEffectTimersRef.current[cardKey] = timerId;
   };
 
-  const handleFieldCardWheelStep = (cardKey: string, card: CardData, dir: 1 | -1) => {
+  const activateFieldWheelEffect = (
+    cardKey: string,
+    card: CardData,
+    effectId: WheelEffectId,
+    slotDurationMs: number
+  ) => {
+    const previousTimer = fieldEffectTimersRef.current[cardKey];
+    if (previousTimer !== undefined) {
+      clearTimeout(previousTimer);
+      delete fieldEffectTimersRef.current[cardKey];
+    }
+
+    const mappedMode = wheelEffectToModeId(effectId);
+    const customAura = cardWheelAura(card, effectId);
+    if (!customAura) {
+      setActiveFieldWheelEffects((current) => {
+        if (current[cardKey] === undefined) return current;
+        const next = { ...current };
+        delete next[cardKey];
+        return next;
+      });
+      setActiveFieldEffectModes((current) => {
+        if (current[cardKey] === undefined) return current;
+        const next = { ...current };
+        delete next[cardKey];
+        return next;
+      });
+      return;
+    }
+
+    setActiveFieldWheelEffects((current) => ({ ...current, [cardKey]: effectId }));
+    setActiveFieldEffectModes((current) => ({ ...current, [cardKey]: mappedMode }));
+
+    const resolvedDuration = cardWheelDurationMs(card, effectId, slotDurationMs);
+    if (resolvedDuration === null) return;
+
+    const timerId = window.setTimeout(() => {
+      if (fieldEffectTimersRef.current[cardKey] !== timerId) return;
+      delete fieldEffectTimersRef.current[cardKey];
+      setActiveFieldWheelEffects((current) => {
+        if (current[cardKey] !== effectId) return current;
+        const next = { ...current };
+        delete next[cardKey];
+        return next;
+      });
+      setActiveFieldEffectModes((current) => {
+        if (current[cardKey] !== mappedMode) return current;
+        const next = { ...current };
+        delete next[cardKey];
+        return next;
+      });
+    }, Math.max(500, resolvedDuration));
+    fieldEffectTimersRef.current[cardKey] = timerId;
+  };
+
+  const executeWheelSlotTrigger = (
+    slotIndex: number,
+    effectId: WheelEffectId,
+    durationMs: number
+  ) => {
+    if (phaseRef.current !== 'player' || isPausedRef.current || resultSnapshotRef.current) return;
+    const currentGrid = gridRef.current;
+    const unit = currentGrid.playerBoard[slotIndex];
+    if (!unit || unit.hasAttacked || unit.currentHealth <= 0) return;
+
+    const libCard = cardFromLibrary(unit.card);
+    const meta = WHEEL_EFFECT_META[effectId];
+    const customBeam = cardWheelAttackSpec(libCard, effectId);
+    const customAura = cardWheelAura(libCard, effectId);
+    const pos = getSlotCenter('player', slotIndex);
+
+    if (effectId === 'strike') {
+      const slots = getCardWheelSlots(libCard);
+      if (!slots[0]?.enabled) {
+        setCombatLog(`${unit.card.name} has Strike Mode disabled (Pacifist).`);
+        return;
+      }
+      setSelectedAttackerSlot(slotIndex);
+      setCombatLog(
+        `⚔ STRIKE MODE: ${unit.card.name} ready — click an Enemy card to strike!`
+      );
+      return;
+    }
+
+    activateFieldWheelEffect(unit.uid, libCard, effectId, durationMs);
+    const res = resolveBoardWheelEffectTrigger(currentGrid, 'player', slotIndex, effectId, true);
+    if (!res.triggered) return;
+
+    setGrid(res.nextState);
+    setSelectedAttackerSlot(null);
+    setDragSource(null);
+
+    const effectPrimaryColor =
+      customAura
+        ? customBeam.beamColor
+        : libCard.attackArtByWheel?.[effectId] && libCard.attackArtByWheel[effectId] !== 'element'
+        ? customBeam.beamColor
+        : meta.color;
+    const effectSecondaryColor =
+      customAura
+        ? customBeam.beamSecondary
+        : libCard.attackArtByWheel?.[effectId] && libCard.attackArtByWheel[effectId] !== 'element'
+        ? customBeam.beamSecondary
+        : meta.secondary;
+
+    vfxRef.current?.spawnShockwave(pos.x, pos.y, effectPrimaryColor);
+
+    if (effectId === 'draw') {
+      const intendedDraw = res.intendedDraw ?? 0;
+      soundEngine.playAbility(
+        customAura || libCard.attackArtByWheel?.draw ? customBeam.vfxType : 'lightning',
+        false
+      );
+      vfxRef.current?.spawnSummonPuff(pos.x, pos.y, effectPrimaryColor, effectSecondaryColor);
+      vfxRef.current?.spawnFloatingText(
+        pos.x,
+        pos.y - 32,
+        intendedDraw > 0 ? `+${intendedDraw} CARDS` : 'HAND FULL',
+        customAura ? '#7dd3fc' : '#fde047',
+        true
+      );
+      if (intendedDraw > 0) {
+        const multi = intendedDraw > 1 ? Math.max(1, settings.drawMultipleSpeed * intendedDraw) : 1;
+        drawMultiSpeedRef.current = multi;
+        let working = res.nextState;
+        let rem = intendedDraw;
+        const gap = Math.max(80, Math.round((settings.cardDrawSpeedMs + 150) / multi));
+        const drawOne = () => {
+          const next = drawCardForSide(working, 'player');
+          if (next === working) {
+            rem = 0;
+            drawMultiSpeedRef.current = 1;
+            return;
+          }
+          working = next;
+          setGrid(working);
+          rem--;
+          if (rem > 0) {
+            const id = window.setTimeout(drawOne, gap);
+            timeoutsRef.current.push(id);
+          } else {
+            const id = window.setTimeout(() => {
+              drawMultiSpeedRef.current = 1;
+            }, gap);
+            timeoutsRef.current.push(id);
+          }
+        };
+        const id = window.setTimeout(drawOne, 140);
+        timeoutsRef.current.push(id);
+      }
+      setCombatLog(
+        intendedDraw > 0
+          ? `✦ ${unit.card.name} triggered DRAW CARDS — drawing ${intendedDraw} card${intendedDraw === 1 ? '' : 's'}!`
+          : `✦ ${unit.card.name} triggered DRAW CARDS (hand/deck limit reached).`
+      );
+      return;
+    }
+
+    if (res.event) {
+      playHitVfx(res.event, libCard, wheelEffectToModeId(effectId), effectId);
+    }
+
+    if (effectId === 'overcharge') {
+      vfxRef.current?.spawnFloatingText(pos.x, pos.y - 34, 'OVERCHARGE +35% ATK', '#67e8f9', true);
+    } else if (effectId === 'burn') {
+      const targetSlot = res.event?.toSlot;
+      if (targetSlot !== undefined) {
+        const targetPos = getSlotCenter('enemy', targetSlot);
+        vfxRef.current?.spawnFloatingText(targetPos.x, targetPos.y - 34, 'BURN +45', '#fb923c', false);
+      }
+    } else if (effectId === 'curse') {
+      const targetSlot = res.event?.toSlot;
+      if (targetSlot !== undefined) {
+        const targetPos = getSlotCenter('enemy', targetSlot);
+        vfxRef.current?.spawnFloatingText(targetPos.x, targetPos.y - 34, 'HEX -25% ATK', '#e9d5ff', false);
+      }
+    }
+
+    const primaryEvent = res.event;
+    if (effectId === 'heal') {
+      setCombatLog(`✦ ${unit.card.name} triggered HEAL UNIT (+${primaryEvent?.heal ?? 0} HP)!`);
+    } else if (effectId === 'shield') {
+      setCombatLog(
+        `✦ ${unit.card.name} triggered GAIN SHIELD (+${primaryEvent?.shieldAmount ?? 180} Shield)!`
+      );
+    } else if (effectId === 'burn') {
+      setCombatLog(
+        `✦ ${unit.card.name} triggered BURN TARGET (${primaryEvent?.damage ?? 0} DMG + Burn)!`
+      );
+    } else if (effectId === 'curse') {
+      setCombatLog(
+        `✦ ${unit.card.name} triggered CURSE ENEMY (-25% Enemy ATK, ${primaryEvent?.damage ?? 0} DMG)!`
+      );
+    } else if (effectId === 'overcharge') {
+      setCombatLog(
+        `✦ ${unit.card.name} triggered OVERCHARGE (+35% ATK Surge, ${primaryEvent?.damage ?? 0} DMG)!`
+      );
+    }
+
+    scheduleTimeout(() => {
+      finishIfEnded(res.nextState);
+    }, 420);
+  };
+
+  const handleFieldCardWheelStep = (
+    cardKey: string,
+    card: CardData,
+    dir: 1 | -1,
+    side: 'player' | 'enemy',
+    boardSlot: number
+  ) => {
     if (isPaused || resultSnapshot || inspectedCardPreview || introActive) return;
     closeHoverImmediately();
     if (wheelHideTimerRef.current !== null) {
@@ -1128,20 +1383,62 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
       setFieldWheel(null);
       wheelHideTimerRef.current = null;
     }, durationMs);
+
     const libCard = cardFromLibrary(card);
-    const fallbackIdx = Math.max(
-      0,
-      SCROLL_WHEEL_SLOTS.findIndex(
-        (s) => s.id === (libCard.attackMode ?? libCard.effectTrigger?.mode ?? 'strike')
-      )
-    );
+    const slots = getCardWheelSlots(libCard);
+    const firstActive = findFirstActiveWheelSlot(slots);
+    if (firstActive < 0) {
+      setCombatLog(`${libCard.name} has no active wheel slots configured.`);
+      return;
+    }
+
+    const fallbackIdx = firstActive;
     const currentIndex = fieldWheelIndexByKeyRef.current[cardKey] ?? fallbackIdx;
-    const nextIndex = stepScrollWheelIndex(currentIndex, dir, SCROLL_WHEEL_SLOTS.length);
+    // Skip empty/disabled slots completely and jump straight to the next active effect icon.
+    const nextIndex = stepNonEmptyWheelSlot(slots, currentIndex, dir);
     fieldWheelIndexByKeyRef.current[cardKey] = nextIndex;
-    const chosenMode = SCROLL_WHEEL_SLOTS[nextIndex].id;
-    setFieldWheel({ key: cardKey, index: nextIndex });
+
+    const chosenSlot = slots[nextIndex];
+    const chosenEffect: WheelEffectId = chosenSlot?.effectId ?? 'strike';
+    const chosenMode = wheelEffectToModeId(chosenEffect);
+    const slotDurationMs = chosenSlot?.durationMs ?? 1500;
+
+    soundEngine.playClick();
+    setFieldWheel({ key: cardKey, cardId: libCard.id, index: nextIndex });
+    setUnitWheelEffects((prev) => ({ ...prev, [cardKey]: chosenEffect }));
     setUnitWheelModes((prev) => ({ ...prev, [cardKey]: chosenMode }));
-    activateFieldEffect(cardKey, libCard, chosenMode);
+    activateFieldWheelEffect(cardKey, libCard, chosenEffect, slotDurationMs);
+
+    const slotCenter = getSlotCenter(side, boardSlot);
+    const customAura = cardWheelAura(libCard, chosenEffect);
+    const stepColor = customAura
+      ? cardWheelAttackSpec(libCard, chosenEffect).beamColor
+      : WHEEL_EFFECT_META[chosenEffect].color;
+    vfxRef.current?.spawnShockwave(slotCenter.x, slotCenter.y, stepColor);
+
+    if (wheelTriggerTimerRef.current !== null) {
+      clearTimeout(wheelTriggerTimerRef.current);
+      wheelTriggerTimerRef.current = null;
+    }
+
+    if (side === 'player' && phase === 'player') {
+      const boardUnit = grid.playerBoard[boardSlot];
+      if (boardUnit && !boardUnit.hasAttacked && boardUnit.currentHealth > 0) {
+        if (chosenEffect !== 'strike') {
+          setCombatLog(
+            `✦ ${WHEEL_EFFECT_META[chosenEffect].modeTitle}: Triggering on ${boardUnit.card.name}...`
+          );
+        }
+        wheelTriggerTimerRef.current = window.setTimeout(() => {
+          wheelTriggerTimerRef.current = null;
+          executeWheelSlotTrigger(boardSlot, chosenEffect, slotDurationMs);
+        }, 240);
+      } else if (boardUnit?.hasAttacked) {
+        setCombatLog(
+          `${boardUnit.card.name} already acted this turn (selected ${WHEEL_EFFECT_META[chosenEffect].modeTitle}).`
+        );
+      }
+    }
   };
 
   const resetMatch = () => {
@@ -1151,12 +1448,18 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
       clearTimeout(wheelHideTimerRef.current);
       wheelHideTimerRef.current = null;
     }
+    if (wheelTriggerTimerRef.current !== null) {
+      clearTimeout(wheelTriggerTimerRef.current);
+      wheelTriggerTimerRef.current = null;
+    }
     setFieldWheel(null);
     fieldWheelIndexByKeyRef.current = {};
     Object.values(fieldEffectTimersRef.current).forEach((id) => clearTimeout(id));
     fieldEffectTimersRef.current = {};
     setActiveFieldEffectModes({});
+    setActiveFieldWheelEffects({});
     setUnitWheelModes({});
+    setUnitWheelEffects({});
     setSummoningKeys({});
     setHoverCardExplain(null);
     closeHoverImmediately();
@@ -1407,20 +1710,42 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
 
   const executeBoardAttack = (attackerSlot: number, targetSlot: number) => {
     if (phase !== 'player' || isPaused || resultSnapshot) return;
+    if (wheelTriggerTimerRef.current !== null) {
+      clearTimeout(wheelTriggerTimerRef.current);
+      wheelTriggerTimerRef.current = null;
+    }
     const attacker = grid.playerBoard[attackerSlot];
     if (!attacker) return;
     const libCard = cardFromLibrary(attacker.card);
+    const activeWheelEffect = getUnitActiveWheelEffect(attacker.uid, attacker.card);
+    const slots = getCardWheelSlots(libCard);
+    if (activeWheelEffect === 'strike' && !slots[0]?.enabled) {
+      setCombatLog(
+        `${attacker.card.name} has Strike Mode disabled (Pacifist) — scroll to an active Effect Slot to trigger.`
+      );
+      return;
+    }
     const activeMode = getUnitActiveMode(attacker.uid, attacker.card);
     const res = resolveBoardUnitAttack(grid, 'player', attackerSlot, targetSlot, activeMode);
     if (!res.event) return;
 
     // Trigger the configured Effect Trigger visual art for this unit's active mode on attack!
-    activateFieldEffect(attacker.uid, libCard, activeMode);
+    if (activeWheelEffect) {
+      const matchedSlot = slots.find((s) => s.effectId === activeWheelEffect);
+      activateFieldWheelEffect(
+        attacker.uid,
+        libCard,
+        activeWheelEffect,
+        matchedSlot?.durationMs ?? 1500
+      );
+    } else {
+      activateFieldEffect(attacker.uid, libCard, activeMode);
+    }
 
     setGrid(res.nextState);
     setSelectedAttackerSlot(null);
     setDragSource(null);
-    playHitVfx(res.event, libCard, activeMode);
+    playHitVfx(res.event, libCard, activeMode, activeWheelEffect ?? undefined);
     const extraNote = res.event.selfHeal
       ? ` · Healed +${res.event.selfHeal} HP!`
       : res.event.shieldAmount
@@ -1699,6 +2024,10 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
 
   const handleEndTurn = () => {
     if (phase !== 'player' || isPaused || resultSnapshot) return;
+    if (wheelTriggerTimerRef.current !== null) {
+      clearTimeout(wheelTriggerTimerRef.current);
+      wheelTriggerTimerRef.current = null;
+    }
     soundEngine.playClick();
     closeHoverImmediately();
     setHoveredHandIdx(null); // Clear hover so draw animation doesn't trigger transition on fan rearrange
@@ -1931,7 +2260,15 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
 
         <div className="flex flex-col items-center min-w-0">
           {(() => {
-            const activeWheelModeTitle = fieldWheel ? getScrollWheelModeTitle(fieldWheel.index) : null;
+            const activeWheelCard = fieldWheel
+              ? allCards.find((candidate) => candidate.id === fieldWheel.cardId) ?? null
+              : null;
+            const activeWheelModeTitle = fieldWheel
+              ? getScrollWheelModeTitle(
+                  fieldWheel.index,
+                  activeWheelCard ? getCardWheelSlots(activeWheelCard) : undefined
+                )
+              : null;
             const explainBannerText = getExplainBannerText({
               turnNumber: grid.turnNumber,
               activeModeTitle: activeWheelModeTitle,
@@ -2129,11 +2466,13 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
                   boardTargetAttr={`enemy:${idx}`}
                   scrollWheelOpen={fieldWheel?.key === unit.uid}
                   scrollWheelIndex={fieldWheel?.key === unit.uid ? fieldWheel.index : 0}
+                  wheelSlots={getCardWheelSlots(cardFromLibrary(unit.card))}
+                  activeWheelEffect={activeFieldWheelEffects[unit.uid] ?? null}
                   activeEffectMode={activeFieldEffectModes[unit.uid] ?? null}
                   scrollWheelAlignLeft={idx >= 6}
                   scrollWheelSide={settings.scrollWheelSideBySlot?.[idx] ?? 'auto'}
                   onFieldWheelStep={(dir) =>
-                    handleFieldCardWheelStep(unit.uid, cardFromLibrary(unit.card), dir)
+                    handleFieldCardWheelStep(unit.uid, cardFromLibrary(unit.card), dir, 'enemy', idx)
                   }
                   ariaLabel={`Enemy ${unit.card.name} in Slot ${idx + 1}, ${unit.currentHealth} Health`}
                 />
@@ -2316,11 +2655,13 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
                   boardTargetAttr={`player:${idx}`}
                   scrollWheelOpen={fieldWheel?.key === unit.uid}
                   scrollWheelIndex={fieldWheel?.key === unit.uid ? fieldWheel.index : 0}
+                  wheelSlots={getCardWheelSlots(cardFromLibrary(unit.card))}
+                  activeWheelEffect={activeFieldWheelEffects[unit.uid] ?? null}
                   activeEffectMode={activeFieldEffectModes[unit.uid] ?? null}
                   scrollWheelAlignLeft={idx >= 6}
                   scrollWheelSide={settings.scrollWheelSideBySlot?.[idx] ?? 'auto'}
                   onFieldWheelStep={(dir) =>
-                    handleFieldCardWheelStep(unit.uid, cardFromLibrary(unit.card), dir)
+                    handleFieldCardWheelStep(unit.uid, cardFromLibrary(unit.card), dir, 'player', idx)
                   }
                   ariaLabel={`Player ${unit.card.name} in Slot ${idx + 1}, ${unit.currentHealth} Health${
                     unit.hasAttacked ? ' (Acted)' : ' (Ready)'

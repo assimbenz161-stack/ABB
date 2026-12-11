@@ -145,6 +145,14 @@ export interface CardData {
   attackArtByMode?: Partial<Record<EffectModeId, AttackArtId>>;
   /** Summoning art this card rises with (ring, beams and sparks). */
   summonArt?: SummonArtId;
+  /** Up to 5 ability wheel slots configured in Core Principles -> Trigger Abilities. */
+  effectSlots?: CardWheelSlot[];
+  /** Visual aura artwork customized per 5-slot wheel ability in Art & Arena Forge. */
+  effectArtByWheel?: WheelEffectArtMap;
+  /** Aura trigger duration customized per wheel ability (null = infinite). */
+  effectDurationByWheel?: WheelEffectDurationMap;
+  /** Attack / cast VFX projectile art customized per wheel ability. */
+  attackArtByWheel?: WheelAttackArtMap;
 }
 
 export interface StatusState {
@@ -182,8 +190,26 @@ export interface CombatTriggerCallout {
 
 export type PlayMode = 'duel' | 'battle';
 
-/** The five battlefield effect modes picked in Effect Triggers step 2. */
+/** The five legacy battlefield effect modes (used by Attack Modes and existing recipes). */
 export type EffectModeId = 'strike' | 'heal' | 'shield' | 'lightning' | 'curse';
+
+/** All ability effects supported in the 5-slot Card Scroll Wheel Forge. */
+export type WheelEffectId =
+  | 'strike'
+  | 'draw'
+  | 'heal'
+  | 'shield'
+  | 'burn'
+  | 'curse'
+  | 'overcharge';
+
+/** Single slot configuration (Slots 1-5) stored on a card's scroll wheel. */
+export interface CardWheelSlot {
+  slotNumber: 1 | 2 | 3 | 4 | 5;
+  effectId: WheelEffectId | null;
+  enabled: boolean;
+  durationMs: number;
+}
 
 /**
  * Visual artwork overlay painted onto a card in Effect Triggers step 3 ('none' = bare card).
@@ -204,11 +230,17 @@ export type VisualArtId =
  */
 export type EffectArtByMode = Partial<Record<EffectModeId, VisualArtId>>;
 
-/**
- * Trigger duration a card has saved for each effect mode, in milliseconds.
- * `null` means infinite. Every effect keeps its own duration.
- */
+/** Trigger duration a card has saved for each effect mode, in milliseconds. `null` means infinite. */
 export type EffectDurationByMode = Partial<Record<EffectModeId, number | null>>;
+
+/** Visual aura artwork saved per wheel ability ('draw', 'heal', 'shield', etc.). */
+export type WheelEffectArtMap = Partial<Record<WheelEffectId, VisualArtId>>;
+
+/** Trigger duration saved per wheel ability (ms, or null for infinite). */
+export type WheelEffectDurationMap = Partial<Record<WheelEffectId, number | null>>;
+
+/** Attack / cast VFX beam art saved per wheel ability. */
+export type WheelAttackArtMap = Partial<Record<WheelEffectId, AttackArtId>>;
 
 /**
  * The recipe assembled by Effect Triggers steps 1-4 and stored per card, so battle

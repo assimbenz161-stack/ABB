@@ -1,6 +1,11 @@
 import { clampNumber, getElementalMultiplier } from './cardLogic';
 import { resolveBattleModeActionVisual } from './attackVisuals';
-import type { BattleBoardUnit, CardData, EffectModeId } from '../types/game';
+import type {
+  BattleBoardUnit,
+  CardData,
+  EffectModeId,
+  WheelEffectId,
+} from '../types/game';
 
 export const GRID_SLOT_COUNT = 9;
 export const CENTER_SLOT_INDEX = 4; // Slot 5 of 1..9
@@ -555,6 +560,290 @@ export function resolveBoardUnitSupportAction(
       enemyBoard: side === 'player' ? state.enemyBoard : board,
     },
     event,
+  };
+}
+
+export function resolveBoardWheelEffectTrigger(
+  state: BattleGridState,
+  side: 'player' | 'enemy',
+  unitSlot: number,
+  effectId: WheelEffectId,
+  skipDraw = false
+): {
+  nextState: BattleGridState;
+  triggered: boolean;
+  event: GridCombatHitEvent | null;
+  intendedDraw: number;
+} {
+  if (unitSlot < 0 || unitSlot >= GRID_SLOT_COUNT || effectId === 'strike') {
+    return { nextState: state, triggered: false, event: null, intendedDraw: 0 };
+  }
+
+  const board = side === 'player' ? [...state.playerBoard] : [...state.enemyBoard];
+  const oppBoard = side === 'player' ? [...state.enemyBoard] : [...state.playerBoard];
+  const oppGraveyard =
+    side === 'player' ? [...state.enemyGraveyard] : [...state.playerGraveyard];
+
+  const caster = board[unitSlot];
+  if (!caster || caster.hasAttacked || caster.currentHealth <= 0) {
+    return { nextState: state, triggered: false, event: null, intendedDraw: 0 };
+  }
+
+  if (effectId === 'draw') {
+    const deck = side === 'player' ? state.playerDeck : state.enemyDeck;
+    const hand = side === 'player' ? state.playerHand : state.enemyHand;
+    const room = Math.max(0, MAX_HAND_SIZE - hand.length);
+    const intendedDraw = Math.min(3, deck.length, room);
+    const drawNow = skipDraw ? 0 : intendedDraw;
+    const drawnCards = deck.slice(0, drawNow).reverse();
+    const nextHand = [...drawnCards, ...hand];
+    const nextDeck = deck.slice(drawNow);
+
+    board[unitSlot] = { ...caster, hasAttacked: true };
+
+    return {
+      nextState: {
+        ...state,
+        playerBoard: side === 'player' ? board : state.playerBoard,
+        enemyBoard: side === 'player' ? state.enemyBoard : board,
+        playerHand: side === 'player' ? nextHand : state.playerHand,
+        enemyHand: side === 'player' ? state.enemyHand : nextHand,
+        playerDeck: side === 'player' ? nextDeck : state.playerDeck,
+        enemyDeck: side === 'player' ? state.enemyDeck : nextDeck,
+      },
+      triggered: true,
+      intendedDraw,
+      event: {
+        side,
+        fromSlot: unitSlot,
+        toSlot: unitSlot,
+        damage: 0,
+        label: `${caster.card.name} DRAW CARDS`,
+        color: '#fbbf24',
+        secondary: '#7dd3fc',
+        ko: false,
+      },
+    };
+  }
+
+  if (effectId === 'heal') {
+    // Prefer the most wounded ally on board (including self)
+    let bestTargetSlot = unitSlot;
+    let lowestRatio = caster.currentHealth / Math.max(1, caster.maxHealth);
+    board.forEach((u, idx) => {
+      if (!u || u.currentHealth <= 0) return;
+      const ratio = u.currentHealth / Math.max(1, u.maxHealth);
+      if (ratio < lowestRatio) {
+        lowestRatio = ratio;
+        bestTargetSlot = idx;
+      }
+    });
+    const target = board[bestTargetSlot] ?? caster;
+    const healGain = Math.min(200, Math.max(0, target.maxHealth - target.currentHealth));
+
+    if (bestTargetSlot === unitSlot) {
+      board[unitSlot] = {
+        ...caster,
+        currentHealth: caster.currentHealth + healGain,
+        hasAttacked: true,
+      };
+    } else {
+      board[unitSlot] = { ...caster, hasAttacked: true };
+      board[bestTargetSlot] = {
+        ...target,
+        currentHealth: target.currentHealth + healGain,
+      };
+    }
+
+    return {
+      nextState: {
+        ...state,
+        playerBoard: side === 'player' ? board : state.playerBoard,
+        enemyBoard: side === 'player' ? state.enemyBoard : board,
+      },
+      triggered: true,
+      intendedDraw: 0,
+      event: {
+        side,
+        fromSlot: unitSlot,
+        toSlot: bestTargetSlot,
+        damage: 0,
+        heal: healGain > 0 ? healGain : 200,
+        mode: 'heal',
+        label: `${caster.card.name} HEAL UNIT`,
+        color: '#22c55e',
+        secondary: '#dcfce7',
+        ko: false,
+      },
+    };
+  }
+
+  if (effectId === 'shield') {
+    const shieldGain = 180;
+    const nextMax = Math.max(caster.maxHealth, caster.currentHealth + shieldGain);
+    board[unitSlot] = {
+      ...caster,
+      currentHealth: Math.min(1200, caster.currentHealth + shieldGain),
+      maxHealth: Math.min(1200, nextMax),
+      hasAttacked: true,
+    };
+
+    return {
+      nextState: {
+        ...state,
+        playerBoard: side === 'player' ? board : state.playerBoard,
+        enemyBoard: side === 'player' ? state.enemyBoard : board,
+      },
+      triggered: true,
+      intendedDraw: 0,
+      event: {
+        side,
+        fromSlot: unitSlot,
+        toSlot: unitSlot,
+        damage: 0,
+        shieldAmount: shieldGain,
+        mode: 'shield',
+        label: `${caster.card.name} GAIN SHIELD`,
+        color: '#3b82f6',
+        secondary: '#dbeafe',
+        ko: false,
+      },
+    };
+  }
+
+  // Targeted offensive wheel effects: burn, curse, overcharge -> pick opposing or nearest enemy
+  let targetSlot = oppBoard[unitSlot] && oppBoard[unitSlot]!.currentHealth > 0 ? unitSlot : -1;
+  if (targetSlot === -1) {
+    const candidates = oppBoard
+      .map((u, idx) => (u && u.currentHealth > 0 ? idx : -1))
+      .filter((idx) => idx !== -1)
+      .sort((a, b) => Math.abs(a - unitSlot) - Math.abs(b - unitSlot));
+    targetSlot = candidates[0] ?? -1;
+  }
+
+  if (targetSlot === -1) {
+    return { nextState: state, triggered: false, event: null, intendedDraw: 0 };
+  }
+
+  const target = oppBoard[targetSlot]!;
+  const elemMult = getElementalMultiplier(caster.card.element, target.card.element);
+
+  if (effectId === 'burn') {
+    const damage = clampNumber(Math.round(caster.attack * 0.44 * elemMult) + 45, 70, 620);
+    const nextHp = Math.max(0, target.currentHealth - damage);
+    const ko = nextHp <= 0;
+    board[unitSlot] = { ...caster, hasAttacked: true };
+    if (ko) {
+      oppBoard[targetSlot] = null;
+      oppGraveyard.push(target.card);
+    } else {
+      oppBoard[targetSlot] = { ...target, currentHealth: nextHp };
+    }
+
+    return {
+      nextState: {
+        ...state,
+        playerBoard: side === 'player' ? board : oppBoard,
+        enemyBoard: side === 'player' ? oppBoard : board,
+        playerGraveyard: side === 'player' ? state.playerGraveyard : oppGraveyard,
+        enemyGraveyard: side === 'player' ? oppGraveyard : state.enemyGraveyard,
+        totalDamageDealt: state.totalDamageDealt + (side === 'player' ? damage : 0),
+        enemiesDefeated: state.enemiesDefeated + (side === 'player' && ko ? 1 : 0),
+      },
+      triggered: true,
+      intendedDraw: 0,
+      event: {
+        side,
+        fromSlot: unitSlot,
+        toSlot: targetSlot,
+        damage,
+        mode: 'strike',
+        label: `${caster.card.name} BURN TARGET`,
+        color: '#f97316',
+        secondary: '#fef08a',
+        ko,
+      },
+    };
+  }
+
+  if (effectId === 'curse') {
+    const damage = clampNumber(Math.round(caster.attack * 0.36 * elemMult), 55, 480);
+    const nextHp = Math.max(0, target.currentHealth - damage);
+    const ko = nextHp <= 0;
+    board[unitSlot] = { ...caster, hasAttacked: true };
+    if (ko) {
+      oppBoard[targetSlot] = null;
+      oppGraveyard.push(target.card);
+    } else {
+      oppBoard[targetSlot] = {
+        ...target,
+        currentHealth: nextHp,
+        attack: Math.max(50, Math.round(target.attack * 0.75)),
+      };
+    }
+
+    return {
+      nextState: {
+        ...state,
+        playerBoard: side === 'player' ? board : oppBoard,
+        enemyBoard: side === 'player' ? oppBoard : board,
+        playerGraveyard: side === 'player' ? state.playerGraveyard : oppGraveyard,
+        enemyGraveyard: side === 'player' ? oppGraveyard : state.enemyGraveyard,
+        totalDamageDealt: state.totalDamageDealt + (side === 'player' ? damage : 0),
+        enemiesDefeated: state.enemiesDefeated + (side === 'player' && ko ? 1 : 0),
+      },
+      triggered: true,
+      intendedDraw: 0,
+      event: {
+        side,
+        fromSlot: unitSlot,
+        toSlot: targetSlot,
+        damage,
+        mode: 'curse',
+        label: `${caster.card.name} CURSE ENEMY`,
+        color: '#a855f7',
+        secondary: '#f3e8ff',
+        ko,
+      },
+    };
+  }
+
+  // overcharge
+  const boostedAtk = Math.min(1000, Math.round(caster.attack * 1.35));
+  const damage = clampNumber(Math.round(boostedAtk * 0.44 * elemMult), 75, 640);
+  const nextHp = Math.max(0, target.currentHealth - damage);
+  const ko = nextHp <= 0;
+  board[unitSlot] = { ...caster, attack: boostedAtk, hasAttacked: true };
+  if (ko) {
+    oppBoard[targetSlot] = null;
+    oppGraveyard.push(target.card);
+  } else {
+    oppBoard[targetSlot] = { ...target, currentHealth: nextHp };
+  }
+
+  return {
+    nextState: {
+      ...state,
+      playerBoard: side === 'player' ? board : oppBoard,
+      enemyBoard: side === 'player' ? oppBoard : board,
+      playerGraveyard: side === 'player' ? state.playerGraveyard : oppGraveyard,
+      enemyGraveyard: side === 'player' ? oppGraveyard : state.enemyGraveyard,
+      totalDamageDealt: state.totalDamageDealt + (side === 'player' ? damage : 0),
+      enemiesDefeated: state.enemiesDefeated + (side === 'player' && ko ? 1 : 0),
+    },
+    triggered: true,
+    intendedDraw: 0,
+    event: {
+      side,
+      fromSlot: unitSlot,
+      toSlot: targetSlot,
+      damage,
+      mode: 'lightning',
+      label: `${caster.card.name} OVERCHARGE`,
+      color: '#22d3ee',
+      secondary: '#ecfeff',
+      ko,
+    },
   };
 }
 

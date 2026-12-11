@@ -708,3 +708,52 @@ body.abyssal-card-grabbing * {
 .animate-intro-smoke {
   animation: introSmokeRise 1.7s ease-out infinite;
 }
+
+@keyframes orbitCardSwirl {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes orbitCardCounter {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(-360deg);
+  }
+}
+
+@keyframes drawCalloutFloat {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.86);
+  }
+  20% {
+    opacity: 1;
+    transform: translateY(0px) scale(1.06);
+  }
+  80% {
+    opacity: 1;
+    transform: translateY(-4px) scale(1);
+  }
+  100% {
+    opacity: 0.92;
+    transform: translateY(-4px) scale(1);
+  }
+}
+
+.animate-orbit-ring {
+  animation: orbitCardSwirl 7.5s linear infinite;
+}
+
+.animate-orbit-ring-counter {
+  animation: orbitCardCounter 7.5s linear infinite;
+}
+
+.animate-draw-callout {
+  animation: drawCalloutFloat 1.5s ease-out both;
+}

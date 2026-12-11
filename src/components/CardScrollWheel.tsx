@@ -1,4 +1,6 @@
 import React from 'react';
+import type { CardWheelSlot, WheelEffectId } from '../types/game';
+import { WHEEL_EFFECT_META, getCardWheelSlots, isWheelSlotActive } from '../game/effectVisuals';
 
 export interface ScrollWheelSlotDef {
   id: 'strike' | 'heal' | 'shield' | 'lightning' | 'curse';
@@ -52,101 +54,164 @@ export const SCROLL_WHEEL_SLOTS: ScrollWheelSlotDef[] = [
   },
 ];
 
-export function getScrollWheelModeTitle(index: number): string {
-  const safeIdx = ((index % SCROLL_WHEEL_SLOTS.length) + SCROLL_WHEEL_SLOTS.length) % SCROLL_WHEEL_SLOTS.length;
+export function getScrollWheelModeTitle(index: number, slots?: CardWheelSlot[]): string {
+  if (slots && slots.length > 0) {
+    return getWheelSlotTitle(slots, index);
+  }
+  const safeIdx =
+    ((index % SCROLL_WHEEL_SLOTS.length) + SCROLL_WHEEL_SLOTS.length) % SCROLL_WHEEL_SLOTS.length;
   return SCROLL_WHEEL_SLOTS[safeIdx].modeTitle;
 }
 
+export function getWheelSlotTitle(slots: CardWheelSlot[], index: number): string {
+  const safeIdx = ((index % slots.length) + slots.length) % slots.length;
+  const slot = slots[safeIdx];
+  if (!slot || !slot.enabled || !slot.effectId) return 'EMPTY SLOT';
+  return WHEEL_EFFECT_META[slot.effectId]?.modeTitle ?? 'STRIKE MODE';
+}
+
 const HEX_CLIP = 'polygon(50% 2%, 94% 25%, 94% 75%, 50% 98%, 6% 75%, 6% 25%)';
+const OCT_CLIP =
+  'polygon(30% 3%, 70% 3%, 97% 30%, 97% 70%, 70% 97%, 30% 97%, 3% 70%, 3% 30%)';
 
 // Horizontal curve offsets forming the C-arc alongside the card edge (top/bottom closer, middle curved out)
 const ARC_X_OFFSETS = [0, 14, 21, 14, 0];
 
-function WheelHexGlyph({
-  id,
-  active,
-  color,
-  secondary,
+export function WheelEffectGlyph({
+  effectId,
+  active = true,
 }: {
-  id: ScrollWheelSlotDef['id'];
-  active: boolean;
-  color: string;
-  secondary: string;
+  effectId: WheelEffectId | 'lightning';
+  active?: boolean;
 }) {
-  const strokeCol = active ? '#fff7ed' : secondary;
-  const fillCol = active ? secondary : color;
-
-  switch (id) {
+  switch (effectId) {
     case 'strike':
-      return (
-        <svg viewBox="0 0 28 28" className="w-[62%] h-[62%]" fill="none">
-          <path
-            d="M14 3.5 L16.2 7 V17.5 H11.8 V7 Z"
-            fill={active ? '#fde68a' : '#d97706'}
-            stroke="#271608"
-            strokeWidth="1.1"
-          />
-          <path d="M14 4.2 V17" stroke="#fffbeb" strokeWidth="0.9" opacity="0.85" />
-          <path d="M8.5 18 H19.5" stroke="#fbbf24" strokeWidth="2.4" strokeLinecap="round" />
-          <path d="M14 19 V24" stroke="#b45309" strokeWidth="2.5" strokeLinecap="round" />
-          <circle cx="14" cy="24.5" r="1.4" fill="#fef08a" />
-        </svg>
-      );
-    case 'heal':
-      return (
-        <svg viewBox="0 0 28 28" className="w-[62%] h-[62%]" fill="none">
-          <path
-            d="M14 23.5 C14 23.5 5 17.6 5 11.2 C5 7.9 7.6 5.5 10.6 5.5 C12.5 5.5 13.5 6.5 14 7.7 C14.5 6.5 15.5 5.5 17.4 5.5 C20.4 5.5 23 7.9 23 11.2 C23 17.6 14 23.5 14 23.5 Z"
-            fill={active ? '#f43f5e' : '#9f1239'}
-            stroke={active ? '#fecdd3' : '#e11d48'}
-            strokeWidth="1.3"
-          />
-          {/* Subtle fracture/pulse line matching the crimson heart icon */}
-          <path
-            d="M14 8.2 L12.6 12.6 L15.4 14.4 L13.6 19.2"
-            stroke="#fff1f2"
-            strokeWidth="1.4"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      );
-    case 'shield':
-      return (
-        <svg viewBox="0 0 28 28" className="w-[62%] h-[62%]" fill="none">
-          <path
-            d="M14 3.5 L22.2 6.8 V13.6 C22.2 18.8 18.5 22.8 14 24.6 C9.5 22.8 5.8 18.8 5.8 13.6 V6.8 Z"
-            fill={active ? '#2563eb' : '#1e3a5f'}
-            stroke={active ? '#bfdbfe' : '#93c5fd'}
-            strokeWidth="1.4"
-          />
-          <path
-            d="M14 6.5 L19.2 8.8 V13.5 C19.2 17 16.8 19.7 14 21 C11.2 19.7 8.8 17 8.8 13.5 V8.8 Z"
-            fill={active ? '#60a5fa' : '#334155'}
-            stroke="#e0f2fe"
-            strokeWidth="0.9"
-            opacity="0.85"
-          />
-          <path d="M14 6.8 V20.8 M10 12.2 H18" stroke="#eff6ff" strokeWidth="1.1" opacity="0.85" />
-        </svg>
-      );
-    case 'lightning':
       return (
         <svg viewBox="0 0 28 28" className="w-[64%] h-[64%]" fill="none">
           <path
-            d="M16.2 3 L7.6 14.8 H13.4 L11.4 25 L20.8 12.6 H14.8 Z"
-            fill={active ? '#7dd3fc' : '#64748b'}
-            stroke={active ? '#ffffff' : '#bae6fd'}
+            d="M19.8 4.2 L23.4 4.8 L22.2 8.4 L13.4 17.2 L10.8 14.6 Z"
+            fill={active ? '#fde68a' : '#d97706'}
+            stroke="#271608"
+            strokeWidth="1.1"
+            strokeLinejoin="round"
+          />
+          <path d="M21.4 6.2 L12.2 15.4" stroke="#fffbeb" strokeWidth="1" opacity="0.9" />
+          <path
+            d="M8.4 13.4 L14.6 19.6"
+            stroke={active ? '#fbbf24' : '#d97706'}
+            strokeWidth="2.4"
+            strokeLinecap="round"
+          />
+          <path
+            d="M11 16.8 L6.2 21.6"
+            stroke="#b45309"
+            strokeWidth="2.6"
+            strokeLinecap="round"
+          />
+          <circle cx="5.6" cy="22.2" r="1.5" fill={active ? '#fef08a' : '#d97706'} />
+        </svg>
+      );
+
+    case 'draw':
+      return (
+        <svg viewBox="0 0 28 28" className="w-[68%] h-[68%]" fill="none">
+          {/* Left card */}
+          <rect
+            x="4.5"
+            y="7.2"
+            width="9"
+            height="13.5"
+            rx="1.6"
+            transform="rotate(-16 9 14)"
+            fill={active ? '#78350f' : '#451a03'}
+            stroke={active ? '#fde68a' : '#d97706'}
+            strokeWidth="1.3"
+          />
+          {/* Right card */}
+          <rect
+            x="14.5"
+            y="7.2"
+            width="9"
+            height="13.5"
+            rx="1.6"
+            transform="rotate(16 19 14)"
+            fill={active ? '#78350f' : '#451a03'}
+            stroke={active ? '#fde68a' : '#d97706'}
+            strokeWidth="1.3"
+          />
+          {/* Center highlighted card */}
+          <rect
+            x="9.5"
+            y="5.6"
+            width="9.4"
+            height="14.8"
+            rx="1.8"
+            fill={active ? '#b45309' : '#78350f'}
+            stroke={active ? '#fffbeb' : '#fbbf24'}
+            strokeWidth="1.4"
+          />
+          <path
+            d="M14.2 9.4 L16.2 13 L14.2 16.6 L12.2 13 Z"
+            fill={active ? '#fef08a' : '#f59e0b'}
+          />
+        </svg>
+      );
+
+    case 'heal':
+      return (
+        <svg viewBox="0 0 28 28" className="w-[66%] h-[66%]" fill="none">
+          <path
+            d="M14 23.6 C14 23.6 4.8 17.6 4.8 11.1 C4.8 7.7 7.5 5.3 10.6 5.3 C12.5 5.3 13.5 6.3 14 7.5 C14.5 6.3 15.5 5.3 17.4 5.3 C20.5 5.3 23.2 7.7 23.2 11.1 C23.2 17.6 14 23.6 14 23.6 Z"
+            fill={active ? '#22c55e' : '#15803d'}
+            stroke={active ? '#dcfce7' : '#86efac'}
+            strokeWidth="1.3"
+          />
+          <path
+            d="M14 10.4 V17.2 M10.6 13.8 H17.4"
+            stroke="#f0fdf4"
+            strokeWidth="2.1"
+            strokeLinecap="round"
+          />
+        </svg>
+      );
+
+    case 'shield':
+      return (
+        <svg viewBox="0 0 28 28" className="w-[64%] h-[64%]" fill="none">
+          <path
+            d="M14 3.4 L22.4 6.8 V13.6 C22.4 18.8 18.6 22.8 14 24.7 C9.4 22.8 5.6 18.8 5.6 13.6 V6.8 Z"
+            fill={active ? '#2563eb' : '#1e3a8a'}
+            stroke={active ? '#dbeafe' : '#93c5fd'}
+            strokeWidth="1.4"
+          />
+          <path
+            d="M14 6.4 L19.2 8.7 V13.5 C19.2 17 16.8 19.8 14 21.1 C11.2 19.8 8.8 17 8.8 13.5 V8.7 Z"
+            fill={active ? '#60a5fa' : '#3b82f6'}
+            stroke="#eff6ff"
+            strokeWidth="0.95"
+            opacity="0.9"
+          />
+          <path d="M14 6.8 V20.8 M10 12.2 H18" stroke="#eff6ff" strokeWidth="1.15" opacity="0.9" />
+        </svg>
+      );
+
+    case 'burn':
+      return (
+        <svg viewBox="0 0 28 28" className="w-[68%] h-[68%]" fill="none">
+          <path
+            d="M14.6 3.2 C16.6 6.8 19.5 8.4 20.6 12.2 C21.6 15.6 19.8 20.6 15.8 22.8 C15.2 23.1 12.8 23.6 10.6 22.4 C7.2 20.6 6.4 15.8 8.2 11.6 C9.1 9.5 10.2 8.5 10.4 6.8 C11.6 8 12.3 9.2 12.8 10.6 C13.2 8.1 13.5 5.4 14.6 3.2 Z"
+            fill={active ? '#f97316' : '#c2410c'}
+            stroke={active ? '#fef08a' : '#fdba74'}
             strokeWidth="1.2"
             strokeLinejoin="round"
           />
           <path
-            d="M15.1 6 L10.2 13.8 H14.1 L12.7 21.4 L18.3 13.6 H14.3 Z"
-            fill={fillCol}
-            opacity={active ? 0.9 : 0.65}
+            d="M14.1 12.2 C15.5 14 16.8 15.6 16.4 18 C16.1 19.9 14.4 21.1 12.6 20.7 C11 20.3 10.2 18.6 10.8 16.6 C11.3 15 12.9 14 14.1 12.2 Z"
+            fill={active ? '#fef08a' : '#fb923c'}
           />
         </svg>
       );
+
     case 'curse':
       return (
         <svg viewBox="0 0 28 28" className="w-[68%] h-[68%]" fill="none">
@@ -154,13 +219,13 @@ function WheelHexGlyph({
           <path
             d="M7.8 10.5 C5.2 9.4 4.2 6.8 5.2 4.3 C6.5 6 7.8 7.2 9.4 7.8"
             fill={active ? '#c084fc' : '#6b21a8'}
-            stroke={strokeCol}
+            stroke={active ? '#faf5ff' : '#d8b4fe'}
             strokeWidth="1.1"
           />
           <path
             d="M20.2 10.5 C22.8 9.4 23.8 6.8 22.8 4.3 C21.5 6 20.2 7.2 18.6 7.8"
             fill={active ? '#c084fc' : '#6b21a8'}
-            stroke={strokeCol}
+            stroke={active ? '#faf5ff' : '#d8b4fe'}
             strokeWidth="1.1"
           />
           {/* Skull Dome & Jaw */}
@@ -177,44 +242,137 @@ function WheelHexGlyph({
           <path d="M12 20 V22.6 M14 20 V22.6 M16 20 V22.6" stroke="#1e0635" strokeWidth="1.2" />
         </svg>
       );
+
+    case 'overcharge':
+    case 'lightning':
+    default:
+      return (
+        <svg viewBox="0 0 28 28" className="w-[66%] h-[66%]" fill="none">
+          <path
+            d="M16.4 2.8 L7.4 14.8 H13.4 L11.2 25.2 L21 12.6 H14.8 Z"
+            fill={active ? '#67e8f9' : '#0891b2'}
+            stroke={active ? '#ffffff' : '#a5f3fc'}
+            strokeWidth="1.2"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M15.2 6 L10.1 13.8 H14.1 L12.7 21.4 L18.3 13.6 H14.3 Z"
+            fill={active ? '#ecfeff' : '#22d3ee'}
+            opacity="0.9"
+          />
+        </svg>
+      );
   }
 }
 
+/** Glowing octagonal emblem badge cloned from the Effect Gallery screenshots. */
+export const WheelEffectBadge: React.FC<{
+  effectId: WheelEffectId;
+  size?: 'sm' | 'md' | 'lg';
+}> = ({ effectId, size = 'md' }) => {
+  const meta = WHEEL_EFFECT_META[effectId];
+  const dims =
+    size === 'lg' ? 'w-14 h-14' : size === 'sm' ? 'w-8 h-8' : 'w-11 h-11';
+
+  return (
+    <div
+      className={`relative ${dims} flex items-center justify-center shrink-0`}
+      style={{
+        filter: `drop-shadow(0 0 ${size === 'lg' ? '12px' : '7px'} ${meta.glow})`,
+      }}
+    >
+      <div
+        className="w-full h-full flex items-center justify-center p-[2.5px]"
+        style={{
+          clipPath: OCT_CLIP,
+          background: `linear-gradient(155deg, ${meta.secondary} 0%, ${meta.color} 58%, #16111e 100%)`,
+        }}
+      >
+        <div
+          className="w-full h-full flex items-center justify-center"
+          style={{
+            clipPath: OCT_CLIP,
+            background: `radial-gradient(circle at 50% 42%, ${meta.color}aa 0%, #15121a 72%, #0a090e 100%)`,
+          }}
+        >
+          <WheelEffectGlyph effectId={effectId} active />
+        </div>
+      </div>
+    </div>
+  );
+};
+
 interface CardScrollWheelProps {
   selectedIndex: number;
+  slots?: CardWheelSlot[];
   alignLeft?: boolean;
   anchorOffsetX?: number;
   anchorOffsetY?: number;
   compact?: boolean;
+  inline?: boolean;
+  interactive?: boolean;
+  onSelectSlot?: (index: number) => void;
 }
 
 /**
- * Visual-only dark-fantasy hexagonal curved scroll wheel displayed beside a field card
- * when scrolled. Does not trigger any combat or card activation.
+ * Dark-fantasy hexagonal curved scroll wheel displayed beside a field card or forge preview.
+ * Empty/disabled slots appear as empty recessed hex sockets, while filled slots render their
+ * effect icon and glow brightly when selected.
  */
 export const CardScrollWheel: React.FC<CardScrollWheelProps> = ({
   selectedIndex,
+  slots,
   alignLeft = false,
   anchorOffsetX = 0,
   anchorOffsetY = 0,
   compact = false,
+  inline = false,
+  interactive = false,
+  onSelectSlot,
 }) => {
+  const resolvedSlots: CardWheelSlot[] =
+    slots && slots.length === 5
+      ? slots
+      : getCardWheelSlots(null).map((slot, i) => ({
+          ...slot,
+          effectId:
+            i === 0
+              ? 'strike'
+              : i === 1
+              ? 'heal'
+              : i === 2
+              ? 'shield'
+              : i === 3
+              ? 'overcharge'
+              : 'curse',
+          enabled: true,
+        }));
+
   const safeIndex =
-    ((selectedIndex % SCROLL_WHEEL_SLOTS.length) + SCROLL_WHEEL_SLOTS.length) %
-    SCROLL_WHEEL_SLOTS.length;
+    ((selectedIndex % resolvedSlots.length) + resolvedSlots.length) % resolvedSlots.length;
+  const activeSlot = resolvedSlots[safeIndex];
+  const activeModeAttr = activeSlot?.enabled && activeSlot.effectId ? activeSlot.effectId : 'empty';
+
+  const containerStyle: React.CSSProperties = inline
+    ? {
+        transform: `translateY(-50%)`,
+      }
+    : {
+        transform: `translate3d(${alignLeft ? -anchorOffsetX : anchorOffsetX}px, ${anchorOffsetY}px, 88px) translateY(-50%) scale(var(--scroll-wheel-scale, 1))`,
+        opacity: 'var(--scroll-wheel-opacity, 1)' as unknown as number,
+        transformOrigin: alignLeft ? 'right center' : 'left center',
+      };
 
   return (
     <div
       data-testid="card-scroll-wheel"
       data-selected-index={safeIndex}
-      data-selected-mode={SCROLL_WHEEL_SLOTS[safeIndex].id}
-      aria-hidden="true"
-      style={{
-        transform: `translate3d(${alignLeft ? -anchorOffsetX : anchorOffsetX}px, ${anchorOffsetY}px, 88px) translateY(-50%) scale(var(--scroll-wheel-scale, 1))`,
-        opacity: 'var(--scroll-wheel-opacity, 1)' as unknown as number,
-        transformOrigin: alignLeft ? 'right center' : 'left center',
-      }}
-      className={`pointer-events-none absolute top-1/2 z-[85] select-none transition-transform duration-150 ${
+      data-selected-mode={activeModeAttr}
+      aria-hidden={interactive ? undefined : 'true'}
+      style={containerStyle}
+      className={`${
+        interactive ? 'pointer-events-auto' : 'pointer-events-none'
+      } absolute top-1/2 z-[85] select-none transition-transform duration-150 ${
         alignLeft ? 'right-[calc(100%+4px)]' : 'left-[calc(100%+4px)]'
       }`}
     >
@@ -254,53 +412,93 @@ export const CardScrollWheel: React.FC<CardScrollWheelProps> = ({
           />
         </svg>
 
-        {SCROLL_WHEEL_SLOTS.map((slot, idx) => {
-          const isSelected = idx === safeIndex;
+        {resolvedSlots.map((slot, idx) => {
+          const active = isWheelSlotActive(slot);
+          const effectId = active ? slot.effectId! : null;
+          const meta = effectId ? WHEEL_EFFECT_META[effectId] : null;
+          const isSelected = idx === safeIndex && active;
           const xCurve = ARC_X_OFFSETS[idx] ?? 0;
           const tx = alignLeft ? -xCurve : xCurve;
 
+          const nodeContent = (
+            <div
+              className="relative w-9 h-10 flex items-center justify-center"
+              style={{
+                clipPath: HEX_CLIP,
+                background: !active
+                  ? 'linear-gradient(155deg, #3c404b 0%, #1d2027 60%, #101216 100%)'
+                  : isSelected && meta
+                  ? `linear-gradient(155deg, ${meta.secondary} 0%, ${meta.color} 55%, #190d26 100%)`
+                  : 'linear-gradient(155deg, #7e7767 0%, #34302a 55%, #171514 100%)',
+                padding: '2.5px',
+              }}
+            >
+              {/* Inner Dark Beveled Hexagon Well */}
+              <div
+                className="w-full h-full flex items-center justify-center"
+                style={{
+                  clipPath: HEX_CLIP,
+                  background: !active
+                    ? 'radial-gradient(circle at 50% 42%, #181a20 0%, #0d0e13 85%)'
+                    : isSelected && meta
+                    ? `radial-gradient(circle at 50% 42%, ${meta.color}cc 0%, #1d102b 78%, #0c0812 100%)`
+                    : 'radial-gradient(circle at 50% 35%, #2b2926 0%, #171619 75%, #0e0e13 100%)',
+                }}
+              >
+                {active && effectId ? (
+                  <WheelEffectGlyph effectId={effectId} active={isSelected} />
+                ) : (
+                  /* Empty hex socket icon (subdued hollow inner hex outline, no ability glyph) */
+                  <svg viewBox="0 0 28 28" className="w-[54%] h-[54%]" fill="none">
+                    <polygon
+                      points="14,3 23.5,8.5 23.5,19.5 14,25 4.5,19.5 4.5,8.5"
+                      stroke="#343844"
+                      strokeWidth="1.2"
+                      strokeDasharray="2.5 2"
+                      opacity="0.7"
+                    />
+                  </svg>
+                )}
+              </div>
+            </div>
+          );
+
           return (
             <div
-              key={slot.id}
-              data-testid={`scroll-wheel-node-${slot.id}`}
+              key={`slot-${slot.slotNumber}`}
+              data-testid={`scroll-wheel-node-${effectId ?? `empty-${slot.slotNumber}`}`}
+              data-slot-number={slot.slotNumber}
+              data-empty={active ? 'false' : 'true'}
               data-selected={isSelected ? 'true' : 'false'}
               style={{
-                transform: `translateX(${tx}px) scale(${isSelected ? 1.26 : 0.94})`,
-                filter: isSelected
-                  ? `drop-shadow(0 0 12px ${slot.glow}) drop-shadow(0 4px 10px rgba(0,0,0,0.95))`
-                  : 'drop-shadow(0 3px 6px rgba(0,0,0,0.9))',
+                transform: `translateX(${tx}px) scale(${
+                  isSelected ? 1.26 : active ? 0.94 : 0.88
+                })`,
+                opacity: active ? 1 : 0.72,
+                filter:
+                  isSelected && meta
+                    ? `drop-shadow(0 0 12px ${meta.glow}) drop-shadow(0 4px 10px rgba(0,0,0,0.95))`
+                    : 'drop-shadow(0 3px 6px rgba(0,0,0,0.9))',
               }}
               className="relative flex items-center justify-center transition-all duration-150"
             >
-              {/* Outer Faceted Hexagonal Border Frame */}
-              <div
-                className="relative w-9 h-10 flex items-center justify-center"
-                style={{
-                  clipPath: HEX_CLIP,
-                  background: isSelected
-                    ? `linear-gradient(155deg, ${slot.secondary} 0%, ${slot.color} 55%, #190d26 100%)`
-                    : 'linear-gradient(155deg, #717684 0%, #2c303a 55%, #171920 100%)',
-                  padding: '2.5px',
-                }}
-              >
-                {/* Inner Dark Beveled Hexagon Well */}
-                <div
-                  className="w-full h-full flex items-center justify-center"
-                  style={{
-                    clipPath: HEX_CLIP,
-                    background: isSelected
-                      ? `radial-gradient(circle at 50% 42%, ${slot.color}cc 0%, #1d102b 76%, #0c0812 100%)`
-                      : 'radial-gradient(circle at 50% 35%, #2b2e37 0%, #171920 75%, #0e1015 100%)',
-                  }}
+              {interactive && onSelectSlot ? (
+                <button
+                  type="button"
+                  onClick={() => onSelectSlot(idx)}
+                  disabled={!active}
+                  title={
+                    active && meta
+                      ? `Slot ${slot.slotNumber}: ${meta.label}`
+                      : `Slot ${slot.slotNumber}: Empty Slot`
+                  }
+                  className={active ? 'cursor-pointer focus:outline-none' : 'cursor-not-allowed'}
                 >
-                  <WheelHexGlyph
-                    id={slot.id}
-                    active={isSelected}
-                    color={slot.color}
-                    secondary={slot.secondary}
-                  />
-                </div>
-              </div>
+                  {nodeContent}
+                </button>
+              ) : (
+                nodeContent
+              )}
             </div>
           );
         })}

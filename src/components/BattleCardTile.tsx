@@ -1,14 +1,25 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Heart, Sword } from 'lucide-react';
-import type { CardData, EffectModeId, ElementType, RarityTier } from '../types/game';
+import type {
+  CardData,
+  CardWheelSlot,
+  EffectModeId,
+  ElementType,
+  RarityTier,
+  WheelEffectId,
+} from '../types/game';
 import { FantasyArt } from './FantasyArt';
 import { ElementEmblem, RarityGemIcon } from './PowerSocketIcon';
 import {
   CardScrollWheel,
   getScrollWheelModeTitle,
 } from './CardScrollWheel';
-import { effectAuraForMode } from '../game/effectVisuals';
+import {
+  cardWheelAura,
+  effectAuraForMode,
+  getCardWheelSlots,
+} from '../game/effectVisuals';
 import { EffectAuraOverlay } from './EffectAuraOverlay';
 import { BUNDLED_ART_URLS } from '../data/artRegistry';
 import { soundEngine } from '../audio/soundEngine';
@@ -106,7 +117,9 @@ interface BattleCardTileProps {
   boardTargetAttr?: string;
   scrollWheelOpen?: boolean;
   scrollWheelIndex?: number;
+  wheelSlots?: CardWheelSlot[];
   activeEffectMode?: EffectModeId | null;
+  activeWheelEffect?: WheelEffectId | null;
   scrollWheelAlignLeft?: boolean;
   /** Side the wheel opens on for this card: auto (room), left or right. */
   scrollWheelSide?: 'auto' | 'left' | 'right';
@@ -156,7 +169,9 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
   boardTargetAttr,
   scrollWheelOpen = false,
   scrollWheelIndex = 0,
+  wheelSlots,
   activeEffectMode = null,
+  activeWheelEffect = null,
   scrollWheelAlignLeft = false,
   scrollWheelSide = 'auto',
   onFieldWheelStep,
@@ -319,7 +334,10 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
     isOnField &&
     !dragOverSelf &&
     !isDragOrigin;
-  const fieldEffectAura = effectAuraForMode(card, activeEffectMode);
+  const resolvedWheelSlots = wheelSlots ?? getCardWheelSlots(card);
+  const fieldEffectAura = activeWheelEffect
+    ? cardWheelAura(card, activeWheelEffect)
+    : effectAuraForMode(card, activeEffectMode);
 
   // The wheel is drawn in a portal over the page, so no card or row can cover it.
   // Each card opens it on the side that has room, so it never runs off the screen.
@@ -397,6 +415,7 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
           >
             <CardScrollWheel
               selectedIndex={scrollWheelIndex}
+              slots={resolvedWheelSlots}
               alignLeft={wheelPortal.alignLeft}
               anchorOffsetX={
                 variant === 'board' ? Math.round(((effectiveScale - 1) * scaledWidth) / 2) : 0
@@ -725,7 +744,7 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
 
           {fieldEffectAura && (
             <EffectAuraOverlay
-              key={activeEffectMode ?? 'none'}
+              key={activeWheelEffect ?? activeEffectMode ?? 'none'}
               aura={fieldEffectAura}
               variant="board"
             />
@@ -737,7 +756,7 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
             aria-hidden="true"
             className="pointer-events-none absolute -bottom-6 left-1/2 -translate-x-1/2 z-40 whitespace-nowrap rounded bg-[#14100d]/95 border border-amber-400/75 px-1.5 py-0.5 font-display text-[8px] font-bold tracking-wider text-[#f8e7c2] shadow-lg"
           >
-            {getScrollWheelModeTitle(scrollWheelIndex)}
+            {getScrollWheelModeTitle(scrollWheelIndex, resolvedWheelSlots)}
           </div>
         )}
 
@@ -1059,7 +1078,7 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
 
       {fieldEffectAura && (
         <EffectAuraOverlay
-          key={activeEffectMode ?? 'none'}
+          key={activeWheelEffect ?? activeEffectMode ?? 'none'}
           aura={fieldEffectAura}
           variant="hero"
         />
@@ -1069,7 +1088,7 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
           aria-hidden="true"
           className="pointer-events-none absolute -bottom-6 left-1/2 -translate-x-1/2 z-40 whitespace-nowrap rounded bg-[#14100d]/95 border border-amber-400/75 px-1.5 py-0.5 font-display text-[8px] font-bold tracking-wider text-[#f8e7c2] shadow-lg"
         >
-          {getScrollWheelModeTitle(scrollWheelIndex)}
+          {getScrollWheelModeTitle(scrollWheelIndex, resolvedWheelSlots)}
         </div>
       )}
 

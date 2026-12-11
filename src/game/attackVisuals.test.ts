@@ -4,6 +4,7 @@ import {
   ATTACK_ART_OPTIONS,
   attackArtSpec,
   cardAttackVisualSpec,
+  cardWheelAttackSpec,
   computePreviewHitDamage,
   resolveBattleModeActionVisual,
 } from './attackVisuals';
@@ -93,3 +94,24 @@ test('computePreviewHitDamage calculates bounded tactical preview damage', () =>
   assert.ok(normal >= 45 && normal <= 520);
   assert.ok(crit > normal);
 });
+
+test('cardWheelAttackSpec applies custom aura tint and explicit beam art for any configured ability such as Draw Cards', () => {
+  const shadowFiend = SEED_CARDS[0];
+  const drawWithFountain = {
+    ...shadowFiend,
+    effectArtByWheel: { draw: 'life-fountain' as const },
+    attackArtByWheel: { draw: 'element' as const },
+  };
+  const fountainBeam = cardWheelAttackSpec(drawWithFountain, 'draw');
+  assert.equal(fountainBeam.label, 'LIFE FOUNTAIN');
+  assert.equal(fountainBeam.beamColor, '#38bdf8');
+
+  const drawWithStorm = {
+    ...drawWithFountain,
+    attackArtByWheel: { draw: 'storm-lightning' as const },
+  };
+  const stormBeam = cardWheelAttackSpec(drawWithStorm, 'draw');
+  assert.equal(stormBeam.id, 'storm-lightning');
+  assert.equal(stormBeam.vfxType, 'lightning');
+});
+

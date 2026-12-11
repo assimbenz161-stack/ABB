@@ -15,7 +15,14 @@ import {
   toggleHeroInDeck,
   validateAndBuildCustomCard,
 } from './cardLogic';
-import { effectAuraForMode, effectDurationForMode } from './effectVisuals';
+import {
+  cardWheelAura,
+  cardWheelDurationMs,
+  effectAuraForMode,
+  effectDurationForMode,
+  getCardWheelSlots,
+  stepNonEmptyWheelSlot,
+} from './effectVisuals';
 import { SUMMON_ART_OPTIONS, summonArtColors } from './summonVisuals';
 import { SEED_CARDS } from '../data/seedCards';
 
@@ -312,3 +319,68 @@ test('battle summon art uses the Summoning Arts selection and collects all game 
     assert.ok(resolved.secondary.startsWith('#'));
   }
 });
+
+test('getCardWheelSlots creates 5 slots and stepNonEmptyWheelSlot skips empty/disabled slots', () => {
+  const defaultSlots = getCardWheelSlots({});
+  assert.equal(defaultSlots.length, 5);
+  assert.equal(defaultSlots[0].effectId, 'strike');
+  assert.equal(defaultSlots[0].enabled, true);
+  assert.equal(defaultSlots[1].effectId, null);
+
+  // Configure Slot 1 enabled (strike), Slot 2 empty, Slot 3 draw, Slot 4 empty, Slot 5 curse
+  const customSlots = getCardWheelSlots({
+    effectSlots: [
+      { slotNumber: 1, effectId: 'strike', enabled: true, durationMs: 1500 },
+      { slotNumber: 2, effectId: null, enabled: false, durationMs: 1500 },
+      { slotNumber: 3, effectId: 'draw', enabled: true, durationMs: 1800 },
+      { slotNumber: 4, effectId: null, enabled: false, durationMs: 1500 },
+      { slotNumber: 5, effectId: 'curse', enabled: true, durationMs: 2200 },
+    ],
+  });
+
+  // Forward skips empty slot 2 (idx 1) and slot 4 (idx 3)
+  assert.equal(stepNonEmptyWheelSlot(customSlots, 0, 1), 2);
+  assert.equal(stepNonEmptyWheelSlot(customSlots, 2, 1), 4);
+  assert.equal(stepNonEmptyWheelSlot(customSlots, 4, 1), 0);
+
+  // Backward skips empty slots as well
+  assert.equal(stepNonEmptyWheelSlot(customSlots, 0, -1), 4);
+  assert.equal(stepNonEmptyWheelSlot(customSlots, 4, -1), 2);
+  assert.equal(stepNonEmptyWheelSlot(customSlots, 2, -1), 0);
+
+  // Pacifist card (Slot 1 disabled) skips Slot 1 too
+  const pacifistSlots = customSlots.map((slot, idx) =>
+    idx === 0 ? { ...slot, enabled: false } : slot
+  );
+  assert.equal(stepNonEmptyWheelSlot(pacifistSlots, 2, 1), 4);
+  assert.equal(stepNonEmptyWheelSlot(pacifistSlots, 4, 1), 2);
+});
+
+test('cardWheelAura returns null for uncustomized abilities and renders Life Fountain on Draw Cards when configured', () => {
+  const bareCard = {
+    ...SEED_CARDS[0],
+    effectSlots: [
+      { slotNumber: 1 as const, effectId: 'strike' as const, enabled: true, durationMs: 1500 },
+      { slotNumber: 2 as const, effectId: 'draw' as const, enabled: true, durationMs: 1500 },
+      { slotNumber: 3 as const, effectId: null, enabled: false, durationMs: 1500 },
+      { slotNumber: 4 as const, effectId: null, enabled: false, durationMs: 1500 },
+      { slotNumber: 5 as const, effectId: null, enabled: false, durationMs: 1500 },
+    ],
+  };
+
+  assert.equal(cardWheelAura(bareCard, 'draw'), null);
+  assert.equal(cardWheelAura(bareCard, 'strike'), null);
+  assert.equal(cardWheelDurationMs(bareCard, 'draw', 1500), 1500);
+
+  const customizedCard = {
+    ...bareCard,
+    effectArtByWheel: { draw: 'life-fountain' as const },
+    effectDurationByWheel: { draw: null },
+  };
+  const drawAura = cardWheelAura(customizedCard, 'draw');
+  assert.ok(drawAura);
+  assert.match(drawAura.glow, /56,189,248/);
+  assert.match(drawAura.art, /#7dd3fc/);
+  assert.equal(cardWheelDurationMs(customizedCard, 'draw', 1500), null);
+});
+

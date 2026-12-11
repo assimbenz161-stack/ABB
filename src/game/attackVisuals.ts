@@ -1,6 +1,13 @@
-import type { AttackArtId, CardData, EffectModeId, SkillVfxType } from '../types/game';
+import type {
+  AttackArtId,
+  CardData,
+  EffectModeId,
+  SkillVfxType,
+  WheelEffectId,
+} from '../types/game';
 import { POWER_SOCKETS } from '../data/powerSockets';
 import { clampNumber, getElementalMultiplier } from './cardLogic';
+import { wheelEffectToModeId } from './effectVisuals';
 
 export interface AttackArtOption {
   id: AttackArtId;
@@ -375,4 +382,53 @@ export function computePreviewHitDamage(
   const elemMult = getElementalMultiplier(attacker.element, defender.element);
   const base = clampNumber(Math.round(attacker.attack * 0.42 * elemMult), 45, 520);
   return isCrit ? clampNumber(Math.round(base * 1.45), 65, 680) : base;
+}
+
+/**
+ * Resolves the attack / cast beam visual for a specific wheel ability on a card,
+ * honoring per-ability attackArtByWheel and custom visual aura tints (such as Life Fountain on Draw).
+ */
+export function cardWheelAttackSpec(
+  card: Pick<
+    CardData,
+    | 'element'
+    | 'attackArt'
+    | 'attackArtByMode'
+    | 'attackArtByWheel'
+    | 'attackMode'
+    | 'effectArtByMode'
+    | 'effectArtByWheel'
+    | 'effectTrigger'
+  >,
+  effectId: WheelEffectId
+): ResolvedAttackVisual {
+  const explicitWheelArt = card.attackArtByWheel?.[effectId];
+  if (explicitWheelArt && explicitWheelArt !== 'element') {
+    return attackArtSpec(explicitWheelArt, card.element);
+  }
+  const wheelVisualArt = card.effectArtByWheel?.[effectId];
+  if (wheelVisualArt === 'life-fountain') {
+    return {
+      id: 'frost-beam',
+      label: 'LIFE FOUNTAIN',
+      beamColor: '#38bdf8',
+      beamSecondary: '#e0f2fe',
+      vfxType: 'shield',
+      spawnSkulls: false,
+      isCrit: false,
+    };
+  }
+  if (wheelVisualArt === 'ember-strike') {
+    return attackArtSpec('flame-slash', card.element);
+  }
+  if (wheelVisualArt === 'aegis-dome') {
+    return attackArtSpec('aegis-ward', card.element);
+  }
+  if (wheelVisualArt === 'storm-bolt') {
+    return attackArtSpec('storm-lightning', card.element);
+  }
+  if (wheelVisualArt === 'hex-bloom') {
+    return attackArtSpec('skull-curse', card.element);
+  }
+  return resolveBattleModeActionVisual(card, wheelEffectToModeId(effectId));
 }

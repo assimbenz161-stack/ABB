@@ -7,38 +7,42 @@ import {
   Crosshair,
   Edit3,
   Grid,
-  Heart,
   HelpCircle,
   Image as ImageIcon,
   Layers,
   Palette,
   Play,
+  Plus,
   RotateCcw,
   Search,
   Shield,
   Shuffle,
   Skull,
   Sparkles,
-  Square,
   Sword,
   Trash2,
   Upload,
-  Zap,
+  X,
 } from 'lucide-react';
 import type {
   AttackArtId,
   CardData,
-  ElementType,
+  CardWheelSlot,
   EffectArtByMode,
   EffectDurationByMode,
+  ElementType,
   EffectModeId,
-  EffectTriggerRecipe,
   RarityTier,
   SummonArtId,
   VisualArtId,
+  WheelAttackArtMap,
+  WheelEffectArtMap,
+  WheelEffectDurationMap,
+  WheelEffectId,
 } from '../types/game';
 import { GameCard } from './GameCard';
 import { BattleCardTile } from './BattleCardTile';
+import { CardScrollWheel, WheelEffectBadge } from './CardScrollWheel';
 import { EffectAuraOverlay } from './EffectAuraOverlay';
 import { AttackPreviewModal } from './AttackPreviewModal';
 import { EffectPreviewModal } from './EffectPreviewModal';
@@ -48,12 +52,18 @@ import { AI_ART_PROMPTS, BUNDLED_ART_URLS } from '../data/artRegistry';
 import { ElementEmblem, PowerSocketIcon } from './PowerSocketIcon';
 import { soundEngine } from '../audio/soundEngine';
 import {
-  NO_VISUAL_ART,
-  effectDurationForMode,
-  isVisualArtForMode,
-  sanitizeArtByMode,
-  visualArtOptionsFor,
-  type VisualArtOption,
+  ALL_VISUAL_ART_OPTIONS,
+  DEFAULT_SLOT_DURATION_MS,
+  EFFECT_GALLERY_ITEMS,
+  MAX_SLOT_DURATION_MS,
+  MIN_SLOT_DURATION_MS,
+  WHEEL_EFFECT_META,
+  clampSlotDurationMs,
+  getCardWheelSlots,
+  isWheelSlotActive,
+  stepNonEmptyWheelSlot,
+  visualArtOptionById,
+  wheelEffectToModeId,
 } from '../game/effectVisuals';
 import { SUMMON_ART_OPTIONS, summonArtColors } from '../game/summonVisuals';
 import {
@@ -75,12 +85,10 @@ interface CardsLibraryViewProps {
   onUpdateCard?: (card: CardData) => void;
 }
 
-type MainCategory = 'general' | 'art-forge' | 'core-principles';
-type GeneralSubTab = 'tutorial' | 'all';
+type MainCategory = 'core-principles' | 'art-forge' | 'general';
+type GeneralSubTab = 'tutorial' | 'all' | 'arena-art';
 type ArtForgeSubTab =
-  | 'arena-art'
   | 'effect-triggers'
-  | 'attack-modes'
   | 'target-impacts'
   | 'summon-arts';
 type CoreSubTab = 'trigger-abilities' | 'summoned-tokens' | 'combat-rules';
@@ -111,37 +119,16 @@ function elementChipLabel(element: ElementType): string {
   }
 }
 
-/** Step 2 of the Effect Triggers forge — the five battlefield attack modes. */
-const EFFECT_MODES: {
-  id: EffectModeId;
-  label: string;
-  icon: React.ComponentType<{ className?: string }>;
-  iconClass: string;
-}[] = [
-  { id: 'strike', label: 'STRIKE MODE', icon: Sword, iconClass: 'text-rose-400' },
-  { id: 'heal', label: 'HEALING MODE', icon: Heart, iconClass: 'text-emerald-400' },
-  { id: 'shield', label: 'SHIELD MODE', icon: Shield, iconClass: 'text-sky-400' },
-  { id: 'lightning', label: 'LIGHTNING BLAST', icon: Zap, iconClass: 'text-sky-300' },
-  { id: 'curse', label: 'CURSE MODE', icon: Skull, iconClass: 'text-purple-400' },
+/** Step 4 — trigger duration ticks from 0.5s to 3.0s matching the forge slider. */
+const SLOT_DURATION_TICKS_SEC = [0.5, 1.0, 1.5, 2.0, 3.0];
+
+/** Effect & Attack Forge duration presets (0.5s, 1.5s, 3.0s, Infinite). */
+const EFFECT_DURATION_PRESETS: { label: string; ms: number | null }[] = [
+  { label: '0.5s (Flash)', ms: 500 },
+  { label: '1.5s (Standard)', ms: 1500 },
+  { label: '3.0s (Extended)', ms: 3000 },
+  { label: '∞ INFINITE', ms: null },
 ];
-
-/**
- * Step 4 — trigger duration: any whole second from 1s to 20s, or ∞ (infinite).
- * ∞ is always the default, both for a fresh forge and for cards saved without a recipe.
- */
-const MIN_DURATION_SECONDS = 1;
-const MAX_DURATION_SECONDS = 20;
-const DEFAULT_DURATION_SECONDS = 5;
-const DEFAULT_INFINITE_DURATION = true;
-/** Slider tick buttons under the duration slider. */
-const DURATION_TICKS = [1, 5, 10, 15, 20];
-
-/** Clamp a stored recipe value (ms) onto the 1s … 20s slider. */
-function secondsOf(ms: number | null): number {
-  if (ms === null) return DEFAULT_DURATION_SECONDS;
-  const seconds = Math.round(ms / 1000);
-  return Math.min(MAX_DURATION_SECONDS, Math.max(MIN_DURATION_SECONDS, seconds));
-}
 
 const ARENA_ART_ASSETS = [
   {
@@ -199,9 +186,9 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
   onDeleteCustomCard,
   onUpdateCard,
 }) => {
-  const [mainCategory, setMainCategory] = useState<MainCategory>('art-forge');
+  const [mainCategory, setMainCategory] = useState<MainCategory>('core-principles');
   const [generalSubTab, setGeneralSubTab] = useState<GeneralSubTab>('tutorial');
-  const [artForgeSubTab, setArtForgeSubTab] = useState<ArtForgeSubTab>('arena-art');
+  const [artForgeSubTab, setArtForgeSubTab] = useState<ArtForgeSubTab>('effect-triggers');
   const [coreSubTab, setCoreSubTab] = useState<CoreSubTab>('trigger-abilities');
 
   const [tutorialCardId, setTutorialCardId] = useState<string>(
@@ -264,8 +251,30 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
     });
   }, [cards, rarityFilter, elementFilter, searchQuery]);
 
-  // ================= EFFECT TRIGGERS → 1. SELECT CARD =================
-  // Independent filter state so this panel never fights the "ALL CARDS" tab.
+  // ================= ART & ARENA FORGE → UNIFIED EFFECT & ATTACK TRIGGERS FORGE =================
+  const [forgeSearch, setForgeSearch] = useState('');
+  const [forgeElement, setForgeElement] = useState<'ALL' | ElementType>('ALL');
+  const [forgeRarity, setForgeRarity] = useState<'ALL' | RarityTier>('ALL');
+  const [forgePowerMin, setForgePowerMin] = useState('0');
+  const [forgePowerMax, setForgePowerMax] = useState('100');
+  const [forgeAttackMin, setForgeAttackMin] = useState('0');
+  const [forgeAttackMax, setForgeAttackMax] = useState('1000');
+  const [selectedForgeCardId, setSelectedForgeCardId] = useState<string | null>(
+    () => cards[0]?.id ?? null
+  );
+  const [selectedForgeEffectId, setSelectedForgeEffectId] = useState<WheelEffectId>('strike');
+  const [forgeVisualArtId, setForgeVisualArtId] = useState<VisualArtId>('none');
+  const [forgeAttackArtId, setForgeAttackArtId] = useState<AttackArtId>('element');
+  const [forgeDurationMs, setForgeDurationMs] = useState<number | null>(1500);
+  const [forgeEffectArtByWheel, setForgeEffectArtByWheel] = useState<WheelEffectArtMap>({});
+  const [forgeEffectDurationByWheel, setForgeEffectDurationByWheel] =
+    useState<WheelEffectDurationMap>({});
+  const [forgeAttackArtByWheel, setForgeAttackArtByWheel] = useState<WheelAttackArtMap>({});
+  const [forgeNotice, setForgeNotice] = useState<string | null>(null);
+  const [forgeEffectPreviewOpen, setForgeEffectPreviewOpen] = useState(false);
+  const [forgeAttackPreviewOpen, setForgeAttackPreviewOpen] = useState(false);
+
+  // ================= CORE PRINCIPLES → TRIGGER ABILITIES (ABILITY SLOT FORGE) =================
   const [effectSearch, setEffectSearch] = useState('');
   const [effectElement, setEffectElement] = useState<'ALL' | ElementType>('ALL');
   const [effectRarity, setEffectRarity] = useState<'ALL' | RarityTier>('ALL');
@@ -276,180 +285,16 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
   const [selectedEffectCardId, setSelectedEffectCardId] = useState<string | null>(
     () => cards[0]?.id ?? null
   );
-  const [effectModeId, setEffectModeId] = useState<EffectModeId | null>(null);
-  const [visualArtId, setVisualArtId] = useState<VisualArtId>('none');
-  /** Artwork remembered per effect mode for the selected card — survives mode switches. */
-  const [artByMode, setArtByMode] = useState<EffectArtByMode>({});
-
-  // ---- Step 4: duration, preview and apply ----
-  /** Trigger duration per effect mode (null = ∞). Each effect keeps its own. */
-  const [durationByMode, setDurationByMode] = useState<EffectDurationByMode>({});
+  const [draftSlots, setDraftSlots] = useState<CardWheelSlot[]>(() =>
+    getCardWheelSlots(cards[0] ?? null)
+  );
+  /** 0-based index of the currently edited slot (0 = Slot 1 .. 4 = Slot 5). Defaults to Slot 2 (index 1). */
+  const [selectedSlotIdx, setSelectedSlotIdx] = useState<number>(1);
   const [applyNotice, setApplyNotice] = useState<string | null>(null);
-  const [previewToken, setPreviewToken] = useState(0);
-  const [previewing, setPreviewing] = useState(false);
   const [effectPreviewModalOpen, setEffectPreviewModalOpen] = useState(false);
-  const previewTimerRef = useRef<number | null>(null);
-
-  /** `null` = infinite: the visual keeps playing instead of stopping on a timer. */
-  /** Duration of the effect picked in step 2 (null = ∞). */
-  const modeDurationMs = effectModeId ? durationByMode[effectModeId] ?? null : null;
-  const durationMs = modeDurationMs;
-  const durationSeconds = secondsOf(modeDurationMs);
-  const infiniteDuration = modeDurationMs === null;
-
-  /** Writes a duration onto the effect picked in step 2 only. */
-  const setModeDuration = (ms: number | null) => {
-    if (!effectModeId) return;
-    setDurationByMode((prev) => ({ ...prev, [effectModeId]: ms }));
-  };
   const [effectInspect, setEffectInspect] = useState<{ card: CardData; rect: DOMRect } | null>(
     null
   );
-
-  // ================= ATTACK MODES → 1. SELECT CARD =================
-  // Independent filter state for the Attack Modes forge.
-  const [attackSearch, setAttackSearch] = useState('');
-  const [attackElement, setAttackElement] = useState<'ALL' | ElementType>('ALL');
-  const [attackRarity, setAttackRarity] = useState<'ALL' | RarityTier>('ALL');
-  const [attackPowerMin, setAttackPowerMin] = useState('0');
-  const [attackPowerMax, setAttackPowerMax] = useState('100');
-  const [attackAttackMin, setAttackAttackMin] = useState('0');
-  const [attackAttackMax, setAttackAttackMax] = useState('1000');
-  const [selectedAttackCardId, setSelectedAttackCardId] = useState<string | null>(() =>
-    cards[0]?.id ?? null
-  );
-  const [attackModeId, setAttackModeId] = useState<EffectModeId | null>(null);
-  const [attackArtId, setAttackArtId] = useState<AttackArtId>('element');
-  /** Attack projectile art remembered per attack mode for the selected card. */
-  const [attackArtByMode, setAttackArtByMode] = useState<Partial<Record<EffectModeId, AttackArtId>>>(
-    {}
-  );
-
-  const [attackApplyNotice, setAttackApplyNotice] = useState<string | null>(null);
-  const [attackPreviewModalOpen, setAttackPreviewModalOpen] = useState(false);
-
-  const attackElements = useMemo(() => {
-    const seen: ElementType[] = [];
-    for (const c of cards) if (!seen.includes(c.element)) seen.push(c.element);
-    return seen;
-  }, [cards]);
-
-  const filteredAttackCards = useMemo(() => {
-    const q = attackSearch.trim().toLowerCase();
-    const pMin = Number(attackPowerMin) || 0;
-    const pMax = attackPowerMax === '' ? 100 : Number(attackPowerMax) || 100;
-    const aMin = Number(attackAttackMin) || 0;
-    const aMax = attackAttackMax === '' ? 1000 : Number(attackAttackMax) || 1000;
-    return cards.filter((c) => {
-      if (attackElement !== 'ALL' && c.element !== attackElement) return false;
-      if (attackRarity !== 'ALL' && c.rarity !== attackRarity) return false;
-      if (c.power < pMin || c.power > pMax) return false;
-      if (c.attack < aMin || c.attack > aMax) return false;
-      if (q && !`${c.name} ${c.effectText} ${c.element} ${c.rarity}`.toLowerCase().includes(q)) {
-        return false;
-      }
-      return true;
-    });
-  }, [
-    cards,
-    attackSearch,
-    attackElement,
-    attackRarity,
-    attackPowerMin,
-    attackPowerMax,
-    attackAttackMin,
-    attackAttackMax,
-  ]);
-
-  const selectedAttackCard = useMemo(
-    () => cards.find((c) => c.id === selectedAttackCardId) ?? null,
-    [cards, selectedAttackCardId]
-  );
-
-  const activeAttackMode = useMemo(
-    () => EFFECT_MODES.find((m) => m.id === attackModeId) ?? null,
-    [attackModeId]
-  );
-
-  const activeAttackArtOption = useMemo(
-    () => ATTACK_ART_OPTIONS.find((o) => o.id === attackArtId) ?? ATTACK_ART_OPTIONS[0],
-    [attackArtId]
-  );
-
-  const resolvedAttackPreview = useMemo(
-    () => attackArtSpec(attackArtId, selectedAttackCard?.element ?? 'DARK'),
-    [attackArtId, selectedAttackCard?.element]
-  );
-
-  const attackSavedOnCard = useMemo(() => {
-    if (!selectedAttackCard) return false;
-    const savedArt =
-      (attackModeId && selectedAttackCard.attackArtByMode?.[attackModeId]) ||
-      selectedAttackCard.attackArt ||
-      'element';
-    const modeMatches = !attackModeId || selectedAttackCard.attackMode === attackModeId;
-    return modeMatches && savedArt === attackArtId;
-  }, [selectedAttackCard, attackModeId, attackArtId]);
-
-  const clearAttackFilters = () => {
-    soundEngine.playClick();
-    setAttackSearch('');
-    setAttackElement('ALL');
-    setAttackRarity('ALL');
-    setAttackPowerMin('0');
-    setAttackPowerMax('100');
-    setAttackAttackMin('0');
-    setAttackAttackMax('1000');
-  };
-
-  // Load saved attack mode and attack beam art when card selection changes.
-  useEffect(() => {
-    const card = cards.find((c) => c.id === selectedAttackCardId);
-    const mode = card?.attackMode ?? null;
-    setAttackModeId(mode);
-    const savedByMode = card?.attackArtByMode ?? {};
-    setAttackArtByMode(savedByMode);
-    const initialArt: AttackArtId = (mode && savedByMode[mode]) || card?.attackArt || 'element';
-    setAttackArtId(initialArt);
-    setAttackPreviewModalOpen(false);
-  }, [selectedAttackCardId, cards]);
-
-  useEffect(() => {
-    setAttackApplyNotice(null);
-  }, [selectedAttackCardId, attackModeId, attackArtId]);
-
-  const handleAttackPlayPreview = () => {
-    soundEngine.playClick();
-    if (!selectedAttackCard) {
-      setAttackApplyNotice('Pick a card in step 1 first.');
-      return;
-    }
-    setAttackPreviewModalOpen(true);
-  };
-
-  const handleAttackApply = () => {
-    soundEngine.playClick();
-    if (!selectedAttackCard) {
-      setAttackApplyNotice('Pick a card in step 1 first.');
-      return;
-    }
-    const nextAttackArtByMode: Partial<Record<EffectModeId, AttackArtId>> = {
-      ...attackArtByMode,
-      ...(activeAttackMode ? { [activeAttackMode.id]: attackArtId } : {}),
-    };
-    setAttackArtByMode(nextAttackArtByMode);
-    onUpdateCard?.({
-      ...selectedAttackCard,
-      ...(activeAttackMode ? { attackMode: activeAttackMode.id } : {}),
-      attackArt: attackArtId,
-      attackArtByMode: nextAttackArtByMode,
-    });
-    setAttackApplyNotice(
-      `Applied ${
-        activeAttackMode ? `${activeAttackMode.label} · ` : ''
-      }${activeAttackArtOption.label} to ${selectedAttackCard.name}.`
-    );
-  };
 
   const effectElements = useMemo(() => {
     const seen: ElementType[] = [];
@@ -489,141 +334,154 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
     [cards, selectedEffectCardId]
   );
 
-  const activeEffectMode = useMemo(
-    () => EFFECT_MODES.find((m) => m.id === effectModeId) ?? null,
-    [effectModeId]
-  );
-
-  /** Swatch set for the mode picked in step 2 — empty until an effect is chosen. */
-  const visualArtOptions = useMemo(
-    () => visualArtOptionsFor(effectModeId),
-    [effectModeId]
-  );
-
-  const activeVisualArt = useMemo(
-    () => visualArtOptions.find((o) => o.id === visualArtId) ?? null,
-    [visualArtOptions, visualArtId]
-  );
-
-  /** The aura only paints while the chosen artwork actually belongs to the active mode. */
-  const activeAura = activeVisualArt?.aura
-    ? { ...activeVisualArt.aura, art: activeVisualArt.gradient }
-    : null;
-  const showVisualAura = activeAura !== null;
-
-  const durationLabel = durationMs === null ? '∞ INFINITE' : `${durationSeconds}s`;
-
-  /** True once the active mode's art & duration on screen match what is stored on the selected card. */
-  const savedArtForActiveMode = activeEffectMode
-    ? selectedEffectCard?.effectArtByMode?.[activeEffectMode.id] ??
-      (selectedEffectCard?.effectTrigger?.mode === activeEffectMode.id
-        ? selectedEffectCard.effectTrigger.visualArt
-        : undefined)
-    : undefined;
-  const savedDurationForActiveMode = activeEffectMode
-    ? effectDurationForMode(selectedEffectCard, activeEffectMode.id)
-    : null;
-  const recipeSavedOnCard = Boolean(
-    selectedEffectCard &&
-      activeEffectMode &&
-      savedArtForActiveMode !== undefined &&
-      savedArtForActiveMode === visualArtId &&
-      savedDurationForActiveMode === durationMs
-  );
-
-  // Every card keeps its own recipe: picking a card in step 1 restores steps 2-4.
+  // Hydrate the 5 wheel slots whenever the user picks a different card in Column 1.
   useEffect(() => {
-    const card = cards.find((c) => c.id === selectedEffectCardId);
-    const recipe = card?.effectTrigger;
-    const mode = recipe?.mode ?? null;
-    setEffectModeId(mode);
-    // Remember the artwork saved for every mode of this card, then show the active one.
-    const seeded = sanitizeArtByMode(card?.effectArtByMode);
-    if (recipe && isVisualArtForMode(mode, recipe.visualArt)) {
-      seeded[recipe.mode] = recipe.visualArt;
-    }
-    setArtByMode(seeded);
-    setVisualArtId(mode && seeded[mode] ? seeded[mode] : 'none');
-    // ∞ is the default for cards saved without a recipe; a finite save clamps onto 1s…20s.
-    // Each effect keeps its own duration: seed every saved one, then fall back to the recipe.
-    const seededDurations: EffectDurationByMode = { ...(card?.effectDurationByMode ?? {}) };
-    if (recipe && seededDurations[recipe.mode] === undefined) {
-      seededDurations[recipe.mode] = recipe.durationMs;
-    }
-    setDurationByMode(seededDurations);
-    setPreviewing(false);
-    if (previewTimerRef.current !== null) window.clearTimeout(previewTimerRef.current);
-    // Intentionally keyed on the card only — editing steps 2-4 must not re-hydrate.
+    const card = cards.find((c) => c.id === selectedEffectCardId) ?? null;
+    const loaded = getCardWheelSlots(card);
+    setDraftSlots(loaded);
+    // Focus Slot 2 by default (index 1) for immediate effect gallery assignment, matching the Forge layout.
+    setSelectedSlotIdx(1);
+    setApplyNotice(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedEffectCardId]);
 
-  // Any change to the recipe invalidates the confirmation message from APPLY.
+  const currentSlot = draftSlots[selectedSlotIdx] ?? draftSlots[1];
+  const activeSlotEffectId: WheelEffectId | null =
+    currentSlot && isWheelSlotActive(currentSlot) ? currentSlot.effectId : null;
+  const activePreviewEffectMeta = activeSlotEffectId
+    ? WHEEL_EFFECT_META[activeSlotEffectId]
+    : null;
+  const activeSlotDurationMs = clampSlotDurationMs(
+    currentSlot?.durationMs ?? DEFAULT_SLOT_DURATION_MS
+  );
+  const activeSlotDurationSec = Number((activeSlotDurationMs / 1000).toFixed(1));
+
+  const slotsMatchSaved = useMemo(() => {
+    if (!selectedEffectCard) return false;
+    const saved = getCardWheelSlots(selectedEffectCard);
+    return JSON.stringify(saved) === JSON.stringify(draftSlots);
+  }, [selectedEffectCard, draftSlots]);
+
   useEffect(() => {
     setApplyNotice(null);
-  }, [selectedEffectCardId, effectModeId, visualArtId, durationSeconds, infiniteDuration]);
+  }, [selectedEffectCardId, draftSlots, selectedSlotIdx]);
 
-  // Stop the preview timer if the forge unmounts mid-play.
-  useEffect(
-    () => () => {
-      if (previewTimerRef.current !== null) window.clearTimeout(previewTimerRef.current);
-    },
-    []
-  );
+  const persistSlotList = (nextSlots: CardWheelSlot[]) => {
+    if (!selectedEffectCard) return;
+    const primaryActive =
+      nextSlots.find((s, i) => i > 0 && isWheelSlotActive(s)) ??
+      nextSlots.find((s) => isWheelSlotActive(s));
+    const syncedMode: EffectModeId = wheelEffectToModeId(primaryActive?.effectId ?? 'strike');
+    onUpdateCard?.({
+      ...selectedEffectCard,
+      effectSlots: nextSlots,
+      attackMode: syncedMode,
+    });
+    setSelectedForgeCardId(selectedEffectCard.id);
+  };
 
-  /**
-   * Toggles the aura preview on the panel 3 card. A finite duration auto-stops;
-   * ∞ keeps playing until it is stopped or the forge unmounts.
-   */
-  const handleTogglePreview = () => {
+  const handleToggleStrikeSlot = () => {
+    soundEngine.playClick();
+    const nextSlots = draftSlots.map((slot, idx) =>
+      idx === 0 ? { ...slot, effectId: 'strike' as const, enabled: !slot.enabled } : slot
+    );
+    setDraftSlots(nextSlots);
+    persistSlotList(nextSlots);
+  };
+
+  const handleSelectGalleryEffect = (effectId: WheelEffectId) => {
+    soundEngine.playClick();
+    // If Slot 1 (Strike Mode) is focused when picking an Effect Gallery card, route to Slot 2 automatically.
+    const targetIdx = selectedSlotIdx === 0 ? 1 : selectedSlotIdx;
+    if (selectedSlotIdx === 0) {
+      setSelectedSlotIdx(1);
+    }
+    setDraftSlots((prev) =>
+      prev.map((slot, idx) =>
+        idx === targetIdx
+          ? {
+              ...slot,
+              effectId,
+              enabled: true,
+              durationMs: clampSlotDurationMs(slot.durationMs || DEFAULT_SLOT_DURATION_MS),
+            }
+          : slot
+      )
+    );
+  };
+
+  const handleClearSlot = (slotIdx: number) => {
+    if (slotIdx === 0) return;
+    soundEngine.playClick();
+    const nextSlots = draftSlots.map((slot, idx) =>
+      idx === slotIdx ? { ...slot, effectId: null, enabled: false } : slot
+    );
+    setDraftSlots(nextSlots);
+    persistSlotList(nextSlots);
+  };
+
+  const handleClearExtraSlots = () => {
+    soundEngine.playClick();
+    const nextSlots = draftSlots.map((slot, idx) =>
+      idx === 0 ? slot : { ...slot, effectId: null, enabled: false }
+    );
+    setDraftSlots(nextSlots);
+    setSelectedSlotIdx(1);
+    persistSlotList(nextSlots);
+  };
+
+  const handleSlotDurationChange = (seconds: number) => {
+    const ms = clampSlotDurationMs(Math.round(seconds * 1000));
+    setDraftSlots((prev) =>
+      prev.map((slot, idx) => (idx === selectedSlotIdx ? { ...slot, durationMs: ms } : slot))
+    );
+  };
+
+  const handlePreviewWheelScroll = (dir: 1 | -1) => {
+    const nextIdx = stepNonEmptyWheelSlot(draftSlots, selectedSlotIdx, dir);
+    if (nextIdx !== selectedSlotIdx) {
+      soundEngine.playClick();
+      setSelectedSlotIdx(nextIdx);
+    }
+  };
+
+  const handleOpenLivePreview = () => {
     soundEngine.playClick();
     if (!selectedEffectCard) {
-      setApplyNotice('Pick a card in step 1 first.');
+      setApplyNotice('Pick a card in column 1 first.');
       return;
     }
-    if (!activeEffectMode) {
-      setApplyNotice('Choose an effect in step 2 first.');
+    if (!activeSlotEffectId) {
+      setApplyNotice(`Assign an effect from Column 3 to Slot ${selectedSlotIdx + 1} first.`);
       return;
     }
     setEffectPreviewModalOpen(true);
   };
 
-  const handleApplyEffect = () => {
+  const handleSaveEffectToSlot = () => {
     soundEngine.playClick();
     if (!selectedEffectCard) {
-      setApplyNotice('Pick a card in step 1 first.');
+      setApplyNotice('Pick a card in column 1 first.');
       return;
     }
-    if (!activeEffectMode) {
-      setApplyNotice('Choose an effect in step 2 first.');
-      return;
-    }
-    const recipe: EffectTriggerRecipe = {
-      mode: activeEffectMode.id,
-      visualArt: visualArtId,
-      durationMs,
-    };
-    // Store the artwork of every effect, not just the active one, so switching
-    // modes in step 2 can bring each of them back.
-    const nextArtByMode: EffectArtByMode = {
-      ...artByMode,
-      [activeEffectMode.id]: visualArtId,
-    };
-    // Every effect stores its own duration alongside its artwork.
-    const nextDurationByMode: EffectDurationByMode = {
-      ...durationByMode,
-      [activeEffectMode.id]: durationMs,
-    };
-    setArtByMode(nextArtByMode);
-    setDurationByMode(nextDurationByMode);
+    const primaryActive =
+      draftSlots.find((s, i) => i > 0 && isWheelSlotActive(s)) ??
+      draftSlots.find((s) => isWheelSlotActive(s));
+    const syncedMode: EffectModeId = wheelEffectToModeId(primaryActive?.effectId ?? 'strike');
+
+    // Trigger Abilities only configures ability mechanics/slots — never paints or alters visual aura art.
     onUpdateCard?.({
       ...selectedEffectCard,
-      effectTrigger: recipe,
-      effectArtByMode: nextArtByMode,
-      effectDurationByMode: nextDurationByMode,
+      effectSlots: draftSlots,
+      attackMode: syncedMode,
     });
+    setSelectedForgeCardId(selectedEffectCard.id);
+
+    const slotLabel = currentSlot?.effectId
+      ? WHEEL_EFFECT_META[currentSlot.effectId].label
+      : 'EMPTY SLOT';
     setApplyNotice(
-      `Applied ${activeEffectMode.label} · ${activeVisualArt?.label ?? 'NO VISUAL ARTWORK'} · ` +
-        `${durationLabel} to ${selectedEffectCard.name}.`
+      `Saved Slot ${selectedSlotIdx + 1}: ${slotLabel} (${activeSlotDurationSec.toFixed(1)}s) to ${selectedEffectCard.name}.`
     );
   };
 
@@ -636,6 +494,247 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
     setEffectPowerMax('100');
     setEffectAttackMin('0');
     setEffectAttackMax('1000');
+  };
+
+  // ================= UNIFIED EFFECT & ATTACK TRIGGERS FORGE LOGIC =================
+  const filteredForgeCards = useMemo(() => {
+    const q = forgeSearch.trim().toLowerCase();
+    const pMin = Number(forgePowerMin) || 0;
+    const pMax = forgePowerMax === '' ? 100 : Number(forgePowerMax) || 100;
+    const aMin = Number(forgeAttackMin) || 0;
+    const aMax = forgeAttackMax === '' ? 1000 : Number(forgeAttackMax) || 1000;
+    return cards.filter((c) => {
+      if (forgeElement !== 'ALL' && c.element !== forgeElement) return false;
+      if (forgeRarity !== 'ALL' && c.rarity !== forgeRarity) return false;
+      if (c.power < pMin || c.power > pMax) return false;
+      if (c.attack < aMin || c.attack > aMax) return false;
+      if (q && !`${c.name} ${c.effectText} ${c.element} ${c.rarity}`.toLowerCase().includes(q)) {
+        return false;
+      }
+      return true;
+    });
+  }, [
+    cards,
+    forgeSearch,
+    forgeElement,
+    forgeRarity,
+    forgePowerMin,
+    forgePowerMax,
+    forgeAttackMin,
+    forgeAttackMax,
+  ]);
+
+  const selectedForgeCard = useMemo(
+    () => cards.find((c) => c.id === selectedForgeCardId) ?? null,
+    [cards, selectedForgeCardId]
+  );
+
+  const forgeCardAllSlots = useMemo(
+    () => getCardWheelSlots(selectedForgeCard),
+    [selectedForgeCard]
+  );
+
+  const forgeActiveSlots = useMemo(
+    () => forgeCardAllSlots.filter((s) => isWheelSlotActive(s) && s.effectId !== null),
+    [forgeCardAllSlots]
+  );
+
+  const hydrateAbilitySelectionForCard = (
+    card: CardData | null,
+    effectId: WheelEffectId,
+    artMap: WheelEffectArtMap,
+    durMap: WheelEffectDurationMap,
+    atkMap: WheelAttackArtMap,
+    slotList: CardWheelSlot[]
+  ) => {
+    const mappedMode = wheelEffectToModeId(effectId);
+    const savedVisual: VisualArtId =
+      artMap[effectId] ??
+      (effectId !== 'draw' && effectId !== 'burn'
+        ? card?.effectArtByMode?.[mappedMode]
+        : undefined) ??
+      (effectId !== 'draw' && card?.effectTrigger?.mode === mappedMode
+        ? card.effectTrigger.visualArt
+        : undefined) ??
+      'none';
+    const savedAttack: AttackArtId =
+      atkMap[effectId] ??
+      (effectId !== 'draw' && effectId !== 'burn'
+        ? card?.attackArtByMode?.[mappedMode]
+        : undefined) ??
+      (effectId === 'strike' ? card?.attackArt : undefined) ??
+      'element';
+    const matchingSlot = slotList.find((s) => s.effectId === effectId);
+    const savedDur =
+      durMap[effectId] !== undefined
+        ? durMap[effectId]!
+        : matchingSlot?.durationMs ?? DEFAULT_SLOT_DURATION_MS;
+
+    setForgeVisualArtId(savedVisual);
+    setForgeAttackArtId(savedAttack);
+    setForgeDurationMs(savedDur);
+  };
+
+  useEffect(() => {
+    const card = cards.find((c) => c.id === selectedForgeCardId) ?? null;
+    const slotList = getCardWheelSlots(card);
+    const active = slotList.filter((s) => isWheelSlotActive(s) && s.effectId !== null);
+    const artMap: WheelEffectArtMap = { ...(card?.effectArtByWheel ?? {}) };
+    const durMap: WheelEffectDurationMap = { ...(card?.effectDurationByWheel ?? {}) };
+    const atkMap: WheelAttackArtMap = { ...(card?.attackArtByWheel ?? {}) };
+
+    setForgeEffectArtByWheel(artMap);
+    setForgeEffectDurationByWheel(durMap);
+    setForgeAttackArtByWheel(atkMap);
+
+    const stillActive = active.find((s) => s.effectId === selectedForgeEffectId);
+    const initialEffect: WheelEffectId =
+      stillActive?.effectId ?? active[0]?.effectId ?? 'strike';
+    setSelectedForgeEffectId(initialEffect);
+    hydrateAbilitySelectionForCard(card, initialEffect, artMap, durMap, atkMap, slotList);
+    setForgeNotice(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedForgeCardId, selectedForgeCard?.effectSlots]);
+
+  const selectedForgeAbilityMeta = WHEEL_EFFECT_META[selectedForgeEffectId];
+  const selectedForgeAbilitySlot = useMemo(
+    () => forgeActiveSlots.find((s) => s.effectId === selectedForgeEffectId) ?? null,
+    [forgeActiveSlots, selectedForgeEffectId]
+  );
+  const selectedForgeSlotIdx = selectedForgeAbilitySlot
+    ? selectedForgeAbilitySlot.slotNumber - 1
+    : 0;
+
+  const selectedForgeVisualOption = useMemo(
+    () => visualArtOptionById(forgeVisualArtId) ?? ALL_VISUAL_ART_OPTIONS[0],
+    [forgeVisualArtId]
+  );
+
+  const forgePreviewAura = useMemo(() => {
+    if (!selectedForgeVisualOption?.aura) return null;
+    return {
+      ...selectedForgeVisualOption.aura,
+      art: selectedForgeVisualOption.gradient,
+    };
+  }, [selectedForgeVisualOption]);
+
+  const activeForgeAttackArtOption = useMemo(
+    () => ATTACK_ART_OPTIONS.find((o) => o.id === forgeAttackArtId) ?? ATTACK_ART_OPTIONS[0],
+    [forgeAttackArtId]
+  );
+
+  const resolvedForgeAttackPreview = useMemo(
+    () => attackArtSpec(forgeAttackArtId, selectedForgeCard?.element ?? 'DARK'),
+    [forgeAttackArtId, selectedForgeCard?.element]
+  );
+
+  const forgeSavedOnCard = useMemo(() => {
+    if (!selectedForgeCard || !selectedForgeAbilitySlot) return false;
+    const savedVisual = selectedForgeCard.effectArtByWheel?.[selectedForgeEffectId] ?? 'none';
+    const savedAttack = selectedForgeCard.attackArtByWheel?.[selectedForgeEffectId] ?? 'element';
+    const savedDur =
+      selectedForgeCard.effectDurationByWheel?.[selectedForgeEffectId] !== undefined
+        ? selectedForgeCard.effectDurationByWheel[selectedForgeEffectId]
+        : selectedForgeAbilitySlot.durationMs;
+    return (
+      savedVisual === forgeVisualArtId &&
+      savedAttack === forgeAttackArtId &&
+      savedDur === forgeDurationMs
+    );
+  }, [
+    selectedForgeCard,
+    selectedForgeAbilitySlot,
+    selectedForgeEffectId,
+    forgeVisualArtId,
+    forgeAttackArtId,
+    forgeDurationMs,
+  ]);
+
+  const handleSelectForgeAbility = (effectId: WheelEffectId) => {
+    soundEngine.playClick();
+    setSelectedForgeEffectId(effectId);
+    hydrateAbilitySelectionForCard(
+      selectedForgeCard,
+      effectId,
+      forgeEffectArtByWheel,
+      forgeEffectDurationByWheel,
+      forgeAttackArtByWheel,
+      forgeCardAllSlots
+    );
+    setForgeNotice(null);
+  };
+
+  const handleApplyForgeArtwork = () => {
+    soundEngine.playClick();
+    if (!selectedForgeCard) {
+      setForgeNotice('Pick a card in step 1 first.');
+      return;
+    }
+    if (!selectedForgeAbilitySlot) {
+      setForgeNotice('This card has no active ability configured — enable one in Core Principles first.');
+      return;
+    }
+    const nextArtByWheel: WheelEffectArtMap = {
+      ...forgeEffectArtByWheel,
+      [selectedForgeEffectId]: forgeVisualArtId,
+    };
+    const nextDurByWheel: WheelEffectDurationMap = {
+      ...forgeEffectDurationByWheel,
+      [selectedForgeEffectId]: forgeDurationMs,
+    };
+    const nextAtkByWheel: WheelAttackArtMap = {
+      ...forgeAttackArtByWheel,
+      [selectedForgeEffectId]: forgeAttackArtId,
+    };
+    setForgeEffectArtByWheel(nextArtByWheel);
+    setForgeEffectDurationByWheel(nextDurByWheel);
+    setForgeAttackArtByWheel(nextAtkByWheel);
+
+    const mappedMode = wheelEffectToModeId(selectedForgeEffectId);
+    const nextArtByMode: EffectArtByMode = {
+      ...(selectedForgeCard.effectArtByMode ?? {}),
+      [mappedMode]: forgeVisualArtId,
+    };
+    const nextDurByMode: EffectDurationByMode = {
+      ...(selectedForgeCard.effectDurationByMode ?? {}),
+      [mappedMode]: forgeDurationMs,
+    };
+    const nextAtkByMode: Partial<Record<EffectModeId, AttackArtId>> = {
+      ...(selectedForgeCard.attackArtByMode ?? {}),
+      [mappedMode]: forgeAttackArtId,
+    };
+
+    onUpdateCard?.({
+      ...selectedForgeCard,
+      effectArtByWheel: nextArtByWheel,
+      effectDurationByWheel: nextDurByWheel,
+      attackArtByWheel: nextAtkByWheel,
+      attackMode: mappedMode,
+      attackArt: forgeAttackArtId,
+      attackArtByMode: nextAtkByMode,
+      effectArtByMode: nextArtByMode,
+      effectDurationByMode: nextDurByMode,
+      effectTrigger: {
+        mode: mappedMode,
+        visualArt: forgeVisualArtId,
+        durationMs: forgeDurationMs,
+      },
+    });
+
+    setForgeNotice(
+      `Applied ${selectedForgeVisualOption.label} · ${activeForgeAttackArtOption.label} to ${selectedForgeAbilityMeta.label} on ${selectedForgeCard.name}.`
+    );
+  };
+
+  const clearForgeFilters = () => {
+    soundEngine.playClick();
+    setForgeSearch('');
+    setForgeElement('ALL');
+    setForgeRarity('ALL');
+    setForgePowerMin('0');
+    setForgePowerMax('100');
+    setForgeAttackMin('0');
+    setForgeAttackMax('1000');
   };
 
   // Keep the hover preview on screen: prefer the right side, flip near the edge.
@@ -834,8 +933,24 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
           </div>
         </div>
 
-        {/* Top 3 Main Category Cards (Matching User Mockup) */}
+        {/* Top 3 Main Category Tabs — Core Principles first */}
         <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playClick();
+              setMainCategory('core-principles');
+            }}
+            className={`px-4 py-2 rounded-lg font-display text-xs sm:text-sm font-bold tracking-wider flex items-center gap-2 cursor-pointer transition-all border ${
+              mainCategory === 'core-principles'
+                ? 'bg-gradient-to-b from-[#4a3620] to-[#241a10] border-amber-400 text-amber-200 shadow-[0_0_15px_rgba(251,191,36,0.4)]'
+                : 'bg-[#181310] border-[#5a442e] text-[#a99a82] hover:border-[#8f6e43] hover:text-[#d6c4a8]'
+            }`}
+          >
+            <Cog className="w-4 h-4 text-amber-300" />
+            CORE PRINCIPLES
+          </button>
+
           <button
             type="button"
             onClick={() => {
@@ -856,21 +971,6 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
             type="button"
             onClick={() => {
               soundEngine.playClick();
-              setMainCategory('core-principles');
-            }}
-            className={`px-4 py-2 rounded-lg font-display text-xs sm:text-sm font-bold tracking-wider flex items-center gap-2 cursor-pointer transition-all border ${
-              mainCategory === 'core-principles'
-                ? 'bg-gradient-to-b from-[#4a3620] to-[#241a10] border-amber-400 text-amber-200 shadow-[0_0_15px_rgba(251,191,36,0.4)]'
-                : 'bg-[#181310] border-[#5a442e] text-[#a99a82] hover:border-[#8f6e43] hover:text-[#d6c4a8]'
-            }`}
-          >
-            <Cog className="w-4 h-4 text-amber-300" />
-            CORE PRINCIPLES
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.playClick();
               setMainCategory('general');
             }}
             className={`px-4 py-2 rounded-lg font-display text-xs sm:text-sm font-bold tracking-wider flex items-center gap-2 cursor-pointer transition-all border ${
@@ -882,11 +982,10 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
             <BookOpen className="w-4 h-4 text-amber-300" />
             GENERAL ARCHIVES
           </button>
-
         </div>
       </div>
 
-      {/* Sub-Navigation Bar matching Mockup */}
+      {/* Sub-Navigation Bar */}
       <div className="bg-[#120f0d] border-b border-[#433120] px-4 sm:px-6 py-2.5 flex flex-wrap items-center gap-2">
         {mainCategory === 'general' && (
           <>
@@ -920,19 +1019,14 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
               <Grid className="w-3.5 h-3.5" />
               ALL CARDS ({cards.length})
             </button>
-          </>
-        )}
-
-        {mainCategory === 'art-forge' && (
-          <>
             <button
               type="button"
               onClick={() => {
                 soundEngine.playClick();
-                setArtForgeSubTab('arena-art');
+                setGeneralSubTab('arena-art');
               }}
               className={`px-4 py-1.5 rounded font-display text-xs font-bold tracking-wider flex items-center gap-2 cursor-pointer transition-all ${
-                artForgeSubTab === 'arena-art'
+                generalSubTab === 'arena-art'
                   ? 'btn-bronze-gold text-amber-100 shadow'
                   : 'btn-bronze-stone text-[#cfc2ab]'
               }`}
@@ -940,6 +1034,11 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
               <ImageIcon className="w-3.5 h-3.5" />
               ARENA &amp; PILE ARTWORK
             </button>
+          </>
+        )}
+
+        {mainCategory === 'art-forge' && (
+          <>
             <button
               type="button"
               onClick={() => {
@@ -953,22 +1052,7 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
               }`}
             >
               <Sparkles className="w-3.5 h-3.5" />
-              EFFECT TRIGGERS
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.playClick();
-                setArtForgeSubTab('attack-modes');
-              }}
-              className={`px-4 py-1.5 rounded font-display text-xs font-bold tracking-wider flex items-center gap-2 cursor-pointer transition-all ${
-                artForgeSubTab === 'attack-modes'
-                  ? 'btn-bronze-gold text-amber-100 shadow'
-                  : 'btn-bronze-stone text-[#cfc2ab]'
-              }`}
-            >
-              <Sword className="w-3.5 h-3.5" />
-              ATTACK MODES
+              EFFECT &amp; ATTACK TRIGGERS
             </button>
             <button
               type="button"
@@ -1310,8 +1394,8 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
           </div>
         )}
 
-        {/* ================= ART & ARENA FORGE ================= */}
-        {mainCategory === 'art-forge' && artForgeSubTab === 'arena-art' && (
+        {/* ================= GENERAL ARCHIVES → ARENA & PILE ARTWORK ================= */}
+        {mainCategory === 'general' && generalSubTab === 'arena-art' && (
           <div className="space-y-6">
             <div className="fantasy-panel rounded-xl p-5 flex flex-wrap items-center justify-between gap-4">
               <div>
@@ -1437,11 +1521,13 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
             {/* Workflow banner */}
             <div className="fantasy-panel rounded-xl p-5 sm:p-6">
               <h2 className="font-display text-xl font-bold tracking-wider text-[#f5d28c] mb-2">
-                EFFECT TRIGGERS - VISUAL FX &amp; DURATION FORGE
+                EFFECT &amp; ATTACK TRIGGERS - VISUAL ARTWORK &amp; VFX FORGE
               </h2>
               <p className="text-sm text-[#c8b99f]">
-                Select a card, assign an effect, customize its visual art, and set the trigger
-                duration.
+                Customize visual aura artwork, attack &amp; cast VFX beams, and duration for any
+                ability slot configured on a card in Core Principles. Pick a card, choose one of
+                its active abilities (such as Strike Mode or Draw Cards), pair any aura or beam art
+                to it, and apply.
               </p>
             </div>
 
@@ -1452,21 +1538,19 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
                   1. SELECT CARD
                 </h3>
 
-                {/* Search — cloned from the Battle Deck Builder vault */}
                 <div className="relative">
                   <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#8a7d6a] pointer-events-none" />
                   <input
-                    id="effect-trigger-card-search"
+                    id="forge-effect-card-search"
                     type="text"
-                    value={effectSearch}
-                    onChange={(e) => setEffectSearch(e.target.value)}
+                    value={forgeSearch}
+                    onChange={(e) => setForgeSearch(e.target.value)}
                     placeholder="Search Name, Effect, Stats..."
-                    aria-label="Search cards for effect trigger"
+                    aria-label="Search cards for visual effect and attack artwork"
                     className={`${FILTER_INPUT_CLASS} w-full pl-8`}
                   />
                 </div>
 
-                {/* Element / type chips */}
                 <div>
                   <span className={FILTER_LABEL_CLASS}>ELEMENT / TYPE:</span>
                   <div className="flex flex-wrap gap-1.5">
@@ -1474,10 +1558,10 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
                       type="button"
                       onClick={() => {
                         soundEngine.playClick();
-                        setEffectElement('ALL');
+                        setForgeElement('ALL');
                       }}
                       className={`px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wider border cursor-pointer transition-colors ${
-                        effectElement === 'ALL'
+                        forgeElement === 'ALL'
                           ? 'bg-amber-400/90 text-[#241a0c] border-amber-200'
                           : 'bg-[#1d1813] text-[#cfc1a8] border-[#5b472f] hover:border-amber-400/70'
                       }`}
@@ -1490,10 +1574,10 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
                         type="button"
                         onClick={() => {
                           soundEngine.playClick();
-                          setEffectElement(el);
+                          setForgeElement(el);
                         }}
                         className={`px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wider border cursor-pointer transition-colors inline-flex items-center gap-1 ${
-                          effectElement === el
+                          forgeElement === el
                             ? 'bg-amber-400/90 text-[#241a0c] border-amber-200'
                             : 'bg-[#1d1813] text-[#cfc1a8] border-[#5b472f] hover:border-amber-400/70'
                         }`}
@@ -1505,21 +1589,15 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
                   </div>
                 </div>
 
-                {/* Rarity + power/attack ranges */}
                 <div className="grid grid-cols-2 gap-2">
                   <div className="col-span-2">
-                    <label
-                      className={FILTER_LABEL_CLASS}
-                      htmlFor="effect-trigger-rarity"
-                    >
+                    <label className={FILTER_LABEL_CLASS} htmlFor="forge-effect-rarity">
                       RARITY:
                     </label>
                     <select
-                      id="effect-trigger-rarity"
-                      value={effectRarity}
-                      onChange={(e) =>
-                        setEffectRarity(e.target.value as 'ALL' | RarityTier)
-                      }
+                      id="forge-effect-rarity"
+                      value={forgeRarity}
+                      onChange={(e) => setForgeRarity(e.target.value as 'ALL' | RarityTier)}
                       className={`${FILTER_INPUT_CLASS} w-full cursor-pointer`}
                     >
                       {RARITY_OPTIONS.map((r) => (
@@ -1537,20 +1615,20 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
                         type="number"
                         min={0}
                         max={100}
-                        value={effectPowerMin}
-                        onChange={(e) => setEffectPowerMin(e.target.value)}
+                        value={forgePowerMin}
+                        onChange={(e) => setForgePowerMin(e.target.value)}
                         aria-label="Minimum power"
-                        className={`${FILTER_INPUT_CLASS} w-12`}
+                        className={`${FILTER_INPUT_CLASS} w-14`}
                       />
                       <span>-</span>
                       <input
                         type="number"
                         min={0}
                         max={100}
-                        value={effectPowerMax}
-                        onChange={(e) => setEffectPowerMax(e.target.value)}
+                        value={forgePowerMax}
+                        onChange={(e) => setForgePowerMax(e.target.value)}
                         aria-label="Maximum power"
-                        className={`${FILTER_INPUT_CLASS} w-12`}
+                        className={`${FILTER_INPUT_CLASS} w-14`}
                       />
                     </div>
                   </div>
@@ -1563,10 +1641,10 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
                         min={0}
                         max={1000}
                         step={10}
-                        value={effectAttackMin}
-                        onChange={(e) => setEffectAttackMin(e.target.value)}
+                        value={forgeAttackMin}
+                        onChange={(e) => setForgeAttackMin(e.target.value)}
                         aria-label="Minimum attack"
-                        className={`${FILTER_INPUT_CLASS} w-14`}
+                        className={`${FILTER_INPUT_CLASS} w-16`}
                       />
                       <span>-</span>
                       <input
@@ -1574,23 +1652,22 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
                         min={0}
                         max={1000}
                         step={10}
-                        value={effectAttackMax}
-                        onChange={(e) => setEffectAttackMax(e.target.value)}
+                        value={forgeAttackMax}
+                        onChange={(e) => setForgeAttackMax(e.target.value)}
                         aria-label="Maximum attack"
-                        className={`${FILTER_INPUT_CLASS} w-14`}
+                        className={`${FILTER_INPUT_CLASS} w-16`}
                       />
                     </div>
                   </div>
                 </div>
 
-                {/* Result count + reset */}
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[10px] font-display font-bold tracking-wider text-[#f3cf88] tabular-nums">
-                    {filteredEffectCards.length} / {cards.length} CARDS SHOWN
+                    {filteredForgeCards.length} / {cards.length} CARDS SHOWN
                   </span>
                   <button
                     type="button"
-                    onClick={clearEffectFilters}
+                    onClick={clearForgeFilters}
                     className="inline-flex items-center gap-1 text-[10px] font-bold tracking-wider text-[#8a7d6a] hover:text-rose-300 cursor-pointer"
                   >
                     <RotateCcw className="w-3 h-3" />
@@ -1598,16 +1675,15 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
                   </button>
                 </div>
 
-                {/* Scrollable card grid */}
                 <div className="max-h-[460px] overflow-y-auto overflow-x-auto pr-1 pb-1">
-                  {filteredEffectCards.length === 0 ? (
+                  {filteredForgeCards.length === 0 ? (
                     <div className="fantasy-inset rounded-lg py-8 px-3 text-center text-[11px] text-[#b8aa93]">
                       No cards match those filters.
                     </div>
                   ) : (
                     <div className="grid grid-cols-[repeat(auto-fill,minmax(80px,1fr))] justify-items-center gap-x-1.5 gap-y-3 pt-2">
-                      {filteredEffectCards.map((card) => {
-                        const isSelected = selectedEffectCardId === card.id;
+                      {filteredForgeCards.map((card) => {
+                        const isSelected = selectedForgeCardId === card.id;
                         return (
                           <div key={card.id} className="relative flex justify-center">
                             <BattleCardTile
@@ -1617,9 +1693,10 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
                               cardScale={0.64}
                               namePlateWrap
                               isSelected={isSelected}
-                              ariaLabel={`Select ${card.name} for an effect trigger (${card.power} power, ${card.attack} attack, ${card.health} health)`}
+                              ariaLabel={`Select ${card.name} for effect & attack artwork`}
                               onClick={() => {
                                 soundEngine.playClick();
+                                setSelectedForgeCardId(card.id);
                                 setSelectedEffectCardId(card.id);
                               }}
                               onHoverStart={(el) =>
@@ -1630,7 +1707,7 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
                             {isSelected && (
                               <span
                                 aria-hidden="true"
-                                className="pointer-events-none absolute -top-1.5 -right-1 z-20 w-5 h-5 rounded-full bg-amber-400 border border-amber-200 text-[#241a0c] flex items-center justify-center shadow-[0_2px_8px_rgba(0,0,0,0.7)]"
+                                className="pointer-events-none absolute -top-1 -right-1 w-5 h-5 rounded-full bg-amber-400 border-2 border-[#241a0c] flex items-center justify-center shadow-[0_2px_8px_rgba(0,0,0,0.7)]"
                               >
                                 <Check className="w-3 h-3" strokeWidth={4} />
                               </span>
@@ -1642,228 +1719,290 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
                   )}
                 </div>
 
-                {/* Selection readout */}
                 <div className="fantasy-inset rounded-lg px-3 py-2 text-[11px] text-[#cbb89a]">
-                  {selectedEffectCard ? (
+                  {selectedForgeCard ? (
                     <>
                       Selected:{' '}
-                      <strong className="text-amber-200">{selectedEffectCard.name}</strong>{' '}
-                      ({selectedEffectCard.rarity})
+                      <strong className="text-amber-200">{selectedForgeCard.name}</strong> (
+                      {selectedForgeCard.rarity})
                     </>
                   ) : (
-                    <span className="text-[#8a7d6a]">
-                      No card selected yet — click one above.
-                    </span>
+                    <span className="text-[#8a7d6a]">No card selected yet — click one above.</span>
                   )}
                 </div>
               </section>
 
-              {/* ============ 2. CHOOSE EFFECT ============ */}
+              {/* ============ 2. CHOOSE CONFIGURED ABILITY ============ */}
               <section className="rounded-xl border border-amber-400/60 bg-gradient-to-b from-[#1d1813] to-[#12100d] p-4 shadow-[0_0_18px_rgba(251,191,36,0.12)] flex flex-col gap-3">
-                <h3 className="font-display text-sm font-bold tracking-wider text-[#f3cf88]">
-                  2. CHOOSE EFFECT
-                </h3>
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h3 className="font-display text-sm font-bold tracking-wider text-[#f3cf88]">
+                      2. CHOOSE CONFIGURED ABILITY
+                    </h3>
+                    <p className="text-[10.5px] text-[#a7977e] mt-0.5">
+                      Driven by {selectedForgeCard?.name ?? 'this card'}&apos;s active slots in Core Principles
+                    </p>
+                  </div>
+                  {selectedForgeCard && (
+                    <span className="shrink-0 px-2 py-0.5 rounded bg-black/50 border border-[#5a442e] font-display text-[10px] font-bold tracking-wider text-amber-200 tabular-nums">
+                      {forgeActiveSlots.length} / 5 ACTIVE
+                    </span>
+                  )}
+                </div>
 
-                <div className="flex flex-col gap-2">
-                  {EFFECT_MODES.map((mode) => {
-                    const Icon = mode.icon;
-                    const isSelected = effectModeId === mode.id;
-                    const modeArtId = artByMode[mode.id];
-                    const modeArtOption =
-                      modeArtId && modeArtId !== 'none'
-                        ? visualArtOptionsFor(mode.id).find((o) => o.id === modeArtId)
-                        : undefined;
-                    return (
-                      <button
-                        key={mode.id}
-                        type="button"
-                        aria-pressed={isSelected}
-                        onClick={() => {
-                          soundEngine.playClick();
-                          setEffectModeId(mode.id);
-                          // Each effect keeps its own artwork: switching back restores it.
-                          setVisualArtId(artByMode[mode.id] ?? 'none');
-                        }}
-                        className={`w-full px-3 py-2.5 rounded-lg border flex items-center gap-2.5 cursor-pointer transition-all text-left ${
-                          isSelected
-                            ? 'bg-gradient-to-b from-[#4a3620] to-[#241a10] border-amber-400 shadow-[0_0_14px_rgba(251,191,36,0.35)]'
-                            : 'bg-[#181310] border-[#5a442e] hover:border-[#8f6e43] hover:bg-[#1d1712]'
-                        }`}
-                      >
-                        <span
-                          className={`w-7 h-7 rounded-md flex items-center justify-center shrink-0 border ${
-                            isSelected
-                              ? 'bg-black/45 border-amber-400/50'
-                              : 'bg-black/35 border-[#4a3a26]'
-                          }`}
-                        >
-                          <Icon className={`w-4 h-4 ${mode.iconClass}`} />
-                        </span>
-                        <div className="flex-1 min-w-0">
-                          <div
-                            className={`font-display text-[11px] sm:text-xs font-bold tracking-wider ${
-                              isSelected ? 'text-amber-100' : 'text-[#cfc2ab]'
+                {selectedForgeCard ? (
+                  forgeActiveSlots.length > 0 ? (
+                    <div className="flex flex-col gap-2">
+                      {forgeActiveSlots.map((slot) => {
+                        const effId = slot.effectId!;
+                        const meta = WHEEL_EFFECT_META[effId];
+                        const isSelected = selectedForgeEffectId === effId;
+                        const savedAuraId = forgeEffectArtByWheel[effId] ?? 'none';
+                        const savedAttackId = forgeAttackArtByWheel[effId] ?? 'element';
+                        const savedAuraLabel =
+                          visualArtOptionById(savedAuraId)?.label ?? 'NO VISUAL ARTWORK';
+                        const savedAtkLabel =
+                          ATTACK_ART_OPTIONS.find((o) => o.id === savedAttackId)?.label ??
+                          'CARD ELEMENT';
+
+                        return (
+                          <button
+                            key={`forge-ability-slot-${slot.slotNumber}`}
+                            type="button"
+                            aria-pressed={isSelected}
+                            onClick={() => handleSelectForgeAbility(effId)}
+                            className={`w-full px-3 py-2.5 rounded-lg border flex items-center gap-2.5 cursor-pointer transition-all text-left ${
+                              isSelected
+                                ? 'bg-gradient-to-b from-[#4a3620] to-[#241a10] border-amber-400 shadow-[0_0_14px_rgba(251,191,36,0.35)]'
+                                : 'bg-[#181310] border-[#5a442e] hover:border-[#8f6e43] hover:bg-[#1d1712]'
                             }`}
                           >
-                            {mode.label}
-                          </div>
-                          {modeArtOption && (
-                            <div className="mt-0.5 flex items-center gap-1.5">
-                              <span
-                                className="w-2.5 h-2.5 rounded-full border border-white/40 shrink-0"
-                                style={{ background: modeArtOption.gradient }}
-                              />
-                              <span className="text-[9px] font-display font-semibold tracking-wider text-amber-300/90 truncate">
-                                {modeArtOption.label}
-                              </span>
+                            <WheelEffectBadge effectId={effId} size="sm" />
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="text-[9px] font-display font-bold tracking-wider px-1.5 py-0.5 rounded bg-black/50 border border-[#5a442e] text-amber-200">
+                                  SLOT {slot.slotNumber}
+                                </span>
+                                <span
+                                  className={`font-display text-[11px] sm:text-xs font-bold tracking-wider ${
+                                    isSelected ? 'text-amber-100' : 'text-[#cfc2ab]'
+                                  }`}
+                                >
+                                  {meta.label}
+                                </span>
+                              </div>
+                              <div className="text-[10px] text-[#a7977e] truncate mt-0.5">
+                                {meta.shortDetail} · {(slot.durationMs / 1000).toFixed(1)}s
+                              </div>
+                              <div className="text-[9.5px] text-sky-300/90 truncate mt-0.5">
+                                Aura: {savedAuraLabel} · Beam: {savedAtkLabel}
+                              </div>
                             </div>
-                          )}
-                        </div>
-                        {/* Duration this effect keeps on this card */}
-                        <span className="shrink-0 font-display text-[10px] font-bold tracking-wide text-[#8a7d6a]">
-                          {durationByMode[mode.id] == null
-                            ? '∞'
-                            : `${Math.round((durationByMode[mode.id] as number) / 1000)}s`}
-                        </span>
-                        {isSelected && (
-                          <span
-                            aria-hidden="true"
-                            className="w-5 h-5 rounded-full bg-amber-400 border border-amber-200 text-[#241a0c] flex items-center justify-center shrink-0 shadow-[0_2px_8px_rgba(0,0,0,0.7)]"
-                          >
-                            <Check className="w-3 h-3" strokeWidth={4} />
-                          </span>
-                        )}
+                            {isSelected && (
+                              <span
+                                aria-hidden="true"
+                                className="w-5 h-5 rounded-full bg-amber-400 border border-amber-200 text-[#241a0c] flex items-center justify-center shrink-0 shadow-[0_2px_8px_rgba(0,0,0,0.7)]"
+                              >
+                                <Check className="w-3 h-3" strokeWidth={4} />
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="fantasy-inset rounded-lg py-6 px-3 text-center space-y-2.5">
+                      <p className="text-[11px] text-[#cbb89a]">
+                        No active abilities are enabled on{' '}
+                        <strong className="text-amber-200">{selectedForgeCard.name}</strong> yet.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundEngine.playClick();
+                          setSelectedEffectCardId(selectedForgeCard.id);
+                          setMainCategory('core-principles');
+                          setCoreSubTab('trigger-abilities');
+                        }}
+                        className="btn-bronze-gold px-3 py-1.5 rounded font-display text-[10.5px] font-bold tracking-wider cursor-pointer"
+                      >
+                        Configure Slots in Core Principles
                       </button>
-                    );
-                  })}
-                </div>
+                    </div>
+                  )
+                ) : (
+                  <div className="fantasy-inset rounded-lg py-8 px-3 text-center text-[11px] text-[#b8aa93]">
+                    Select a card in step 1 to view its configured abilities.
+                  </div>
+                )}
+
+                {selectedForgeCard && forgeActiveSlots.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setSelectedEffectCardId(selectedForgeCard.id);
+                      setMainCategory('core-principles');
+                      setCoreSubTab('trigger-abilities');
+                    }}
+                    className="w-full px-3 py-2 rounded-lg border border-[#5a442e] bg-[#16120e] hover:border-amber-400/70 text-[10.5px] font-display font-bold tracking-wider text-[#d9c7a6] hover:text-amber-200 cursor-pointer transition-colors inline-flex items-center justify-center gap-1.5"
+                  >
+                    <Cog className="w-3.5 h-3.5 text-amber-300" />
+                    Edit Slots in Core Principles
+                  </button>
+                )}
 
                 <div className="fantasy-inset rounded-lg px-3 py-2 text-[11px] text-[#cbb89a] mt-auto">
-                  {activeEffectMode ? (
-                    <>
-                      Selected:{' '}
-                      <strong className="text-amber-200">{activeEffectMode.label}</strong>
-                    </>
-                  ) : (
-                    <span className="text-[#8a7d6a]">
-                      No effect chosen yet — pick a mode.
-                    </span>
-                  )}
+                  Ability:{' '}
+                  <strong className="text-amber-200">
+                    {selectedForgeAbilitySlot
+                      ? `Slot ${selectedForgeAbilitySlot.slotNumber} · ${selectedForgeAbilityMeta.label}`
+                      : 'None enabled'}
+                  </strong>
                 </div>
               </section>
 
-              {/* ============ 3. CHOOSE VISUAL ARTWORK ============ */}
+              {/* ============ 3. VISUAL AURA & ATTACK ART ============ */}
               <section className="rounded-xl border border-amber-400/60 bg-gradient-to-b from-[#1d1813] to-[#12100d] p-4 shadow-[0_0_18px_rgba(251,191,36,0.12)] flex flex-col gap-3">
                 <h3 className="font-display text-sm font-bold tracking-wider text-[#f3cf88]">
-                  3. CHOOSE VISUAL ARTWORK
+                  3. VISUAL AURA &amp; ATTACK ART
                 </h3>
 
-                {selectedEffectCard ? (
+                {selectedForgeCard ? (
                   <>
-                    {/* The single card chosen in step 1, wearing the active visual */}
-                    <div id="effect-visual-preview" className="flex justify-center py-2.5 scroll-mt-24">
+                    {/* Live Card Preview wearing chosen Aura + Attack Ring */}
+                    <div className="flex items-center justify-center py-2">
                       <div className="relative inline-flex">
                         <GameCard
-                          card={selectedEffectCard}
+                          card={selectedForgeCard}
                           cachedArtMap={cachedArtMap}
                           socketLayout="none"
                           compact
                           enableTilt={false}
                         />
-                        {showVisualAura && activeAura && (
-                          <EffectAuraOverlay
-                            key={previewToken}
-                            aura={activeAura}
-                            variant="preview"
+                        {forgePreviewAura && (
+                          <EffectAuraOverlay aura={forgePreviewAura} variant="preview" />
+                        )}
+                        {forgeAttackArtId !== 'element' && (
+                          <span
+                            aria-hidden="true"
+                            className="pointer-events-none absolute -inset-2 rounded-2xl border-2"
+                            style={{
+                              borderColor: resolvedForgeAttackPreview.beamColor,
+                              boxShadow: `0 0 18px ${resolvedForgeAttackPreview.beamColor}88`,
+                            }}
                           />
                         )}
                       </div>
                     </div>
 
-                    {/* Name of the visual currently painted on the card */}
-                    <div className="text-center font-display text-[11px] font-bold tracking-wider text-[#f3cf88]">
-                      {!activeEffectMode
-                        ? 'PICK AN EFFECT IN STEP 2'
-                        : `${activeVisualArt?.label ?? NO_VISUAL_ART.label}${
-                            previewing ? ' · PREVIEW' : ''
-                          }`}
-                    </div>
-
-                    {/* Artwork swatches — the set belongs to the effect chosen in step 2 */}
-                    {activeEffectMode ? (
-                    <div className="flex flex-wrap justify-center gap-3 pt-1">
-                      {visualArtOptions.map((option) => {
-                        const isActive = visualArtId === option.id;
-                        return (
-                          <div
-                            key={option.id}
-                            className="flex flex-col items-center gap-1.5"
-                          >
+                    {/* Visual Aura Gallery (all auras available for ANY ability, e.g. Draw Cards -> Life Fountain) */}
+                    <div className="space-y-1.5">
+                      <span className={FILTER_LABEL_CLASS}>
+                        AURA ARTWORK FOR {selectedForgeAbilityMeta.label}:
+                      </span>
+                      <div className="grid grid-cols-2 gap-2">
+                        {ALL_VISUAL_ART_OPTIONS.map((option) => {
+                          const isActive = forgeVisualArtId === option.id;
+                          return (
                             <button
+                              key={option.id}
                               type="button"
                               aria-pressed={isActive}
-                              aria-label={`Toggle ${option.label} visual artwork`}
                               onClick={() => {
                                 soundEngine.playClick();
-                                // Picking an active swatch clears it back to NO VISUAL ARTWORK.
-                                const next =
-                                  isActive && option.id !== 'none' ? 'none' : option.id;
-                                setVisualArtId(next);
-                                // Remember it for this effect so a mode switch can bring it back.
-                                if (effectModeId) {
-                                  setArtByMode((prev) => ({ ...prev, [effectModeId]: next }));
-                                }
+                                setForgeVisualArtId(option.id);
+                                setForgeNotice(null);
                               }}
-                              className={`relative w-[78px] h-[64px] rounded-lg overflow-hidden border-2 cursor-pointer transition-all ${
+                              className={`relative rounded-lg p-1.5 border flex flex-col items-center gap-1 cursor-pointer transition-all ${
                                 isActive
-                                  ? 'border-amber-300 shadow-[0_0_16px_rgba(253,224,71,0.65)]'
-                                  : 'border-[#5b472f] hover:border-amber-400/70'
+                                  ? 'border-amber-300 bg-[#2b2013] shadow-[0_0_14px_rgba(253,224,71,0.45)]'
+                                  : 'border-[#4e3d28] bg-[#15110d] hover:border-amber-400/70'
+                              }`}
+                            >
+                              <div
+                                className="relative w-full h-11 rounded border border-black/60"
+                                style={{ background: option.gradient }}
+                              >
+                                {isActive && (
+                                  <span
+                                    aria-hidden="true"
+                                    className="absolute top-1 right-1 w-4 h-4 rounded-full bg-amber-400 border border-amber-200 text-[#241a0c] flex items-center justify-center shadow"
+                                  >
+                                    <Check className="w-2.5 h-2.5" strokeWidth={4} />
+                                  </span>
+                                )}
+                              </div>
+                              <span
+                                className={`font-display text-[9.5px] font-bold tracking-wider text-center leading-tight ${
+                                  isActive ? 'text-amber-200' : 'text-[#b5a58d]'
+                                }`}
+                              >
+                                {option.label}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Attack / Cast VFX Beam Gallery (also available for ALL abilities) */}
+                    <div className="space-y-1.5 pt-1">
+                      <span className={FILTER_LABEL_CLASS}>
+                        ATTACK / CAST BEAM VFX ({ATTACK_ART_OPTIONS.length}):
+                      </span>
+                      <div className="max-h-[195px] overflow-y-auto pr-1 grid grid-cols-2 gap-2">
+                        {ATTACK_ART_OPTIONS.map((opt) => {
+                          const isSelected = forgeAttackArtId === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              aria-pressed={isSelected}
+                              onClick={() => {
+                                soundEngine.playClick();
+                                setForgeAttackArtId(opt.id);
+                                setForgeNotice(null);
+                              }}
+                              className={`relative rounded-lg p-1.5 border flex items-center gap-2 cursor-pointer transition-all text-left ${
+                                isSelected
+                                  ? 'border-amber-300 bg-[#2b2013] shadow-[0_0_12px_rgba(253,224,71,0.38)]'
+                                  : 'border-[#4e3d28] bg-[#15110d] hover:border-amber-400/70'
                               }`}
                             >
                               <span
-                                className="absolute inset-0"
-                                style={{ background: option.gradient }}
-                              />
-                              <span className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-white/10" />
-                              {option.id === 'none' && (
+                                className="w-7 h-7 rounded shrink-0 border border-black/70 relative overflow-hidden"
+                                style={{
+                                  background: opt.gradient,
+                                  boxShadow: `0 0 10px ${opt.beamColor}66`,
+                                }}
+                              >
                                 <span
-                                  aria-hidden="true"
-                                  className="absolute inset-0 flex items-center justify-center"
-                                >
-                                  <span className="block w-[64%] h-[2px] rotate-[-32deg] bg-[#7c613d]" />
-                                </span>
-                              )}
-                              {isActive && (
-                                <span
-                                  aria-hidden="true"
-                                  className="absolute top-1 right-1 w-4 h-4 rounded-full bg-amber-400 border border-amber-200 text-[#241a0c] flex items-center justify-center shadow-[0_2px_6px_rgba(0,0,0,0.7)]"
-                                >
-                                  <Check className="w-2.5 h-2.5" strokeWidth={4} />
-                                </span>
+                                  className="absolute inset-x-1 top-1/2 -translate-y-1/2 h-1 rounded-full"
+                                  style={{
+                                    background: `linear-gradient(90deg, ${opt.beamColor}, ${opt.beamSecondary})`,
+                                    boxShadow: `0 0 6px ${opt.beamColor}`,
+                                  }}
+                                />
+                              </span>
+                              <span
+                                className={`font-display text-[9.5px] font-bold tracking-wider leading-tight flex-1 ${
+                                  isSelected ? 'text-amber-200' : 'text-[#cfc2ab]'
+                                }`}
+                              >
+                                {opt.label}
+                              </span>
+                              {isSelected && (
+                                <Check
+                                  className="w-3.5 h-3.5 text-amber-300 shrink-0"
+                                  strokeWidth={3.5}
+                                />
                               )}
                             </button>
-                            <span
-                              className={`text-[9px] font-display font-bold tracking-wider text-center leading-tight ${
-                                isActive ? 'text-amber-200' : 'text-[#b5a58d]'
-                              }`}
-                            >
-                              {option.label}
-                            </span>
-                          </div>
-                        );
-                      })}
-                    </div>
-                    ) : (
-                      <div className="fantasy-inset rounded-lg py-6 px-3 text-center text-[11px] text-[#b8aa93]">
-                        Choose an effect in step 2 — each effect owns its own artwork.
+                          );
+                        })}
                       </div>
-                    )}
-
-                    <p className="text-[10px] text-[#8a7d6a] text-center leading-snug">
-                      {showVisualAura
-                        ? 'Painted on this card — pick NO VISUAL ARTWORK to clear it.'
-                        : 'Pick a swatch to paint it onto this card.'}
-                    </p>
+                    </div>
                   </>
                 ) : (
                   <div className="fantasy-inset rounded-lg py-10 px-3 text-center text-[11px] text-[#b8aa93]">
@@ -1872,154 +2011,131 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
                 )}
               </section>
 
-              {/* ============ 4. TRIGGER DURATION ============ */}
+              {/* ============ 4. DURATION, PREVIEW & APPLY ============ */}
               <section className="rounded-xl border border-amber-400/60 bg-gradient-to-b from-[#1d1813] to-[#12100d] p-4 shadow-[0_0_18px_rgba(251,191,36,0.12)] flex flex-col gap-3 min-h-[320px]">
                 <h3 className="font-display text-sm font-bold tracking-wider text-[#f3cf88]">
-                  4. TRIGGER DURATION
+                  4. DURATION, PREVIEW &amp; APPLY
                 </h3>
 
-                {/* Duration: whole seconds 1 → 20, plus ∞ (the default) */}
-                <div>
-                  <span className={FILTER_LABEL_CLASS}>TRIGGER DURATION</span>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="range"
-                      min={MIN_DURATION_SECONDS}
-                      max={MAX_DURATION_SECONDS}
-                      step={1}
-                      value={durationSeconds}
-                      disabled={infiniteDuration || !effectModeId}
-                      onChange={(e) => setModeDuration(Number(e.target.value) * 1000)}
-                      aria-label="Trigger duration in seconds"
-                      className={`flex-1 min-w-0 accent-amber-400 ${
-                        infiniteDuration ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'
-                      }`}
-                    />
-                    <button
-                      type="button"
-                      aria-pressed={infiniteDuration}
-                      onClick={() => {
-                        soundEngine.playClick();
-                        setModeDuration(infiniteDuration ? DEFAULT_DURATION_SECONDS * 1000 : null);
-                      }}
-                      className={`shrink-0 px-2.5 py-1.5 rounded-lg border font-display text-[11px] font-bold tracking-wider cursor-pointer transition-colors ${
-                        infiniteDuration
-                          ? 'border-amber-300 bg-gradient-to-b from-[#4a3620] to-[#241a10] text-amber-100 shadow-[0_0_14px_rgba(251,191,36,0.35)]'
-                          : 'border-[#5a442e] bg-[#181310] text-[#cfc2ab] hover:border-amber-400/70 hover:bg-[#1d1712]'
-                      }`}
-                    >
-                      ∞ INFINITE
-                    </button>
-                  </div>
-
-                  <div className="flex items-start justify-between gap-1 mt-1">
-                    {DURATION_TICKS.map((seconds) => {
-                      const isActive = !infiniteDuration && durationSeconds === seconds;
+                <div className="space-y-1.5">
+                  <span className={FILTER_LABEL_CLASS}>AURA &amp; TRIGGER DURATION:</span>
+                  <div className="grid grid-cols-2 gap-2">
+                    {EFFECT_DURATION_PRESETS.map((preset) => {
+                      const isCurrent = forgeDurationMs === preset.ms;
                       return (
                         <button
-                          key={seconds}
+                          key={preset.label}
                           type="button"
                           onClick={() => {
                             soundEngine.playClick();
-                            setModeDuration(seconds * 1000);
+                            setForgeDurationMs(preset.ms);
+                            setForgeNotice(null);
                           }}
-                          aria-pressed={isActive}
-                          className={`text-[10px] font-display font-bold tracking-wide cursor-pointer leading-none ${
-                            isActive
-                              ? 'text-amber-100'
-                              : infiniteDuration
-                              ? 'text-[#5f564a] hover:text-[#8a7d6a]'
-                              : 'text-[#8a7d6a] hover:text-[#d6c4a8]'
+                          className={`px-2.5 py-2 rounded-lg border text-[11px] font-display font-bold tracking-wider cursor-pointer transition-all ${
+                            isCurrent
+                              ? 'bg-gradient-to-b from-[#4a3620] to-[#241a10] border-amber-400 text-amber-100 shadow-[0_0_10px_rgba(251,191,36,0.28)]'
+                              : 'bg-[#181310] border-[#5a442e] text-[#cfc2ab] hover:border-amber-400/60'
                           }`}
                         >
-                          {seconds}s
+                          {preset.label}
                         </button>
                       );
                     })}
                   </div>
-
-                  <p className="text-[10px] text-[#8a7d6a] mt-1 leading-snug">
-                    {!effectModeId
-                      ? 'Choose an effect in step 2 first — each effect keeps its own duration.'
-                      : infiniteDuration
-                      ? 'Default — the visual never stops on its own.'
-                      : `Plays for ${durationSeconds} second${
-                          durationSeconds === 1 ? '' : 's'
-                        } in battle.`}
-                  </p>
                 </div>
 
-                {/* Preview the aura on the panel 3 card — auto-stops, unless ∞ is on */}
-                <button
-                  type="button"
-                  onClick={handleTogglePreview}
-                  className="w-full py-2 rounded-lg border border-[#5a442e] bg-[#181310] hover:border-amber-400/70 hover:bg-[#1d1712] font-display text-[11px] font-bold tracking-wider text-[#cfc2ab] cursor-pointer transition-colors inline-flex items-center justify-center gap-2"
-                >
-                  {previewing ? (
-                    <Square className="w-3.5 h-3.5 text-rose-300 fill-current" />
-                  ) : (
+                <div className="space-y-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      if (!selectedForgeCard) {
+                        setForgeNotice('Pick a card in step 1 first.');
+                        return;
+                      }
+                      if (!selectedForgeAbilitySlot) {
+                        setForgeNotice('Enable at least one ability slot in Core Principles first.');
+                        return;
+                      }
+                      setForgeEffectPreviewOpen(true);
+                    }}
+                    className="w-full py-2.5 rounded-lg border border-amber-400/60 bg-[#241a10] hover:border-amber-300 hover:bg-[#312314] font-display text-xs font-bold tracking-wider text-amber-100 cursor-pointer transition-colors inline-flex items-center justify-center gap-2 shadow-[0_0_14px_rgba(251,191,36,0.2)]"
+                  >
                     <Play className="w-3.5 h-3.5 text-amber-300 fill-current" />
-                  )}
-                  {previewing ? 'STOP PREVIEW' : 'PLAY VISUAL PREVIEW'}
-                </button>
+                    PLAY EFFECT PREVIEW
+                  </button>
 
-                {/* Commit the whole recipe onto the card chosen in step 1 */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      if (!selectedForgeCard) {
+                        setForgeNotice('Pick a card in step 1 first.');
+                        return;
+                      }
+                      if (!selectedForgeAbilitySlot) {
+                        setForgeNotice('Enable at least one ability slot in Core Principles first.');
+                        return;
+                      }
+                      setForgeAttackPreviewOpen(true);
+                    }}
+                    className="w-full btn-bronze-stone py-2.5 rounded-lg font-display text-xs font-bold tracking-wider cursor-pointer inline-flex items-center justify-center gap-2"
+                  >
+                    <Sword className="w-3.5 h-3.5 text-amber-300" />
+                    PLAY BATTLE VFX PREVIEW
+                  </button>
+                </div>
+
                 <button
                   type="button"
-                  onClick={handleApplyEffect}
-                  className="w-full btn-bronze-gold py-2.5 rounded-lg font-display text-xs font-bold tracking-wider cursor-pointer mt-auto"
+                  onClick={handleApplyForgeArtwork}
+                  disabled={!selectedForgeCard || !selectedForgeAbilitySlot}
+                  className="w-full btn-bronze-gold py-2.5 rounded-lg font-display text-xs font-bold tracking-wider cursor-pointer disabled:opacity-50 mt-auto"
                 >
-                  APPLY EFFECT TO CARD
+                  APPLY ARTWORK TO ABILITY
                 </button>
 
-                {/* Recipe summary + save state + apply confirmation / validation */}
                 <div className="fantasy-inset rounded-lg px-3 py-2 text-[11px] text-[#cbb89a] space-y-1">
-                  <div>
-                    {selectedEffectCard && activeEffectMode && activeVisualArt ? (
-                      <>
-                        <strong className="text-amber-200">{activeEffectMode.label}</strong>
+                  {selectedForgeCard && selectedForgeAbilitySlot ? (
+                    <>
+                      <div>
+                        <strong className="text-amber-200">{selectedForgeAbilityMeta.label}</strong>
                         {' · '}
-                        {activeVisualArt.label} · {durationLabel}
-                      </>
-                    ) : (
-                      <span className="text-[#8a7d6a]">
-                        Finish steps 1–3 to build the recipe.
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Each card keeps its own saved setup — this confirms the write landed */}
-                  {selectedEffectCard && activeEffectMode && (
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      {recipeSavedOnCard ? (
-                        <>
+                        <span className="text-sky-300">{selectedForgeVisualOption.label}</span>
+                      </div>
+                      <div className="text-[10.5px] text-[#a9987e]">
+                        Beam: <strong className="text-[#e7d6b8]">{activeForgeAttackArtOption.label}</strong>
+                        {' · '}
+                        {forgeDurationMs === null
+                          ? 'Infinite'
+                          : `${(forgeDurationMs / 1000).toFixed(1)}s`}
+                      </div>
+                      <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                        {forgeSavedOnCard ? (
                           <span className="inline-flex items-center gap-1 rounded bg-emerald-500/15 border border-emerald-400/40 px-1.5 py-0.5 text-[10px] font-display font-bold tracking-wider text-emerald-300">
                             <Check className="w-2.5 h-2.5" strokeWidth={4} />
-                            SAVED ON THIS CARD
+                            SAVED ON THIS ABILITY
                           </span>
-                          <span className="text-[10px] text-[#8a7d6a]">
-                            {selectedEffectCard.name} keeps this setup on its own.
+                        ) : (
+                          <span className="text-[10px] text-[#e0b458]">
+                            Not saved yet — press APPLY ARTWORK TO ABILITY.
                           </span>
-                        </>
-                      ) : (
-                        <span className="text-[10px] text-[#e0b458]">
-                          Not saved yet — press APPLY to store it on{' '}
-                          {selectedEffectCard.name}.
-                        </span>
-                      )}
-                    </div>
+                        )}
+                      </div>
+                    </>
+                  ) : (
+                    <span className="text-[#8a7d6a]">
+                      Select a card &amp; active ability first.
+                    </span>
                   )}
-
-                  {applyNotice && (
+                  {forgeNotice && (
                     <p
                       role="status"
                       className={`text-[10.5px] leading-snug ${
-                        applyNotice.startsWith('Applied')
-                          ? 'text-emerald-300'
-                          : 'text-rose-300'
+                        forgeNotice.startsWith('Applied') ? 'text-emerald-300' : 'text-rose-300'
                       }`}
                     >
-                      {applyNotice}
+                      {forgeNotice}
                     </p>
                   )}
                 </div>
@@ -2289,571 +2405,7 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
           </div>
         )}
 
-        {mainCategory === 'art-forge' && artForgeSubTab === 'attack-modes' && (
-          <div className="space-y-6">
-            {/* Workflow banner */}
-            <div className="fantasy-panel rounded-xl p-5 sm:p-6">
-              <h2 className="font-display text-xl font-bold tracking-wider text-[#f5d28c] mb-2">
-                BATTLEFIELD ATTACK MODES - ATTACK ART GALLERY &amp; PREVIEW
-              </h2>
-              <p className="text-sm text-[#c8b99f]">
-                All attack beams, bolts, slashes, and curses collected in one gallery. Pick a card and an attack art, click Play Preview to watch it strike an enemy in battle, or apply it to the card.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5 items-start">
-              {/* ============ 1. SELECT CARD ============ */}
-              <section className="rounded-xl border border-amber-400/60 bg-gradient-to-b from-[#1d1813] to-[#12100d] p-4 shadow-[0_0_18px_rgba(251,191,36,0.12)] flex flex-col gap-3">
-                <h3 className="font-display text-sm font-bold tracking-wider text-[#f3cf88]">
-                  1. SELECT CARD
-                </h3>
-
-                {/* Search — cloned from the Battle Deck Builder vault */}
-                <div className="relative">
-                  <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#8a7d6a] pointer-events-none" />
-                  <input
-                    id="attack-mode-card-search"
-                    type="text"
-                    value={attackSearch}
-                    onChange={(e) => setAttackSearch(e.target.value)}
-                    placeholder="Search Name, Effect, Stats..."
-                    aria-label="Search cards for attack mode"
-                    className={`${FILTER_INPUT_CLASS} w-full pl-8`}
-                  />
-                </div>
-
-                {/* Element / type chips */}
-                <div>
-                  <span className={FILTER_LABEL_CLASS}>ELEMENT / TYPE:</span>
-                  <div className="flex flex-wrap gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        soundEngine.playClick();
-                        setAttackElement('ALL');
-                      }}
-                      className={`px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wider border cursor-pointer transition-colors ${
-                        attackElement === 'ALL'
-                          ? 'bg-amber-400/90 text-[#241a0c] border-amber-200'
-                          : 'bg-[#1d1813] text-[#cfc1a8] border-[#5b472f] hover:border-amber-400/70'
-                      }`}
-                    >
-                      All
-                    </button>
-                    {attackElements.map((el) => (
-                      <button
-                        key={el}
-                        type="button"
-                        onClick={() => {
-                          soundEngine.playClick();
-                          setAttackElement(el);
-                        }}
-                        className={`px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wider border cursor-pointer transition-colors inline-flex items-center gap-1 ${
-                          attackElement === el
-                            ? 'bg-amber-400/90 text-[#241a0c] border-amber-200'
-                            : 'bg-[#1d1813] text-[#cfc1a8] border-[#5b472f] hover:border-amber-400/70'
-                        }`}
-                      >
-                        <ElementEmblem element={el} className="w-3.5 h-3.5" />
-                        {elementChipLabel(el)}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Rarity + power/attack ranges */}
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="col-span-2">
-                    <label
-                      className={FILTER_LABEL_CLASS}
-                      htmlFor="attack-mode-rarity"
-                    >
-                      RARITY:
-                    </label>
-                    <select
-                      id="attack-mode-rarity"
-                      value={attackRarity}
-                      onChange={(e) =>
-                        setAttackRarity(e.target.value as 'ALL' | RarityTier)
-                      }
-                      className={`${FILTER_INPUT_CLASS} w-full cursor-pointer`}
-                    >
-                      {RARITY_OPTIONS.map((r) => (
-                        <option key={r} value={r} className="bg-[#181412]">
-                          {r === 'ALL' ? 'All Rarities' : r.charAt(0) + r.slice(1).toLowerCase()}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <span className={FILTER_LABEL_CLASS}>POWER:</span>
-                    <div className="flex items-center gap-1 text-[10px] text-[#8a7d6a]">
-                      <input
-                        type="number"
-                        min={0}
-                        max={100}
-                        value={attackPowerMin}
-                        onChange={(e) => setAttackPowerMin(e.target.value)}
-                        aria-label="Minimum power"
-                        className={`${FILTER_INPUT_CLASS} w-14`}
-                      />
-                      <span>-</span>
-                      <input
-                        type="number"
-                        min={0}
-                        max={100}
-                        value={attackPowerMax}
-                        onChange={(e) => setAttackPowerMax(e.target.value)}
-                        aria-label="Maximum power"
-                        className={`${FILTER_INPUT_CLASS} w-14`}
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <span className={FILTER_LABEL_CLASS}>ATTACK:</span>
-                    <div className="flex items-center gap-1 text-[10px] text-[#8a7d6a]">
-                      <input
-                        type="number"
-                        min={0}
-                        max={1000}
-                        step={10}
-                        value={attackAttackMin}
-                        onChange={(e) => setAttackAttackMin(e.target.value)}
-                        aria-label="Minimum attack"
-                        className={`${FILTER_INPUT_CLASS} w-16`}
-                      />
-                      <span>-</span>
-                      <input
-                        type="number"
-                        min={0}
-                        max={1000}
-                        step={10}
-                        value={attackAttackMax}
-                        onChange={(e) => setAttackAttackMax(e.target.value)}
-                        aria-label="Maximum attack"
-                        className={`${FILTER_INPUT_CLASS} w-16`}
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Result count + reset */}
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10px] font-display font-bold tracking-wider text-[#f3cf88] tabular-nums">
-                    {filteredAttackCards.length} / {cards.length} CARDS SHOWN
-                  </span>
-                  <button
-                    type="button"
-                    onClick={clearAttackFilters}
-                    className="inline-flex items-center gap-1 text-[10px] font-bold tracking-wider text-[#8a7d6a] hover:text-rose-300 cursor-pointer"
-                  >
-                    <RotateCcw className="w-3 h-3" />
-                    CLEAR
-                  </button>
-                </div>
-
-                {/* Scrollable card grid */}
-                <div className="max-h-[460px] overflow-y-auto overflow-x-auto pr-1 pb-1">
-                  {filteredAttackCards.length === 0 ? (
-                    <div className="fantasy-inset rounded-lg py-8 px-3 text-center text-[11px] text-[#b8aa93]">
-                      No cards match those filters.
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-[repeat(auto-fill,minmax(80px,1fr))] justify-items-center gap-x-1.5 gap-y-3 pt-2">
-                      {filteredAttackCards.map((card) => {
-                        const isSelected = selectedAttackCardId === card.id;
-                        return (
-                          <div key={card.id} className="relative flex justify-center">
-                            <BattleCardTile
-                              card={card}
-                              cachedArtMap={cachedArtMap}
-                              variant="hand"
-                              cardScale={0.64}
-                              namePlateWrap
-                              isSelected={isSelected}
-                              ariaLabel={`Select ${card.name} for an attack mode (${card.power} power, ${card.attack} attack, ${card.health} health)`}
-                              onClick={() => {
-                                soundEngine.playClick();
-                                setSelectedAttackCardId(card.id);
-                              }}
-                            />
-                            {isSelected && (
-                              <span
-                                aria-hidden="true"
-                                className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-amber-400 border-2 border-[#241a0c] flex items-center justify-center shadow-[0_2px_8px_rgba(0,0,0,0.7)]"
-                              >
-                                <Check className="w-3 h-3" strokeWidth={4} />
-                              </span>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-
-                {/* Selection readout */}
-                <div className="fantasy-inset rounded-lg px-3 py-2 text-[11px] text-[#cbb89a]">
-                  {selectedAttackCard ? (
-                    <>
-                      Selected:{' '}
-                      <strong className="text-amber-200">{selectedAttackCard.name}</strong>{' '}
-                      ({selectedAttackCard.rarity})
-                    </>
-                  ) : (
-                    <span className="text-[#8a7d6a]">
-                      No card selected yet — click one above.
-                    </span>
-                  )}
-                </div>
-              </section>
-
-              {/* ============ 2. CHOOSE ATTACK MODE ============ */}
-              <section className="rounded-xl border border-amber-400/60 bg-gradient-to-b from-[#1d1813] to-[#12100d] p-4 shadow-[0_0_18px_rgba(251,191,36,0.12)] flex flex-col gap-3">
-                <h3 className="font-display text-sm font-bold tracking-wider text-[#f3cf88]">
-                  2. CHOOSE ATTACK MODE
-                </h3>
-
-                <div className="flex flex-col gap-2">
-                  {EFFECT_MODES.map((mode) => {
-                    const Icon = mode.icon;
-                    const isSelected = attackModeId === mode.id;
-                    return (
-                      <button
-                        key={mode.id}
-                        type="button"
-                        aria-pressed={isSelected}
-                        onClick={() => {
-                          soundEngine.playClick();
-                          const nextMode = isSelected ? null : mode.id;
-                          setAttackModeId(nextMode);
-                          if (nextMode) {
-                            setAttackArtId(
-                              attackArtByMode[nextMode] ??
-                                selectedAttackCard?.attackArt ??
-                                'element'
-                            );
-                          }
-                        }}
-                        className={`w-full px-3 py-2.5 rounded-lg border flex items-center gap-2.5 cursor-pointer transition-all text-left ${
-                          isSelected
-                            ? 'bg-gradient-to-b from-[#4a3620] to-[#241a10] border-amber-400 shadow-[0_0_14px_rgba(251,191,36,0.35)]'
-                            : 'bg-[#181310] border-[#5a442e] hover:border-[#8f6e43] hover:bg-[#1d1712]'
-                        }`}
-                      >
-                        <span
-                          className={`w-7 h-7 rounded-md flex items-center justify-center shrink-0 border ${
-                            isSelected
-                              ? 'bg-black/45 border-amber-400/50'
-                              : 'bg-black/35 border-[#4a3a26]'
-                          }`}
-                        >
-                          <Icon className={`w-4 h-4 ${mode.iconClass}`} />
-                        </span>
-                        <span
-                          className={`flex-1 font-display text-[11px] sm:text-xs font-bold tracking-wider ${
-                            isSelected ? 'text-amber-100' : 'text-[#cfc2ab]'
-                          }`}
-                        >
-                          {mode.label}
-                        </span>
-                        {isSelected && (
-                          <span
-                            aria-hidden="true"
-                            className="w-5 h-5 rounded-full bg-amber-400 border border-amber-200 text-[#241a0c] flex items-center justify-center shrink-0 shadow-[0_2px_8px_rgba(0,0,0,0.7)]"
-                          >
-                            <Check className="w-3 h-3" strokeWidth={4} />
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="fantasy-inset rounded-lg px-3 py-2 text-[11px] text-[#cbb89a] mt-auto">
-                  {activeAttackMode ? (
-                    <>
-                      Selected:{' '}
-                      <strong className="text-amber-200">{activeAttackMode.label}</strong>
-                    </>
-                  ) : (
-                    <span className="text-[#8a7d6a]">
-                      Optional: pick a default wheel mode, or choose any Attack Art directly in step 3.
-                    </span>
-                  )}
-                </div>
-              </section>
-
-              {/* ============ 3. ALL ATTACK ARTS GALLERY ============ */}
-              <section className="rounded-xl border border-amber-400/60 bg-gradient-to-b from-[#1d1813] to-[#12100d] p-4 shadow-[0_0_18px_rgba(251,191,36,0.12)] flex flex-col gap-3">
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="font-display text-sm font-bold tracking-wider text-[#f3cf88]">
-                    3. ATTACK ART GALLERY
-                  </h3>
-                  <span className="text-[10px] font-display font-bold tracking-wider text-amber-300/90">
-                    {ATTACK_ART_OPTIONS.length} ARTS
-                  </span>
-                </div>
-
-                {selectedAttackCard ? (
-                  <>
-                    {/* Active attack card preview + quick Play Preview trigger */}
-                    <div id="attack-visual-preview" className="flex items-center justify-center gap-4 py-1.5 scroll-mt-24">
-                      <div className="relative inline-flex">
-                        <GameCard
-                          card={selectedAttackCard}
-                          cachedArtMap={cachedArtMap}
-                          socketLayout="none"
-                          compact
-                          enableTilt={false}
-                        />
-                        <span
-                          aria-hidden="true"
-                          className="pointer-events-none absolute -inset-2 rounded-[26px] border-2"
-                          style={{
-                            borderColor: resolvedAttackPreview.beamColor,
-                            boxShadow: `0 0 20px ${resolvedAttackPreview.beamColor}99, inset 0 0 18px ${resolvedAttackPreview.beamSecondary}55`,
-                          }}
-                        />
-                      </div>
-                    </div>
-
-                    <div className="text-center">
-                      <div
-                        className="font-display text-[11px] font-bold tracking-wider"
-                        style={{ color: resolvedAttackPreview.beamColor }}
-                      >
-                        {activeAttackArtOption.label}
-                      </div>
-                      <p className="text-[10px] text-[#b5a58d] mt-0.5">
-                        {activeAttackArtOption.subtitle}
-                      </p>
-                    </div>
-
-                    {/* All collected attack beam & VFX arts in the game */}
-                    <div className="grid grid-cols-3 gap-2 max-h-[300px] overflow-y-auto pr-1 pt-1">
-                      {ATTACK_ART_OPTIONS.map((option: AttackArtOption) => {
-                        const isActive = attackArtId === option.id;
-                        const visual = attackArtSpec(option.id, selectedAttackCard.element);
-                        return (
-                          <button
-                            key={option.id}
-                            type="button"
-                            aria-pressed={isActive}
-                            aria-label={`Select ${option.label} attack art`}
-                            onClick={() => {
-                              soundEngine.playClick();
-                              setAttackArtId(option.id);
-                              if (attackModeId) {
-                                setAttackArtByMode((prev) => ({
-                                  ...prev,
-                                  [attackModeId]: option.id,
-                                }));
-                              }
-                            }}
-                            className={`group relative rounded-lg p-1.5 border text-left cursor-pointer transition-all flex flex-col items-center gap-1 ${
-                              isActive
-                                ? 'border-amber-300 bg-[#2b2013] shadow-[0_0_14px_rgba(253,224,71,0.45)]'
-                                : 'border-[#4e3d28] bg-[#15110d] hover:border-amber-400/70'
-                            }`}
-                          >
-                            <div
-                              className="relative w-full h-[52px] rounded overflow-hidden border border-black/60"
-                              style={{ background: option.gradient }}
-                            >
-                              {/* Miniature curved beam / lightning / shockwave preview matching combat */}
-                              <svg viewBox="0 0 80 52" className="w-full h-full">
-                                <circle
-                                  cx="20"
-                                  cy="38"
-                                  r="10"
-                                  fill="none"
-                                  stroke={visual.beamColor}
-                                  strokeWidth="1.6"
-                                  opacity="0.75"
-                                />
-                                <circle
-                                  cx="20"
-                                  cy="38"
-                                  r="2.5"
-                                  fill={visual.beamSecondary}
-                                  opacity="0.9"
-                                />
-                                {visual.vfxType === 'lightning' ? (
-                                  <>
-                                    <polyline
-                                      points="20,38 33,24 41,28 53,13 64,14"
-                                      fill="none"
-                                      stroke={visual.beamColor}
-                                      strokeWidth="5"
-                                      strokeLinecap="round"
-                                      strokeLinejoin="round"
-                                      opacity="0.55"
-                                    />
-                                    <polyline
-                                      points="20,38 33,24 41,28 53,13 64,14"
-                                      fill="none"
-                                      stroke="#ffffff"
-                                      strokeWidth="1.8"
-                                      strokeLinecap="round"
-                                      strokeLinejoin="round"
-                                    />
-                                  </>
-                                ) : (
-                                  <>
-                                    <path
-                                      d="M 20 38 Q 34 12 63 14"
-                                      fill="none"
-                                      stroke={visual.beamColor}
-                                      strokeWidth="6.5"
-                                      strokeLinecap="round"
-                                      opacity="0.55"
-                                    />
-                                    <path
-                                      d="M 20 38 Q 34 12 63 14"
-                                      fill="none"
-                                      stroke={visual.beamSecondary}
-                                      strokeWidth="2.4"
-                                      strokeLinecap="round"
-                                    />
-                                    <circle cx="63" cy="14" r="4" fill={visual.beamSecondary} />
-                                  </>
-                                )}
-                                <circle cx="31" cy="25" r="1.4" fill={visual.beamColor} opacity="0.85" />
-                                <circle cx="42" cy="18" r="1.6" fill={visual.beamSecondary} opacity="0.9" />
-                                <circle cx="52" cy="15" r="1.3" fill={visual.beamColor} opacity="0.85" />
-                                {(visual.vfxType === 'slash' || visual.vfxType === 'blood') && (
-                                  <path
-                                    d="M 55 8 Q 64 14 70 22 M 55 21 Q 63 14 70 9"
-                                    fill="none"
-                                    stroke={visual.beamSecondary}
-                                    strokeWidth="1.6"
-                                    strokeLinecap="round"
-                                  />
-                                )}
-                                {visual.vfxType === 'void' && (
-                                  <circle
-                                    cx="63"
-                                    cy="14"
-                                    r="8"
-                                    fill="none"
-                                    stroke={visual.beamColor}
-                                    strokeWidth="1.6"
-                                    strokeDasharray="4 3"
-                                  />
-                                )}
-                              </svg>
-                              {isActive && (
-                                <span
-                                  aria-hidden="true"
-                                  className="absolute top-1 right-1 w-4 h-4 rounded-full bg-amber-400 border border-amber-200 text-[#241a0c] flex items-center justify-center shadow"
-                                >
-                                  <Check className="w-2.5 h-2.5" strokeWidth={4} />
-                                </span>
-                              )}
-                            </div>
-                            <span
-                              className={`text-[9px] font-display font-bold tracking-wider text-center leading-tight line-clamp-2 ${
-                                isActive ? 'text-amber-200' : 'text-[#b5a58d]'
-                              }`}
-                            >
-                              {option.label}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </>
-                ) : (
-                  <div className="fantasy-inset rounded-lg py-10 px-3 text-center text-[11px] text-[#b8aa93]">
-                    Pick a card in step 1 first.
-                  </div>
-                )}
-              </section>
-
-              {/* ============ 4. PLAY PREVIEW & APPLY ============ */}
-              <section className="rounded-xl border border-amber-400/60 bg-gradient-to-b from-[#1d1813] to-[#12100d] p-4 shadow-[0_0_18px_rgba(251,191,36,0.12)] flex flex-col gap-3 min-h-[320px]">
-                <h3 className="font-display text-sm font-bold tracking-wider text-[#f3cf88]">
-                  4. PLAY PREVIEW &amp; APPLY
-                </h3>
-
-                <p className="text-[11px] text-[#b5a58d] leading-snug">
-                  Launch a live mini-battle scene showing how <strong className="text-amber-200">{selectedAttackCard?.name ?? 'this card'}</strong> strikes an enemy card with <strong className="text-amber-200">{activeAttackArtOption.label}</strong>.
-                </p>
-
-                {/* Open small battle preview window */}
-                <button
-                  type="button"
-                  onClick={handleAttackPlayPreview}
-                  className="w-full py-2.5 rounded-lg border border-amber-400/60 bg-[#241a10] hover:border-amber-300 hover:bg-[#312314] font-display text-xs font-bold tracking-wider text-amber-100 cursor-pointer transition-colors inline-flex items-center justify-center gap-2 shadow-[0_0_14px_rgba(251,191,36,0.2)]"
-                >
-                  <Play className="w-3.5 h-3.5 text-amber-300 fill-current" />
-                  PLAY PREVIEW
-                </button>
-
-                {/* Commit the attack art/mode onto the card chosen in step 1 */}
-                <button
-                  type="button"
-                  onClick={handleAttackApply}
-                  className="w-full btn-bronze-gold py-2.5 rounded-lg font-display text-xs font-bold tracking-wider cursor-pointer mt-auto"
-                >
-                  APPLY ATTACK ART TO CARD
-                </button>
-
-                {/* Recipe summary + apply confirmation / validation */}
-                <div className="fantasy-inset rounded-lg px-3 py-2 text-[11px] text-[#cbb89a] space-y-1">
-                  <div>
-                    {selectedAttackCard ? (
-                      <>
-                        <strong className="text-amber-200">{activeAttackArtOption.label}</strong>
-                        {activeAttackMode ? ` · ${activeAttackMode.label}` : ''}
-                      </>
-                    ) : (
-                      <span className="text-[#8a7d6a]">
-                        Select a card in step 1 first.
-                      </span>
-                    )}
-                  </div>
-
-                  {selectedAttackCard && (
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      {attackSavedOnCard ? (
-                        <>
-                          <span className="inline-flex items-center gap-1 rounded bg-emerald-500/15 border border-emerald-400/40 px-1.5 py-0.5 text-[10px] font-display font-bold tracking-wider text-emerald-300">
-                            <Check className="w-2.5 h-2.5" strokeWidth={4} />
-                            SAVED ON THIS CARD
-                          </span>
-                          <span className="text-[10px] text-[#8a7d6a]">
-                            {selectedAttackCard.name} fires this attack art in battle.
-                          </span>
-                        </>
-                      ) : (
-                        <span className="text-[10px] text-[#e0b458]">
-                          Not saved yet — press APPLY to store it on {selectedAttackCard.name}.
-                        </span>
-                      )}
-                    </div>
-                  )}
-
-                  {attackApplyNotice && (
-                    <p
-                      role="status"
-                      className={`text-[10.5px] leading-snug ${
-                        attackApplyNotice.startsWith('Applied')
-                          ? 'text-emerald-300'
-                          : 'text-rose-300'
-                      }`}
-                    >
-                      {attackApplyNotice}
-                    </p>
-                  )}
-                </div>
-              </section>
-            </div>
-          </div>
-        )}
+        {/* Attack Modes was unified directly into Effect & Attack Triggers above */}
 
         {mainCategory === 'art-forge' && artForgeSubTab === 'target-impacts' && (
           <div className="space-y-6">
@@ -2878,34 +2430,635 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
 
         {/* ================= CORE PRINCIPLES ================= */}
         {mainCategory === 'core-principles' && coreSubTab === 'trigger-abilities' && (
-          <div className="space-y-6">
-            <div className="fantasy-panel rounded-xl p-6">
-              <h2 className="font-display text-xl font-bold tracking-wider text-[#f5d28c] mb-2">
-                TRIGGER ABILITIES (DEATHRATTLE, ON SUMMON, PASSIVES)
+          <div className="space-y-4">
+            {/* Workflow banner */}
+            <div className="fantasy-panel rounded-xl px-5 py-4">
+              <h2 className="font-display text-lg sm:text-xl font-bold tracking-wider text-[#f5d28c]">
+                TRIGGER ABILITIES - CARD ABILITY SLOT FORGE
               </h2>
-              <p className="text-sm text-[#c8b99f] mb-6">
-                Advanced combat cards feature automated triggers that fire when units enter the battlefield, cast abilities, or fall in combat.
+              <p className="text-xs sm:text-sm text-[#c8b99f] mt-0.5">
+                Configure up to 5 ability slots per card, assign effect triggers, and tweak combat values.
               </p>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-                <div className="fantasy-inset rounded-lg p-4 space-y-2">
-                  <div className="font-display text-sm font-bold text-purple-300">ON SUMMON</div>
-                  <p className="text-xs text-[#d6c9b2] leading-snug">
-                    Triggers immediate surge damage, armor gain, or card draw the moment the unit is summoned from hand into a board slot.
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-[1.06fr_1fr_1fr_1.04fr] gap-4 items-stretch">
+              {/* ============ 1. SELECT CARD ============ */}
+              <section className="rounded-xl border border-[#6e5635] bg-gradient-to-b from-[#1a1511] to-[#110f0d] p-4 shadow-[0_12px_30px_rgba(0,0,0,0.65)] flex flex-col gap-3">
+                <h3 className="font-display text-sm font-bold tracking-wider text-[#f3cf88]">
+                  1. SELECT CARD
+                </h3>
+
+                {/* Search */}
+                <div className="relative">
+                  <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#8a7d6a] pointer-events-none" />
+                  <input
+                    id="effect-trigger-card-search"
+                    type="text"
+                    value={effectSearch}
+                    onChange={(e) => setEffectSearch(e.target.value)}
+                    placeholder="Search Name, Effect, Stats..."
+                    aria-label="Search cards for trigger ability slot"
+                    className={`${FILTER_INPUT_CLASS} w-full pl-8`}
+                  />
+                </div>
+
+                {/* Element / type chips */}
+                <div>
+                  <span className={FILTER_LABEL_CLASS}>ELEMENT / TYPE:</span>
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setEffectElement('ALL');
+                      }}
+                      className={`px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wider border cursor-pointer transition-colors ${
+                        effectElement === 'ALL'
+                          ? 'bg-amber-400/90 text-[#241a0c] border-amber-200'
+                          : 'bg-[#1d1813] text-[#cfc1a8] border-[#5b472f] hover:border-amber-400/70'
+                      }`}
+                    >
+                      All
+                    </button>
+                    {effectElements.map((el) => (
+                      <button
+                        key={el}
+                        type="button"
+                        onClick={() => {
+                          soundEngine.playClick();
+                          setEffectElement(el);
+                        }}
+                        className={`px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wider border cursor-pointer transition-colors inline-flex items-center gap-1 ${
+                          effectElement === el
+                            ? 'bg-amber-400/90 text-[#241a0c] border-amber-200'
+                            : 'bg-[#1d1813] text-[#cfc1a8] border-[#5b472f] hover:border-amber-400/70'
+                        }`}
+                      >
+                        <ElementEmblem element={el} className="w-3.5 h-3.5" />
+                        {elementChipLabel(el)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Rarity + power/attack ranges */}
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="col-span-2">
+                    <label
+                      className={FILTER_LABEL_CLASS}
+                      htmlFor="effect-trigger-rarity"
+                    >
+                      RARITY:
+                    </label>
+                    <select
+                      id="effect-trigger-rarity"
+                      value={effectRarity}
+                      onChange={(e) =>
+                        setEffectRarity(e.target.value as 'ALL' | RarityTier)
+                      }
+                      className={`${FILTER_INPUT_CLASS} w-full cursor-pointer`}
+                    >
+                      {RARITY_OPTIONS.map((r) => (
+                        <option key={r} value={r} className="bg-[#181412]">
+                          {r === 'ALL' ? 'All Rarities' : r.charAt(0) + r.slice(1).toLowerCase()}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <span className={FILTER_LABEL_CLASS}>POWER:</span>
+                    <div className="flex items-center gap-1 text-[10px] text-[#8a7d6a]">
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        value={effectPowerMin}
+                        onChange={(e) => setEffectPowerMin(e.target.value)}
+                        aria-label="Minimum power"
+                        className={`${FILTER_INPUT_CLASS} w-12`}
+                      />
+                      <span>-</span>
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        value={effectPowerMax}
+                        onChange={(e) => setEffectPowerMax(e.target.value)}
+                        aria-label="Maximum power"
+                        className={`${FILTER_INPUT_CLASS} w-12`}
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <span className={FILTER_LABEL_CLASS}>ATTACK:</span>
+                    <div className="flex items-center gap-1 text-[10px] text-[#8a7d6a]">
+                      <input
+                        type="number"
+                        min={0}
+                        max={1000}
+                        step={10}
+                        value={effectAttackMin}
+                        onChange={(e) => setEffectAttackMin(e.target.value)}
+                        aria-label="Minimum attack"
+                        className={`${FILTER_INPUT_CLASS} w-14`}
+                      />
+                      <span>-</span>
+                      <input
+                        type="number"
+                        min={0}
+                        max={1000}
+                        step={10}
+                        value={effectAttackMax}
+                        onChange={(e) => setEffectAttackMax(e.target.value)}
+                        aria-label="Maximum attack"
+                        className={`${FILTER_INPUT_CLASS} w-14`}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Result count + reset */}
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-display font-bold tracking-wider text-[#f3cf88] tabular-nums">
+                    {filteredEffectCards.length} / {cards.length} CARDS SHOWN
+                  </span>
+                  <button
+                    type="button"
+                    onClick={clearEffectFilters}
+                    className="inline-flex items-center gap-1 text-[10px] font-bold tracking-wider text-[#8a7d6a] hover:text-rose-300 cursor-pointer"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    CLEAR
+                  </button>
+                </div>
+
+                {/* Scrollable 3-column card grid */}
+                <div className="max-h-[430px] overflow-y-auto pr-1 pb-1">
+                  {filteredEffectCards.length === 0 ? (
+                    <div className="fantasy-inset rounded-lg py-8 px-3 text-center text-[11px] text-[#b8aa93]">
+                      No cards match those filters.
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-3 justify-items-center gap-x-1.5 gap-y-3 pt-2">
+                      {filteredEffectCards.map((card) => {
+                        const isSelected = selectedEffectCardId === card.id;
+                        return (
+                          <div key={card.id} className="relative flex justify-center">
+                            <BattleCardTile
+                              card={card}
+                              cachedArtMap={cachedArtMap}
+                              variant="hand"
+                              cardScale={0.64}
+                              namePlateWrap
+                              isSelected={isSelected}
+                              ariaLabel={`Select ${card.name} for an effect slot (${card.power} power, ${card.attack} attack, ${card.health} health)`}
+                              onClick={() => {
+                                soundEngine.playClick();
+                                setSelectedEffectCardId(card.id);
+                                setSelectedForgeCardId(card.id);
+                              }}
+                              onHoverStart={(el) =>
+                                setEffectInspect({ card, rect: el.getBoundingClientRect() })
+                              }
+                              onHoverEnd={() => setEffectInspect(null)}
+                            />
+                            {isSelected && (
+                              <span
+                                aria-hidden="true"
+                                className="pointer-events-none absolute -top-1.5 -right-1 z-20 w-5 h-5 rounded-full bg-amber-400 border border-amber-200 text-[#241a0c] flex items-center justify-center shadow-[0_2px_8px_rgba(0,0,0,0.7)]"
+                              >
+                                <Check className="w-3 h-3" strokeWidth={4} />
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </section>
+
+              {/* ============ 2. EFFECT SLOTS (5 TOTAL) ============ */}
+              <section className="rounded-xl border border-[#6e5635] bg-gradient-to-b from-[#1a1511] to-[#110f0d] p-4 shadow-[0_12px_30px_rgba(0,0,0,0.65)] flex flex-col gap-2.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h3 className="font-display text-sm font-bold tracking-wider text-[#f3cf88]">
+                      2. EFFECT SLOTS (5 TOTAL)
+                    </h3>
+                    <p className="text-[11px] text-[#a7977e] mt-0.5">
+                      Manage card scroll wheel &amp; active slots
+                    </p>
+                  </div>
+                  {draftSlots.slice(1).some((s) => isWheelSlotActive(s)) && (
+                    <button
+                      type="button"
+                      onClick={handleClearExtraSlots}
+                      className="inline-flex items-center gap-1 text-[10px] font-display font-bold tracking-wider text-[#a7977e] hover:text-rose-300 cursor-pointer shrink-0 pt-0.5"
+                      title="Clear Slots 2 through 5"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      Clear 2–5
+                    </button>
+                  )}
+                </div>
+
+                {/* Slot 1: Strike Mode + Toggle Switch */}
+                {(() => {
+                  const slot1 = draftSlots[0];
+                  const isSelected = selectedSlotIdx === 0;
+                  return (
+                    <div
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setSelectedSlotIdx(0);
+                      }}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          soundEngine.playClick();
+                          setSelectedSlotIdx(0);
+                        }
+                      }}
+                      className={`rounded-xl border p-3 cursor-pointer transition-all ${
+                        isSelected
+                          ? 'bg-gradient-to-b from-[#33271a] to-[#1a1510] border-amber-400 shadow-[0_0_16px_rgba(251,191,36,0.28)]'
+                          : 'bg-[#171310] border-[#4b3b29] hover:border-[#7c613d]'
+                      }`}
+                    >
+                      <div className="flex items-start gap-2.5">
+                        <div className="w-9 h-9 rounded-lg border border-[#634c33] bg-[#221b15] flex items-center justify-center shrink-0">
+                          <Sword className="w-4 h-4 text-amber-300" />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="font-display text-xs font-bold tracking-wider text-[#f3e5c8]">
+                            SLOT 1: STRIKE MODE
+                          </div>
+                          <p className="text-[10.5px] text-[#9c8c75] leading-snug mt-0.5">
+                            Default Attack · Can be toggled Off for pacifist units
+                          </p>
+                        </div>
+                      </div>
+                      <div
+                        className="mt-2.5 flex items-center gap-2.5"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={slot1.enabled}
+                          aria-label="Toggle Slot 1 Strike Mode"
+                          onClick={handleToggleStrikeSlot}
+                          className={`relative w-10 h-5 rounded-full transition-colors cursor-pointer border ${
+                            slot1.enabled
+                              ? 'bg-[#c58932] border-amber-200/80'
+                              : 'bg-[#2a231c] border-[#5a4733]'
+                          }`}
+                        >
+                          <span
+                            className={`absolute top-0.5 w-3.5 h-3.5 rounded-full bg-white shadow transition-transform ${
+                              slot1.enabled ? 'left-[21px]' : 'left-0.5 opacity-60'
+                            }`}
+                          />
+                        </button>
+                        <span
+                          className={`text-[11px] font-semibold ${
+                            slot1.enabled ? 'text-amber-100' : 'text-[#8a7d6a]'
+                          }`}
+                        >
+                          {slot1.enabled ? 'Enabled' : 'Disabled'}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {/* Slots 2..5 */}
+                <div className="flex flex-col gap-2">
+                  {draftSlots.slice(1).map((slot, offsetIdx) => {
+                    const slotIdx = offsetIdx + 1;
+                    const isSelected = selectedSlotIdx === slotIdx;
+                    const hasEffect = isWheelSlotActive(slot) && slot.effectId;
+                    const meta = hasEffect ? WHEEL_EFFECT_META[slot.effectId!] : null;
+
+                    return (
+                      <div
+                        key={`forge-slot-${slot.slotNumber}`}
+                        data-testid={`forge-slot-${slot.slotNumber}`}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => {
+                          soundEngine.playClick();
+                          setSelectedSlotIdx(slotIdx);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            soundEngine.playClick();
+                            setSelectedSlotIdx(slotIdx);
+                          }
+                        }}
+                        className={`relative rounded-xl p-2.5 cursor-pointer transition-all ${
+                          isSelected
+                            ? 'border-2 border-amber-400 bg-gradient-to-b from-[#3b2c1a] to-[#1b150f] shadow-[0_0_18px_rgba(251,191,36,0.3)]'
+                            : hasEffect
+                            ? 'border border-[#785e3a] bg-[#1a1511] hover:border-amber-400/70'
+                            : 'border border-dashed border-[#493b2c] bg-[#14110f] hover:border-[#785e3a]'
+                        }`}
+                      >
+                        <div
+                          className={`flex items-center gap-2.5 ${
+                            isSelected
+                              ? 'rounded-lg border border-dashed border-amber-300/60 p-1.5 -m-0.5'
+                              : ''
+                          }`}
+                        >
+                          {meta ? (
+                            <WheelEffectBadge effectId={meta.id} size="sm" />
+                          ) : (
+                            <div className="w-8 h-8 rounded-lg border border-[#493b2c] bg-[#1d1814] flex items-center justify-center shrink-0">
+                              <Plus className="w-4 h-4 text-[#8c7b65]" />
+                            </div>
+                          )}
+
+                          <div className="flex-1 min-w-0 pr-5">
+                            <div
+                              className={`font-display text-xs font-bold tracking-wider truncate ${
+                                meta
+                                  ? isSelected
+                                    ? 'text-amber-100'
+                                    : 'text-[#e8d9be]'
+                                  : 'text-[#b5a48b]'
+                              }`}
+                            >
+                              {meta
+                                ? `SLOT ${slot.slotNumber}: ${meta.label}`
+                                : `SLOT ${slot.slotNumber}: EMPTY SLOT`}
+                            </div>
+                            <div
+                              className={`text-[10.5px] truncate mt-0.5 ${
+                                isSelected && meta
+                                  ? 'text-amber-300/90 font-semibold'
+                                  : 'text-[#877865]'
+                              }`}
+                            >
+                              {isSelected
+                                ? meta
+                                  ? `+ ASSIGNING EFFECT...`
+                                  : `Click an effect in Gallery to assign`
+                                : meta
+                                ? `${meta.shortDetail} · ${(slot.durationMs / 1000).toFixed(1)}s`
+                                : `Locked / Click to add effect`}
+                            </div>
+                          </div>
+
+                          {hasEffect && (
+                            <button
+                              type="button"
+                              title={`Clear Slot ${slot.slotNumber}`}
+                              aria-label={`Clear Slot ${slot.slotNumber}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleClearSlot(slotIdx);
+                              }}
+                              className="w-5 h-5 rounded-full bg-black/45 hover:bg-rose-900/80 border border-[#614b34] text-[#b8a78f] hover:text-white flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          )}
+                        </div>
+
+                        {isSelected && (
+                          <span
+                            aria-hidden="true"
+                            className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-amber-400 border border-amber-100 text-[#241a0c] flex items-center justify-center shadow-[0_2px_8px_rgba(0,0,0,0.85)]"
+                          >
+                            <Check className="w-3 h-3" strokeWidth={4} />
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Col 2 Footer */}
+                <div className="mt-auto pt-2 text-[11px] text-[#9b8b74]">
+                  Selected:{' '}
+                  <strong className="text-amber-200">SLOT {selectedSlotIdx + 1}</strong>{' '}
+                  (Active Configuration)
+                </div>
+              </section>
+
+              {/* ============ 3. EFFECT GALLERY ============ */}
+              <section className="rounded-xl border border-[#6e5635] bg-gradient-to-b from-[#1a1511] to-[#110f0d] p-4 shadow-[0_12px_30px_rgba(0,0,0,0.65)] flex flex-col gap-3">
+                <div>
+                  <h3 className="font-display text-sm font-bold tracking-wider text-[#f3cf88]">
+                    3. EFFECT GALLERY
+                  </h3>
+                  <p className="text-[11px] text-[#a7977e] mt-0.5">
+                    Select effect to assign to Slot {selectedSlotIdx === 0 ? 2 : selectedSlotIdx + 1}
                   </p>
                 </div>
-                <div className="fantasy-inset rounded-lg p-4 space-y-2">
-                  <div className="font-display text-sm font-bold text-amber-300">DEATHRATTLE</div>
-                  <p className="text-xs text-[#d6c9b2] leading-snug">
-                    Fires a final vengeance strike or graveyard echo when the unit&apos;s health reaches zero and it is sent to the graveyard.
+
+                <div className="grid grid-cols-2 gap-3 flex-1 content-start">
+                  {EFFECT_GALLERY_ITEMS.map((item) => {
+                    const isAssignedToCurrentSlot = currentSlot?.effectId === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        data-testid={`gallery-effect-${item.id}`}
+                        aria-pressed={isAssignedToCurrentSlot}
+                        onClick={() => handleSelectGalleryEffect(item.id)}
+                        className={`relative rounded-xl border p-3.5 flex flex-col items-center justify-center gap-2.5 min-h-[126px] cursor-pointer transition-all ${
+                          isAssignedToCurrentSlot
+                            ? 'border-2 border-amber-400 bg-gradient-to-b from-[#3a2a16] to-[#19140e] shadow-[0_0_20px_rgba(251,191,36,0.34)]'
+                            : 'border-[#4a3a28] bg-[#161310] hover:border-amber-400/70 hover:bg-[#1e1813]'
+                        }`}
+                      >
+                        {isAssignedToCurrentSlot && (
+                          <span
+                            aria-hidden="true"
+                            className="absolute top-2 right-2 w-5 h-5 rounded-full bg-amber-400 border border-amber-100 text-[#241a0c] flex items-center justify-center shadow-[0_2px_6px_rgba(0,0,0,0.8)]"
+                          >
+                            <Check className="w-3 h-3" strokeWidth={4} />
+                          </span>
+                        )}
+                        <WheelEffectBadge effectId={item.id} size="lg" />
+                        <span
+                          className={`font-display text-[11px] font-bold tracking-wider text-center ${
+                            isAssignedToCurrentSlot ? 'text-amber-200' : 'text-[#dfd0b8]'
+                          }`}
+                        >
+                          {item.label}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+
+              {/* ============ 4. TWEAK & LIVE PREVIEW ============ */}
+              <section className="rounded-xl border border-[#6e5635] bg-gradient-to-b from-[#1a1511] to-[#110f0d] p-4 shadow-[0_12px_30px_rgba(0,0,0,0.65)] flex flex-col gap-3">
+                <div>
+                  <h3 className="font-display text-sm font-bold tracking-wider text-[#f3cf88]">
+                    4. TWEAK &amp; LIVE PREVIEW
+                  </h3>
+                  <p className="text-[11px] text-[#a7977e] mt-0.5">
+                    Live Preview &amp; Scroll Wheel Trigger
                   </p>
                 </div>
-                <div className="fantasy-inset rounded-lg p-4 space-y-2">
-                  <div className="font-display text-sm font-bold text-sky-300">PASSIVE TRIGGERS</div>
-                  <p className="text-xs text-[#d6c9b2] leading-snug">
-                    Continuous auras and stat scaling that enhance adjacent allies or weaken opposing vanguard units each turn.
-                  </p>
+
+                {/* Live Preview Card + 5-Slot Curved Scroll Wheel (Ability Only — No Aura Overlay) */}
+                <div
+                  data-testid="forge-live-preview-stage"
+                  onWheel={(e) => {
+                    if (Math.abs(e.deltaY) < 1 && Math.abs(e.deltaX) < 1) return;
+                    e.preventDefault();
+                    handlePreviewWheelScroll(e.deltaY >= 0 ? 1 : -1);
+                  }}
+                  className="relative rounded-xl border border-[#4a3a28] bg-[radial-gradient(circle_at_45%_45%,rgba(251,191,36,0.08),rgba(13,11,13,0.96))] py-4 px-3 flex flex-col items-center justify-center gap-2 min-h-[250px] overflow-visible"
+                >
+                  {selectedEffectCard ? (
+                    <>
+                      <div className="relative inline-flex items-center -ml-7">
+                        <BattleCardTile
+                          card={selectedEffectCard}
+                          cachedArtMap={cachedArtMap}
+                          variant="board"
+                          cardScale={1.25}
+                          currentHealth={selectedEffectCard.health}
+                          maxHealth={selectedEffectCard.health}
+                          ariaLabel={`Live preview ${selectedEffectCard.name}`}
+                        />
+
+                        {/* 5-Slot Scroll Wheel attached on the right side of the preview card */}
+                        <CardScrollWheel
+                          selectedIndex={selectedSlotIdx}
+                          slots={draftSlots}
+                          inline
+                          compact
+                          interactive
+                          onSelectSlot={(idx) => {
+                            soundEngine.playClick();
+                            setSelectedSlotIdx(idx);
+                          }}
+                        />
+                      </div>
+                      <p className="text-[10px] text-[#9b8b74] text-center">
+                        Ability setup only — customize visual aura &amp; VFX art in Art &amp; Arena Forge.
+                      </p>
+                    </>
+                  ) : (
+                    <div className="text-xs text-[#8a7d6a]">Pick a card in column 1</div>
+                  )}
                 </div>
+
+                {/* Trigger Duration Slider (0.5s – 3.0s) */}
+                <div>
+                  <div className="flex items-center justify-between text-[11px] font-display font-bold tracking-wider mb-1.5">
+                    <span className="text-[#c5b396]">TRIGGER DURATION</span>
+                    <span className="text-amber-200 tabular-nums">
+                      {activeSlotDurationSec.toFixed(1)}s
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={MIN_SLOT_DURATION_MS / 1000}
+                    max={MAX_SLOT_DURATION_MS / 1000}
+                    step={0.1}
+                    value={activeSlotDurationSec}
+                    onChange={(e) => handleSlotDurationChange(Number(e.target.value))}
+                    aria-label="Trigger duration in seconds"
+                    className="fantasy-slider w-full cursor-pointer"
+                  />
+                  <div className="flex items-center justify-between mt-1.5 px-0.5">
+                    {SLOT_DURATION_TICKS_SEC.map((sec) => {
+                      const isCurrent = Math.abs(activeSlotDurationSec - sec) < 0.06;
+                      return (
+                        <button
+                          key={sec}
+                          type="button"
+                          onClick={() => {
+                            soundEngine.playClick();
+                            handleSlotDurationChange(sec);
+                          }}
+                          className={`text-[10.5px] font-display font-bold cursor-pointer transition-colors ${
+                            isCurrent
+                              ? 'text-amber-200'
+                              : 'text-[#8a7d6a] hover:text-[#d6c4a8]'
+                          }`}
+                        >
+                          {isCurrent ? `[${sec.toFixed(1)}s]` : `${sec.toFixed(1)}s`}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Buttons */}
+                <div className="flex flex-col gap-2 mt-auto pt-1">
+                  <button
+                    type="button"
+                    onClick={handleOpenLivePreview}
+                    className="w-full btn-bronze-stone py-2.5 rounded-lg font-display text-xs font-bold tracking-wider inline-flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <Play className="w-3.5 h-3.5 text-amber-200 fill-current" />
+                    PLAY LIVE PREVIEW
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSaveEffectToSlot}
+                    className="w-full btn-bronze-gold py-2.5 rounded-lg font-display text-xs font-bold tracking-wider cursor-pointer"
+                  >
+                    SAVE EFFECT TO SLOT {selectedSlotIdx + 1}
+                  </button>
+                </div>
+
+                {(applyNotice || slotsMatchSaved) && (
+                  <div className="text-[10.5px] leading-snug text-center">
+                    {applyNotice ? (
+                      <span
+                        role="status"
+                        className={
+                          applyNotice.startsWith('Saved') ? 'text-emerald-300' : 'text-rose-300'
+                        }
+                      >
+                        {applyNotice}
+                      </span>
+                    ) : (
+                      <span className="text-emerald-300/90 inline-flex items-center gap-1">
+                        <Check className="w-3 h-3" strokeWidth={3} />
+                        Saved on {selectedEffectCard?.name}
+                      </span>
+                    )}
+                  </div>
+                )}
+              </section>
+            </div>
+
+            {/* Bottom Summary Bar */}
+            <div className="fantasy-inset rounded-lg px-4 py-2.5 text-xs text-[#cbb89a] flex flex-wrap items-center justify-between gap-2">
+              <div>
+                Selected:{' '}
+                <strong className="text-[#f3ead8]">
+                  {selectedEffectCard?.name ?? 'None'}
+                </strong>{' '}
+                · Editing{' '}
+                <strong className="text-amber-200">
+                  Slot {selectedSlotIdx + 1}:{' '}
+                  {activePreviewEffectMeta
+                    ? `${activePreviewEffectMeta.label} (${activePreviewEffectMeta.shortDetail})`
+                    : 'Empty Slot'}
+                </strong>{' '}
+                · Play preview or save to apply to card.
               </div>
+              <span className="text-[11px] text-[#8a7d6a]">
+                Scroll over preview card to test empty-slot skipping
+              </span>
             </div>
           </div>
         )}
@@ -3147,25 +3300,41 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
         </div>
       )}
 
-      {attackPreviewModalOpen && selectedAttackCard && (
+      {forgeAttackPreviewOpen && selectedForgeCard && (
         <AttackPreviewModal
-          attackerCard={selectedAttackCard}
+          attackerCard={selectedForgeCard}
           enemyCards={cards}
-          attackArtId={attackArtId}
-          attackModeLabel={activeAttackMode?.label ?? null}
+          attackArtId={forgeAttackArtId}
+          attackModeLabel={selectedForgeAbilityMeta.label}
           cachedArtMap={cachedArtMap}
-          onClose={() => setAttackPreviewModalOpen(false)}
+          onClose={() => setForgeAttackPreviewOpen(false)}
         />
       )}
 
-      {effectPreviewModalOpen && selectedEffectCard && activeEffectMode && (
+      {effectPreviewModalOpen && selectedEffectCard && activeSlotEffectId && (
         <EffectPreviewModal
           card={selectedEffectCard}
-          modeId={activeEffectMode.id}
-          visualArtId={visualArtId}
-          durationMs={durationMs}
+          effectId={activeSlotEffectId}
+          slots={draftSlots}
+          activeSlotIndex={selectedSlotIdx}
+          hideAura
+          durationMs={activeSlotDurationMs}
           cachedArtMap={cachedArtMap}
           onClose={() => setEffectPreviewModalOpen(false)}
+        />
+      )}
+
+      {forgeEffectPreviewOpen && selectedForgeCard && (
+        <EffectPreviewModal
+          card={selectedForgeCard}
+          effectId={selectedForgeEffectId}
+          slots={forgeCardAllSlots}
+          activeSlotIndex={selectedForgeSlotIdx}
+          visualArtId={forgeVisualArtId}
+          attackArtId={forgeAttackArtId}
+          durationMs={forgeDurationMs}
+          cachedArtMap={cachedArtMap}
+          onClose={() => setForgeEffectPreviewOpen(false)}
         />
       )}
 
