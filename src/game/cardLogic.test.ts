@@ -702,7 +702,7 @@ test('validateAndBuildCustomCard clamps and persists independent width/height an
 });
 
 test('validateAndBuildCustomCard persists element position offsets and expanded card styles', () => {
-  assert.equal(CARD_STYLE_OPTIONS.length, 15);
+  assert.equal(CARD_STYLE_OPTIONS.length, 20);
   for (const styleId of [
     'unclassic-basic',
     'classic',
@@ -719,6 +719,11 @@ test('validateAndBuildCustomCard persists element position offsets and expanded 
     'dawnblade-radiant',
     'duskweaver-astral',
     'crimsonhorn-bloodiron',
+    'tidemir-depths',
+    'zephyra-tempest',
+    'gravehowl-nether',
+    'ironvow-steelforge',
+    'pyresoul-solstice',
   ] as const) {
     const spec = getCardStyleSpec(styleId);
     assert.equal(spec.id, styleId);
@@ -769,9 +774,9 @@ test('validateAndBuildCustomCard persists element position offsets and expanded 
 });
 
 test('card styles use distinct shapes, rarity buttons depend solely on rarity, and custom text colors sanitize cleanly', () => {
-  // All 15 card styles represent distinct structural shapes rather than frame colors
+  // All 20 card styles represent distinct structural shapes rather than frame colors
   const shapeVariants = new Set(CARD_STYLE_OPTIONS.map((s) => s.shapeVariant));
-  assert.equal(shapeVariants.size, 15);
+  assert.equal(shapeVariants.size, 20);
 
   // Non-classic crest styles share neutral metallic header/footer tones
   const crestStyles = CARD_STYLE_OPTIONS.filter((s) => s.layout === 'crest-bar');
@@ -1429,98 +1434,98 @@ test('computeEvolutionStatProgression uses whole-integer benchmark by default, h
   }
 });
 
-test('5 new Extract X characters (Terrabane, Blightfang, Dawnblade, Duskweaver, Crimsonhorn) have unique Lv 1-6 portraits and varied starting powers (4, 5, 6, 9, 12)', () => {
+test('5 new Extract X characters (Tidemir, Zephyra, Gravehowl, Ironvow, Pyresoul) have unique Lv 1-6 portraits and varied starting powers (7, 5, 6, 14, 10)', () => {
   const kits = [
     {
-      prefix: 'card-terrabane-lvl',
-      artPrefix: 'terrabane-lvl',
-      framePrefix: 'terra-l',
-      buttonPrefix: 'tb-l',
-      powerPrefix: 'terra-l',
-      cardStyle: 'terrabane-monolith' as const,
-      typeShape: 'earth-monolith' as const,
-      classification: 'STONE WARDEN',
-      element: 'EARTH' as const,
-      secondaryLv56: 'FIRE' as const,
-      lvl1: { attack: 13, health: 86, power: 12 },
-      lvl6: { attack: 62, health: 425, power: 54 },
-      maxFrame: 'terra-l6-obsidian-apex' as const,
-      maxButton: 'tb-l6-caldera-crown' as const,
-      maxPower: 'terra-l6-caldera-star' as const,
-    },
-    {
-      prefix: 'card-blightfang-lvl',
-      artPrefix: 'blightfang-lvl',
-      framePrefix: 'blight-l',
-      buttonPrefix: 'bf-l',
-      powerPrefix: 'blight-l',
-      cardStyle: 'blightfang-venom' as const,
-      typeShape: 'venom-chalice' as const,
-      classification: 'VENOM REAPER',
-      element: 'POISON / DARK' as const,
+      prefix: 'card-tidemir-lvl',
+      artPrefix: 'tidemir-lvl',
+      framePrefix: 'tide-l',
+      buttonPrefix: 'tm-l',
+      powerPrefix: 'tide-l',
+      cardStyle: 'tidemir-depths' as const,
+      typeShape: 'tidal-trident' as const,
+      classification: 'ABYSSAL SIREN',
+      element: 'FROST' as const,
       secondaryLv56: 'DARK' as const,
-      lvl1: { attack: 14, health: 48, power: 4 },
-      lvl6: { attack: 74, health: 250, power: 25 },
-      maxFrame: 'blight-l6-hydra-apex' as const,
-      maxButton: 'bf-l6-venom-crown' as const,
-      maxPower: 'blight-l6-hydra-seal' as const,
+      lvl1: { attack: 14, health: 70, power: 7 },
+      lvl6: { attack: 68, health: 338, power: 35 },
+      maxFrame: 'tide-l6-leviathan-apex' as const,
+      maxButton: 'tm-l6-ocean-crown' as const,
+      maxPower: 'tide-l6-leviathan-star' as const,
     },
     {
-      prefix: 'card-dawnblade-lvl',
-      artPrefix: 'dawnblade-lvl',
-      framePrefix: 'dawn-l',
-      buttonPrefix: 'db-l',
-      powerPrefix: 'dawn-l',
-      cardStyle: 'dawnblade-radiant' as const,
-      typeShape: 'solar-halo' as const,
-      classification: 'SOLAR PALADIN',
-      element: 'LIGHT' as const,
-      secondaryLv56: 'FIRE' as const,
-      lvl1: { attack: 12, health: 64, power: 6 },
-      lvl6: { attack: 65, health: 324, power: 34 },
-      maxFrame: 'dawn-l6-celestial-apex' as const,
-      maxButton: 'db-l6-solar-crown' as const,
-      maxPower: 'dawn-l6-celestial-star' as const,
+      prefix: 'card-zephyra-lvl',
+      artPrefix: 'zephyra-lvl',
+      framePrefix: 'zephyr-l',
+      buttonPrefix: 'zp-l',
+      powerPrefix: 'zephyr-l',
+      cardStyle: 'zephyra-tempest' as const,
+      typeShape: 'tempest-bow' as const,
+      classification: 'TEMPEST STALKER',
+      element: 'LIGHTNING' as const,
+      secondaryLv56: 'LIGHT' as const,
+      lvl1: { attack: 16, health: 56, power: 5 },
+      lvl6: { attack: 80, health: 285, power: 31 },
+      maxFrame: 'zephyr-l6-sky-apex' as const,
+      maxButton: 'zp-l6-tempest-crown' as const,
+      maxPower: 'zephyr-l6-tempest-star' as const,
     },
     {
-      prefix: 'card-duskweaver-lvl',
-      artPrefix: 'duskweaver-lvl',
-      framePrefix: 'dusk-l',
-      buttonPrefix: 'dw-l',
-      powerPrefix: 'dusk-l',
-      cardStyle: 'duskweaver-astral' as const,
-      typeShape: 'void-astrolabe' as const,
-      classification: 'VOID WARLOCK',
+      prefix: 'card-gravehowl-lvl',
+      artPrefix: 'gravehowl-lvl',
+      framePrefix: 'howl-l',
+      buttonPrefix: 'gh-l',
+      powerPrefix: 'howl-l',
+      cardStyle: 'gravehowl-nether' as const,
+      typeShape: 'wolf-fang' as const,
+      classification: 'SHADOW BEAST',
       element: 'DARK' as const,
-      secondaryLv56: 'LIGHTNING' as const,
-      lvl1: { attack: 15, health: 54, power: 9 },
-      lvl6: { attack: 85, health: 278, power: 46 },
-      maxFrame: 'dusk-l6-abyssal-apex' as const,
-      maxButton: 'dw-l6-eclipse-crown' as const,
-      maxPower: 'dusk-l6-astral-star' as const,
+      secondaryLv56: 'FIRE' as const,
+      lvl1: { attack: 15, health: 62, power: 6 },
+      lvl6: { attack: 75, health: 310, power: 33 },
+      maxFrame: 'howl-l6-cerberus-apex' as const,
+      maxButton: 'gh-l6-abyssal-howl-crown' as const,
+      maxPower: 'howl-l6-cerberus-star' as const,
     },
     {
-      prefix: 'card-crimsonhorn-lvl',
-      artPrefix: 'crimsonhorn-lvl',
-      framePrefix: 'crimson-l',
-      buttonPrefix: 'ch-l',
-      powerPrefix: 'crimson-l',
-      cardStyle: 'crimsonhorn-bloodiron' as const,
-      typeShape: 'blood-signet' as const,
-      classification: 'BLOOD VANGUARD',
+      prefix: 'card-ironvow-lvl',
+      artPrefix: 'ironvow-lvl',
+      framePrefix: 'vow-l',
+      buttonPrefix: 'iv-l',
+      powerPrefix: 'vow-l',
+      cardStyle: 'ironvow-steelforge' as const,
+      typeShape: 'cog-anvil' as const,
+      classification: 'RUNIC GOLEM',
+      element: 'EARTH' as const,
+      secondaryLv56: 'LIGHTNING' as const,
+      lvl1: { attack: 12, health: 95, power: 14 },
+      lvl6: { attack: 60, health: 460, power: 58 },
+      maxFrame: 'vow-l6-colossus-apex' as const,
+      maxButton: 'iv-l6-colossus-crown' as const,
+      maxPower: 'vow-l6-colossus-star' as const,
+    },
+    {
+      prefix: 'card-pyresoul-lvl',
+      artPrefix: 'pyresoul-lvl',
+      framePrefix: 'pyre-l',
+      buttonPrefix: 'ps-l',
+      powerPrefix: 'pyre-l',
+      cardStyle: 'pyresoul-solstice' as const,
+      typeShape: 'phoenix-feather' as const,
+      classification: 'SOLAR PHOENIX',
       element: 'FIRE' as const,
-      secondaryLv56: 'DARK' as const,
-      lvl1: { attack: 16, health: 58, power: 5 },
-      lvl6: { attack: 84, health: 302, power: 33 },
-      maxFrame: 'crimson-l6-abyssal-apex' as const,
-      maxButton: 'ch-l6-crimson-crown' as const,
-      maxPower: 'crimson-l6-infernal-star' as const,
+      secondaryLv56: 'LIGHT' as const,
+      lvl1: { attack: 17, health: 60, power: 10 },
+      lvl6: { attack: 82, health: 290, power: 44 },
+      maxFrame: 'pyre-l6-solstice-apex' as const,
+      maxButton: 'ps-l6-supernova-crown' as const,
+      maxPower: 'pyre-l6-supernova-star' as const,
     },
   ];
 
-  assert.equal(SEED_CARDS.length, 66);
+  assert.equal(SEED_CARDS.length, 96);
 
-  // All 5 new characters must have distinct Lv 1 starting power values (4, 5, 6, 9, 12)
+  // All 5 new characters must have distinct Lv 1 starting power values (7, 5, 6, 14, 10)
   const lv1Powers = new Set(kits.map((k) => k.lvl1.power));
   assert.equal(lv1Powers.size, 5);
 
