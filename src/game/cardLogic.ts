@@ -822,16 +822,120 @@ export function stepScrollWheelIndex(current: number, direction: 1 | -1, count: 
 export function getExplainBannerText(params: {
   turnNumber: number;
   activeModeTitle?: string | null;
+  triggeredActionText?: string | null;
   hoverCardText?: string | null;
   hoverEnabled?: boolean;
 }): string {
   if (params.activeModeTitle) {
     return params.activeModeTitle;
   }
+  if (params.triggeredActionText) {
+    return params.triggeredActionText;
+  }
   if (params.hoverEnabled !== false && params.hoverCardText) {
     return params.hoverCardText;
   }
   return `TURN ${params.turnNumber} - BATTLE MODE`;
+}
+
+export function formatWheelAbilityBanner(params: {
+  effectId: import('../types/game').WheelEffectId;
+  amount: number;
+  damage?: number;
+  heal?: number;
+  selfHeal?: number;
+  shieldAmount?: number;
+  intendedDraw?: number;
+  ko?: boolean;
+}): { text: string; tone: 'damage' | 'heal' | 'shield' | 'draw' | 'buff' } {
+  const {
+    effectId,
+    amount,
+    damage = 0,
+    heal = 0,
+    selfHeal = 0,
+    shieldAmount = 0,
+    intendedDraw = 0,
+    ko = false,
+  } = params;
+  const koSuffix = ko ? ' (KO!)' : '';
+
+  switch (effectId) {
+    case 'draw':
+      return {
+        text:
+          intendedDraw > 0
+            ? `DRAW: ${intendedDraw} ${intendedDraw === 1 ? 'CARD' : 'CARDS'}`
+            : 'DRAW: HAND FULL',
+        tone: 'draw',
+      };
+    case 'heal':
+      return { text: `HEAL: +${heal || amount} HP`, tone: 'heal' };
+    case 'summon-bless':
+      return { text: `SUMMON BLESSING · HEAL: +${heal || amount} HP`, tone: 'heal' };
+    case 'shield':
+      return { text: `SHIELD: +${shieldAmount || amount}`, tone: 'shield' };
+    case 'thorns':
+      return { text: `THORN GUARD · SHIELD: +${shieldAmount || amount}`, tone: 'shield' };
+    case 'burn':
+      return { text: `BURN · DAMAGE: ${damage}${koSuffix}`, tone: 'damage' };
+    case 'poison':
+      return { text: `POISON · DAMAGE: ${damage}${koSuffix}`, tone: 'damage' };
+    case 'curse':
+      return { text: `CURSE (-${amount}% ATK) · DAMAGE: ${damage}${koSuffix}`, tone: 'damage' };
+    case 'overcharge':
+      return { text: `OVERCHARGE (+${amount}%) · DAMAGE: ${damage}${koSuffix}`, tone: 'damage' };
+    case 'fury':
+      return { text: `FURY (+${amount}%) · DAMAGE: ${damage}${koSuffix}`, tone: 'damage' };
+    case 'drain':
+      return {
+        text: `VOID DRAIN · DAMAGE: ${damage}${selfHeal > 0 ? ` (+${selfHeal} HP)` : ''}${koSuffix}`,
+        tone: 'damage',
+      };
+    case 'blood':
+      return {
+        text: `BLOOD LEECH · DAMAGE: ${damage}${selfHeal > 0 ? ` (+${selfHeal} HP)` : ''}${koSuffix}`,
+        tone: 'damage',
+      };
+    case 'crit':
+      return { text: `EXECUTE · DAMAGE: ${damage}${koSuffix}`, tone: 'damage' };
+    case 'summon-burst':
+      return { text: `SUMMON BLAST · DAMAGE: ${damage}${koSuffix}`, tone: 'damage' };
+    case 'strike':
+    default:
+      return { text: `DAMAGE: ${damage}${koSuffix}`, tone: 'damage' };
+  }
+}
+
+export function formatCombatAttackBanner(params: {
+  damage: number;
+  mode?: import('../types/game').EffectModeId;
+  selfHeal?: number;
+  shieldAmount?: number;
+  ko?: boolean;
+}): { text: string; tone: 'damage' | 'heal' | 'shield' } {
+  const { damage, mode, selfHeal = 0, shieldAmount = 0, ko = false } = params;
+  const koSuffix = ko ? ' (KO!)' : '';
+
+  if (mode === 'heal') {
+    return {
+      text: `LIFE DRAIN · DAMAGE: ${damage}${selfHeal > 0 ? ` (+${selfHeal} HP)` : ''}${koSuffix}`,
+      tone: 'damage',
+    };
+  }
+  if (mode === 'shield') {
+    return {
+      text: `SHIELD BASH · DAMAGE: ${damage}${shieldAmount > 0 ? ` (+${shieldAmount} SHIELD)` : ''}${koSuffix}`,
+      tone: 'damage',
+    };
+  }
+  if (mode === 'lightning') {
+    return { text: `STORM BOLT · DAMAGE: ${damage}${koSuffix}`, tone: 'damage' };
+  }
+  if (mode === 'curse') {
+    return { text: `HEX CURSE · DAMAGE: ${damage}${koSuffix}`, tone: 'damage' };
+  }
+  return { text: `DAMAGE: ${damage}${koSuffix}`, tone: 'damage' };
 }
 
 export function savePersistedSettings(settings: GameSettings): void {

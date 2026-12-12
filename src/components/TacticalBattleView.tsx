@@ -26,7 +26,11 @@ import {
   type BattleGridState,
   type GridCombatHitEvent,
 } from '../game/battleGridLogic';
-import { getExplainBannerText } from '../game/cardLogic';
+import {
+  formatCombatAttackBanner,
+  formatWheelAbilityBanner,
+  getExplainBannerText,
+} from '../game/cardLogic';
 import {
   WHEEL_EFFECT_META,
   cardWheelAura,
@@ -303,6 +307,13 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
   const [combatLog, setCombatLog] = useState<string>(
     'Drag cards across fields, right-click to preview.'
   );
+  const [bannerNotice, setBannerNotice] = useState<{
+    text: string;
+    tone: 'damage' | 'heal' | 'shield' | 'draw' | 'buff';
+    token: number;
+  } | null>(null);
+  const bannerNoticeTimerRef = useRef<number | null>(null);
+  const bannerNoticeTokenRef = useRef(0);
 
   const vfxRef = useRef<BattleVfxHandle | null>(null);
   const arenaScrollRef = useRef<HTMLDivElement | null>(null);
@@ -750,6 +761,30 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
             setCombatLog(`Enemy summoned ${pending.card.name} to Slot ${pending.slot + 1}!`);
             // Sequential draws from on-summon effect (e.g. ABYSSAL ORACLE).
             const intended = sumRes.intendedDraw;
+            if (sumRes.events.length > 0 || intended > 0) {
+              const totalBurst = sumRes.events.reduce((acc, e) => acc + e.damage, 0);
+              const anyKo = sumRes.events.some((e) => e.ko);
+              const totalHeal = sumRes.events.reduce((acc, e) => acc + (e.heal ?? 0), 0);
+              const drawLabel =
+                intended > 0 ? `DRAW: ${intended} ${intended === 1 ? 'CARD' : 'CARDS'}` : '';
+              if (intended > 0 && totalBurst > 0) {
+                showBannerNotice(
+                  `SUMMON · ${drawLabel} · DAMAGE: ${totalBurst}${anyKo ? ' (KO!)' : ''}`,
+                  'damage'
+                );
+              } else if (intended > 0 && totalHeal > 0) {
+                showBannerNotice(`SUMMON · ${drawLabel} · HEAL: +${totalHeal} HP`, 'heal');
+              } else if (intended > 0) {
+                showBannerNotice(`SUMMON · ${drawLabel}`, 'draw');
+              } else if (totalBurst > 0) {
+                showBannerNotice(
+                  `SUMMON BLAST · DAMAGE: ${totalBurst}${anyKo ? ' (KO!)' : ''}`,
+                  'damage'
+                );
+              } else if (totalHeal > 0) {
+                showBannerNotice(`SUMMON BLESSING · HEAL: +${totalHeal} HP`, 'heal');
+              }
+            }
             if (intended > 0) {
               const multi = intended > 1 ? Math.max(1, settings.drawMultipleSpeed * intended) : 1;
               drawMultiSpeedRef.current = multi;
@@ -1030,6 +1065,41 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
     setHoverPreview(null);
   };
 
+  const clearBannerNotice = useCallback(() => {
+    if (bannerNoticeTimerRef.current !== null) {
+      clearTimeout(bannerNoticeTimerRef.current);
+      bannerNoticeTimerRef.current = null;
+    }
+    setBannerNotice(null);
+  }, []);
+
+  const showBannerNotice = useCallback(
+    (
+      text: string,
+      tone: 'damage' | 'heal' | 'shield' | 'draw' | 'buff' = 'buff',
+      durationMs = 2400
+    ) => {
+      if (bannerNoticeTimerRef.current !== null) {
+        clearTimeout(bannerNoticeTimerRef.current);
+      }
+      const token = ++bannerNoticeTokenRef.current;
+      setBannerNotice({ text, tone, token });
+      bannerNoticeTimerRef.current = window.setTimeout(() => {
+        bannerNoticeTimerRef.current = null;
+        setBannerNotice((cur) => (cur && cur.token === token ? null : cur));
+      }, durationMs);
+    },
+    []
+  );
+
+  useEffect(() => {
+    return () => {
+      if (bannerNoticeTimerRef.current !== null) {
+        clearTimeout(bannerNoticeTimerRef.current);
+      }
+    };
+  }, []);
+
   const getSlotCenter = (side: 'player' | 'enemy', slot: number) => {
     const el = side === 'player' ? playerSlotRefs.current[slot] : enemySlotRefs.current[slot];
     if (!el) {
@@ -1084,24 +1154,9 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
         beamColor,
         beamSecondary,
         vfxType,
-        damageText: ev.damage > 0 ? `-${ev.damage}` : undefined,
-        healText: ev.heal ? `+${ev.heal} HP` : undefined,
         isCrit: ev.ko || Boolean(attackSpec?.isCrit),
         spawnSkulls,
       });
-
-      if (ev.selfHeal && ev.selfHeal > 0) {
-        vfxRef.current?.spawnFloatingText(fromPos.x, fromPos.y - 26, `+${ev.selfHeal} HP`, '#4ade80', false);
-      } else if (ev.shieldAmount && ev.shieldAmount > 0) {
-        const shieldTarget = isSupportEvent ? toPos : fromPos;
-        vfxRef.current?.spawnFloatingText(
-          shieldTarget.x,
-          shieldTarget.y - 26,
-          `+${ev.shieldAmount} SHIELD`,
-          '#7dd3fc',
-          false
-        );
-      }
 
       if (ev.damage > 0) {
         setHitSlot({ side: targetSide, slot: ev.toSlot });
@@ -1313,13 +1368,12 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
         false
       );
       vfxRef.current?.spawnSummonPuff(pos.x, pos.y, effectPrimaryColor, effectSecondaryColor);
-      vfxRef.current?.spawnFloatingText(
-        pos.x,
-        pos.y - 32,
-        intendedDraw > 0 ? meta.formatBannerText(intendedDraw) : 'HAND FULL',
-        customAura ? '#7dd3fc' : '#fde047',
-        true
-      );
+      const drawBanner = formatWheelAbilityBanner({
+        effectId: 'draw',
+        amount: resolvedAmount,
+        intendedDraw,
+      });
+      showBannerNotice(drawBanner.text, drawBanner.tone);
       if (intendedDraw > 0) {
         const multi = intendedDraw > 1 ? Math.max(1, settings.drawMultipleSpeed * intendedDraw) : 1;
         drawMultiSpeedRef.current = multi;
@@ -1369,33 +1423,18 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
     }, 750);
     timeoutsRef.current.push(resetAbilityActiveTimer);
 
-    const bannerText = meta.formatBannerText(resolvedAmount);
     const shortDetail = meta.formatShortDetail(resolvedAmount);
-    if (effectId === 'overcharge' || effectId === 'fury') {
-      vfxRef.current?.spawnFloatingText(pos.x, pos.y - 34, bannerText, meta.secondary, true);
-    } else if (
-      effectId === 'burn' ||
-      effectId === 'curse' ||
-      effectId === 'poison' ||
-      effectId === 'drain' ||
-      effectId === 'blood' ||
-      effectId === 'crit' ||
-      effectId === 'summon-burst'
-    ) {
-      const targetSlot = res.event?.toSlot;
-      if (targetSlot !== undefined) {
-        const targetPos = getSlotCenter('enemy', targetSlot);
-        vfxRef.current?.spawnFloatingText(
-          targetPos.x,
-          targetPos.y - 34,
-          bannerText,
-          meta.secondary,
-          effectId === 'crit'
-        );
-      }
-    }
-
     const primaryEvent = res.event;
+    const wheelBanner = formatWheelAbilityBanner({
+      effectId,
+      amount: resolvedAmount,
+      damage: primaryEvent?.damage ?? 0,
+      heal: primaryEvent?.heal ?? 0,
+      selfHeal: primaryEvent?.selfHeal ?? 0,
+      shieldAmount: primaryEvent?.shieldAmount ?? 0,
+      ko: primaryEvent?.ko ?? false,
+    });
+    showBannerNotice(wheelBanner.text, wheelBanner.tone);
     if (effectId === 'heal' || effectId === 'summon-bless') {
       setCombatLog(`✦ ${unit.card.name} triggered ${meta.label} (+${primaryEvent?.heal ?? resolvedAmount} HP)!`);
     } else if (effectId === 'shield' || effectId === 'thorns') {
@@ -1544,6 +1583,7 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
     setUnitWheelEffects({});
     setSummoningKeys({});
     setHoverCardExplain(null);
+    clearBannerNotice();
     closeHoverImmediately();
     setGrid(
       createInitialBattleGridState(allCards, chosenHeroIds, {
@@ -1657,18 +1697,44 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
       res.events.forEach((ev) => playHitVfx(ev, card));
     }, 60);
 
+    const intendedDraw = res.intendedDraw ?? 0;
     if (res.events.length > 0) {
       const totalBurst = res.events.reduce((acc, e) => acc + e.damage, 0);
+      const anyKo = res.events.some((e) => e.ko);
+      const totalHeal = res.events.reduce((acc, e) => acc + (e.heal ?? 0), 0);
       setCombatLog(
         totalBurst > 0
           ? `${card.name} summoned to Slot ${slotIndex + 1} · On-Summon dealt ${totalBurst} damage!`
           : `${card.name} summoned to Slot ${slotIndex + 1} · Blessed adjacent allies!`
       );
+      if (intendedDraw > 0 && totalBurst > 0) {
+        showBannerNotice(
+          `SUMMON · DRAW: ${intendedDraw} ${intendedDraw === 1 ? 'CARD' : 'CARDS'} · DAMAGE: ${totalBurst}${anyKo ? ' (KO!)' : ''}`,
+          'damage'
+        );
+      } else if (intendedDraw > 0 && totalHeal > 0) {
+        showBannerNotice(
+          `SUMMON · DRAW: ${intendedDraw} ${intendedDraw === 1 ? 'CARD' : 'CARDS'} · HEAL: +${totalHeal} HP`,
+          'heal'
+        );
+      } else if (totalBurst > 0) {
+        showBannerNotice(
+          `SUMMON BLAST · DAMAGE: ${totalBurst}${anyKo ? ' (KO!)' : ''}`,
+          'damage'
+        );
+      } else if (totalHeal > 0) {
+        showBannerNotice(`SUMMON BLESSING · HEAL: +${totalHeal} HP`, 'heal');
+      }
     } else {
       setCombatLog(`${card.name} deployed to Slot ${slotIndex + 1}.`);
+      if (intendedDraw > 0) {
+        showBannerNotice(
+          `SUMMON · DRAW: ${intendedDraw} ${intendedDraw === 1 ? 'CARD' : 'CARDS'}`,
+          'draw'
+        );
+      }
     }
 
-    const intendedDraw = res.intendedDraw ?? 0;
     if (intendedDraw > 0) {
       setCombatLog(
         (prev) => `${prev} · Drawing ${intendedDraw} card${intendedDraw === 1 ? '' : 's'}...`
@@ -1837,6 +1903,14 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
     setSelectedAttackerSlot(null);
     setDragSource(null);
     playHitVfx(res.event, libCard, activeMode, activeWheelEffect ?? undefined);
+    const attackBanner = formatCombatAttackBanner({
+      damage: res.event.damage,
+      mode: activeMode,
+      selfHeal: res.event.selfHeal,
+      shieldAmount: res.event.shieldAmount,
+      ko: res.event.ko,
+    });
+    showBannerNotice(attackBanner.text, attackBanner.tone);
     const extraNote = res.event.selfHeal
       ? ` · Healed +${res.event.selfHeal} HP!`
       : res.event.shieldAmount
@@ -1864,6 +1938,14 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
     setSelectedAttackerSlot(null);
     setDragSource(null);
     playHitVfx(res.event, libCard, mode);
+    if (mode === 'shield') {
+      showBannerNotice(
+        `SHIELD: +${res.event.shieldAmount ?? res.event.heal ?? 0}`,
+        'shield'
+      );
+    } else {
+      showBannerNotice(`HEAL: +${res.event.heal ?? 0} HP`, 'heal');
+    }
     const targetUnit = grid.playerBoard[targetSlot];
     setCombatLog(
       mode === 'shield'
@@ -2100,6 +2182,14 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
       const updated = atkRes.nextState;
       setGrid(updated);
       playHitVfx(atkRes.event, atkUnit.card);
+      const enemyAttackBanner = formatCombatAttackBanner({
+        damage: atkRes.event.damage,
+        mode: atkRes.event.mode,
+        selfHeal: atkRes.event.selfHeal,
+        shieldAmount: atkRes.event.shieldAmount,
+        ko: atkRes.event.ko,
+      });
+      showBannerNotice(enemyAttackBanner.text, enemyAttackBanner.tone);
       setCombatLog(
         `${atkUnit.card.name} dealt ${atkRes.event.damage} damage${atkRes.event.ko ? ' (KO!)' : ''}!`
       );
@@ -2377,6 +2467,7 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
             const explainBannerText = getExplainBannerText({
               turnNumber: grid.turnNumber,
               activeModeTitle: activeWheelModeTitle,
+              triggeredActionText: bannerNotice?.text ?? null,
               hoverCardText: hoverCardExplain,
               hoverEnabled: settings.explainTextHoverEnabled,
             });
@@ -2414,10 +2505,25 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
               sans: 'font-sans tracking-wider font-bold',
             };
 
+            const NOTICE_TONE_TEXT_MAP: Record<
+              'damage' | 'heal' | 'shield' | 'draw' | 'buff',
+              string
+            > = {
+              damage: 'text-rose-300 drop-shadow-[0_0_10px_rgba(244,63,94,0.65)]',
+              heal: 'text-emerald-300 drop-shadow-[0_0_10px_rgba(52,211,153,0.65)]',
+              shield: 'text-sky-300 drop-shadow-[0_0_10px_rgba(56,189,248,0.65)]',
+              draw: 'text-amber-200 drop-shadow-[0_0_10px_rgba(251,191,36,0.7)]',
+              buff: 'text-amber-200 drop-shadow-[0_0_10px_rgba(251,191,36,0.7)]',
+            };
+
             const styleConf =
               EXPLAIN_STYLE_MAP[settings.explainTextStyle] ?? EXPLAIN_STYLE_MAP['hover-nameplate'];
             const fontConf =
               EXPLAIN_FONT_MAP[settings.explainTextFont] ?? EXPLAIN_FONT_MAP.display;
+            const activeBannerTextClass =
+              !activeWheelModeTitle && bannerNotice
+                ? NOTICE_TONE_TEXT_MAP[bannerNotice.tone]
+                : styleConf.text;
 
             return (
               <div
@@ -2426,7 +2532,7 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
               >
                 <h1
                   data-testid="battle-mode-turn-banner"
-                  className={`text-[11px] sm:text-sm md:text-[15px] font-extrabold whitespace-nowrap transition-colors duration-150 ${fontConf} ${styleConf.text}`}
+                  className={`text-[11px] sm:text-sm md:text-[15px] font-extrabold whitespace-nowrap max-w-[92vw] sm:max-w-[560px] truncate transition-colors duration-150 ${fontConf} ${activeBannerTextClass}`}
                 >
                   {explainBannerText}
                 </h1>

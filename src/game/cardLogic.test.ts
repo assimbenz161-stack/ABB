@@ -6,6 +6,8 @@ import {
   chooseEnemyAction,
   clampNumber,
   createCombatant,
+  formatCombatAttackBanner,
+  formatWheelAbilityBanner,
   getExplainBannerText,
   resolveBasicStrike,
   resolveSocketAbility,
@@ -266,6 +268,56 @@ test('getExplainBannerText prioritizes wheel mode, then card hover, then turn nu
       hoverEnabled: true,
     }),
     'TURN 3 - BATTLE MODE'
+  );
+
+  // 5. Triggered ability/damage text sits between active wheel mode and card hover
+  assert.equal(
+    getExplainBannerText({
+      turnNumber: 2,
+      activeModeTitle: null,
+      triggeredActionText: 'DRAW: 3 CARDS',
+      hoverCardText: 'SHADOW FIEND',
+      hoverEnabled: true,
+    }),
+    'DRAW: 3 CARDS'
+  );
+
+  assert.equal(
+    getExplainBannerText({
+      turnNumber: 2,
+      activeModeTitle: 'BURN TARGET MODE',
+      triggeredActionText: 'DRAW: 3 CARDS',
+      hoverCardText: 'SHADOW FIEND',
+      hoverEnabled: true,
+    }),
+    'BURN TARGET MODE'
+  );
+});
+
+test('formatWheelAbilityBanner and formatCombatAttackBanner produce concise top-banner copy', () => {
+  assert.deepEqual(
+    formatWheelAbilityBanner({ effectId: 'draw', amount: 3, intendedDraw: 3 }),
+    { text: 'DRAW: 3 CARDS', tone: 'draw' }
+  );
+  assert.deepEqual(
+    formatWheelAbilityBanner({ effectId: 'draw', amount: 3, intendedDraw: 0 }),
+    { text: 'DRAW: HAND FULL', tone: 'draw' }
+  );
+  assert.deepEqual(
+    formatWheelAbilityBanner({ effectId: 'burn', amount: 45, damage: 185, ko: true }),
+    { text: 'BURN · DAMAGE: 185 (KO!)', tone: 'damage' }
+  );
+  assert.deepEqual(
+    formatWheelAbilityBanner({ effectId: 'heal', amount: 200, heal: 200 }),
+    { text: 'HEAL: +200 HP', tone: 'heal' }
+  );
+  assert.deepEqual(
+    formatCombatAttackBanner({ damage: 309, mode: 'strike', ko: false }),
+    { text: 'DAMAGE: 309', tone: 'damage' }
+  );
+  assert.deepEqual(
+    formatCombatAttackBanner({ damage: 210, mode: 'heal', selfHeal: 95, ko: true }),
+    { text: 'LIFE DRAIN · DAMAGE: 210 (+95 HP) (KO!)', tone: 'damage' }
   );
 });
 
