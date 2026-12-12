@@ -7,7 +7,7 @@ import type {
   PowerSocketId,
   RarityTier,
 } from '../types/game';
-import { ART_PRESET_OPTIONS } from './FantasyArt';
+import { ART_PRESET_OPTIONS, FantasyArt } from './FantasyArt';
 import { POWER_SOCKET_LIST, POWER_SOCKETS } from '../data/powerSockets';
 import { GameCard } from './GameCard';
 import { PowerSocketIcon } from './PowerSocketIcon';
@@ -418,6 +418,51 @@ export const CreateCardView: React.FC<CreateCardViewProps> = ({
                   className="hidden"
                 />
               </label>
+            </div>
+          </div>
+
+          {/* Scrollable Photo Gallery */}
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <span className="text-xs font-display font-bold text-amber-200">
+                CHOOSE FROM PHOTO GALLERY
+              </span>
+              <span className="text-[10px] font-mono-nums text-[#b4a68f]">
+                {ART_PRESET_OPTIONS.length} PORTRAITS
+              </span>
+            </div>
+            <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 h-[190px] overflow-y-scroll forge-gallery-scroll rounded-lg border border-[#594429] bg-[#120f0d] p-2 pr-1.5 content-start">
+              {ART_PRESET_OPTIONS.map((opt) => {
+                const selected = !customArtUrl && artKey === opt.key;
+                return (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setCustomArtUrl('');
+                      setArtKey(opt.key);
+                    }}
+                    className={`rounded-md overflow-hidden border text-left cursor-pointer transition-all ${
+                      selected
+                        ? 'border-2 border-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.35)] bg-[#281f15]'
+                        : 'border-[#4a3a27] bg-[#16120f] hover:border-amber-400/70'
+                    }`}
+                  >
+                    <div className="aspect-square w-full overflow-hidden bg-[#0b0d12]">
+                      <FantasyArt
+                        artKey={opt.key}
+                        cachedArtMap={cachedArtMap}
+                        alt={opt.label}
+                      />
+                    </div>
+                    <div className="px-1.5 py-1 text-[9.5px] font-semibold text-[#e6d7bd] truncate">
+                      {opt.label}
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </div>
 

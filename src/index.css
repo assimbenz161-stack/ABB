@@ -687,6 +687,29 @@ body.abyssal-card-grabbing * {
   background: #7d603b;
 }
 
+/* Prominent always-visible bronze-gold scrollbar for photo galleries & preset lists */
+.forge-gallery-scroll {
+  scrollbar-width: auto;
+  scrollbar-color: #b88844 #18130f;
+}
+.forge-gallery-scroll::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+.forge-gallery-scroll::-webkit-scrollbar-track {
+  background: #16110d;
+  border-radius: 6px;
+  border: 1px solid #3a2d1f;
+}
+.forge-gallery-scroll::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #b88844 0%, #7d5827 100%);
+  border-radius: 6px;
+  border: 1px solid #e0b772;
+}
+.forge-gallery-scroll::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, #d4a259 0%, #9a6c30 100%);
+}
+
 /* ---- Battle start hero smoke ---- */
 @keyframes introSmokeRise {
   0% {

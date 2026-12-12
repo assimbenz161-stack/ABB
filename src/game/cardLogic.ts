@@ -26,6 +26,7 @@ export const STORAGE_KEYS = {
   EMBERFANG_SCALING_V1: 'abyssal_legends_emberfang_scaling_v1',
   MONSTER_AVG_REBALANCE_V1: 'abyssal_legends_monster_avg_rebalance_v1',
   NEW5_EVOLVE_REFRESH_V1: 'abyssal_legends_new5_evolve_refresh_v1',
+  PORTRAITS_SYNC_V1: 'abyssal_legends_portraits_sync_v1',
 };
 
 /** Battle Deck Builder limits (see BattleDeckBuilderView). */
@@ -878,6 +879,33 @@ export function loadPersistedCards(): CardData[] {
         };
       });
       localStorage.setItem(STORAGE_KEYS.NEW5_EVOLVE_REFRESH_V1, '1');
+    }
+
+    // One-time migration: sync portrait keys & canonical forge kit IDs for Tidemir, Zephyra, Gravehowl, Ironvow, and Pyresoul.
+    if (!localStorage.getItem(STORAGE_KEYS.PORTRAITS_SYNC_V1)) {
+      const rosterPrefixes = [
+        'card-tidemir-lvl',
+        'card-zephyra-lvl',
+        'card-gravehowl-lvl',
+        'card-ironvow-lvl',
+        'card-pyresoul-lvl',
+      ];
+      const seedById = new Map(SEED_CARDS.map((s) => [s.id, s]));
+      merged = merged.map((c) => {
+        if (c.isCustom || !rosterPrefixes.some((p) => c.id.startsWith(p))) return c;
+        const updatedSeed = seedById.get(c.id);
+        if (!updatedSeed) return c;
+        changed = true;
+        return {
+          ...c,
+          artKey: updatedSeed.artKey,
+          cardFrame: updatedSeed.cardFrame,
+          crestButton: updatedSeed.crestButton,
+          powerStyle: updatedSeed.powerStyle,
+          attackIcon: updatedSeed.attackIcon,
+        };
+      });
+      localStorage.setItem(STORAGE_KEYS.PORTRAITS_SYNC_V1, '1');
     }
 
     if (changed) {

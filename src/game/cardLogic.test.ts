@@ -702,7 +702,7 @@ test('validateAndBuildCustomCard clamps and persists independent width/height an
 });
 
 test('validateAndBuildCustomCard persists element position offsets and expanded card styles', () => {
-  assert.equal(CARD_STYLE_OPTIONS.length, 20);
+  assert.equal(CARD_STYLE_OPTIONS.length, 23);
   for (const styleId of [
     'unclassic-basic',
     'classic',
@@ -724,6 +724,9 @@ test('validateAndBuildCustomCard persists element position offsets and expanded 
     'gravehowl-nether',
     'ironvow-steelforge',
     'pyresoul-solstice',
+    'drakos-inferno',
+    'valoris-solstice',
+    'umbris-void',
   ] as const) {
     const spec = getCardStyleSpec(styleId);
     assert.equal(spec.id, styleId);
@@ -774,9 +777,9 @@ test('validateAndBuildCustomCard persists element position offsets and expanded 
 });
 
 test('card styles use distinct shapes, rarity buttons depend solely on rarity, and custom text colors sanitize cleanly', () => {
-  // All 20 card styles represent distinct structural shapes rather than frame colors
+  // All 23 card styles represent distinct structural shapes rather than frame colors
   const shapeVariants = new Set(CARD_STYLE_OPTIONS.map((s) => s.shapeVariant));
-  assert.equal(shapeVariants.size, 20);
+  assert.equal(shapeVariants.size, 23);
 
   // Non-classic crest styles share neutral metallic header/footer tones
   const crestStyles = CARD_STYLE_OPTIONS.filter((s) => s.layout === 'crest-bar');
@@ -868,9 +871,10 @@ test('card styles use distinct shapes, rarity buttons depend solely on rarity, a
 });
 
 test('validateAndBuildCustomCard sanitizes, clamps, and defaults ATK & HEALTH style properties', () => {
-  assert.equal(ATTACK_ICON_OPTIONS.length, 8);
+  assert.equal(ATTACK_ICON_OPTIONS.length, 9);
   assert.equal(HEALTH_ICON_OPTIONS.length, 8);
   assert.ok(ATTACK_ICON_OPTIONS.some((o) => o.id === 'sword'));
+  assert.ok(ATTACK_ICON_OPTIONS.some((o) => o.id === 'bolt'));
   assert.ok(ATTACK_ICON_OPTIONS.some((o) => o.id === 'none'));
   assert.ok(HEALTH_ICON_OPTIONS.some((o) => o.id === 'heart'));
   assert.ok(HEALTH_ICON_OPTIONS.some((o) => o.id === 'none'));
@@ -1517,17 +1521,68 @@ test('5 new Extract X characters (Tidemir, Zephyra, Gravehowl, Ironvow, Pyresoul
       secondaryLv56: 'LIGHT' as const,
       lvl1: { attack: 17, health: 60, power: 10 },
       lvl6: { attack: 82, health: 290, power: 44 },
-      maxFrame: 'pyre-l6-solstice-apex' as const,
+      maxFrame: 'pyre-l6-supernova-apex' as const,
       maxButton: 'ps-l6-supernova-crown' as const,
       maxPower: 'pyre-l6-supernova-star' as const,
     },
+    {
+      prefix: 'card-drakos-lvl',
+      artPrefix: 'drakos-lvl',
+      framePrefix: 'drak-l',
+      buttonPrefix: 'drak-l',
+      powerPrefix: 'drak-l',
+      cardStyle: 'drakos-inferno' as const,
+      typeShape: 'ember-medallion' as const,
+      classification: 'MAGMA DRAKE',
+      element: 'FIRE' as const,
+      secondaryLv56: 'EARTH' as const,
+      lvl1: { attack: 18, health: 66, power: 9 },
+      lvl6: { attack: 86, health: 320, power: 42 },
+      maxFrame: 'drak-l6-apex' as const,
+      maxButton: 'drak-l6-crown' as const,
+      maxPower: 'drak-l6-star' as const,
+    },
+    {
+      prefix: 'card-valoris-lvl',
+      artPrefix: 'valoris-lvl',
+      framePrefix: 'val-l',
+      buttonPrefix: 'val-l',
+      powerPrefix: 'val-l',
+      cardStyle: 'valoris-solstice' as const,
+      typeShape: 'solar-halo' as const,
+      classification: 'SOLAR SERAPH',
+      element: 'LIGHT' as const,
+      secondaryLv56: 'FIRE' as const,
+      lvl1: { attack: 16, health: 68, power: 11 },
+      lvl6: { attack: 78, health: 332, power: 48 },
+      maxFrame: 'val-l6-apex' as const,
+      maxButton: 'val-l6-crown' as const,
+      maxPower: 'val-l6-star' as const,
+    },
+    {
+      prefix: 'card-umbris-lvl',
+      artPrefix: 'umbris-lvl',
+      framePrefix: 'umb-l',
+      buttonPrefix: 'umb-l',
+      powerPrefix: 'umb-l',
+      cardStyle: 'umbris-void' as const,
+      typeShape: 'void-astrolabe' as const,
+      classification: 'VOID REAVER',
+      element: 'DARK' as const,
+      secondaryLv56: 'LIGHTNING' as const,
+      lvl1: { attack: 19, health: 54, power: 4 },
+      lvl6: { attack: 92, health: 268, power: 28 },
+      maxFrame: 'umb-l6-apex' as const,
+      maxButton: 'umb-l6-crown' as const,
+      maxPower: 'umb-l6-star' as const,
+    },
   ];
 
-  assert.equal(SEED_CARDS.length, 96);
+  assert.equal(SEED_CARDS.length, 114);
 
-  // All 5 new characters must have distinct Lv 1 starting power values (7, 5, 6, 14, 10)
+  // All 8 evolution characters must have distinct Lv 1 starting power values (7, 5, 6, 14, 10, 9, 11, 4)
   const lv1Powers = new Set(kits.map((k) => k.lvl1.power));
-  assert.equal(lv1Powers.size, 5);
+  assert.equal(lv1Powers.size, 8);
 
   for (const kit of kits) {
     const frames = CARD_FRAME_OPTIONS.filter((f) => f.id.startsWith(kit.framePrefix));

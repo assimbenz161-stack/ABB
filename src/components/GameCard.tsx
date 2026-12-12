@@ -169,6 +169,9 @@ export const GameCard: React.FC<GameCardProps> = ({
   const isGravehowlStyle = card.cardStyle === 'gravehowl-nether';
   const isIronvowStyle = card.cardStyle === 'ironvow-steelforge';
   const isPyresoulStyle = card.cardStyle === 'pyresoul-solstice';
+  const isDrakosStyle = card.cardStyle === 'drakos-inferno';
+  const isValorisStyle = card.cardStyle === 'valoris-solstice';
+  const isUmbrisStyle = card.cardStyle === 'umbris-void';
   const hasCustomCrestButton = Boolean(card.crestButton && card.crestButton !== 'default');
   const elementLine =
     card.secondaryElement && card.secondaryElement !== card.element
@@ -189,7 +192,10 @@ export const GameCard: React.FC<GameCardProps> = ({
       isZephyraStyle ||
       isGravehowlStyle ||
       isIronvowStyle ||
-      isPyresoulStyle) &&
+      isPyresoulStyle ||
+      isDrakosStyle ||
+      isValorisStyle ||
+      isUmbrisStyle) &&
     trimmedClass
       ? trimmedClass.toUpperCase()
       : trimmedClass && trimmedClass.toUpperCase() !== elementLine.toUpperCase()
@@ -828,11 +834,11 @@ export const GameCard: React.FC<GameCardProps> = ({
                             ? 'text-sky-200/85'
                             : isZephyraStyle
                             ? 'text-teal-200/85'
-                            : isGravehowlStyle || isDuskweaverStyle
+                            : isGravehowlStyle || isDuskweaverStyle || isUmbrisStyle
                             ? 'text-violet-200/85'
-                            : isIronvowStyle
+                            : isIronvowStyle || isValorisStyle
                             ? 'text-amber-200/90'
-                            : isPyresoulStyle
+                            : isPyresoulStyle || isDrakosStyle
                             ? 'text-orange-200/90'
                             : isBlightfangStyle
                             ? 'text-emerald-200/85'
@@ -926,11 +932,11 @@ export const GameCard: React.FC<GameCardProps> = ({
                             ? 'text-sky-200/85'
                             : isZephyraStyle
                             ? 'text-teal-200/85'
-                            : isGravehowlStyle || isDuskweaverStyle
+                            : isGravehowlStyle || isDuskweaverStyle || isUmbrisStyle
                             ? 'text-violet-200/85'
-                            : isIronvowStyle
+                            : isIronvowStyle || isValorisStyle
                             ? 'text-amber-200/90'
-                            : isPyresoulStyle
+                            : isPyresoulStyle || isDrakosStyle
                             ? 'text-orange-200/90'
                             : isBlightfangStyle
                             ? 'text-emerald-200/85'

@@ -247,20 +247,37 @@ export const BattleDeckBuilderView: React.FC<BattleDeckBuilderViewProps> = ({
 
   // Keep the inspect card fully on screen: prefer the tile's right side,
   // flip to the left near the edge, and clamp vertically.
+  // For bottom deck tray cards, float the preview cleanly above the thumbnail.
   const inspectStyle = (rect: DOMRect) => {
     const popW = 240;
-    const popH = 210;
+    const popH = 340;
     const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
     const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
-    let left = rect.right + 14;
-    if (left + popW > vw - 10) left = rect.left - popW - 14;
-    if (left < 10) left = Math.max(10, Math.min(vw - popW - 10, rect.left));
-    const top = Math.max(10, Math.min(rect.top - 16, vh - popH - 10));
+
+    const isNearBottom = rect.bottom > vh - 130;
+
+    let left: number;
+    let top: number;
+
+    if (isNearBottom) {
+      // Float directly above the bottom card thumbnail, centered if possible
+      left = Math.max(12, Math.min(vw - popW - 12, rect.left + rect.width / 2 - popW / 2));
+      top = Math.max(10, rect.top - popH - 12);
+    } else {
+      left = rect.right + 14;
+      if (left + popW > vw - 10) left = rect.left - popW - 14;
+      if (left < 10) left = Math.max(10, Math.min(vw - popW - 10, rect.left));
+      top = Math.max(10, Math.min(rect.top - 16, vh - popH - 10));
+    }
+
     return { left, top };
   };
 
   return (
-    <div className="min-h-[100dvh] w-full bg-[#0d1016] text-[#f3ead8] flex flex-col">
+    <div
+      onContextMenu={(e) => e.preventDefault()}
+      className="min-h-[100dvh] w-full bg-[#0d1016] text-[#f3ead8] flex flex-col"
+    >
       {/* Header */}
       <header className="relative border-b border-[#5b472f] bg-[#171311] px-4 sm:px-6 py-3 flex items-center gap-3">
         <button
@@ -449,7 +466,7 @@ export const BattleDeckBuilderView: React.FC<BattleDeckBuilderViewProps> = ({
       </section>
 
       {/* Card vault grid — the same in-game battle cards */}
-      <main className="flex-1 w-full max-w-[1420px] mx-auto px-4 sm:px-6 py-4">
+      <main className="flex-1 w-full max-w-[1420px] mx-auto px-4 sm:px-6 py-4 relative isolate z-10">
         <div className="flex items-center justify-between mb-3">
           <h2 className="font-display text-xs font-bold tracking-[0.16em] text-[#f3cf88]">
             CARD VAULT ({filteredCards.length} SHOWN)
@@ -469,12 +486,19 @@ export const BattleDeckBuilderView: React.FC<BattleDeckBuilderViewProps> = ({
               const count = deckCounts.get(card.id) ?? 0;
               const isLead = leadHeroId === card.id;
               return (
-                <div key={card.id} className="relative flex justify-center">
+                <div
+                  key={card.id}
+                  className={`relative flex justify-center rounded-[11px] transition-all ${
+                    isLead
+                      ? 'ring-2 ring-amber-400 shadow-[0_0_16px_rgba(251,191,36,0.55)]'
+                      : ''
+                  }`}
+                >
                   <BattleCardTile
                     card={card}
                     cachedArtMap={cachedArtMap}
                     variant="hand"
-                    isSelected={isLead}
+                    isSelected={false}
                     ariaLabel={`Add ${card.name} to battle deck (${card.power} power, ${card.attack} attack, ${card.health} health)`}
                     onClick={() => addCopy(card)}
                     onContextMenu={(e) => {
@@ -484,6 +508,12 @@ export const BattleDeckBuilderView: React.FC<BattleDeckBuilderViewProps> = ({
                     onHoverStart={(el) => setInspect({ card, rect: el.getBoundingClientRect() })}
                     onHoverEnd={() => setInspect(null)}
                   />
+                  {/* Lead Hero indicator badge */}
+                  {isLead && (
+                    <span className="pointer-events-none absolute -top-1.5 -left-1.5 z-10 px-1.5 py-0.5 rounded-full bg-gradient-to-r from-amber-500 to-amber-300 text-[#241a0c] font-display text-[8.5px] font-black flex items-center gap-0.5 border border-amber-100 shadow-[0_2px_8px_rgba(0,0,0,0.8)] tracking-wider">
+                      <Crown className="w-2.5 h-2.5 fill-current" /> LEAD
+                    </span>
+                  )}
                   {/* In-deck count badge */}
                   {count > 0 && (
                     <span className="pointer-events-none absolute -top-1.5 -right-1.5 z-10 min-w-5 h-5 px-1 rounded-full bg-amber-400 text-[#241a0c] font-display text-[10px] font-extrabold flex items-center justify-center border border-amber-200 shadow tabular-nums">
@@ -495,10 +525,10 @@ export const BattleDeckBuilderView: React.FC<BattleDeckBuilderViewProps> = ({
                     type="button"
                     onClick={(e) => { e.stopPropagation(); setLead(card); }}
                     aria-label={`Set ${card.name} as Lead Hero`}
-                    title="Set as Lead Hero"
+                    title={isLead ? 'Current Lead Hero' : 'Set as Lead Hero'}
                     className={`absolute -bottom-1.5 -right-1.5 z-10 w-6 h-6 rounded-full flex items-center justify-center border shadow cursor-pointer transition-colors ${
                       isLead
-                        ? 'bg-amber-400 border-amber-200 text-[#241a0c]'
+                        ? 'bg-amber-400 border-amber-200 text-[#241a0c] ring-2 ring-amber-300/80 shadow-[0_0_12px_rgba(251,191,36,0.8)]'
                         : 'bg-black/75 border-amber-400/60 text-amber-300 hover:bg-amber-400 hover:text-[#241a0c]'
                     }`}
                   >
@@ -515,7 +545,7 @@ export const BattleDeckBuilderView: React.FC<BattleDeckBuilderViewProps> = ({
       {inspect && (
         <div
           data-testid="deck-card-inspect"
-          className="fixed z-50 pointer-events-none drop-shadow-[0_18px_40px_rgba(0,0,0,0.95)]"
+          className="fixed z-[60] pointer-events-none drop-shadow-[0_18px_40px_rgba(0,0,0,0.95)]"
           style={inspectStyle(inspect.rect)}
         >
           <GameCard
@@ -531,7 +561,7 @@ export const BattleDeckBuilderView: React.FC<BattleDeckBuilderViewProps> = ({
       )}
 
       {/* Bottom bar: Lead Hero | deck contents strip | save actions */}
-      <footer className="sticky bottom-0 z-30 border-t border-[#5b472f] bg-[#141110]/97 backdrop-blur-sm px-4 sm:px-6 py-2.5">
+      <footer className="sticky bottom-0 z-40 border-t border-[#5b472f] bg-[#141110]/98 backdrop-blur-md px-4 sm:px-6 py-2.5 shadow-[0_-8px_24px_rgba(0,0,0,0.85)]">
         <div className="max-w-[1420px] mx-auto flex flex-col lg:flex-row items-stretch gap-2.5">
           {/* Lead Hero Slot */}
           <section className="fantasy-panel rounded-lg px-3 py-2 w-full lg:w-[190px] shrink-0">
@@ -539,8 +569,12 @@ export const BattleDeckBuilderView: React.FC<BattleDeckBuilderViewProps> = ({
               LEAD HERO SLOT
             </h3>
             {leadCard ? (
-              <div className="mt-1.5 flex items-center gap-2 min-w-0">
-                <div className="relative w-[46px] h-[62px] rounded-md overflow-hidden border-2 border-[#8b8f96] shrink-0">
+              <div
+                className="mt-1.5 flex items-center gap-2 min-w-0 cursor-pointer group"
+                onMouseEnter={(e) => setInspect({ card: leadCard, rect: e.currentTarget.getBoundingClientRect() })}
+                onMouseLeave={() => setInspect(null)}
+              >
+                <div className="relative w-[46px] h-[62px] rounded-md overflow-hidden border-2 border-amber-400/80 group-hover:border-amber-300 shrink-0 transition-colors shadow-md">
                   <FantasyArt artKey={leadCard.artKey} customArtUrl={leadCard.customArtUrl} cachedArtMap={cachedArtMap} alt={leadCard.name} />
                   <span
                     className="absolute top-0.5 right-0.5 min-w-4 h-4 px-0.5 rounded-full flex items-center justify-center border border-amber-300 font-display text-[8px] font-extrabold text-white tabular-nums"
@@ -550,14 +584,20 @@ export const BattleDeckBuilderView: React.FC<BattleDeckBuilderViewProps> = ({
                   </span>
                 </div>
                 <div className="min-w-0">
-                  <div className="font-display text-[11px] font-bold text-[#f3ead8] truncate">{leadCard.name}</div>
+                  <div className="font-display text-[11px] font-bold text-[#f3ead8] group-hover:text-amber-200 truncate transition-colors">{leadCard.name}</div>
                   <div className="text-[9px] font-mono-nums text-[#b8aa93]">
                     ATK {leadCard.attack} · HP {leadCard.health}
                   </div>
                   <div className="text-[8px] text-[#8a7d6a] truncate">{leadCard.element}</div>
                   <button
                     type="button"
-                    onClick={() => { soundEngine.playClick(); setLeadHeroId(''); setNotice('Lead Hero cleared — click a crown on any card to set one.'); }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setInspect(null);
+                      soundEngine.playClick();
+                      setLeadHeroId('');
+                      setNotice('Lead Hero cleared — click a crown on any card to set one.');
+                    }}
                     className="text-[8.5px] font-bold tracking-wider text-[#8a7d6a] hover:text-rose-300 cursor-pointer"
                   >
                     REMOVE LEAD
@@ -610,10 +650,17 @@ export const BattleDeckBuilderView: React.FC<BattleDeckBuilderViewProps> = ({
                   <button
                     key={card.id}
                     type="button"
-                    onClick={() => removeCopy(card.id)}
+                    onClick={() => {
+                      removeCopy(card.id);
+                      if (count <= 1) {
+                        setInspect(null);
+                      }
+                    }}
+                    onMouseEnter={(e) => setInspect({ card, rect: e.currentTarget.getBoundingClientRect() })}
+                    onMouseLeave={() => setInspect(null)}
                     title={`${card.name} — click to remove one copy`}
                     aria-label={`Remove one copy of ${card.name}`}
-                    className="relative shrink-0 w-[46px] h-[62px] rounded-[5px] overflow-hidden border border-[#8b8f96] bg-[#0b0d12] hover:border-rose-300 cursor-pointer transition-colors shadow-[0_2px_8px_rgba(0,0,0,0.7)]"
+                    className="relative shrink-0 w-[46px] h-[62px] rounded-[5px] overflow-hidden border border-[#8b8f96] hover:border-amber-300 hover:scale-105 bg-[#0b0d12] cursor-pointer transition-all shadow-[0_2px_8px_rgba(0,0,0,0.7)] group"
                   >
                     <FantasyArt artKey={card.artKey} customArtUrl={card.customArtUrl} cachedArtMap={cachedArtMap} alt={card.name} />
                     <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-black/80 text-[7.5px] font-bold text-amber-200 text-center truncate px-0.5 py-px tabular-nums">

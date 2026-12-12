@@ -268,6 +268,165 @@ function renderSocketGlyph(id: PowerSocketId, primary: string, accent: string) {
           <path d="M9.8 14.5a2.4 2.4 0 0 0 2.4 2.4" stroke={primary} strokeWidth="1.6" strokeLinecap="round" fill="none" />
         </svg>
       );
+    case 'ice':
+      return (
+        <svg viewBox="0 0 24 24" className="w-[62%] h-[62%]">
+          <path
+            d="M12 2v20M4.5 6.5l15 11M19.5 6.5l-15 11M9 4l3 3 3-3M9 20l3-3 3 3"
+            stroke={accent}
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            fill="none"
+          />
+          <circle cx="12" cy="12" r="2.6" fill={primary} />
+        </svg>
+      );
+    case 'ward':
+      return (
+        <svg viewBox="0 0 24 24" className="w-[60%] h-[60%]">
+          <path
+            d="M12 3l7.5 3v5.5c0 4.8-3.2 8.7-7.5 10-4.3-1.3-7.5-5.2-7.5-10V6L12 3z"
+            fill={accent}
+            stroke="#1e3a8a"
+            strokeWidth="1.4"
+          />
+          <circle cx="12" cy="11.5" r="2.7" fill={primary} />
+        </svg>
+      );
+    case 'freeze':
+      return (
+        <svg viewBox="0 0 24 24" className="w-[62%] h-[62%]">
+          <polygon
+            points="12,2 19,7 19,17 12,22 5,17 5,7"
+            fill={accent}
+            stroke="#083344"
+            strokeWidth="1.4"
+          />
+          <polygon points="12,6 16,9 16,15 12,18 8,15 8,9" fill={primary} />
+        </svg>
+      );
+    case 'speed':
+      return (
+        <svg viewBox="0 0 24 24" className="w-[64%] h-[64%]">
+          <path
+            d="M3 8h11a3 3 0 1 0-3-3M2 13h16a3 3 0 1 1-3 3M5 18h8"
+            stroke={accent}
+            strokeWidth="2.1"
+            strokeLinecap="round"
+            fill="none"
+          />
+        </svg>
+      );
+    case 'pierce':
+      return (
+        <svg viewBox="0 0 24 24" className="w-[64%] h-[64%]">
+          <path d="M4 20L19 5l1.5 5.5L15 7 4 20z" fill={accent} stroke="#0f172a" strokeWidth="1.2" />
+          <path d="M13 4l7 7" stroke={primary} strokeWidth="1.8" strokeLinecap="round" />
+        </svg>
+      );
+    case 'storm':
+      return (
+        <svg viewBox="0 0 24 24" className="w-[64%] h-[64%]">
+          <path
+            d="M14.5 2L6 13h5l-2 9 9-12h-5l1.5-8z"
+            fill={accent}
+            stroke="#0c4a6e"
+            strokeWidth="1.2"
+          />
+        </svg>
+      );
+    case 'dark':
+      return (
+        <svg viewBox="0 0 24 24" className="w-[60%] h-[60%]">
+          <path
+            d="M15.5 3.5a8.5 8.5 0 1 0 5 15.2A7 7 0 0 1 15.5 3.5z"
+            fill={accent}
+            stroke="#2e1065"
+            strokeWidth="1.3"
+          />
+          <circle cx="17" cy="8" r="1.6" fill={primary} />
+        </svg>
+      );
+    case 'earth':
+      return (
+        <svg viewBox="0 0 24 24" className="w-[62%] h-[62%]">
+          <polygon
+            points="4,18 9,6 14,11 17,5 21,18"
+            fill={accent}
+            stroke="#451a03"
+            strokeWidth="1.3"
+            strokeLinejoin="round"
+          />
+        </svg>
+      );
+    case 'guard':
+      return (
+        <svg viewBox="0 0 24 24" className="w-[60%] h-[60%]">
+          <rect x="5" y="4" width="14" height="15" rx="3" fill={accent} stroke="#0f172a" strokeWidth="1.4" />
+          <path d="M12 7v9M8.5 11.5h7" stroke={primary} strokeWidth="2" strokeLinecap="round" />
+        </svg>
+      );
+    case 'fortify':
+      return (
+        <svg viewBox="0 0 24 24" className="w-[62%] h-[62%]">
+          <path
+            d="M4 20V8h3V5h3v3h4V5h3v3h3v12H4z"
+            fill={accent}
+            stroke="#0f172a"
+            strokeWidth="1.3"
+            strokeLinejoin="round"
+          />
+        </svg>
+      );
+    case 'fire':
+      return (
+        <svg viewBox="0 0 24 24" className="w-[62%] h-[62%]">
+          <path
+            d="M12 2c2 4 6 6.2 6 11a6 6 0 0 1-12 0c0-3.2 2-5.4 3.6-7.6.6 1.5 1.8 2 2.4-3.4z"
+            fill={primary}
+            stroke="#431407"
+            strokeWidth="1.2"
+          />
+          <circle cx="12" cy="14" r="2.2" fill={accent} />
+        </svg>
+      );
+    case 'heal':
+      return (
+        <svg viewBox="0 0 24 24" className="w-[60%] h-[60%]">
+          <path
+            d="M9.5 4h5v5.5H20v5h-5.5V20h-5v-5.5H4v-5h5.5V4z"
+            fill={accent}
+            stroke="#713f12"
+            strokeWidth="1.3"
+            strokeLinejoin="round"
+          />
+        </svg>
+      );
+    case 'rebirth':
+      return (
+        <svg viewBox="0 0 24 24" className="w-[64%] h-[64%]">
+          <path
+            d="M12 4l2.4 5.2L20 12l-5.6 2.8L12 20l-2.4-5.2L4 12l5.6-2.8L12 4z"
+            fill={accent}
+            stroke="#7c2d12"
+            strokeWidth="1.2"
+          />
+          <circle cx="12" cy="12" r="2.4" fill={primary} />
+        </svg>
+      );
+    case 'spell':
+      return (
+        <svg viewBox="0 0 24 24" className="w-[62%] h-[62%]">
+          <polygon
+            points="12,2 19,12 12,22 5,12"
+            fill={accent}
+            stroke="#1e1b4b"
+            strokeWidth="1.3"
+          />
+          <circle cx="12" cy="12" r="2.8" fill={primary} />
+        </svg>
+      );
     case 'thorns':
     default:
       return (
@@ -996,7 +1155,19 @@ export const CrestButtonEmblem: React.FC<{
     crestButton === 'ps-l3-twin-talons' ||
     crestButton === 'ps-l4-phoenix-wings' ||
     crestButton === 'ps-l5-solstice-shield' ||
-    crestButton === 'ps-l6-supernova-crown';
+    crestButton === 'ps-l6-supernova-crown' ||
+    crestButton === 'drak-l3-axes' ||
+    crestButton === 'drak-l4-wings' ||
+    crestButton === 'drak-l5-shield' ||
+    crestButton === 'drak-l6-crown' ||
+    crestButton === 'val-l3-sanctum' ||
+    crestButton === 'val-l4-wings' ||
+    crestButton === 'val-l5-shield' ||
+    crestButton === 'val-l6-crown' ||
+    crestButton === 'umb-l3-spire' ||
+    crestButton === 'umb-l4-wings' ||
+    crestButton === 'umb-l5-shield' ||
+    crestButton === 'umb-l6-crown';
   const ratio = isWideWinged ? 1.45 : 1.1;
   const width = Math.round(sizePx * ratio);
   const height = sizePx;
@@ -1945,6 +2116,150 @@ export const CrestButtonEmblem: React.FC<{
             <polygon points="32,15 35,22 32,29 29,22" fill="#ffffff" />
           </svg>
         );
+      case 'drak-l1-gem':
+        return (
+          <svg viewBox="0 0 36 36" className="w-full h-full">
+            <circle cx="18" cy="18" r="13" fill="#7c2d12" stroke="#fb923c" strokeWidth="2.2" />
+            <polygon points="18,8 25,18 18,28 11,18" fill="#ea580c" stroke="#ffedd5" strokeWidth="1.2" />
+          </svg>
+        );
+      case 'drak-l2-hex':
+        return (
+          <svg viewBox="0 0 40 40" className="w-full h-full">
+            <polygon points="20,3 35,11 35,29 20,37 5,29 5,11" fill="#450a0a" stroke="#f97316" strokeWidth="2.2" strokeLinejoin="round" />
+            <polygon points="20,9 29,15 29,25 20,31 11,25 11,15" fill="#b91c1c" stroke="#fed7aa" strokeWidth="1.2" />
+          </svg>
+        );
+      case 'drak-l3-axes':
+        return (
+          <svg viewBox="0 0 64 36" className="w-full h-full">
+            <path d="M14 5l8 13-8 13-5-13zM50 5l8 13-8 13-5-13z" fill="#7c2d12" stroke="#fdba74" strokeWidth="1.3" />
+            <circle cx="32" cy="18" r="11" fill="#450a0a" stroke="#ef4444" strokeWidth="2" />
+            <polygon points="32,8 37,18 32,28 27,18" fill="#ea580c" stroke="#ffffff" strokeWidth="1" />
+          </svg>
+        );
+      case 'drak-l4-wings':
+        return (
+          <svg viewBox="0 0 64 40" className="w-full h-full">
+            <path d="M25 18L3 6l5 8-3 4 11 4-2 4 12 1z" fill="#7c2d12" stroke="#fed7aa" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M39 18L61 6l-5 8 3 4-11 4 2 4-12 1z" fill="#7c2d12" stroke="#fed7aa" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M32 6l10 10-3 15-7 5-7-5-3-15z" fill="#450a0a" stroke="#fff7ed" strokeWidth="1.7" strokeLinejoin="round" />
+            <polygon points="32,11 36,19 32,29 28,19" fill="#ea580c" />
+          </svg>
+        );
+      case 'drak-l5-shield':
+        return (
+          <svg viewBox="0 0 64 40" className="w-full h-full">
+            <path d="M22 14L4 7l4 8-4 4 10 3-2 5 13 3.5z" fill="#450a0a" stroke="#ffedd5" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M42 14l18-7-4 8 4 4-10 3 2 5-13 3.5z" fill="#450a0a" stroke="#ffedd5" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M20 7l12-3 12 3v14c0 7.5-5.2 12.6-12 15.5C25.2 33.6 20 28.5 20 21V7z" fill="#290704" stroke="#ffffff" strokeWidth="2" strokeLinejoin="round" />
+            <polygon points="32,12 37,20 32,28 27,20" fill="#dc2626" stroke="#ffffff" strokeWidth="1" />
+          </svg>
+        );
+      case 'drak-l6-crown':
+        return (
+          <svg viewBox="0 0 64 44" className="w-full h-full">
+            <polygon points="32,2 37,12 49,5 45,17 61,15 47,25 53,35 38,32 32,42 26,32 11,35 17,25 3,15 19,17 15,5 27,12" fill="#290704" stroke="#ffffff" strokeWidth="1.5" strokeLinejoin="round" />
+            <polygon points="32,10 38,22 32,34 26,22" fill="#dc2626" stroke="#fed7aa" strokeWidth="1.2" />
+            <polygon points="32,15 35,22 32,29 29,22" fill="#ffffff" />
+          </svg>
+        );
+      case 'val-l1-gem':
+        return (
+          <svg viewBox="0 0 36 36" className="w-full h-full">
+            <circle cx="18" cy="18" r="13" fill="#854d0e" stroke="#fde047" strokeWidth="2.2" />
+            <polygon points="18,8 25,18 18,28 11,18" fill="#eab308" stroke="#fefce8" strokeWidth="1.2" />
+          </svg>
+        );
+      case 'val-l2-hex':
+        return (
+          <svg viewBox="0 0 40 40" className="w-full h-full">
+            <polygon points="20,3 35,11 35,29 20,37 5,29 5,11" fill="#422006" stroke="#facc15" strokeWidth="2.2" strokeLinejoin="round" />
+            <polygon points="20,9 29,15 29,25 20,31 11,25 11,15" fill="#ca8a04" stroke="#fef9c3" strokeWidth="1.2" />
+          </svg>
+        );
+      case 'val-l3-sanctum':
+        return (
+          <svg viewBox="0 0 64 36" className="w-full h-full">
+            <path d="M14 5l8 13-8 13-5-13zM50 5l8 13-8 13-5-13z" fill="#854d0e" stroke="#fef08a" strokeWidth="1.3" />
+            <circle cx="32" cy="18" r="11" fill="#422006" stroke="#facc15" strokeWidth="2" />
+            <polygon points="32,8 37,18 32,28 27,18" fill="#eab308" stroke="#ffffff" strokeWidth="1" />
+          </svg>
+        );
+      case 'val-l4-wings':
+        return (
+          <svg viewBox="0 0 64 40" className="w-full h-full">
+            <path d="M25 18L3 6l5 8-3 4 11 4-2 4 12 1z" fill="#854d0e" stroke="#fef9c3" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M39 18L61 6l-5 8 3 4-11 4 2 4-12 1z" fill="#854d0e" stroke="#fef9c3" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M32 6l10 10-3 15-7 5-7-5-3-15z" fill="#422006" stroke="#ffffff" strokeWidth="1.7" strokeLinejoin="round" />
+            <polygon points="32,11 36,19 32,29 28,19" fill="#eab308" />
+          </svg>
+        );
+      case 'val-l5-shield':
+        return (
+          <svg viewBox="0 0 64 40" className="w-full h-full">
+            <path d="M22 14L4 7l4 8-4 4 10 3-2 5 13 3.5z" fill="#422006" stroke="#fef9c3" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M42 14l18-7-4 8 4 4-10 3 2 5-13 3.5z" fill="#422006" stroke="#fef9c3" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M20 7l12-3 12 3v14c0 7.5-5.2 12.6-12 15.5C25.2 33.6 20 28.5 20 21V7z" fill="#291804" stroke="#ffffff" strokeWidth="2" strokeLinejoin="round" />
+            <polygon points="32,12 37,20 32,28 27,20" fill="#ca8a04" stroke="#ffffff" strokeWidth="1" />
+          </svg>
+        );
+      case 'val-l6-crown':
+        return (
+          <svg viewBox="0 0 64 44" className="w-full h-full">
+            <polygon points="32,2 37,12 49,5 45,17 61,15 47,25 53,35 38,32 32,42 26,32 11,35 17,25 3,15 19,17 15,5 27,12" fill="#291804" stroke="#ffffff" strokeWidth="1.5" strokeLinejoin="round" />
+            <polygon points="32,10 38,22 32,34 26,22" fill="#eab308" stroke="#fef9c3" strokeWidth="1.2" />
+            <polygon points="32,15 35,22 32,29 29,22" fill="#ffffff" />
+          </svg>
+        );
+      case 'umb-l1-gem':
+        return (
+          <svg viewBox="0 0 36 36" className="w-full h-full">
+            <circle cx="18" cy="18" r="13" fill="#4c1d95" stroke="#c084fc" strokeWidth="2.2" />
+            <polygon points="18,8 25,18 18,28 11,18" fill="#7e22ce" stroke="#f3e8ff" strokeWidth="1.2" />
+          </svg>
+        );
+      case 'umb-l2-hex':
+        return (
+          <svg viewBox="0 0 40 40" className="w-full h-full">
+            <polygon points="20,3 35,11 35,29 20,37 5,29 5,11" fill="#2e1065" stroke="#a855f7" strokeWidth="2.2" strokeLinejoin="round" />
+            <polygon points="20,9 29,15 29,25 20,31 11,25 11,15" fill="#6d28d9" stroke="#e9d5ff" strokeWidth="1.2" />
+          </svg>
+        );
+      case 'umb-l3-spire':
+        return (
+          <svg viewBox="0 0 64 36" className="w-full h-full">
+            <path d="M14 5l8 13-8 13-5-13zM50 5l8 13-8 13-5-13z" fill="#4c1d95" stroke="#d8b4fe" strokeWidth="1.3" />
+            <circle cx="32" cy="18" r="11" fill="#2e1065" stroke="#c084fc" strokeWidth="2" />
+            <polygon points="32,8 37,18 32,28 27,18" fill="#9333ea" stroke="#ffffff" strokeWidth="1" />
+          </svg>
+        );
+      case 'umb-l4-wings':
+        return (
+          <svg viewBox="0 0 64 40" className="w-full h-full">
+            <path d="M25 18L3 6l5 8-3 4 11 4-2 4 12 1z" fill="#4c1d95" stroke="#e9d5ff" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M39 18L61 6l-5 8 3 4-11 4 2 4-12 1z" fill="#4c1d95" stroke="#e9d5ff" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M32 6l10 10-3 15-7 5-7-5-3-15z" fill="#2e1065" stroke="#ffffff" strokeWidth="1.7" strokeLinejoin="round" />
+            <polygon points="32,11 36,19 32,29 28,19" fill="#9333ea" />
+          </svg>
+        );
+      case 'umb-l5-shield':
+        return (
+          <svg viewBox="0 0 64 40" className="w-full h-full">
+            <path d="M22 14L4 7l4 8-4 4 10 3-2 5 13 3.5z" fill="#2e1065" stroke="#f3e8ff" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M42 14l18-7-4 8 4 4-10 3 2 5-13 3.5z" fill="#2e1065" stroke="#f3e8ff" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M20 7l12-3 12 3v14c0 7.5-5.2 12.6-12 15.5C25.2 33.6 20 28.5 20 21V7z" fill="#180833" stroke="#ffffff" strokeWidth="2" strokeLinejoin="round" />
+            <polygon points="32,12 37,20 32,28 27,20" fill="#7e22ce" stroke="#ffffff" strokeWidth="1" />
+          </svg>
+        );
+      case 'umb-l6-crown':
+        return (
+          <svg viewBox="0 0 64 44" className="w-full h-full">
+            <polygon points="32,2 37,12 49,5 45,17 61,15 47,25 53,35 38,32 32,42 26,32 11,35 17,25 3,15 19,17 15,5 27,12" fill="#180833" stroke="#ffffff" strokeWidth="1.5" strokeLinejoin="round" />
+            <polygon points="32,10 38,22 32,34 26,22" fill="#7e22ce" stroke="#f3e8ff" strokeWidth="1.2" />
+            <polygon points="32,15 35,22 32,29 29,22" fill="#ffffff" />
+          </svg>
+        );
       case 'vr-l6-maelstrom-crown':
       default:
         return (
@@ -2416,7 +2731,10 @@ export const PowerBadgeVisual: React.FC<{
     shape === 'zephyr-feather' ||
     shape === 'howl-skull' ||
     shape === 'vow-gear' ||
-    shape === 'pyre-disc'
+    shape === 'pyre-disc' ||
+    shape === 'drak-gem' ||
+    shape === 'val-gem' ||
+    shape === 'umb-gem'
   ) {
     return (
       <div
@@ -2449,7 +2767,10 @@ export const PowerBadgeVisual: React.FC<{
     shape === 'zephyr-arrow' ||
     shape === 'howl-claw' ||
     shape === 'vow-iron' ||
-    shape === 'pyre-fire'
+    shape === 'pyre-fire' ||
+    shape === 'drak-hex' ||
+    shape === 'val-hex' ||
+    shape === 'umb-hex'
   ) {
     const hexClip = 'polygon(50% 0%, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%)';
     return (
@@ -2484,10 +2805,19 @@ export const PowerBadgeVisual: React.FC<{
     shape === 'zephyr-gear' ||
     shape === 'howl-gear' ||
     shape === 'vow-cog' ||
-    shape === 'pyre-cog'
+    shape === 'pyre-cog' ||
+    shape === 'drak-gear' ||
+    shape === 'val-gear' ||
+    shape === 'umb-gear'
   ) {
     const gearTheme =
-      shape === 'tide-gear'
+      shape === 'drak-gear'
+        ? { outer: '#450a0a', stroke: '#fed7aa', inner: '#1f0604', ring: '#f97316' }
+        : shape === 'val-gear'
+        ? { outer: '#422006', stroke: '#fef9c3', inner: '#1c1204', ring: '#eab308' }
+        : shape === 'umb-gear'
+        ? { outer: '#2e1065', stroke: '#e9d5ff', inner: '#120729', ring: '#a855f7' }
+        : shape === 'tide-gear'
         ? { outer: '#16334a', stroke: '#bae6fd', inner: '#0a1a29', ring: '#38bdf8' }
         : shape === 'zephyr-gear'
         ? { outer: '#133e38', stroke: '#99f6e4', inner: '#071f1c', ring: '#2dd4bf' }
@@ -2538,10 +2868,19 @@ export const PowerBadgeVisual: React.FC<{
     shape === 'zephyr-wings' ||
     shape === 'howl-wings' ||
     shape === 'vow-dynamo' ||
-    shape === 'pyre-wings'
+    shape === 'pyre-wings' ||
+    shape === 'drak-wing' ||
+    shape === 'val-wing' ||
+    shape === 'umb-wing'
   ) {
     const wingTheme =
-      shape === 'tide-wings'
+      shape === 'drak-wing'
+        ? { wing: '#450a0a', stroke: '#ffedd5', core: '#1f0604', ring: '#ea580c' }
+        : shape === 'val-wing'
+        ? { wing: '#422006', stroke: '#ffffff', core: '#1c1204', ring: '#facc15' }
+        : shape === 'umb-wing'
+        ? { wing: '#2e1065', stroke: '#f3e8ff', core: '#120729', ring: '#a855f7' }
+        : shape === 'tide-wings'
         ? { wing: '#16334a', stroke: '#e0f2fe', core: '#0a1a29', ring: '#38bdf8' }
         : shape === 'zephyr-wings'
         ? { wing: '#133e38', stroke: '#ccfbf1', core: '#071f1c', ring: '#2dd4bf' }
@@ -2590,10 +2929,19 @@ export const PowerBadgeVisual: React.FC<{
     shape === 'zephyr-shield' ||
     shape === 'howl-shield' ||
     shape === 'vow-rampart' ||
-    shape === 'pyre-shield'
+    shape === 'pyre-shield' ||
+    shape === 'drak-shield' ||
+    shape === 'val-shield' ||
+    shape === 'umb-shield'
   ) {
     const shieldTheme =
-      shape === 'tide-bulwark'
+      shape === 'drak-shield'
+        ? { outer: '#450a0a', stroke: '#fdba74', inner: '#1f0604', trim: '#dc2626' }
+        : shape === 'val-shield'
+        ? { outer: '#422006', stroke: '#fef08a', inner: '#1c1204', trim: '#ca8a04' }
+        : shape === 'umb-shield'
+        ? { outer: '#2e1065', stroke: '#ddd6fe', inner: '#120729', trim: '#9333ea' }
+        : shape === 'tide-bulwark'
         ? { outer: '#13283c', stroke: '#7dd3fc', inner: '#071420', trim: '#0284c7' }
         : shape === 'zephyr-shield'
         ? { outer: '#0f312c', stroke: '#5eead4', inner: '#051815', trim: '#14b8a6' }
@@ -2640,10 +2988,19 @@ export const PowerBadgeVisual: React.FC<{
     shape === 'zephyr-star' ||
     shape === 'howl-star' ||
     shape === 'vow-star' ||
-    shape === 'pyre-star'
+    shape === 'pyre-star' ||
+    shape === 'drak-star' ||
+    shape === 'val-star' ||
+    shape === 'umb-star'
   ) {
     const starTheme =
-      shape === 'tide-star'
+      shape === 'drak-star'
+        ? { rays: '#450a0a', stroke: '#fff7ed', core: '#1f0604', ring: '#f97316' }
+        : shape === 'val-star'
+        ? { rays: '#422006', stroke: '#ffffff', core: '#1c1204', ring: '#facc15' }
+        : shape === 'umb-star'
+        ? { rays: '#2e1065', stroke: '#ffffff', core: '#120729', ring: '#c084fc' }
+        : shape === 'tide-star'
         ? { rays: '#193952', stroke: '#f0f9ff', core: '#071522', ring: '#38bdf8' }
         : shape === 'zephyr-star'
         ? { rays: '#13473f', stroke: '#f0fdfa', core: '#041d19', ring: '#2dd4bf' }

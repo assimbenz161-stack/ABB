@@ -47,6 +47,7 @@ export const AttackStatIcon: React.FC<AttackStatIconProps> = ({
     case 'flame':
       return <Flame className={sharedClass} style={style} />;
     case 'zap':
+    case 'bolt':
       return <Zap className={sharedClass} style={style} />;
     case 'skull':
       return <Skull className={sharedClass} style={style} />;

@@ -587,6 +587,7 @@ export const BattleArenaView: React.FC<BattleArenaViewProps> = ({
 
   return (
     <div
+      onContextMenu={(e) => e.preventDefault()}
       className={`relative min-h-[100dvh] w-full overflow-x-hidden overflow-y-auto lg:overflow-hidden flex flex-col justify-between bg-[#0c0e13] ${
         arenaShake ? 'animate-arena-shake' : ''
       }`}

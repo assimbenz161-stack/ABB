@@ -57,7 +57,10 @@ export const DeckEditView: React.FC<DeckEditViewProps> = ({
   };
 
   return (
-    <div className="min-h-[100dvh] w-full overflow-x-hidden bg-[#0d1016] text-[#f3ead8] flex flex-col">
+    <div
+      onContextMenu={(e) => e.preventDefault()}
+      className="min-h-[100dvh] w-full overflow-x-hidden bg-[#0d1016] text-[#f3ead8] flex flex-col"
+    >
       {/* Header */}
       <div className="border-b border-[#5b472f] bg-[#171311] px-4 sm:px-6 py-3 sm:py-4 flex flex-wrap items-center justify-between gap-3 sm:gap-4">
         <div className="flex items-center gap-3 sm:gap-4 min-w-0">

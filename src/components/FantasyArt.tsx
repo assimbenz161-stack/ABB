@@ -108,10 +108,28 @@ export const ART_PRESET_OPTIONS: { key: ArtPresetKey; label: string }[] = [
   { key: 'pyresoul-lvl4', label: 'Pyresoul Lv 4 — Solstice Phoenix' },
   { key: 'pyresoul-lvl5', label: 'Pyresoul Lv 5 — Crowned Sunhawk' },
   { key: 'pyresoul-lvl6', label: 'Pyresoul Lv 6 — Supernova Sovereign' },
+  { key: 'drakos-lvl1', label: 'Drakos Lv 1 — Magma Hatchling' },
+  { key: 'drakos-lvl2', label: 'Drakos Lv 2 — Cinder Berserker' },
+  { key: 'drakos-lvl3', label: 'Drakos Lv 3 — Inferno Drake' },
+  { key: 'drakos-lvl4', label: 'Drakos Lv 4 — Magma Warlord' },
+  { key: 'drakos-lvl5', label: 'Drakos Lv 5 — Hellfire Titan' },
+  { key: 'drakos-lvl6', label: 'Drakos Lv 6 — Inferno King' },
+  { key: 'valoris-lvl1', label: 'Valoris Lv 1 — Dawn Squire' },
+  { key: 'valoris-lvl2', label: 'Valoris Lv 2 — Sun Knight' },
+  { key: 'valoris-lvl3', label: 'Valoris Lv 3 — Sanctum Templar' },
+  { key: 'valoris-lvl4', label: 'Valoris Lv 4 — Seraph Champion' },
+  { key: 'valoris-lvl5', label: 'Valoris Lv 5 — Solar Archon' },
+  { key: 'valoris-lvl6', label: 'Valoris Lv 6 — Celestial Sovereign' },
+  { key: 'umbris-lvl1', label: 'Umbris Lv 1 — Void Novice' },
+  { key: 'umbris-lvl2', label: 'Umbris Lv 2 — Shadow Stalker' },
+  { key: 'umbris-lvl3', label: 'Umbris Lv 3 — Astral Warlock' },
+  { key: 'umbris-lvl4', label: 'Umbris Lv 4 — Void Executioner' },
+  { key: 'umbris-lvl5', label: 'Umbris Lv 5 — Abyss Lord' },
+  { key: 'umbris-lvl6', label: 'Umbris Lv 6 — Eclipse Sovereign' },
 ];
 
 const FALLBACK_PAINTED_VARIANT: Record<
-  ArtPresetKey,
+  string,
   { src: string; filter?: string }
 > = {
   'shadow-fiend': { src: BUNDLED_CARD_ART['shadow-fiend']! },
@@ -266,6 +284,90 @@ const FALLBACK_PAINTED_VARIANT: Record<
   'pyresoul-lvl4': { src: BUNDLED_CARD_ART['pyresoul-lvl4']! },
   'pyresoul-lvl5': { src: BUNDLED_CARD_ART['pyresoul-lvl5']! },
   'pyresoul-lvl6': { src: BUNDLED_CARD_ART['pyresoul-lvl6']! },
+  'drakos-depths': {
+    src: BUNDLED_CARD_ART['drakos-depths']!,
+    filter: 'saturate(1.12) contrast(1.06)',
+  },
+  'drakos-lvl1': {
+    src: BUNDLED_CARD_ART['drakos-lvl1']!,
+    filter: 'brightness(0.92) saturate(0.95) contrast(1.02)',
+  },
+  'drakos-lvl2': {
+    src: BUNDLED_CARD_ART['drakos-lvl2']!,
+    filter: 'saturate(1.12) contrast(1.05)',
+  },
+  'drakos-lvl3': {
+    src: BUNDLED_CARD_ART['drakos-lvl3']!,
+    filter: 'hue-rotate(-8deg) saturate(1.22) contrast(1.08)',
+  },
+  'drakos-lvl4': {
+    src: BUNDLED_CARD_ART['drakos-lvl4']!,
+    filter: 'hue-rotate(-14deg) saturate(1.3) brightness(1.04) contrast(1.1)',
+  },
+  'drakos-lvl5': {
+    src: BUNDLED_CARD_ART['drakos-lvl5']!,
+    filter: 'hue-rotate(-20deg) saturate(1.38) brightness(1.06) contrast(1.12)',
+  },
+  'drakos-lvl6': {
+    src: BUNDLED_CARD_ART['drakos-lvl6']!,
+    filter: 'hue-rotate(12deg) saturate(1.45) brightness(1.1) contrast(1.16)',
+  },
+  'valoris-tempest': {
+    src: BUNDLED_CARD_ART['valoris-tempest']!,
+    filter: 'saturate(1.1) contrast(1.05)',
+  },
+  'valoris-lvl1': {
+    src: BUNDLED_CARD_ART['valoris-lvl1']!,
+    filter: 'brightness(0.95) saturate(0.9) contrast(1.03)',
+  },
+  'valoris-lvl2': {
+    src: BUNDLED_CARD_ART['valoris-lvl2']!,
+    filter: 'hue-rotate(8deg) saturate(1.1) brightness(1.02)',
+  },
+  'valoris-lvl3': {
+    src: BUNDLED_CARD_ART['valoris-lvl3']!,
+    filter: 'hue-rotate(16deg) saturate(1.2) brightness(1.05) contrast(1.06)',
+  },
+  'valoris-lvl4': {
+    src: BUNDLED_CARD_ART['valoris-lvl4']!,
+    filter: 'hue-rotate(-12deg) saturate(1.26) brightness(1.06) contrast(1.08)',
+  },
+  'valoris-lvl5': {
+    src: BUNDLED_CARD_ART['valoris-lvl5']!,
+    filter: 'hue-rotate(-24deg) saturate(1.35) brightness(1.08) contrast(1.12)',
+  },
+  'valoris-lvl6': {
+    src: BUNDLED_CARD_ART['valoris-lvl6']!,
+    filter: 'hue-rotate(-32deg) saturate(1.42) brightness(1.12) contrast(1.15)',
+  },
+  'umbris-nether': {
+    src: BUNDLED_CARD_ART['umbris-nether']!,
+    filter: 'hue-rotate(70deg) saturate(1.25) contrast(1.06)',
+  },
+  'umbris-lvl1': {
+    src: BUNDLED_CARD_ART['umbris-lvl1']!,
+    filter: 'hue-rotate(55deg) saturate(1.08) brightness(0.9)',
+  },
+  'umbris-lvl2': {
+    src: BUNDLED_CARD_ART['umbris-lvl2']!,
+    filter: 'hue-rotate(68deg) saturate(1.2) brightness(0.96) contrast(1.05)',
+  },
+  'umbris-lvl3': {
+    src: BUNDLED_CARD_ART['umbris-lvl3']!,
+    filter: 'hue-rotate(82deg) saturate(1.28) contrast(1.08)',
+  },
+  'umbris-lvl4': {
+    src: BUNDLED_CARD_ART['umbris-lvl4']!,
+    filter: 'hue-rotate(96deg) saturate(1.35) brightness(1.02) contrast(1.1)',
+  },
+  'umbris-lvl5': {
+    src: BUNDLED_CARD_ART['umbris-lvl5']!,
+    filter: 'hue-rotate(112deg) saturate(1.42) brightness(1.05) contrast(1.14)',
+  },
+  'umbris-lvl6': {
+    src: BUNDLED_CARD_ART['umbris-lvl6']!,
+    filter: 'hue-rotate(128deg) saturate(1.5) brightness(1.08) contrast(1.18)',
+  },
 };
 
 export const FantasyArt: React.FC<FantasyArtProps> = ({
@@ -278,6 +380,12 @@ export const FantasyArt: React.FC<FantasyArtProps> = ({
   artPanX,
   artPanY,
 }) => {
+  const [imgError, setImgError] = React.useState(false);
+
+  React.useEffect(() => {
+    setImgError(false);
+  }, [artKey, customArtUrl, cachedArtMap]);
+
   const scaleFactor =
     typeof artScale === 'number' && Number.isFinite(artScale) ? artScale / 100 : 1;
   const panX = typeof artPanX === 'number' && Number.isFinite(artPanX) ? artPanX : 0;
@@ -285,30 +393,16 @@ export const FantasyArt: React.FC<FantasyArtProps> = ({
   const hasTransform = scaleFactor !== 1 || panX !== 0 || panY !== 0;
 
   const cachedOrCustom = customArtUrl || cachedArtMap?.[artKey];
-  if (cachedOrCustom) {
-    return (
-      <img
-        src={cachedOrCustom}
-        alt={alt}
-        referrerPolicy="no-referrer"
-        style={
-          hasTransform
-            ? {
-                transform: `translate(${panX * 0.45}%, ${panY * 0.45}%) scale(${scaleFactor})`,
-                transformOrigin: 'center center',
-              }
-            : undefined
-        }
-        className={`w-full h-full object-cover select-none ${className}`}
-      />
-    );
-  }
+  const variant =
+    FALLBACK_PAINTED_VARIANT[artKey] ||
+    (BUNDLED_CARD_ART[artKey] ? { src: BUNDLED_CARD_ART[artKey]! } : undefined) ||
+    FALLBACK_PAINTED_VARIANT['shadow-fiend'];
+  const imgSrc = imgError ? BUNDLED_CARD_ART['shadow-fiend']! : (cachedOrCustom || variant.src);
 
-  const variant = FALLBACK_PAINTED_VARIANT[artKey] || FALLBACK_PAINTED_VARIANT['shadow-fiend'];
   const imgStyle: React.CSSProperties | undefined =
-    variant.filter || hasTransform
+    !imgError && variant.filter || hasTransform
       ? {
-          ...(variant.filter ? { filter: variant.filter } : {}),
+          ...(!imgError && variant.filter ? { filter: variant.filter } : {}),
           ...(hasTransform
             ? {
                 transform: `translate(${panX * 0.45}%, ${panY * 0.45}%) scale(${scaleFactor})`,
@@ -320,9 +414,10 @@ export const FantasyArt: React.FC<FantasyArtProps> = ({
 
   return (
     <img
-      src={variant.src}
+      src={imgSrc}
       alt={alt}
       referrerPolicy="no-referrer"
+      onError={() => setImgError(true)}
       style={imgStyle}
       className={`w-full h-full object-cover select-none ${className}`}
     />

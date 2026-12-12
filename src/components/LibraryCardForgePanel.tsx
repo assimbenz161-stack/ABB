@@ -5,11 +5,13 @@ import {
   Check,
   ChevronDown,
   Hammer,
+  LayoutGrid,
   Maximize2,
   Minus,
   Palette,
   Plus,
   RotateCcw,
+  Search,
   Sparkles,
   Trash2,
   Upload,
@@ -69,6 +71,10 @@ import {
 } from '../game/cardForgeStyles';
 import { soundEngine } from '../audio/soundEngine';
 import { FrameShapeSwatch } from './CardFrameOrnament';
+import {
+  FullCharactersPresetsModal,
+  type EvolutionFamilyGroup,
+} from './FullCharactersPresetsModal';
 
 interface LibraryCardForgePanelProps {
   allCards?: CardData[];
@@ -157,6 +163,59 @@ const GALLERY_PORTRAIT_META: Partial<Record<ArtPresetKey, string>> = {
   'crimsonhorn-lvl4': 'Crimsonhorn Lv4 #57',
   'crimsonhorn-lvl5': 'Crimsonhorn Lv5 #58',
   'crimsonhorn-lvl6': 'Crimsonhorn Lv6 #59',
+  'tidemir-depths': 'Tidemir Siren #60',
+  'tidemir-lvl1': 'Tidemir Lv1 #61',
+  'tidemir-lvl2': 'Tidemir Lv2 #62',
+  'tidemir-lvl3': 'Tidemir Lv3 #63',
+  'tidemir-lvl4': 'Tidemir Lv4 #64',
+  'tidemir-lvl5': 'Tidemir Lv5 #65',
+  'tidemir-lvl6': 'Tidemir Lv6 #66',
+  'zephyra-tempest': 'Zephyra Stalker #67',
+  'zephyra-lvl1': 'Zephyra Lv1 #68',
+  'zephyra-lvl2': 'Zephyra Lv2 #69',
+  'zephyra-lvl3': 'Zephyra Lv3 #70',
+  'zephyra-lvl4': 'Zephyra Lv4 #71',
+  'zephyra-lvl5': 'Zephyra Lv5 #72',
+  'zephyra-lvl6': 'Zephyra Lv6 #73',
+  'gravehowl-nether': 'Gravehowl Beast #74',
+  'gravehowl-lvl1': 'Gravehowl Lv1 #75',
+  'gravehowl-lvl2': 'Gravehowl Lv2 #76',
+  'gravehowl-lvl3': 'Gravehowl Lv3 #77',
+  'gravehowl-lvl4': 'Gravehowl Lv4 #78',
+  'gravehowl-lvl5': 'Gravehowl Lv5 #79',
+  'gravehowl-lvl6': 'Gravehowl Lv6 #80',
+  'ironvow-steelforge': 'Ironvow Golem #81',
+  'ironvow-lvl1': 'Ironvow Lv1 #82',
+  'ironvow-lvl2': 'Ironvow Lv2 #83',
+  'ironvow-lvl3': 'Ironvow Lv3 #84',
+  'ironvow-lvl4': 'Ironvow Lv4 #85',
+  'ironvow-lvl5': 'Ironvow Lv5 #86',
+  'ironvow-lvl6': 'Ironvow Lv6 #87',
+  'pyresoul-solstice': 'Pyresoul Phoenix #88',
+  'pyresoul-lvl1': 'Pyresoul Lv1 #89',
+  'pyresoul-lvl2': 'Pyresoul Lv2 #90',
+  'pyresoul-lvl3': 'Pyresoul Lv3 #91',
+  'pyresoul-lvl4': 'Pyresoul Lv4 #92',
+  'pyresoul-lvl5': 'Pyresoul Lv5 #93',
+  'pyresoul-lvl6': 'Pyresoul Lv6 #94',
+  'drakos-lvl1': 'Drakos Lv1 #95',
+  'drakos-lvl2': 'Drakos Lv2 #96',
+  'drakos-lvl3': 'Drakos Lv3 #97',
+  'drakos-lvl4': 'Drakos Lv4 #98',
+  'drakos-lvl5': 'Drakos Lv5 #99',
+  'drakos-lvl6': 'Drakos Lv6 #100',
+  'valoris-lvl1': 'Valoris Lv1 #101',
+  'valoris-lvl2': 'Valoris Lv2 #102',
+  'valoris-lvl3': 'Valoris Lv3 #103',
+  'valoris-lvl4': 'Valoris Lv4 #104',
+  'valoris-lvl5': 'Valoris Lv5 #105',
+  'valoris-lvl6': 'Valoris Lv6 #106',
+  'umbris-lvl1': 'Umbris Lv1 #107',
+  'umbris-lvl2': 'Umbris Lv2 #108',
+  'umbris-lvl3': 'Umbris Lv3 #109',
+  'umbris-lvl4': 'Umbris Lv4 #110',
+  'umbris-lvl5': 'Umbris Lv5 #111',
+  'umbris-lvl6': 'Umbris Lv6 #112',
 };
 
 const EVO_COLLECTION_FRAMES: { id: CardFrameId; shortLabel: string; title: string }[] = [
@@ -767,6 +826,8 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
   const [artPanY, setArtPanY] = useState(DEFAULT_FORGE_STATE.artPanY);
 
   const [classMenuOpen, setClassMenuOpen] = useState(false);
+  const [gallerySearch, setGallerySearch] = useState('');
+  const [presetsPreviewModalOpen, setPresetsPreviewModalOpen] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
   const [savedCard, setSavedCard] = useState<CardData | null>(null);
   const [deckNotice, setDeckNotice] = useState<string | null>(null);
@@ -1143,6 +1204,54 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
     return seeds.map((seed) => pool.find((c) => c.id === seed.id) ?? seed);
   }, [allCards]);
 
+  const tidemirCardPresets = useMemo(() => {
+    const pool = allCards && allCards.length > 0 ? allCards : SEED_CARDS;
+    const seeds = SEED_CARDS.filter((c) => c.id.startsWith('card-tidemir-lvl'));
+    return seeds.map((seed) => pool.find((c) => c.id === seed.id) ?? seed);
+  }, [allCards]);
+
+  const zephyraCardPresets = useMemo(() => {
+    const pool = allCards && allCards.length > 0 ? allCards : SEED_CARDS;
+    const seeds = SEED_CARDS.filter((c) => c.id.startsWith('card-zephyra-lvl'));
+    return seeds.map((seed) => pool.find((c) => c.id === seed.id) ?? seed);
+  }, [allCards]);
+
+  const gravehowlCardPresets = useMemo(() => {
+    const pool = allCards && allCards.length > 0 ? allCards : SEED_CARDS;
+    const seeds = SEED_CARDS.filter((c) => c.id.startsWith('card-gravehowl-lvl'));
+    return seeds.map((seed) => pool.find((c) => c.id === seed.id) ?? seed);
+  }, [allCards]);
+
+  const ironvowCardPresets = useMemo(() => {
+    const pool = allCards && allCards.length > 0 ? allCards : SEED_CARDS;
+    const seeds = SEED_CARDS.filter((c) => c.id.startsWith('card-ironvow-lvl'));
+    return seeds.map((seed) => pool.find((c) => c.id === seed.id) ?? seed);
+  }, [allCards]);
+
+  const pyresoulCardPresets = useMemo(() => {
+    const pool = allCards && allCards.length > 0 ? allCards : SEED_CARDS;
+    const seeds = SEED_CARDS.filter((c) => c.id.startsWith('card-pyresoul-lvl'));
+    return seeds.map((seed) => pool.find((c) => c.id === seed.id) ?? seed);
+  }, [allCards]);
+
+  const drakosCardPresets = useMemo(() => {
+    const pool = allCards && allCards.length > 0 ? allCards : SEED_CARDS;
+    const seeds = SEED_CARDS.filter((c) => c.id.startsWith('card-drakos-lvl'));
+    return seeds.map((seed) => pool.find((c) => c.id === seed.id) ?? seed);
+  }, [allCards]);
+
+  const valorisCardPresets = useMemo(() => {
+    const pool = allCards && allCards.length > 0 ? allCards : SEED_CARDS;
+    const seeds = SEED_CARDS.filter((c) => c.id.startsWith('card-valoris-lvl'));
+    return seeds.map((seed) => pool.find((c) => c.id === seed.id) ?? seed);
+  }, [allCards]);
+
+  const umbrisCardPresets = useMemo(() => {
+    const pool = allCards && allCards.length > 0 ? allCards : SEED_CARDS;
+    const seeds = SEED_CARDS.filter((c) => c.id.startsWith('card-umbris-lvl'));
+    return seeds.map((seed) => pool.find((c) => c.id === seed.id) ?? seed);
+  }, [allCards]);
+
   const createdCardPresets = useMemo(() => {
     const pool = allCards && allCards.length > 0 ? allCards : SEED_CARDS;
     const others = pool.filter(
@@ -1155,13 +1264,222 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
         !c.id.startsWith('card-blightfang-lvl') &&
         !c.id.startsWith('card-dawnblade-lvl') &&
         !c.id.startsWith('card-duskweaver-lvl') &&
-        !c.id.startsWith('card-crimsonhorn-lvl')
+        !c.id.startsWith('card-crimsonhorn-lvl') &&
+        !c.id.startsWith('card-tidemir-lvl') &&
+        !c.id.startsWith('card-zephyra-lvl') &&
+        !c.id.startsWith('card-gravehowl-lvl') &&
+        !c.id.startsWith('card-ironvow-lvl') &&
+        !c.id.startsWith('card-pyresoul-lvl') &&
+        !c.id.startsWith('card-drakos-lvl') &&
+        !c.id.startsWith('card-valoris-lvl') &&
+        !c.id.startsWith('card-umbris-lvl')
     );
     return [
       ...others.filter((c) => c.isCustom),
       ...others.filter((c) => !c.isCustom),
     ];
   }, [allCards]);
+
+  const evolutionFamilies = useMemo<EvolutionFamilyGroup[]>(
+    () =>
+      [
+        {
+          id: 'terrabane',
+          label: 'TERRABANE',
+          classification: 'STONE WARDEN',
+          primaryElement: 'EARTH' as ElementType,
+          accentClass: 'border-[#614e38] bg-[#14100b]',
+          badgeClass: 'border-amber-500/50 bg-amber-950/60 text-amber-200',
+          cards: terrabaneCardPresets,
+        },
+        {
+          id: 'blightfang',
+          label: 'BLIGHTFANG',
+          classification: 'VENOM REAPER',
+          primaryElement: 'POISON / DARK' as ElementType,
+          accentClass: 'border-[#275439] bg-[#0b130e]',
+          badgeClass: 'border-emerald-500/50 bg-emerald-950/60 text-emerald-200',
+          cards: blightfangCardPresets,
+        },
+        {
+          id: 'dawnblade',
+          label: 'DAWNBLADE',
+          classification: 'SOLAR PALADIN',
+          primaryElement: 'LIGHT' as ElementType,
+          accentClass: 'border-[#6e5a24] bg-[#141008]',
+          badgeClass: 'border-yellow-500/50 bg-yellow-950/60 text-yellow-200',
+          cards: dawnbladeCardPresets,
+        },
+        {
+          id: 'duskweaver',
+          label: 'DUSKWEAVER',
+          classification: 'VOID WARLOCK',
+          primaryElement: 'DARK' as ElementType,
+          accentClass: 'border-[#4a3878] bg-[#100c1c]',
+          badgeClass: 'border-violet-500/50 bg-violet-950/60 text-violet-200',
+          cards: duskweaverCardPresets,
+        },
+        {
+          id: 'crimsonhorn',
+          label: 'CRIMSONHORN',
+          classification: 'BLOOD VANGUARD',
+          primaryElement: 'FIRE' as ElementType,
+          accentClass: 'border-[#6b262c] bg-[#140a0b]',
+          badgeClass: 'border-rose-500/50 bg-rose-950/60 text-rose-200',
+          cards: crimsonhornCardPresets,
+        },
+        {
+          id: 'voltreaver',
+          label: 'VOLTREAVER',
+          classification: 'STORM KNIGHT',
+          primaryElement: 'LIGHTNING' as ElementType,
+          accentClass: 'border-[#3a426e] bg-[#0f111c]',
+          badgeClass: 'border-indigo-500/50 bg-indigo-950/60 text-indigo-200',
+          cards: voltreaverCardPresets,
+        },
+        {
+          id: 'frostveil',
+          label: 'FROSTVEIL',
+          classification: 'CRYO WARDEN',
+          primaryElement: 'FROST' as ElementType,
+          accentClass: 'border-[#334b66] bg-[#0e131b]',
+          badgeClass: 'border-sky-500/50 bg-sky-950/60 text-sky-200',
+          cards: frostveilCardPresets,
+        },
+        {
+          id: 'ironclad',
+          label: 'IRONCLAD',
+          classification: 'STEEL VANGUARD',
+          primaryElement: 'DARK' as ElementType,
+          accentClass: 'border-[#475569] bg-[#101318]',
+          badgeClass: 'border-slate-400/50 bg-slate-900/70 text-slate-200',
+          cards: ironcladCardPresets,
+        },
+        {
+          id: 'emberfang',
+          label: 'EMBERFANG',
+          classification: 'FLAME BLADE',
+          primaryElement: 'FIRE' as ElementType,
+          accentClass: 'border-[#7c3f1d] bg-[#160e09]',
+          badgeClass: 'border-orange-500/50 bg-orange-950/60 text-orange-200',
+          cards: emberfangCardPresets,
+        },
+        {
+          id: 'tidemir',
+          label: 'TIDEMIR',
+          classification: 'ABYSSAL SIREN',
+          primaryElement: 'FROST' as ElementType,
+          accentClass: 'border-[#1d5b6e] bg-[#09151a]',
+          badgeClass: 'border-cyan-500/50 bg-cyan-950/60 text-cyan-200',
+          cards: tidemirCardPresets,
+        },
+        {
+          id: 'zephyra',
+          label: 'ZEPHYRA',
+          classification: 'TEMPEST STALKER',
+          primaryElement: 'LIGHTNING' as ElementType,
+          accentClass: 'border-[#2f5d5e] bg-[#0a1616]',
+          badgeClass: 'border-teal-500/50 bg-teal-950/60 text-teal-200',
+          cards: zephyraCardPresets,
+        },
+        {
+          id: 'gravehowl',
+          label: 'GRAVEHOWL',
+          classification: 'SHADOW BEAST',
+          primaryElement: 'DARK' as ElementType,
+          accentClass: 'border-[#4e3459] bg-[#130c17]',
+          badgeClass: 'border-fuchsia-500/50 bg-fuchsia-950/60 text-fuchsia-200',
+          cards: gravehowlCardPresets,
+        },
+        {
+          id: 'ironvow',
+          label: 'IRONVOW',
+          classification: 'RUNIC GOLEM',
+          primaryElement: 'EARTH' as ElementType,
+          accentClass: 'border-[#5f5032] bg-[#14110b]',
+          badgeClass: 'border-amber-500/50 bg-amber-950/60 text-amber-200',
+          cards: ironvowCardPresets,
+        },
+        {
+          id: 'pyresoul',
+          label: 'PYRESOUL',
+          classification: 'SOLAR PHOENIX',
+          primaryElement: 'FIRE' as ElementType,
+          accentClass: 'border-[#7a3b1e] bg-[#170d08]',
+          badgeClass: 'border-amber-400/50 bg-orange-950/60 text-amber-200',
+          cards: pyresoulCardPresets,
+        },
+        {
+          id: 'drakos',
+          label: 'DRAKOS',
+          classification: 'MAGMA DRAKE',
+          primaryElement: 'FIRE' as ElementType,
+          accentClass: 'border-[#7c2d12] bg-[#190a06]',
+          badgeClass: 'border-orange-500/50 bg-red-950/60 text-orange-200',
+          cards: drakosCardPresets,
+        },
+        {
+          id: 'valoris',
+          label: 'VALORIS',
+          classification: 'SOLAR SERAPH',
+          primaryElement: 'LIGHT' as ElementType,
+          accentClass: 'border-[#854d0e] bg-[#171206]',
+          badgeClass: 'border-yellow-400/50 bg-yellow-950/60 text-yellow-200',
+          cards: valorisCardPresets,
+        },
+        {
+          id: 'umbris',
+          label: 'UMBRIS',
+          classification: 'VOID REAVER',
+          primaryElement: 'DARK' as ElementType,
+          accentClass: 'border-[#581c87] bg-[#11081c]',
+          badgeClass: 'border-purple-400/50 bg-purple-950/60 text-purple-200',
+          cards: umbrisCardPresets,
+        },
+      ].filter((fam) => fam.cards.length > 0),
+    [
+      terrabaneCardPresets,
+      blightfangCardPresets,
+      dawnbladeCardPresets,
+      duskweaverCardPresets,
+      crimsonhornCardPresets,
+      voltreaverCardPresets,
+      frostveilCardPresets,
+      ironcladCardPresets,
+      emberfangCardPresets,
+      tidemirCardPresets,
+      zephyraCardPresets,
+      gravehowlCardPresets,
+      ironvowCardPresets,
+      pyresoulCardPresets,
+      drakosCardPresets,
+      valorisCardPresets,
+      umbrisCardPresets,
+    ]
+  );
+
+  const customForgedCards = useMemo(
+    () => createdCardPresets.filter((c) => c.isCustom),
+    [createdCardPresets]
+  );
+
+  const coreRosterCards = useMemo(
+    () => createdCardPresets.filter((c) => !c.isCustom),
+    [createdCardPresets]
+  );
+
+  const filteredGalleryOptions = useMemo(() => {
+    const q = gallerySearch.trim().toLowerCase();
+    if (!q) return ART_PRESET_OPTIONS;
+    return ART_PRESET_OPTIONS.filter((opt) => {
+      const displayTitle = GALLERY_PORTRAIT_META[opt.key] ?? opt.label;
+      return (
+        displayTitle.toLowerCase().includes(q) ||
+        opt.label.toLowerCase().includes(q) ||
+        opt.key.toLowerCase().includes(q)
+      );
+    });
+  }, [gallerySearch]);
 
   const applyCardToForge = (card: CardData, noticeLabel?: string) => {
     setName(card.name);
@@ -1297,6 +1615,14 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
         ...dawnbladeCardPresets,
         ...duskweaverCardPresets,
         ...crimsonhornCardPresets,
+        ...tidemirCardPresets,
+        ...zephyraCardPresets,
+        ...gravehowlCardPresets,
+        ...ironvowCardPresets,
+        ...pyresoulCardPresets,
+        ...drakosCardPresets,
+        ...valorisCardPresets,
+        ...umbrisCardPresets,
         ...createdCardPresets,
       ].find((c) => c.id === targetCardId);
       if (!cardPreset) return;
@@ -1460,6 +1786,11 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
           ...dawnbladeCardPresets,
           ...duskweaverCardPresets,
           ...crimsonhornCardPresets,
+          ...tidemirCardPresets,
+          ...zephyraCardPresets,
+          ...gravehowlCardPresets,
+          ...ironvowCardPresets,
+          ...pyresoulCardPresets,
           ...createdCardPresets,
         ].find((c) => c.id === targetId)?.name ?? null
       );
@@ -1476,6 +1807,11 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
     dawnbladeCardPresets,
     duskweaverCardPresets,
     crimsonhornCardPresets,
+    tidemirCardPresets,
+    zephyraCardPresets,
+    gravehowlCardPresets,
+    ironvowCardPresets,
+    pyresoulCardPresets,
     createdCardPresets,
     presets,
   ]);
@@ -1490,6 +1826,11 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
     dawnbladeCardPresets.length +
     duskweaverCardPresets.length +
     crimsonhornCardPresets.length +
+    tidemirCardPresets.length +
+    zephyraCardPresets.length +
+    gravehowlCardPresets.length +
+    ironvowCardPresets.length +
+    pyresoulCardPresets.length +
     createdCardPresets.length +
     presets.length;
 
@@ -4607,53 +4948,90 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
             </div>
           </div>
 
-          {/* Gallery Grid */}
+          {/* Gallery Grid with Always-Visible Scrollbar */}
           <div className="flex-1 flex flex-col min-h-0">
-            <span className="block font-display text-[10px] font-bold tracking-[0.14em] text-[#cbb89a] mb-1.5">
-              OR CHOOSE FROM GALLERY
-            </span>
-            <div className="grid grid-cols-2 gap-2 max-h-[250px] overflow-y-auto pr-1">
-              {ART_PRESET_OPTIONS.map((opt) => {
-                const isSelected = !customArtUrl && artKey === opt.key;
-                const displayTitle = GALLERY_PORTRAIT_META[opt.key] ?? opt.label;
-                return (
-                  <button
-                    key={opt.key}
-                    type="button"
-                    aria-pressed={isSelected}
-                    onClick={() => {
-                      soundEngine.playClick();
-                      setCustomArtUrl('');
-                      setArtKey(opt.key);
-                      setSavedCard(null);
-                    }}
-                    className={`relative rounded-lg overflow-hidden border text-left cursor-pointer transition-all ${
-                      isSelected
-                        ? 'border-2 border-amber-400 shadow-[0_0_14px_rgba(251,191,36,0.35)] bg-[#281f15]'
-                        : 'border-[#4a3a27] bg-[#14110f] hover:border-amber-400/70'
-                    }`}
-                  >
-                    <div className="aspect-[4/3] w-full overflow-hidden bg-[#0b0d12]">
-                      <FantasyArt
-                        artKey={opt.key}
-                        cachedArtMap={cachedArtMap}
-                        alt={displayTitle}
-                      />
-                    </div>
-                    <div className="px-2 py-1 bg-[#14110e] border-t border-[#3b2f21] text-[10px] font-semibold text-[#e6d7bd] truncate">
-                      {displayTitle}
-                    </div>
-                    {isSelected && (
-                      <span
-                        aria-hidden="true"
-                        className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-amber-400 text-[#1d1509] flex items-center justify-center shadow"
-                      >
-                        <Check className="w-2.5 h-2.5" strokeWidth={4} />
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <span className="font-display text-[10px] font-bold tracking-[0.14em] text-[#cbb89a]">
+                OR CHOOSE FROM GALLERY
+              </span>
+              <span className="font-mono-nums text-[9.5px] text-amber-300/90">
+                {filteredGalleryOptions.length} / {ART_PRESET_OPTIONS.length}
+              </span>
+            </div>
+
+            <div className="relative mb-2">
+              <Search className="w-3 h-3 text-[#9b8c76] absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={gallerySearch}
+                onChange={(e) => setGallerySearch(e.target.value)}
+                placeholder="Filter photos (e.g. Tidemir, Fiend, Lv 3)..."
+                aria-label="Filter gallery photos"
+                className="w-full rounded-md border border-[#4a3a27] bg-[#0e0c0b] pl-7 pr-7 py-1 text-[11px] text-[#f5ebd6] placeholder:text-[#6e614e] focus:outline-none focus:border-amber-400"
+              />
+              {gallerySearch && (
+                <button
+                  type="button"
+                  onClick={() => setGallerySearch('')}
+                  aria-label="Clear gallery filter"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-[#9b8c76] hover:text-amber-200 cursor-pointer"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              )}
+            </div>
+
+            <div
+              data-testid="forge-photo-gallery-scroll"
+              className="grid grid-cols-2 gap-2 h-[340px] overflow-y-scroll forge-gallery-scroll rounded-lg border border-[#3f3122] bg-[#0d0a08]/80 p-2 pr-1.5 content-start"
+            >
+              {filteredGalleryOptions.length === 0 ? (
+                <div className="col-span-2 py-12 text-center text-[11px] text-[#9b8c76]">
+                  No portraits match &ldquo;{gallerySearch}&rdquo;.
+                </div>
+              ) : (
+                filteredGalleryOptions.map((opt) => {
+                  const isSelected = !customArtUrl && artKey === opt.key;
+                  const displayTitle = GALLERY_PORTRAIT_META[opt.key] ?? opt.label;
+                  return (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      aria-pressed={isSelected}
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setCustomArtUrl('');
+                        setArtKey(opt.key);
+                        setSavedCard(null);
+                      }}
+                      className={`relative rounded-lg overflow-hidden border text-left cursor-pointer transition-all ${
+                        isSelected
+                          ? 'border-2 border-amber-400 shadow-[0_0_14px_rgba(251,191,36,0.35)] bg-[#281f15]'
+                          : 'border-[#4a3a27] bg-[#14110f] hover:border-amber-400/70'
+                      }`}
+                    >
+                      <div className="aspect-[4/3] w-full overflow-hidden bg-[#0b0d12]">
+                        <FantasyArt
+                          artKey={opt.key}
+                          cachedArtMap={cachedArtMap}
+                          alt={displayTitle}
+                        />
+                      </div>
+                      <div className="px-2 py-1 bg-[#14110e] border-t border-[#3b2f21] text-[10px] font-semibold text-[#e6d7bd] truncate">
+                        {displayTitle}
+                      </div>
+                      {isSelected && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-amber-400 text-[#1d1509] flex items-center justify-center shadow"
+                        >
+                          <Check className="w-2.5 h-2.5" strokeWidth={4} />
+                        </span>
+                      )}
+                    </button>
+                  );
+                })
+              )}
             </div>
           </div>
 
@@ -4736,6 +5114,23 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
                 {totalPresetCount} READY
               </span>
             </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                setPresetsPreviewModalOpen(true);
+              }}
+              className="w-full py-2 px-3 rounded-lg border border-amber-400/75 bg-gradient-to-b from-[#3d2d18] to-[#21170c] hover:border-amber-300 hover:brightness-110 font-display text-[10.5px] font-extrabold tracking-wider text-amber-100 flex items-center justify-between gap-2 cursor-pointer shadow-[0_0_14px_rgba(245,158,11,0.2)] transition-all"
+            >
+              <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
+                <LayoutGrid className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                <span className="truncate">FULL CHARACTERS PRESETS PREVIEW</span>
+              </span>
+              <span className="px-1.5 py-0.5 rounded bg-black/50 border border-amber-400/40 font-mono-nums text-[9px] text-amber-200 shrink-0">
+                {evolutionFamilies.length} SETS · {totalPresetCount}
+              </span>
+            </button>
 
             <div className="flex items-center gap-1.5">
               <input
@@ -4840,6 +5235,70 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
                 </optgroup>
                 <optgroup label="THE EXTRACT X · EMBERFANG (LVL 1 – 6)" className="bg-[#151210] text-orange-300">
                   {emberfangCardPresets.map((c) => (
+                    <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">
+                      {c.name} · P{formatStatDisplay(c.power)} {formatStatDisplay(c.attack)}/{formatStatDisplay(c.health)}
+                      {c.subtitle ? ` (${c.subtitle.replace(/^Level \d+:\s*/i, '')})` : ''}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="THE EXTRACT X · TIDEMIR (LVL 1 – 6)" className="bg-[#151210] text-cyan-300">
+                  {tidemirCardPresets.map((c) => (
+                    <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">
+                      {c.name} · P{formatStatDisplay(c.power)} {formatStatDisplay(c.attack)}/{formatStatDisplay(c.health)}
+                      {c.subtitle ? ` (${c.subtitle.replace(/^Level \d+:\s*/i, '')})` : ''}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="THE EXTRACT X · ZEPHYRA (LVL 1 – 6)" className="bg-[#151210] text-teal-300">
+                  {zephyraCardPresets.map((c) => (
+                    <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">
+                      {c.name} · P{formatStatDisplay(c.power)} {formatStatDisplay(c.attack)}/{formatStatDisplay(c.health)}
+                      {c.subtitle ? ` (${c.subtitle.replace(/^Level \d+:\s*/i, '')})` : ''}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="THE EXTRACT X · GRAVEHOWL (LVL 1 – 6)" className="bg-[#151210] text-fuchsia-300">
+                  {gravehowlCardPresets.map((c) => (
+                    <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">
+                      {c.name} · P{formatStatDisplay(c.power)} {formatStatDisplay(c.attack)}/{formatStatDisplay(c.health)}
+                      {c.subtitle ? ` (${c.subtitle.replace(/^Level \d+:\s*/i, '')})` : ''}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="THE EXTRACT X · IRONVOW (LVL 1 – 6)" className="bg-[#151210] text-amber-200">
+                  {ironvowCardPresets.map((c) => (
+                    <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">
+                      {c.name} · P{formatStatDisplay(c.power)} {formatStatDisplay(c.attack)}/{formatStatDisplay(c.health)}
+                      {c.subtitle ? ` (${c.subtitle.replace(/^Level \d+:\s*/i, '')})` : ''}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="THE EXTRACT X · PYRESOUL (LVL 1 – 6)" className="bg-[#151210] text-orange-200">
+                  {pyresoulCardPresets.map((c) => (
+                    <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">
+                      {c.name} · P{formatStatDisplay(c.power)} {formatStatDisplay(c.attack)}/{formatStatDisplay(c.health)}
+                      {c.subtitle ? ` (${c.subtitle.replace(/^Level \d+:\s*/i, '')})` : ''}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="THE EXTRACT X · DRAKOS (LVL 1 – 6)" className="bg-[#151210] text-orange-300">
+                  {drakosCardPresets.map((c) => (
+                    <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">
+                      {c.name} · P{formatStatDisplay(c.power)} {formatStatDisplay(c.attack)}/{formatStatDisplay(c.health)}
+                      {c.subtitle ? ` (${c.subtitle.replace(/^Level \d+:\s*/i, '')})` : ''}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="THE EXTRACT X · VALORIS (LVL 1 – 6)" className="bg-[#151210] text-yellow-200">
+                  {valorisCardPresets.map((c) => (
+                    <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">
+                      {c.name} · P{formatStatDisplay(c.power)} {formatStatDisplay(c.attack)}/{formatStatDisplay(c.health)}
+                      {c.subtitle ? ` (${c.subtitle.replace(/^Level \d+:\s*/i, '')})` : ''}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="THE EXTRACT X · UMBRIS (LVL 1 – 6)" className="bg-[#151210] text-purple-300">
+                  {umbrisCardPresets.map((c) => (
                     <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">
                       {c.name} · P{formatStatDisplay(c.power)} {formatStatDisplay(c.attack)}/{formatStatDisplay(c.health)}
                       {c.subtitle ? ` (${c.subtitle.replace(/^Level \d+:\s*/i, '')})` : ''}
@@ -5164,6 +5623,19 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
           </div>
         </section>
       </div>
+
+      <FullCharactersPresetsModal
+        open={presetsPreviewModalOpen}
+        onClose={() => setPresetsPreviewModalOpen(false)}
+        cachedArtMap={cachedArtMap}
+        evolutionFamilies={evolutionFamilies}
+        customForgedCards={customForgedCards}
+        coreRosterCards={coreRosterCards}
+        savedPresets={presets}
+        selectedPresetId={selectedPresetId}
+        onSelectPreset={handleApplyPreset}
+        onDeleteSavedPreset={handleDeletePreset}
+      />
     </div>
   );
 };
