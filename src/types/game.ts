@@ -115,10 +115,24 @@ export type AttackArtId =
   | 'blood-pact'
   | 'spike-carapace';
 
+export type CardFrameId =
+  | 'default'
+  | 'flame-x'
+  | 'void-abyss'
+  | 'runic-gold'
+  | 'frost-iron'
+  | 'venom-thorns';
+
+export type CardStyleId = 'classic' | 'unclassic-basic';
+
+export type CardAttackRange = 'melee' | 'ranged' | 'hybrid' | 'flank';
+
 export interface CardData {
   id: string;
   name: string;
   element: ElementType;
+  /** Optional second element/type (up to 2 types per forged card). */
+  secondaryElement?: ElementType;
   power: number; // 0 - 100
   attack: number; // 0 - 1000
   health: number; // 0 - 1000
@@ -127,6 +141,22 @@ export interface CardData {
   artKey: ArtPresetKey;
   customArtUrl?: string;
   sockets: PowerSocketId[]; // Up to 5
+  /** Optional subtitle / epithet shown on card forge & unclassic style footer. */
+  subtitle?: string;
+  /** Optional creature classification (e.g. DEMON / FIEND, DRAGON, UNDEAD). */
+  classification?: string;
+  /** Preferred combat lane / attack range tag from Card Forge. */
+  attackRange?: CardAttackRange;
+  /** Decorative card frame preset (e.g. default, flame-x). */
+  cardFrame?: CardFrameId;
+  /** Card layout/badge presentation style (classic or unclassic-basic). */
+  cardStyle?: CardStyleId;
+  /** Portrait zoom scale percentage (80 - 150, default 100). */
+  artScale?: number;
+  /** Portrait horizontal pan percentage (-50 to 50, default 0). */
+  artPanX?: number;
+  /** Portrait vertical pan percentage (-50 to 50, default 0). */
+  artPanY?: number;
   /** When summoned, draw this many cards from your deck into your hand. */
   drawOnSummon?: number;
   isCustom?: boolean;
@@ -264,6 +294,56 @@ export interface EffectTriggerRecipe {
    * `null` means infinite — the visual never stops on its own (the default).
    */
   durationMs: number | null;
+}
+
+export type TargetImpactEffectId =
+  | 'strike'
+  | 'heal'
+  | 'shield'
+  | 'burn'
+  | 'curse'
+  | 'overcharge'
+  | 'poison'
+  | 'drain';
+
+export type TargetImpactTiming = 'start-of-turn' | 'end-of-turn' | 'always';
+
+export type TargetImpactArtworkId =
+  | 'fire-burning'
+  | 'hellfire-conflagration'
+  | 'ember-smoke'
+  | 'volcanic-rupture'
+  | 'crimson-slash-impact'
+  | 'divine-radiance'
+  | 'aegis-barrier'
+  | 'soul-hex-miasma'
+  | 'storm-surge-arc'
+  | 'venom-cloud'
+  | 'void-corruption'
+  | 'none';
+
+export interface TargetImpactConfig {
+  effectId: TargetImpactEffectId;
+  artworkId: TargetImpactArtworkId;
+  timing: TargetImpactTiming;
+  /** Animation speed multiplier (0.5 to 2.0). */
+  speed: number;
+  /** Visual overlay opacity percentage (20 to 100). */
+  transparency: number;
+}
+
+export type TargetImpactsMap = Record<TargetImpactEffectId, TargetImpactConfig>;
+
+export interface ActiveBoardTargetImpact {
+  effectId: TargetImpactEffectId;
+  artworkId: TargetImpactArtworkId;
+  timing: TargetImpactTiming;
+  speed: number;
+  transparency: number;
+  turnsRemaining: number;
+  tickDamage: number;
+  tickHeal: number;
+  sourceCardName: string;
 }
 
 export type AppScreen =
@@ -420,6 +500,8 @@ export interface BattleBoardUnit {
   attack: number;
   isCommander: boolean;
   hasAttacked: boolean;
+  /** Continuous Target Impact visuals/DoTs attached to this unit on the field. */
+  activeImpacts?: ActiveBoardTargetImpact[];
 }
 
 export interface BattleGridSnapshot {

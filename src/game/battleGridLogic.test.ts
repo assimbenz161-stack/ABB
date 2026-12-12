@@ -9,11 +9,13 @@ import {
   moveOrSwapBoardUnit,
   pickEnemyAttackPair,
   pickEnemySummonSlot,
+  processBoardTargetImpactTicks,
   resolveBoardUnitAttack,
   resolveBoardUnitSupportAction,
   resolveBoardWheelEffectTrigger,
   summonCardToSlot,
 } from './battleGridLogic';
+import { DEFAULT_TARGET_IMPACTS } from './targetImpactVisuals';
 import { SEED_CARDS } from '../data/seedCards';
 
 test('createInitialBattleGridState places initial hero and enemy commander in Center Slot 5 (index 4)', () => {
@@ -277,4 +279,49 @@ test('resolveBoardWheelEffectTrigger executes tweaked draw (5 cards), heal, shie
     Math.min(1000, Math.round((base.playerBoard[CENTER_SLOT_INDEX]?.attack ?? 0) * 1.5))
   );
 });
+
+test('Target Impacts attach on burn hit and tick at configured turn boundary until expiry or KO', () => {
+  const base = createInitialBattleGridState(SEED_CARDS, ['card-shadow-fiend']);
+  const burnHit = resolveBoardWheelEffectTrigger(
+    base,
+    'player',
+    CENTER_SLOT_INDEX,
+    'burn',
+    false,
+    undefined,
+    DEFAULT_TARGET_IMPACTS
+  );
+  assert.equal(burnHit.triggered, true);
+  const burnedEnemy = burnHit.nextState.enemyBoard[CENTER_SLOT_INDEX];
+  assert.ok(burnedEnemy);
+  assert.equal(burnedEnemy?.activeImpacts?.[0]?.effectId, 'burn');
+  assert.equal(burnedEnemy?.activeImpacts?.[0]?.artworkId, 'fire-burning');
+  assert.equal(burnedEnemy?.activeImpacts?.[0]?.timing, 'start-of-turn');
+  const hpAfterStrike = burnedEnemy!.currentHealth;
+
+  // End-of-turn should NOT tick burn when timing is start-of-turn
+  const noTick = processBoardTargetImpactTicks(burnHit.nextState, 'enemy', 'end-of-turn');
+  assert.equal(noTick.events.length, 0);
+  assert.equal(noTick.nextState.enemyBoard[CENTER_SLOT_INDEX]?.currentHealth, hpAfterStrike);
+
+  // Start-of-turn ticks 45 burn damage and decrements remaining turns
+  const tick1 = processBoardTargetImpactTicks(noTick.nextState, 'enemy', 'start-of-turn');
+  assert.equal(tick1.events.length, 1);
+  assert.equal(tick1.events[0]?.damage, 45);
+  assert.equal(tick1.nextState.enemyBoard[CENTER_SLOT_INDEX]?.currentHealth, hpAfterStrike - 45);
+  assert.equal(tick1.nextState.enemyBoard[CENTER_SLOT_INDEX]?.activeImpacts?.[0]?.turnsRemaining, 2);
+
+  // Low HP enemy dies to burn tick and moves to graveyard
+  const lowHpState = {
+    ...tick1.nextState,
+    enemyBoard: tick1.nextState.enemyBoard.map((u, idx) =>
+      idx === CENTER_SLOT_INDEX && u ? { ...u, currentHealth: 20 } : u
+    ),
+  };
+  const tickKo = processBoardTargetImpactTicks(lowHpState, 'enemy', 'start-of-turn');
+  assert.equal(tickKo.events[0]?.ko, true);
+  assert.equal(tickKo.nextState.enemyBoard[CENTER_SLOT_INDEX], null);
+  assert.equal(tickKo.nextState.enemyGraveyard.length, 1);
+});
+
 

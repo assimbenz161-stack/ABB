@@ -430,5 +430,22 @@ export function cardWheelAttackSpec(
   if (wheelVisualArt === 'hex-bloom') {
     return attackArtSpec('skull-curse', card.element);
   }
-  return resolveBattleModeActionVisual(card, wheelEffectToModeId(effectId));
+  switch (effectId) {
+    case 'burn':
+      return attackArtSpec('flame-slash', card.element);
+    case 'poison':
+      return attackArtSpec('venom-fang', card.element);
+    case 'drain':
+      return attackArtSpec('void-rift', card.element);
+    case 'blood':
+      return attackArtSpec('blood-pact', card.element);
+    case 'fury':
+      return attackArtSpec('titan-roar', card.element);
+    case 'thorns':
+      return attackArtSpec('spike-carapace', card.element);
+    case 'crit':
+      return attackArtSpec('crimson-slash', card.element);
+    default:
+      return resolveBattleModeActionVisual(card, wheelEffectToModeId(effectId));
+  }
 }

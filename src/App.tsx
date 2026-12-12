@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { AppScreen, BattleDecksState, CardData, GameSettings, PlayMode } from './types/game';
+import type {
+  AppScreen,
+  BattleDecksState,
+  CardData,
+  GameSettings,
+  TargetImpactsMap,
+} from './types/game';
 import {
   MAX_BATTLE_DECK_COPIES,
   MAX_BATTLE_DECK_SIZE,
@@ -12,6 +18,10 @@ import {
   savePersistedDeck,
   savePersistedSettings,
 } from './game/cardLogic';
+import {
+  loadPersistedTargetImpacts,
+  savePersistedTargetImpacts,
+} from './game/targetImpactVisuals';
 import { AI_ART_PROMPTS } from './data/artRegistry';
 import { SEED_CARDS } from './data/seedCards';
 import {
@@ -23,9 +33,11 @@ import {
 import { soundEngine } from './audio/soundEngine';
 import { MainMenu } from './components/MainMenu';
 import { OptionsModal } from './components/OptionsModal';
-import { CardsLibraryView } from './components/CardsLibraryView';
-import { CreateCardView } from './components/CreateCardView';
-import { BattleCardForgeView } from './components/BattleCardForgeView';
+import {
+  CardsLibraryView,
+  type ArtForgeSubTab,
+  type MainCategory,
+} from './components/CardsLibraryView';
 import { BattleDeckBuilderView } from './components/BattleDeckBuilderView';
 import { TacticalBattleView } from './components/TacticalBattleView';
 
@@ -41,6 +53,9 @@ export default function App() {
       loadPersistedDeck(loadPersistedCards())[0]
     )
   );
+  const [targetImpacts, setTargetImpacts] = useState<TargetImpactsMap>(() =>
+    loadPersistedTargetImpacts()
+  );
   const [cachedArtMap, setCachedArtMap] = useState<Record<string, string>>({});
   const [artCacheReady, setArtCacheReady] = useState(false);
 
@@ -53,6 +68,11 @@ export default function App() {
     return 'title';
   });
   const [optionsOpen, setOptionsOpen] = useState(false);
+  const [librariesNav, setLibrariesNav] = useState<{
+    mainCategory: MainCategory;
+    artForgeSubTab?: ArtForgeSubTab;
+    key: number;
+  }>({ mainCategory: 'core-principles', key: 0 });
 
   // Keep the in-memory card list in sync with the bundled seed set. A tab left
   // open across an update keeps the card list created at mount, so newly
@@ -271,7 +291,6 @@ export default function App() {
             soundEngine.playModalOpen();
             setOptionsOpen(true);
           }}
-          onOpenCardForge={() => setScreen('battle-card-forge')}
           onOpenLibraries={() => setScreen('libraries')}
         />
       )}
@@ -287,29 +306,16 @@ export default function App() {
           onBack={() => setScreen('title')}
           onDeleteCustomCard={handleDeleteCustomCard}
           onUpdateCard={handleUpdateCustomCard}
-        />
-      )}
-
-      {screen === 'create-card' && (
-        <CreateCardView
-          cachedArtMap={cachedArtMap}
           onSaveCard={handleSaveCustomCard}
-          onBack={() => setScreen('title')}
-          onGoToLibrary={() => setScreen('libraries')}
-        />
-      )}
-
-      {screen === 'battle-card-forge' && (
-        <BattleCardForgeView
-          cachedArtMap={cachedArtMap}
-          onSaveCard={handleSaveCustomCard}
-          onUpdateCard={handleUpdateCustomCard}
           onAddToBattleDeck={handleAddCardToBattleDeck}
           equippedBattleDeckName={equippedBattleDeck?.name}
           equippedBattleDeckCount={equippedBattleDeck?.cardIds.length ?? 0}
-          onBack={() => setScreen('title')}
-          onGoToLibrary={() => setScreen('libraries')}
-          onGoToBattleDeckBuilder={() => setScreen('battle-deck-edit')}
+          initialNavigation={librariesNav}
+          targetImpacts={targetImpacts}
+          onUpdateTargetImpacts={(next) => {
+            setTargetImpacts(next);
+            savePersistedTargetImpacts(next);
+          }}
         />
       )}
 
@@ -340,6 +346,7 @@ export default function App() {
           battleLeadHeroId={equippedBattleDeck?.leadHeroId}
           cachedArtMap={cachedArtMap}
           settings={settings}
+          targetImpacts={targetImpacts}
           onExitToMenu={() => setScreen('title')}
           onOpenSettings={() => setOptionsOpen(true)}
           onGameStateChange={(state) => {
@@ -355,7 +362,12 @@ export default function App() {
         onClose={() => setOptionsOpen(false)}
         onOpenCardForge={() => {
           setOptionsOpen(false);
-          setScreen('battle-card-forge');
+          setLibrariesNav({
+            mainCategory: 'art-forge',
+            artForgeSubTab: 'card-forge',
+            key: Date.now(),
+          });
+          setScreen('libraries');
         }}
         onOpenLibraries={() => {
           setOptionsOpen(false);

@@ -8,6 +8,9 @@ interface FantasyArtProps {
   cachedArtMap?: Record<string, string>;
   alt: string;
   className?: string;
+  artScale?: number;
+  artPanX?: number;
+  artPanY?: number;
 }
 
 export const ART_PRESET_OPTIONS: { key: ArtPresetKey; label: string }[] = [
@@ -73,7 +76,16 @@ export const FantasyArt: React.FC<FantasyArtProps> = ({
   cachedArtMap,
   alt,
   className = '',
+  artScale,
+  artPanX,
+  artPanY,
 }) => {
+  const scaleFactor =
+    typeof artScale === 'number' && Number.isFinite(artScale) ? artScale / 100 : 1;
+  const panX = typeof artPanX === 'number' && Number.isFinite(artPanX) ? artPanX : 0;
+  const panY = typeof artPanY === 'number' && Number.isFinite(artPanY) ? artPanY : 0;
+  const hasTransform = scaleFactor !== 1 || panX !== 0 || panY !== 0;
+
   const cachedOrCustom = customArtUrl || cachedArtMap?.[artKey];
   if (cachedOrCustom) {
     return (
@@ -81,18 +93,39 @@ export const FantasyArt: React.FC<FantasyArtProps> = ({
         src={cachedOrCustom}
         alt={alt}
         referrerPolicy="no-referrer"
+        style={
+          hasTransform
+            ? {
+                transform: `translate(${panX * 0.45}%, ${panY * 0.45}%) scale(${scaleFactor})`,
+                transformOrigin: 'center center',
+              }
+            : undefined
+        }
         className={`w-full h-full object-cover select-none ${className}`}
       />
     );
   }
 
   const variant = FALLBACK_PAINTED_VARIANT[artKey] || FALLBACK_PAINTED_VARIANT['shadow-fiend'];
+  const imgStyle: React.CSSProperties | undefined =
+    variant.filter || hasTransform
+      ? {
+          ...(variant.filter ? { filter: variant.filter } : {}),
+          ...(hasTransform
+            ? {
+                transform: `translate(${panX * 0.45}%, ${panY * 0.45}%) scale(${scaleFactor})`,
+                transformOrigin: 'center center',
+              }
+            : {}),
+        }
+      : undefined;
+
   return (
     <img
       src={variant.src}
       alt={alt}
       referrerPolicy="no-referrer"
-      style={variant.filter ? { filter: variant.filter } : undefined}
+      style={imgStyle}
       className={`w-full h-full object-cover select-none ${className}`}
     />
   );

@@ -2,9 +2,17 @@ import React, { useState } from 'react';
 import { Heart, Sword, Shield, Flame, Skull, Biohazard, Zap } from 'lucide-react';
 import type { CardData, RarityTier, StatusState } from '../types/game';
 import { FantasyArt } from './FantasyArt';
-import { ElementEmblem, PowerSocketIcon, RarityGemIcon } from './PowerSocketIcon';
+import {
+  ElementEmblem,
+  POWER_ORB_GRADIENT,
+  POWER_ORB_SHADOW,
+  PowerSocketIcon,
+  RarityGemIcon,
+} from './PowerSocketIcon';
 import { soundEngine } from '../audio/soundEngine';
 import { renderEffectText } from '../utils/effectTextRenderer';
+import { getCardFrameSpec } from '../game/cardForgeStyles';
+import { CardFrameOrnament } from './CardFrameOrnament';
 
 export type SocketLayoutMode = 'none' | 'bottom' | 'left' | 'right';
 
@@ -35,6 +43,8 @@ interface GameCardProps {
   isActiveTurn?: boolean;
   /** Show the "POWER:" label inside the badge (right-click inspect view only). */
   showPowerLabel?: boolean;
+  /** Subtle ambient glow behind the card in Card Forge Live Preview. */
+  previewHalo?: boolean;
   className?: string;
 }
 
@@ -83,6 +93,7 @@ export const GameCard: React.FC<GameCardProps> = ({
   idleBreathe = false,
   isActiveTurn = false,
   showPowerLabel = false,
+  previewHalo = false,
   className = '',
 }) => {
   const [internalEffectOpen, setInternalEffectOpen] = useState(false);
@@ -125,6 +136,16 @@ export const GameCard: React.FC<GameCardProps> = ({
   const isCritical = displayHealth > 0 && displayHealth <= displayMaxHealth * 0.3;
 
   const rStyle = RARITY_STYLES[card.rarity];
+  const frameSpec = getCardFrameSpec(card.cardFrame);
+  const hasCustomFrame = Boolean(card.cardFrame && card.cardFrame !== 'default');
+  const isUnclassicBasic = card.cardStyle === 'unclassic-basic';
+  const elementLine =
+    card.secondaryElement && card.secondaryElement !== card.element
+      ? `${card.element} / ${card.secondaryElement}`
+      : card.element;
+  const subtitleLine = card.classification
+    ? `${card.classification.toUpperCase()} · ${elementLine}`
+    : elementLine;
 
   const animClass =
     animState === 'hit'
@@ -188,6 +209,17 @@ export const GameCard: React.FC<GameCardProps> = ({
         key={entranceKey}
         className={`flex flex-col items-center ${entranceKey !== undefined ? 'animate-card-slam' : ''}`}
       >
+        {/* Optional soft ambient backlight behind preview card (does not tint the steel frame) */}
+        {previewHalo && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -inset-5 rounded-[26px] blur-xl opacity-75 -z-10"
+            style={{
+              background: `radial-gradient(circle at 50% 55%, ${frameSpec.previewHalo} 0%, transparent 72%)`,
+            }}
+          />
+        )}
+
         {/* Main Ornate Card Frame with 3D Tilt & Specular Parallax */}
         <div
           ref={cardRef}
@@ -198,10 +230,14 @@ export const GameCard: React.FC<GameCardProps> = ({
             transform: tilt.active
               ? `perspective(920px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg) scale(1.015)`
               : 'perspective(920px) rotateX(0deg) rotateY(0deg)',
-            background: `linear-gradient(165deg, #4b3d2b 0%, #241d17 48%, #3c3022 100%)`,
-            border: `2.5px solid ${rStyle.border}`,
+            background: hasCustomFrame
+              ? frameSpec.outerBg
+              : 'linear-gradient(165deg, #52565e 0%, #23252a 48%, #3c4047 100%)',
+            border: `2.5px solid ${hasCustomFrame ? frameSpec.borderColor : rStyle.border}`,
             boxShadow: isActiveTurn
-              ? `0 0 30px ${rStyle.glow}, 0 20px 44px rgba(0,0,0,0.9)`
+              ? `0 0 28px rgba(226, 232, 240, 0.35), 0 20px 44px rgba(0,0,0,0.9)`
+              : hasCustomFrame
+              ? frameSpec.glowShadow
               : `0 0 16px ${rStyle.glow}, 0 14px 34px rgba(0,0,0,0.84)`,
           }}
         >
@@ -260,39 +296,65 @@ export const GameCard: React.FC<GameCardProps> = ({
             />
           )}
 
-          {/* Decorative Side Diamonds */}
-          <div
-            className="pointer-events-none absolute -left-[6px] top-1/2 -translate-y-1/2 w-2.5 h-2.5 rotate-45 border border-amber-200/80"
-            style={{ background: rStyle.border }}
-          />
-          <div
-            className="pointer-events-none absolute -right-[6px] top-1/2 -translate-y-1/2 w-2.5 h-2.5 rotate-45 border border-amber-200/80"
-            style={{ background: rStyle.border }}
-          />
+          {/* Sculpted Metallic Architectural Frame Ornamentation (Diamonds, Peaks, Corner Caps) */}
+          <CardFrameOrnament frameId={card.cardFrame} compact={compact} />
 
           {/* Inner Recessed Dark Frame */}
-          <div className="relative rounded-[10px] overflow-hidden bg-[#131114] border border-[#5b4831]">
+          <div
+            className="relative rounded-[10px] overflow-hidden bg-[#121317] border"
+            style={{ borderColor: hasCustomFrame ? frameSpec.innerBorderColor : '#555a63' }}
+          >
             {/* Top Header Bar: Element Icon + Name/Element + Top-Right POWER Circle */}
-            <div className="relative flex items-center justify-between gap-2 px-2.5 py-2 bg-gradient-to-b from-[#2f2722] to-[#1b1614] border-b border-[#6e5638]">
-              <div className={`flex items-center gap-1.5 min-w-0 flex-1 ${compact ? 'pr-12' : 'pr-14'}`}>
-                <ElementEmblem
-                  element={card.element}
-                  className={compact ? 'w-5 h-5 shrink-0' : 'w-7 h-7 shrink-0'}
-                />
-                <div className="min-w-0 flex-1">
-                  <div
-                    className={`font-display font-bold tracking-wide text-[#f7ecd7] truncate leading-tight ${
-                      compact ? 'text-[10.5px]' : 'text-[11.5px] sm:text-[13px] lg:text-[14px]'
-                    }`}
-                  >
-                    {card.name}
-                  </div>
-                  <div className="text-[9.5px] font-semibold tracking-wider text-purple-300/90 truncate leading-tight mt-0.5">
-                    {card.element}
+            <div
+              className="relative flex items-center justify-between gap-2 px-2.5 py-2 border-b"
+              style={{
+                background: isUnclassicBasic
+                  ? 'linear-gradient(180deg, #272930 0%, #15161a 100%)'
+                  : 'linear-gradient(180deg, #2b2725 0%, #181617 100%)',
+                borderColor: hasCustomFrame ? frameSpec.innerBorderColor : '#5b5e66',
+              }}
+            >
+              {isUnclassicBasic ? (
+                <div className={`flex items-center gap-2 min-w-0 flex-1 ${compact ? 'pr-11' : 'pr-13'}`}>
+                  <ElementEmblem
+                    element={card.element}
+                    secondaryElement={card.secondaryElement}
+                    className={compact ? 'w-7 h-7 shrink-0' : 'w-8 h-8 shrink-0'}
+                  />
+                  <div className="min-w-0 flex-1 text-center">
+                    <div
+                      className={`font-display font-bold tracking-wide text-[#f3ead8] truncate leading-tight ${
+                        compact ? 'text-[10.5px]' : 'text-[12px] sm:text-[13.5px] lg:text-[14.5px]'
+                      }`}
+                    >
+                      {card.name}
+                    </div>
+                    <div className="text-[8px] font-semibold tracking-[0.12em] text-[#b4bac4] truncate leading-tight mt-0.5">
+                      {subtitleLine}
+                    </div>
                   </div>
                 </div>
-              </div>
-
+              ) : (
+                <div className={`flex items-center gap-1.5 min-w-0 flex-1 ${compact ? 'pr-12' : 'pr-14'}`}>
+                  <ElementEmblem
+                    element={card.element}
+                    secondaryElement={card.secondaryElement}
+                    className={compact ? 'w-5 h-5 shrink-0' : 'w-7 h-7 shrink-0'}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div
+                      className={`font-display font-bold tracking-wide text-[#f7ecd7] truncate leading-tight ${
+                        compact ? 'text-[10.5px]' : 'text-[11.5px] sm:text-[13px] lg:text-[14px]'
+                      }`}
+                    >
+                      {card.name}
+                    </div>
+                    <div className="text-[9.5px] font-semibold tracking-wider text-purple-300/90 truncate leading-tight mt-0.5">
+                      {subtitleLine}
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Center Artwork Frame */}
@@ -303,6 +365,9 @@ export const GameCard: React.FC<GameCardProps> = ({
                 cachedArtMap={cachedArtMap}
                 alt={`${card.name} dark fantasy illustration`}
                 className={idleBreathe ? 'animate-card-breathe' : ''}
+                artScale={card.artScale}
+                artPanX={card.artPanX}
+                artPanY={card.artPanY}
               />
 
               {/* Subtle inner vignette */}
@@ -415,71 +480,153 @@ export const GameCard: React.FC<GameCardProps> = ({
             </div>
 
             {/* Bottom Stat Bar: 3-Column Grid (ATTACK | Clickable RARITY ICON | HEALTH) */}
-            <div className="relative grid grid-cols-[1fr_auto_1fr] items-center gap-1.5 px-2.5 sm:px-3 py-2 bg-gradient-to-b from-[#2c231c] to-[#191410] border-t border-[#755a38]">
-              {/* Bottom-Left: ATTACK (0-1000) */}
-              <div className="flex items-center gap-1.5 justify-self-start min-w-0">
-                <Sword className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-300 shrink-0" />
-                <div className="min-w-0">
-                  <div className="text-[8px] font-semibold tracking-normal text-amber-200/80 leading-none">
-                    ATTACK:
-                  </div>
-                  <div
-                    className={`font-display font-bold text-white tabular-nums whitespace-nowrap leading-tight ${
-                      compact ? 'text-[14px]' : 'text-[16px] sm:text-[18px]'
-                    }`}
-                  >
-                    {attackOverride ?? card.attack}
-                  </div>
-                </div>
-              </div>
-
-              {/* Bottom-Center: Clickable Small Rarity Icon */}
-              <button
-                type="button"
-                onClick={handleToggleEffect}
-                aria-expanded={isEffectOpen}
-                aria-label={`Toggle ${card.name} ${card.rarity} effect overlay`}
-                title="Click to toggle Card Effect Overlay"
-                className="justify-self-center group relative flex flex-col items-center justify-center px-1.5 sm:px-2 py-0.5 rounded-md border border-amber-400/50 bg-[#2a211b] hover:bg-[#3a2d23] hover:border-amber-300 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 shrink-0"
-              >
-                <RarityGemIcon rarity={card.rarity} />
-                <span
-                  className="text-[7px] sm:text-[7.5px] font-display font-bold tracking-wider leading-none mt-0.5 whitespace-nowrap"
-                  style={{ color: rStyle.labelColor }}
+            {isUnclassicBasic ? (
+              <>
+                <div
+                  className="relative grid grid-cols-[1fr_auto_1fr] items-center gap-1.5 px-2.5 sm:px-3 py-1.5 bg-gradient-to-b from-[#25272d] to-[#15161a] border-t"
+                  style={{ borderColor: hasCustomFrame ? frameSpec.innerBorderColor : '#5b5e66' }}
                 >
-                  {card.rarity}
-                </span>
-              </button>
-
-              {/* Bottom-Right: HEALTH (0-1000) */}
-              <div className="flex items-center gap-1.5 justify-self-end text-right min-w-0">
-                <div className="min-w-0">
-                  <div className="text-[8px] font-semibold tracking-normal text-amber-200/80 leading-none">
-                    HEALTH:
+                  <div className="flex items-center gap-1.5 justify-self-start min-w-0">
+                    <Sword className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-200 shrink-0" />
+                    <div
+                      className={`font-display font-bold text-white tabular-nums whitespace-nowrap leading-none ${
+                        compact ? 'text-[13px]' : 'text-[15px] sm:text-[16px]'
+                      }`}
+                    >
+                      {attackOverride ?? card.attack}
+                    </div>
                   </div>
-                  <div
-                    className={`font-display font-bold tabular-nums whitespace-nowrap leading-tight ${
-                      compact ? 'text-[14px]' : 'text-[16px] sm:text-[18px]'
-                    } ${
-                      isCritical
-                        ? 'text-red-400'
-                        : isDamaged
-                        ? 'text-amber-300'
-                        : 'text-white'
-                    }`}
+
+                  {/* Unclassic Basic Sleek Beveled Gunmetal Rarity Crest (matches reference) */}
+                  <button
+                    type="button"
+                    onClick={handleToggleEffect}
+                    aria-expanded={isEffectOpen}
+                    aria-label={`Toggle ${card.name} ${card.rarity} effect overlay`}
+                    title="Click to toggle Card Effect Overlay"
+                    className="justify-self-center group relative inline-flex items-center justify-center px-3 py-1 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300 shrink-0"
+                    style={{
+                      clipPath:
+                        'polygon(8% 0%, 92% 0%, 100% 50%, 92% 100%, 8% 100%, 0% 50%)',
+                      background: 'linear-gradient(180deg, #737882 0%, #3d4149 100%)',
+                      padding: '1.5px',
+                    }}
                   >
-                    {displayHealth}
+                    <span
+                      className="inline-flex items-center justify-center px-2.5 py-0.5"
+                      style={{
+                        clipPath:
+                          'polygon(7% 0%, 93% 0%, 100% 50%, 93% 100%, 7% 100%, 0% 50%)',
+                        background:
+                          'linear-gradient(180deg, #272930 0%, #15161a 100%)',
+                      }}
+                    >
+                      <span className="text-[8px] sm:text-[8.5px] font-display font-bold tracking-[0.09em] leading-none text-[#e7e2d8] whitespace-nowrap">
+                        {card.rarity}
+                      </span>
+                    </span>
+                  </button>
+
+                  <div className="flex items-center gap-1.5 justify-self-end text-right min-w-0">
+                    <div
+                      className={`font-display font-bold tabular-nums whitespace-nowrap leading-none ${
+                        compact ? 'text-[13px]' : 'text-[15px] sm:text-[16px]'
+                      } ${
+                        isCritical
+                          ? 'text-red-400'
+                          : isDamaged
+                          ? 'text-amber-300'
+                          : 'text-white'
+                      }`}
+                    >
+                      {displayHealth}
+                    </div>
+                    <Heart
+                      className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${
+                        isCritical
+                          ? 'text-red-500 fill-red-500'
+                          : 'text-rose-500 fill-rose-600'
+                      }`}
+                    />
                   </div>
                 </div>
-                <Heart
-                  className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${
-                    isCritical
-                      ? 'text-red-500 fill-red-500'
-                      : 'text-rose-500 fill-rose-600'
-                  }`}
-                />
+
+                {card.subtitle && (
+                  <div
+                    className="px-2.5 py-1 bg-[#111216] border-t text-center truncate text-[10px] italic text-[#c9c3b8] tracking-wide"
+                    style={{ borderColor: '#353840' }}
+                  >
+                    {card.subtitle}
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="relative grid grid-cols-[1fr_auto_1fr] items-center gap-1.5 px-2.5 sm:px-3 py-2 bg-gradient-to-b from-[#2c231c] to-[#191410] border-t border-[#755a38]">
+                {/* Bottom-Left: ATTACK (0-1000) */}
+                <div className="flex items-center gap-1.5 justify-self-start min-w-0">
+                  <Sword className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-300 shrink-0" />
+                  <div className="min-w-0">
+                    <div className="text-[8px] font-semibold tracking-normal text-amber-200/80 leading-none">
+                      ATTACK:
+                    </div>
+                    <div
+                      className={`font-display font-bold text-white tabular-nums whitespace-nowrap leading-tight ${
+                        compact ? 'text-[14px]' : 'text-[16px] sm:text-[18px]'
+                      }`}
+                    >
+                      {attackOverride ?? card.attack}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Bottom-Center: Clickable Small Rarity Icon */}
+                <button
+                  type="button"
+                  onClick={handleToggleEffect}
+                  aria-expanded={isEffectOpen}
+                  aria-label={`Toggle ${card.name} ${card.rarity} effect overlay`}
+                  title="Click to toggle Card Effect Overlay"
+                  className="justify-self-center group relative flex flex-col items-center justify-center px-1.5 sm:px-2 py-0.5 rounded-md border border-amber-400/50 bg-[#2a211b] hover:bg-[#3a2d23] hover:border-amber-300 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 shrink-0"
+                >
+                  <RarityGemIcon rarity={card.rarity} />
+                  <span
+                    className="text-[7px] sm:text-[7.5px] font-display font-bold tracking-wider leading-none mt-0.5 whitespace-nowrap"
+                    style={{ color: rStyle.labelColor }}
+                  >
+                    {card.rarity}
+                  </span>
+                </button>
+
+                {/* Bottom-Right: HEALTH (0-1000) */}
+                <div className="flex items-center gap-1.5 justify-self-end text-right min-w-0">
+                  <div className="min-w-0">
+                    <div className="text-[8px] font-semibold tracking-normal text-amber-200/80 leading-none">
+                      HEALTH:
+                    </div>
+                    <div
+                      className={`font-display font-bold tabular-nums whitespace-nowrap leading-tight ${
+                        compact ? 'text-[14px]' : 'text-[16px] sm:text-[18px]'
+                      } ${
+                        isCritical
+                          ? 'text-red-400'
+                          : isDamaged
+                          ? 'text-amber-300'
+                          : 'text-white'
+                      }`}
+                    >
+                      {displayHealth}
+                    </div>
+                  </div>
+                  <Heart
+                    className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${
+                      isCritical
+                        ? 'text-red-500 fill-red-500'
+                        : 'text-rose-500 fill-rose-600'
+                    }`}
+                  />
+                </div>
               </div>
-            </div>
+            )}
           </div>
 
           {/* Top-Right POWER Badge (0-100) — outside the inner frame so the circle is never clipped */}
@@ -491,21 +638,25 @@ export const GameCard: React.FC<GameCardProps> = ({
             }}
           >
             <div
-              className="rounded-full flex flex-col items-center justify-center border-2 border-amber-300 shadow-[0_0_16px_rgba(59,130,246,0.75)]"
+              className="relative overflow-hidden rounded-full flex flex-col items-center justify-center border-2 border-[#7cc0ff]"
               style={{
                 width: `calc(${compact ? 48 : 56}px * var(--power-badge-scale, 1))`,
                 height: `calc(${compact ? 48 : 56}px * var(--power-badge-scale, 1))`,
-                background:
-                  'radial-gradient(circle at 35% 30%, #60a5fa 0%, #1d4ed8 58%, #0f172a 100%)',
+                background: POWER_ORB_GRADIENT,
+                boxShadow: POWER_ORB_SHADOW,
               }}
             >
-              {showPowerLabel && (
-                <span className="text-[7px] font-bold tracking-wider text-amber-200 leading-none">
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0.5 inset-x-2 h-2 rounded-full bg-gradient-to-b from-white/40 to-transparent"
+              />
+              {(showPowerLabel || isUnclassicBasic) && (
+                <span className="relative text-[7px] font-bold tracking-wider text-sky-100 leading-none mb-0.5 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
                   POWER:
                 </span>
               )}
               <span
-                className="font-display font-extrabold text-white tabular-nums leading-none"
+                className="relative font-display font-extrabold text-white tabular-nums leading-none drop-shadow-[0_2px_3px_rgba(0,0,0,0.9)]"
                 style={{
                   fontSize: `calc(${compact ? 17 : 20}px * var(--power-badge-scale, 1))`,
                 }}

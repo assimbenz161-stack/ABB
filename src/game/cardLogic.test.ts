@@ -28,6 +28,7 @@ import {
   stepNonEmptyWheelSlot,
 } from './effectVisuals';
 import { SUMMON_ART_OPTIONS, summonArtColors } from './summonVisuals';
+import { CARD_FRAME_OPTIONS } from './cardForgeStyles';
 import { SEED_CARDS } from '../data/seedCards';
 
 test('clampNumber clamps out-of-range stats cleanly', () => {
@@ -53,7 +54,16 @@ test('validateAndBuildCustomCard rejects invalid inputs and accepts valid custom
 
   const valid = validateAndBuildCustomCard({
     name: 'Obsidian Wyrm',
+    subtitle: 'Harbinger of the Ashes',
+    classification: 'DEMON / FIEND',
+    attackRange: 'ranged',
+    cardFrame: 'flame-x',
+    cardStyle: 'unclassic-basic',
+    artScale: 120,
+    artPanX: -10,
+    artPanY: 14,
     element: 'FIRE',
+    secondaryElement: 'DARK',
     power: 120,
     attack: 950,
     health: 880,
@@ -66,6 +76,30 @@ test('validateAndBuildCustomCard rejects invalid inputs and accepts valid custom
   assert.equal(valid.sanitized?.name, 'OBSIDIAN WYRM');
   assert.equal(valid.sanitized?.power, 100);
   assert.equal(valid.sanitized?.sockets.length, 5);
+  assert.equal(valid.sanitized?.cardFrame, 'flame-x');
+  assert.equal(valid.sanitized?.cardStyle, 'unclassic-basic');
+  assert.equal(valid.sanitized?.classification, 'DEMON / FIEND');
+  assert.equal(valid.sanitized?.subtitle, 'Harbinger of the Ashes');
+  assert.equal(valid.sanitized?.attackRange, 'ranged');
+  assert.equal(valid.sanitized?.secondaryElement, 'DARK');
+  assert.equal(valid.sanitized?.artScale, 120);
+  assert.equal(valid.sanitized?.artPanX, -10);
+  assert.equal(valid.sanitized?.artPanY, 14);
+
+  const duplicateType = validateAndBuildCustomCard({
+    name: 'Single Fire',
+    element: 'FIRE',
+    secondaryElement: 'FIRE',
+    power: 50,
+    attack: 400,
+    health: 500,
+    rarity: 'COMMON',
+    effectText: 'Burns enemies on entry.',
+    artKey: 'ember-drake',
+    sockets: ['burn'],
+  });
+  assert.equal(duplicateType.valid, true);
+  assert.equal(duplicateType.sanitized?.secondaryElement, undefined);
 });
 
 test('Flame Slash deals 150 + 25% ATK damage and applies 45 Burn for 2 turns', () => {
@@ -490,4 +524,13 @@ test('small hover preview settings and 6-second longer hover preview bounds sani
   assert.equal(clamped.smallHoverDurationMs, 50);
   assert.equal(clamped.handPreviewAppearMs, 6000);
   assert.equal(clamped.fieldPreviewAppearMs, 6000);
+});
+
+test('all CARD_FRAME_OPTIONS use neutral metallic gunmetal grey finishes and distinct shapes', () => {
+  const shapes = new Set(CARD_FRAME_OPTIONS.map((f) => f.shapeVariant));
+  assert.equal(shapes.size, CARD_FRAME_OPTIONS.length);
+  for (const frame of CARD_FRAME_OPTIONS) {
+    assert.match(frame.outerBg, /#52565e/);
+    assert.match(frame.outerBg, /#23252a/);
+  }
 });

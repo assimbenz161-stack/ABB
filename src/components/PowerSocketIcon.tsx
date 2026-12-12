@@ -270,20 +270,161 @@ function renderSocketGlyph(id: PowerSocketId, primary: string, accent: string) {
   }
 }
 
-export const ElementEmblem: React.FC<{ element: ElementType; className?: string }> = ({
-  element,
-  className = 'w-7 h-7',
-}) => {
-  const palette: Record<ElementType, { bg: string; border: string; glow: string }> = {
-    DARK: { bg: '#26113a', border: '#a855f7', glow: '#c084fc' },
-    'POISON / DARK': { bg: '#162921', border: '#22c55e', glow: '#a855f7' },
-    FIRE: { bg: '#3f150a', border: '#f97316', glow: '#fbbf24' },
-    LIGHT: { bg: '#3b2e0c', border: '#facc15', glow: '#fef08a' },
-    LIGHTNING: { bg: '#13274a', border: '#38bdf8', glow: '#fde047' },
-    FROST: { bg: '#0c2c3d', border: '#7dd3fc', glow: '#e0f2fe' },
-    EARTH: { bg: '#2c2216', border: '#d97706', glow: '#fcd34d' },
-  };
-  const p = palette[element] || palette.DARK;
+export const POWER_ORB_GRADIENT =
+  'radial-gradient(circle at 32% 24%, #60a5fa 0%, #2563eb 28%, #162e75 64%, #07112e 100%)';
+
+export const POWER_ORB_SHADOW =
+  '0 0 16px rgba(37, 99, 235, 0.85), 0 0 5px rgba(147, 197, 253, 0.72), inset 0 2px 4px rgba(191, 219, 254, 0.55), inset 0 -7px 12px rgba(5, 11, 34, 0.92)';
+
+const ELEMENT_PALETTE: Record<
+  ElementType,
+  { bg: string; topBg: string; border: string; glow: string }
+> = {
+  DARK: { bg: '#271042', topBg: '#4c1d95', border: '#a855f7', glow: '#d8b4fe' },
+  'POISON / DARK': { bg: '#0c301c', topBg: '#15803d', border: '#22c55e', glow: '#86efac' },
+  FIRE: { bg: '#5a1b08', topBg: '#c2410c', border: '#f97316', glow: '#fde047' },
+  LIGHT: { bg: '#4b3809', topBg: '#ca8a04', border: '#facc15', glow: '#fef9c3' },
+  LIGHTNING: { bg: '#0f284e', topBg: '#1d4ed8', border: '#38bdf8', glow: '#fde047' },
+  FROST: { bg: '#092d42', topBg: '#0284c7', border: '#7dd3fc', glow: '#e0f2fe' },
+  EARTH: { bg: '#332211', topBg: '#92400e', border: '#d97706', glow: '#fcd34d' },
+};
+
+function renderElementGlyph(element: ElementType, fillColor: string, className: string) {
+  switch (element) {
+    case 'FIRE':
+      return (
+        <svg viewBox="0 0 24 24" className={className}>
+          <path
+            d="M12.5 2.5c1.2 3.2 4.5 5 4.5 9.1 0 3.5-2.6 6.4-5.5 6.4S6 15.1 6 11.6c0-2.6 1.6-4.8 3.4-6.9 1.1-1.2 2.2-1.8 3.1-2.2z"
+            fill={fillColor}
+          />
+          <path
+            d="M11.8 10.2c1.4 1.5 2 2.9 2 4.3a2.3 2.3 0 0 1-4.6 0c0-1.4 1-2.7 2.6-4.3z"
+            fill="#fff7ed"
+            opacity="0.85"
+          />
+        </svg>
+      );
+    case 'DARK':
+      return (
+        <svg viewBox="0 0 24 24" className={className}>
+          <path
+            d="M12 3.5c-4.1 0-7 2.8-7 6.3 0 2 1 3.7 2.5 4.8V18h9v-3.4c1.5-1.1 2.5-2.8 2.5-4.8 0-3.5-2.9-6.3-7-6.3z"
+            fill={fillColor}
+          />
+          <circle cx="9.4" cy="10.2" r="1.5" fill="#1e0933" />
+          <circle cx="14.6" cy="10.2" r="1.5" fill="#1e0933" />
+          <path d="M12 12.4l-1.1 1.7h2.2z" fill="#1e0933" />
+        </svg>
+      );
+    case 'POISON / DARK':
+      return (
+        <svg viewBox="0 0 24 24" className={className}>
+          <path
+            d="M12 3c-2.8 3.5-5.5 5.4-5.5 9.2 0 3.2 2.4 5.8 5.5 5.8s5.5-2.6 5.5-5.8C17.5 8.4 14.8 6.5 12 3z"
+            fill={fillColor}
+          />
+          <circle cx="10.2" cy="12.5" r="1.3" fill="#052e16" />
+          <circle cx="13.8" cy="12.5" r="1.3" fill="#052e16" />
+        </svg>
+      );
+    case 'LIGHTNING':
+      return (
+        <svg viewBox="0 0 24 24" className={className}>
+          <path d="M13.5 2L5 13.5h6l-1.5 8.5L19 10.5h-6L13.5 2z" fill={fillColor} />
+        </svg>
+      );
+    case 'FROST':
+      return (
+        <svg viewBox="0 0 24 24" className={className}>
+          <path
+            d="M12 2v20M4.5 6.5l15 11M19.5 6.5l-15 11M9 4l3 2.5L15 4M9 20l3-2.5L15 20"
+            stroke={fillColor}
+            strokeWidth="2.1"
+            strokeLinecap="round"
+            fill="none"
+          />
+        </svg>
+      );
+    case 'EARTH':
+      return (
+        <svg viewBox="0 0 24 24" className={className}>
+          <polygon points="12,3 20,18 4,18" fill={fillColor} />
+          <polygon points="12,3 15.5,11 10,14 12,18 4,18" fill="#451a03" opacity="0.35" />
+        </svg>
+      );
+    case 'LIGHT':
+    default:
+      return (
+        <svg viewBox="0 0 24 24" className={className}>
+          <polygon
+            points="12,2 14.6,9.2 22,12 14.6,14.8 12,22 9.4,14.8 2,12 9.4,9.2"
+            fill={fillColor}
+          />
+        </svg>
+      );
+  }
+}
+
+export const ElementEmblem: React.FC<{
+  element: ElementType;
+  secondaryElement?: ElementType;
+  className?: string;
+}> = ({ element, secondaryElement, className = 'w-7 h-7' }) => {
+  const p = ELEMENT_PALETTE[element] || ELEMENT_PALETTE.DARK;
+  const hasDual = Boolean(secondaryElement && secondaryElement !== element);
+  const p2 = hasDual && secondaryElement ? ELEMENT_PALETTE[secondaryElement] || ELEMENT_PALETTE.DARK : null;
+
+  if (hasDual && p2) {
+    return (
+      <div
+        className={`relative ${className} rounded-full overflow-hidden shrink-0`}
+        style={{
+          border: '2px solid #9aa0a8',
+          boxShadow: 'inset 0 1px 2px rgba(255,255,255,0.28), 0 2px 8px rgba(0,0,0,0.85)',
+        }}
+      >
+        {/* Top-left primary element diagonal half */}
+        <div
+          className="absolute inset-0"
+          style={{
+            clipPath: 'polygon(0 0, 100% 0, 0 100%)',
+            background: `linear-gradient(135deg, ${p.topBg} 0%, ${p.bg} 100%)`,
+          }}
+        >
+          <div className="absolute top-[11%] left-[11%] w-[44%] h-[44%] flex items-center justify-center">
+            {renderElementGlyph(element, p.glow, 'w-full h-full drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]')}
+          </div>
+        </div>
+
+        {/* Bottom-right secondary element diagonal half */}
+        <div
+          className="absolute inset-0"
+          style={{
+            clipPath: 'polygon(100% 0, 100% 100%, 0 100%)',
+            background: `linear-gradient(135deg, ${p2.topBg} 0%, ${p2.bg} 100%)`,
+          }}
+        >
+          <div className="absolute bottom-[11%] right-[11%] w-[44%] h-[44%] flex items-center justify-center">
+            {renderElementGlyph(
+              secondaryElement!,
+              p2.glow,
+              'w-full h-full drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]'
+            )}
+          </div>
+        </div>
+
+        {/* Crisp metallic diagonal separator */}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          className="pointer-events-none absolute inset-0 w-full h-full"
+        >
+          <line x1="24" y1="0" x2="0" y2="24" stroke="#cbd5e1" strokeWidth="1.6" />
+        </svg>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -294,12 +435,7 @@ export const ElementEmblem: React.FC<{ element: ElementType; className?: string 
         boxShadow: `0 0 10px ${p.border}55`,
       }}
     >
-      <svg viewBox="0 0 24 24" className="w-[62%] h-[62%]">
-        <path
-          d="M12 3c-2.8 3.5-5.5 5.4-5.5 9.2 0 3.2 2.4 5.8 5.5 5.8s5.5-2.6 5.5-5.8C17.5 8.4 14.8 6.5 12 3zm0 12.2c-1.5 0-2.6-1.1-2.6-2.8 0-1.4 1.1-2.6 2.6-4.2 1.5 1.6 2.6 2.8 2.6 4.2 0 1.7-1.1 2.8-2.6 2.8z"
-          fill={p.glow}
-        />
-      </svg>
+      {renderElementGlyph(element, p.glow, 'w-[62%] h-[62%]')}
     </div>
   );
 };

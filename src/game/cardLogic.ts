@@ -40,6 +40,7 @@ export function validateAndBuildCustomCard(input: {
   id?: string;
   name: string;
   element: ElementType;
+  secondaryElement?: ElementType;
   power: number;
   attack: number;
   health: number;
@@ -48,6 +49,14 @@ export function validateAndBuildCustomCard(input: {
   artKey: CardData['artKey'];
   customArtUrl?: string;
   sockets: PowerSocketId[];
+  subtitle?: string;
+  classification?: string;
+  attackRange?: CardData['attackRange'];
+  cardFrame?: CardData['cardFrame'];
+  cardStyle?: CardData['cardStyle'];
+  artScale?: number;
+  artPanX?: number;
+  artPanY?: number;
 }): CardValidationResult {
   const errors: string[] = [];
   const trimmedName = input.name.trim().toUpperCase();
@@ -67,10 +76,16 @@ export function validateAndBuildCustomCard(input: {
     return { valid: false, errors };
   }
 
+  const trimmedSubtitle = input.subtitle?.trim();
+  const trimmedClass = input.classification?.trim();
+
   const sanitized: CardData = {
     id: input.id || `custom-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     name: trimmedName.slice(0, 26),
     element: input.element,
+    ...(input.secondaryElement && input.secondaryElement !== input.element
+      ? { secondaryElement: input.secondaryElement }
+      : {}),
     power: clampNumber(input.power, 0, 100),
     attack: clampNumber(input.attack, 0, 1000),
     health: clampNumber(input.health, 1, 1000),
@@ -79,6 +94,20 @@ export function validateAndBuildCustomCard(input: {
     artKey: input.artKey,
     customArtUrl: input.customArtUrl || undefined,
     sockets: input.sockets.slice(0, 5),
+    ...(trimmedSubtitle ? { subtitle: trimmedSubtitle.slice(0, 48) } : {}),
+    ...(trimmedClass ? { classification: trimmedClass.slice(0, 32) } : {}),
+    ...(input.attackRange ? { attackRange: input.attackRange } : {}),
+    ...(input.cardFrame && input.cardFrame !== 'default' ? { cardFrame: input.cardFrame } : {}),
+    ...(input.cardStyle && input.cardStyle !== 'classic' ? { cardStyle: input.cardStyle } : {}),
+    ...(typeof input.artScale === 'number' && input.artScale !== 100
+      ? { artScale: clampNumber(input.artScale, 80, 160) }
+      : {}),
+    ...(typeof input.artPanX === 'number' && input.artPanX !== 0
+      ? { artPanX: clampNumber(input.artPanX, -50, 50) }
+      : {}),
+    ...(typeof input.artPanY === 'number' && input.artPanY !== 0
+      ? { artPanY: clampNumber(input.artPanY, -50, 50) }
+      : {}),
     isCustom: true,
     createdAt: Date.now(),
   };

@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { Flame, Layers } from 'lucide-react';
+import { Layers } from 'lucide-react';
 import { MainMenuBackdrop } from './MainMenuBackdrop';
 import { soundEngine } from '../audio/soundEngine';
 
@@ -10,7 +10,6 @@ interface MainMenuProps {
   onStartPlay: () => void;
   onDeckEdit: () => void;
   onOpenOptions: () => void;
-  onOpenCardForge: () => void;
   onOpenLibraries: () => void;
 }
 
@@ -21,7 +20,6 @@ export const MainMenu: React.FC<MainMenuProps> = ({
   onStartPlay,
   onDeckEdit,
   onOpenOptions,
-  onOpenCardForge,
   onOpenLibraries,
 }) => {
   useEffect(() => {
@@ -112,17 +110,6 @@ export const MainMenu: React.FC<MainMenuProps> = ({
         {/* Admin Quick-Access Row when ADMIN ACTIVATE is ON */}
         {adminActivated && (
           <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 pt-1">
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.playClick();
-                onOpenCardForge();
-              }}
-              className="btn-bronze-purple px-4 sm:px-5 py-2.5 rounded-lg flex items-center gap-2 font-display text-xs sm:text-sm font-bold tracking-wider text-amber-100 cursor-pointer whitespace-nowrap"
-            >
-              <Flame className="w-4 h-4 text-amber-300" />
-              Card Forge
-            </button>
             <button
               type="button"
               onClick={() => {

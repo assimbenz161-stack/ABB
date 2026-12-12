@@ -7,6 +7,7 @@ import {
   Crosshair,
   Edit3,
   Grid,
+  Hammer,
   HelpCircle,
   Image as ImageIcon,
   Layers,
@@ -34,6 +35,10 @@ import type {
   EffectModeId,
   RarityTier,
   SummonArtId,
+  TargetImpactConfig,
+  TargetImpactEffectId,
+  TargetImpactTiming,
+  TargetImpactsMap,
   VisualArtId,
   WheelAttackArtMap,
   WheelEffectArtMap,
@@ -47,6 +52,9 @@ import { EffectAuraOverlay } from './EffectAuraOverlay';
 import { AttackPreviewModal } from './AttackPreviewModal';
 import { EffectPreviewModal } from './EffectPreviewModal';
 import { SummonPreviewModal } from './SummonPreviewModal';
+import { TargetImpactArtworkThumb } from './TargetImpactOverlay';
+import { TargetImpactPreviewModal } from './TargetImpactPreviewModal';
+import { LibraryCardForgePanel } from './LibraryCardForgePanel';
 import { POWER_SOCKETS } from '../data/powerSockets';
 import { AI_ART_PROMPTS, BUNDLED_ART_URLS } from '../data/artRegistry';
 import { ElementEmblem, PowerSocketIcon } from './PowerSocketIcon';
@@ -74,6 +82,18 @@ import {
   attackArtSpec,
   type AttackArtOption,
 } from '../game/attackVisuals';
+import {
+  TARGET_IMPACT_EFFECTS,
+  TARGET_IMPACT_TIMING_LABELS,
+  artworksForImpactEffect,
+  clampImpactSpeed,
+  clampImpactTransparency,
+  formatImpactSpeedLabel,
+  loadPersistedTargetImpacts,
+  savePersistedTargetImpacts,
+  targetImpactArtworkById,
+  targetImpactEffectMeta,
+} from '../game/targetImpactVisuals';
 
 interface CardsLibraryViewProps {
   cards: CardData[];
@@ -86,14 +106,30 @@ interface CardsLibraryViewProps {
   onDeleteCustomCard?: (cardId: string) => void;
   /** Persists an edited card (used by APPLY EFFECT TO CARD). */
   onUpdateCard?: (card: CardData) => void;
+  /** Persists a newly forged custom card into the library. */
+  onSaveCard?: (card: CardData) => void;
+  /** Adds a card to the equipped battle deck. */
+  onAddToBattleDeck?: (cardId: string) => boolean;
+  equippedBattleDeckName?: string;
+  equippedBattleDeckCount?: number;
+  /** Optional external navigation trigger (e.g. opening directly to Card Forge). */
+  initialNavigation?: {
+    mainCategory: MainCategory;
+    artForgeSubTab?: ArtForgeSubTab;
+    key: number;
+  };
+  /** Persisted continuous Target Impact visual/timing map. */
+  targetImpacts?: TargetImpactsMap;
+  onUpdateTargetImpacts?: (next: TargetImpactsMap) => void;
 }
 
-type MainCategory = 'core-principles' | 'art-forge' | 'general';
+export type MainCategory = 'core-principles' | 'art-forge' | 'general';
 type GeneralSubTab = 'tutorial' | 'all' | 'arena-art';
-type ArtForgeSubTab =
+export type ArtForgeSubTab =
   | 'effect-triggers'
   | 'summon-arts'
-  | 'target-impacts';
+  | 'target-impacts'
+  | 'card-forge';
 type CoreSubTab = 'trigger-abilities' | 'summoned-tokens' | 'combat-rules';
 
 const RARITY_OPTIONS: ('ALL' | RarityTier)[] = [
@@ -188,11 +224,30 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
   onBack,
   onDeleteCustomCard,
   onUpdateCard,
+  onSaveCard,
+  onAddToBattleDeck,
+  equippedBattleDeckName,
+  equippedBattleDeckCount,
+  initialNavigation,
+  targetImpacts: targetImpactsProp,
+  onUpdateTargetImpacts,
 }) => {
-  const [mainCategory, setMainCategory] = useState<MainCategory>('core-principles');
+  const [mainCategory, setMainCategory] = useState<MainCategory>(
+    () => initialNavigation?.mainCategory ?? 'core-principles'
+  );
   const [generalSubTab, setGeneralSubTab] = useState<GeneralSubTab>('all');
-  const [artForgeSubTab, setArtForgeSubTab] = useState<ArtForgeSubTab>('effect-triggers');
+  const [artForgeSubTab, setArtForgeSubTab] = useState<ArtForgeSubTab>(
+    () => initialNavigation?.artForgeSubTab ?? 'effect-triggers'
+  );
   const [coreSubTab, setCoreSubTab] = useState<CoreSubTab>('trigger-abilities');
+
+  useEffect(() => {
+    if (!initialNavigation) return;
+    setMainCategory(initialNavigation.mainCategory);
+    if (initialNavigation.artForgeSubTab) {
+      setArtForgeSubTab(initialNavigation.artForgeSubTab);
+    }
+  }, [initialNavigation]);
 
   const [tutorialCardId, setTutorialCardId] = useState<string>(
     cards[0]?.id || 'card-shadow-fiend'
@@ -276,6 +331,64 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
   const [forgeNotice, setForgeNotice] = useState<string | null>(null);
   const [forgeEffectPreviewOpen, setForgeEffectPreviewOpen] = useState(false);
   const [forgeAttackPreviewOpen, setForgeAttackPreviewOpen] = useState(false);
+
+  // ================= ART & ARENA FORGE → TARGET IMPACTS (CONTINUOUS COMBAT EFFECTS) =================
+  const [savedTargetImpacts, setSavedTargetImpacts] = useState<TargetImpactsMap>(() =>
+    targetImpactsProp ?? loadPersistedTargetImpacts()
+  );
+  useEffect(() => {
+    if (targetImpactsProp) {
+      setSavedTargetImpacts(targetImpactsProp);
+    }
+  }, [targetImpactsProp]);
+
+  const [selectedImpactEffectId, setSelectedImpactEffectId] =
+    useState<TargetImpactEffectId>('burn');
+  const [draftImpactConfig, setDraftImpactConfig] = useState<TargetImpactConfig>(() =>
+    (targetImpactsProp ?? loadPersistedTargetImpacts()).burn
+  );
+  const [timingMenuOpen, setTimingMenuOpen] = useState(true);
+  const [impactPreviewOpen, setImpactPreviewOpen] = useState(false);
+  const [impactSaveNotice, setImpactSaveNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    setDraftImpactConfig(savedTargetImpacts[selectedImpactEffectId]);
+    setImpactSaveNotice(null);
+  }, [selectedImpactEffectId, savedTargetImpacts]);
+
+  const activeImpactEffectMeta = useMemo(
+    () => targetImpactEffectMeta(selectedImpactEffectId),
+    [selectedImpactEffectId]
+  );
+  const availableImpactArtworks = useMemo(
+    () => artworksForImpactEffect(selectedImpactEffectId),
+    [selectedImpactEffectId]
+  );
+  const activeImpactArtwork = useMemo(
+    () => targetImpactArtworkById(draftImpactConfig.artworkId),
+    [draftImpactConfig.artworkId]
+  );
+
+  const handleSaveTargetImpact = () => {
+    soundEngine.playClick();
+    const normalized: TargetImpactConfig = {
+      effectId: selectedImpactEffectId,
+      artworkId: draftImpactConfig.artworkId,
+      timing: draftImpactConfig.timing,
+      speed: clampImpactSpeed(draftImpactConfig.speed),
+      transparency: clampImpactTransparency(draftImpactConfig.transparency),
+    };
+    const nextMap: TargetImpactsMap = {
+      ...savedTargetImpacts,
+      [selectedImpactEffectId]: normalized,
+    };
+    setSavedTargetImpacts(nextMap);
+    savePersistedTargetImpacts(nextMap);
+    onUpdateTargetImpacts?.(nextMap);
+    setImpactSaveNotice(
+      `Saved ${activeImpactEffectMeta.title}: ${activeImpactArtwork.shortName} (${TARGET_IMPACT_TIMING_LABELS[normalized.timing]} · ${formatImpactSpeedLabel(normalized.speed)} · ${normalized.transparency}%).`
+    );
+  };
 
   // ================= CORE PRINCIPLES → TRIGGER ABILITIES (ABILITY SLOT FORGE) =================
   const [effectSearch, setEffectSearch] = useState('');
@@ -958,7 +1071,10 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
               CARDS LIBRARIES
             </h1>
             <p className="text-[11px] sm:text-xs text-[#b5a58d]">
-              {cards.length} Total Cards · Tutorial Guide &amp; Full Collection
+              {cards.length} Total Cards ·{' '}
+              {mainCategory === 'art-forge' && artForgeSubTab === 'card-forge'
+                ? 'Card Forge & Creation Studio'
+                : 'Tutorial Guide & Full Collection'}
             </p>
           </div>
         </div>
@@ -1113,6 +1229,21 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
             >
               <Crosshair className="w-3.5 h-3.5" />
               TARGET IMPACTS
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                setArtForgeSubTab('card-forge');
+              }}
+              className={`px-4 py-1.5 rounded font-display text-xs font-bold tracking-wider flex items-center gap-2 cursor-pointer transition-all ${
+                artForgeSubTab === 'card-forge'
+                  ? 'btn-bronze-gold text-amber-100 shadow'
+                  : 'btn-bronze-stone text-[#cfc2ab]'
+              }`}
+            >
+              <Hammer className="w-3.5 h-3.5" />
+              CARD FORGE
             </button>
           </>
         )}
@@ -2438,24 +2569,367 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
         {/* Attack Modes was unified directly into Effect & Attack Triggers above */}
 
         {mainCategory === 'art-forge' && artForgeSubTab === 'target-impacts' && (
-          <div className="space-y-6">
-            <div className="fantasy-panel rounded-xl p-6">
-              <h2 className="font-display text-xl font-bold tracking-wider text-[#f5d28c] mb-2">
-                TARGETING &amp; IMPACT MECHANICS
+          <div className="space-y-4">
+            <div className="fantasy-panel rounded-xl px-5 py-4 border border-[#7c5d36]">
+              <h2 className="font-display text-lg sm:text-xl font-bold tracking-[0.08em] text-[#f5d28c]">
+                TARGET IMPACTS - CONTINUOUS COMBAT EFFECTS
               </h2>
-              <p className="text-sm text-[#c8b99f] mb-6">
-                Tactical combat uses dynamic targeting diamonds and beam VFX to indicate valid targets (enemies for strikes/curses, allies for heals/shields).
+              <p className="text-xs sm:text-sm text-[#c8b99f] mt-0.5">
+                Assign continuous target visuals, burn/damage ticks, timing triggers, speed, and live battle previews.
               </p>
-              <div className="fantasy-inset rounded-lg p-5 space-y-3">
-                <div className="text-sm font-bold text-amber-200">Interactive Targeting Rules</div>
-                <ul className="list-disc list-inside text-xs text-[#d6c9b2] space-y-2">
-                  <li>Selecting a ready unit on your board highlights valid enemy targets with pulsating red/purple rings.</li>
-                  <li>Healer units highlight friendly wounded allies with emerald target indicators.</li>
-                  <li>Dragging cards across the field or clicking targets triggers animated impact shockwaves and floating damage/heal numbers.</li>
-                </ul>
-              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-[1.06fr_1.06fr_0.96fr] gap-4 items-stretch">
+              {/* ============ 1. MANAGE IMPACT EFFECTS ============ */}
+              <section className="rounded-xl border border-[#6e5635] bg-gradient-to-b from-[#1a1511] to-[#110f0d] p-4 shadow-[0_12px_30px_rgba(0,0,0,0.65)] flex flex-col gap-3">
+                <h3 className="font-display text-sm font-bold tracking-wider text-[#f3cf88]">
+                  1. MANAGE IMPACT EFFECTS
+                </h3>
+
+                <div className="flex flex-col gap-2">
+                  {TARGET_IMPACT_EFFECTS.map((eff) => {
+                    const isSelected = selectedImpactEffectId === eff.id;
+                    return (
+                      <button
+                        key={eff.id}
+                        type="button"
+                        onClick={() => {
+                          soundEngine.playClick();
+                          setSelectedImpactEffectId(eff.id);
+                        }}
+                        className={`relative w-full text-left rounded-lg border px-3 py-2.5 flex items-center gap-3 cursor-pointer transition-all ${
+                          isSelected
+                            ? 'border-[#e68a3e] bg-gradient-to-r from-[#2e1a10] via-[#24160f] to-[#1a120d] shadow-[0_0_20px_rgba(249,115,22,0.28),inset_0_0_12px_rgba(249,115,22,0.14)]'
+                            : 'border-[#4a3a27] bg-[#16120f]/90 hover:border-[#8a6a3e] hover:bg-[#1e1813]'
+                        }`}
+                      >
+                        <WheelEffectBadge effectId={eff.wheelEffectId} size="sm" />
+
+                        <div className="min-w-0 flex-1 pr-5">
+                          <div
+                            className={`font-display text-xs font-bold tracking-wider leading-tight ${
+                              isSelected ? 'text-[#fde68a]' : 'text-[#efe2c8]'
+                            }`}
+                          >
+                            {eff.title}
+                          </div>
+                          <div className="text-[11px] text-[#b4a48a] leading-snug mt-0.5">
+                            {eff.subtitle}
+                          </div>
+                        </div>
+
+                        {isSelected && (
+                          <span
+                            aria-hidden="true"
+                            className="absolute top-2 right-2 w-4 h-4 rounded-full bg-[#f97316] border border-amber-200 flex items-center justify-center shadow"
+                          >
+                            <Check className="w-2.5 h-2.5 text-[#1f1006]" strokeWidth={4} />
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+
+              {/* ============ 2. CHOOSE IMPACT ARTWORK ============ */}
+              <section className="rounded-xl border border-[#6e5635] bg-gradient-to-b from-[#1a1511] to-[#110f0d] p-4 shadow-[0_12px_30px_rgba(0,0,0,0.65)] flex flex-col justify-between gap-3">
+                <div className="space-y-3">
+                  <h3 className="font-display text-sm font-bold tracking-wider text-[#f3cf88]">
+                    2. CHOOSE IMPACT ARTWORK
+                  </h3>
+
+                  <div className="flex flex-col gap-2.5 max-h-[505px] overflow-y-auto pr-1">
+                    {availableImpactArtworks.map((artOpt) => {
+                      const isSelected = draftImpactConfig.artworkId === artOpt.id;
+                      return (
+                        <button
+                          key={artOpt.id}
+                          type="button"
+                          onClick={() => {
+                            soundEngine.playClick();
+                            setDraftImpactConfig((prev) => ({ ...prev, artworkId: artOpt.id }));
+                            setImpactSaveNotice(null);
+                          }}
+                          className={`relative w-full text-left rounded-xl border p-2.5 flex items-center gap-3 cursor-pointer transition-all ${
+                            isSelected
+                              ? 'border-[#f5b942] bg-gradient-to-r from-[#2c2112] via-[#221910] to-[#17120e] shadow-[0_0_20px_rgba(245,185,66,0.28)]'
+                              : 'border-[#4a3a27] bg-[#16120f]/90 hover:border-[#8a6a3e] hover:bg-[#1e1813]'
+                          }`}
+                        >
+                          <TargetImpactArtworkThumb artwork={artOpt} className="w-16 h-16" />
+                          <div className="min-w-0 flex-1 pr-5">
+                            <div
+                              className={`font-display text-xs font-bold tracking-wider leading-tight ${
+                                isSelected ? 'text-[#fde68a]' : 'text-[#efe2c8]'
+                              }`}
+                            >
+                              {artOpt.title}
+                            </div>
+                            <div className="text-[11px] text-[#b4a48a] leading-snug mt-1">
+                              {artOpt.description}
+                            </div>
+                          </div>
+
+                          {isSelected && (
+                            <span
+                              aria-hidden="true"
+                              className="absolute top-2.5 right-2.5 w-4.5 h-4.5 rounded-full bg-amber-400 border border-[#241a0c] flex items-center justify-center shadow"
+                            >
+                              <Check className="w-3 h-3 text-[#241a0c]" strokeWidth={4} />
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="fantasy-inset rounded-lg px-3.5 py-2.5 text-xs text-[#cbb89a]">
+                  <div>
+                    Selected Artwork:{' '}
+                    <strong className="text-[#f8e7c2]">{activeImpactArtwork.shortName}</strong>
+                  </div>
+                  <div className="text-[11px] text-[#9f8f76] mt-0.5">
+                    {activeImpactArtwork.footerNote}
+                  </div>
+                </div>
+              </section>
+
+              {/* ============ 3. TWEAK IMPACT ============ */}
+              <section className="rounded-xl border border-[#6e5635] bg-gradient-to-b from-[#1a1511] to-[#110f0d] p-4 shadow-[0_12px_30px_rgba(0,0,0,0.65)] flex flex-col justify-between gap-4">
+                <div className="space-y-5">
+                  <h3 className="font-display text-sm font-bold tracking-wider text-[#f3cf88]">
+                    3. TWEAK IMPACT
+                  </h3>
+
+                  {/* TRIGGER TIMING */}
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="target-impact-timing-btn"
+                      className="block font-display text-[10px] font-bold tracking-[0.14em] text-[#cbb89a]"
+                    >
+                      TRIGGER TIMING
+                    </label>
+                    <button
+                      id="target-impact-timing-btn"
+                      type="button"
+                      aria-expanded={timingMenuOpen}
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setTimingMenuOpen((prev) => !prev);
+                      }}
+                      className="w-full rounded-lg border border-[#8f6c3f] bg-[#17120e] px-3 py-2 flex items-center justify-between text-xs font-display font-bold tracking-wider text-[#f8e7c2] hover:border-amber-400 cursor-pointer transition-colors"
+                    >
+                      <span>[ {TARGET_IMPACT_TIMING_LABELS[draftImpactConfig.timing].toUpperCase()} ]</span>
+                      <span className="text-amber-300 text-[10px]">{timingMenuOpen ? '▲' : '▼'}</span>
+                    </button>
+
+                    {timingMenuOpen && (
+                      <div
+                        role="listbox"
+                        aria-label="Trigger timing options"
+                        className="rounded-lg border border-[#5b472f] bg-[#14100d] overflow-hidden divide-y divide-[#33271a]"
+                      >
+                        {(
+                          [
+                            ['start-of-turn', 'Start of Turn'],
+                            ['end-of-turn', 'End of Turn'],
+                            ['always', 'Always Animated'],
+                          ] as [TargetImpactTiming, string][]
+                        ).map(([val, label]) => {
+                          const active = draftImpactConfig.timing === val;
+                          return (
+                            <button
+                              key={val}
+                              type="button"
+                              role="option"
+                              aria-selected={active}
+                              onClick={() => {
+                                soundEngine.playClick();
+                                setDraftImpactConfig((prev) => ({ ...prev, timing: val }));
+                                setImpactSaveNotice(null);
+                              }}
+                              className={`w-full text-left px-3 py-2 text-xs font-medium cursor-pointer transition-colors flex items-center justify-between ${
+                                active
+                                  ? 'bg-[#2a2015] text-[#fde68a] font-bold'
+                                  : 'text-[#cbb89a] hover:bg-[#1d1712] hover:text-white'
+                              }`}
+                            >
+                              <span>{label}</span>
+                              {active && <Check className="w-3.5 h-3.5 text-amber-300" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* ANIMATION SPEED */}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <label
+                        htmlFor="target-impact-speed-slider"
+                        className="font-display text-[10px] font-bold tracking-[0.14em] text-[#cbb89a]"
+                      >
+                        ANIMATION SPEED
+                      </label>
+                      <span className="px-2 py-0.5 rounded border border-[#755936] bg-[#16120e] font-mono-nums text-[11px] font-bold text-[#fde68a]">
+                        [ {formatImpactSpeedLabel(draftImpactConfig.speed)} ]
+                      </span>
+                    </div>
+
+                    <input
+                      id="target-impact-speed-slider"
+                      type="range"
+                      min={0.5}
+                      max={2.0}
+                      step={0.05}
+                      value={draftImpactConfig.speed}
+                      onChange={(e) => {
+                        setDraftImpactConfig((prev) => ({
+                          ...prev,
+                          speed: clampImpactSpeed(Number(e.target.value)),
+                        }));
+                        setImpactSaveNotice(null);
+                      }}
+                      className="fantasy-slider w-full cursor-pointer"
+                    />
+
+                    <div className="flex items-center justify-between gap-1 text-[10px] font-mono-nums">
+                      {[0.5, 1.0, 1.25, 1.5, 2.0].map((tick) => {
+                        const isMatch = Math.abs(draftImpactConfig.speed - tick) < 0.03;
+                        const label = formatImpactSpeedLabel(tick);
+                        return (
+                          <button
+                            key={tick}
+                            type="button"
+                            onClick={() => {
+                              soundEngine.playClick();
+                              setDraftImpactConfig((prev) => ({ ...prev, speed: tick }));
+                              setImpactSaveNotice(null);
+                            }}
+                            className={`cursor-pointer transition-colors px-1 py-0.5 rounded ${
+                              isMatch
+                                ? 'text-[#fde68a] font-bold'
+                                : 'text-[#9e8e74] hover:text-amber-200'
+                            }`}
+                          >
+                            {isMatch ? `[${label}]` : label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* EFFECT TRANSPARENCY */}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <label
+                        htmlFor="target-impact-opacity-slider"
+                        className="font-display text-[10px] font-bold tracking-[0.14em] text-[#cbb89a]"
+                      >
+                        EFFECT TRANSPARENCY
+                      </label>
+                      <span className="px-2 py-0.5 rounded border border-[#755936] bg-[#16120e] font-mono-nums text-[11px] font-bold text-[#fde68a]">
+                        [ {draftImpactConfig.transparency}% ]
+                      </span>
+                    </div>
+
+                    <input
+                      id="target-impact-opacity-slider"
+                      type="range"
+                      min={20}
+                      max={100}
+                      step={5}
+                      value={draftImpactConfig.transparency}
+                      onChange={(e) => {
+                        setDraftImpactConfig((prev) => ({
+                          ...prev,
+                          transparency: clampImpactTransparency(Number(e.target.value)),
+                        }));
+                        setImpactSaveNotice(null);
+                      }}
+                      className="fantasy-slider w-full cursor-pointer"
+                    />
+
+                    <div className="flex items-center justify-between gap-1 text-[10px] font-mono-nums">
+                      {[20, 50, 85, 100].map((tick) => {
+                        const isMatch = draftImpactConfig.transparency === tick;
+                        return (
+                          <button
+                            key={tick}
+                            type="button"
+                            onClick={() => {
+                              soundEngine.playClick();
+                              setDraftImpactConfig((prev) => ({
+                                ...prev,
+                                transparency: tick,
+                              }));
+                              setImpactSaveNotice(null);
+                            }}
+                            className={`cursor-pointer transition-colors px-1 py-0.5 rounded ${
+                              isMatch
+                                ? 'text-[#fde68a] font-bold'
+                                : 'text-[#9e8e74] hover:text-amber-200'
+                            }`}
+                          >
+                            {isMatch ? `[${tick}%]` : `${tick}%`}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-2.5 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playModalOpen();
+                      setImpactPreviewOpen(true);
+                    }}
+                    className="w-full btn-bronze-gold py-2.5 rounded-lg font-display text-xs font-bold tracking-wider text-[#fff2d2] cursor-pointer inline-flex items-center justify-center gap-2 shadow-[0_0_18px_rgba(245,158,11,0.3)]"
+                  >
+                    <Play className="w-3.5 h-3.5 text-[#fde68a] fill-current" />
+                    PLAY LIVE PREVIEW
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleSaveTargetImpact}
+                    className="w-full btn-bronze-stone py-2.5 rounded-lg font-display text-xs font-bold tracking-wider text-[#efe2c8] cursor-pointer"
+                  >
+                    SAVE IMPACT SETTING
+                  </button>
+
+                  {impactSaveNotice && (
+                    <div
+                      role="status"
+                      className="fantasy-inset rounded-lg px-3 py-2 text-[11px] text-emerald-300 leading-snug flex items-start gap-1.5"
+                    >
+                      <Check className="w-3.5 h-3.5 mt-0.5 shrink-0" strokeWidth={3} />
+                      <span>{impactSaveNotice}</span>
+                    </div>
+                  )}
+                </div>
+              </section>
             </div>
           </div>
+        )}
+
+        {mainCategory === 'art-forge' && artForgeSubTab === 'card-forge' && (
+          <LibraryCardForgePanel
+            cachedArtMap={cachedArtMap}
+            onSaveCard={onSaveCard}
+            onAddToBattleDeck={onAddToBattleDeck}
+            equippedBattleDeckName={equippedBattleDeckName}
+            equippedBattleDeckCount={equippedBattleDeckCount}
+            onViewAllCards={() => {
+              setMainCategory('general');
+              setGeneralSubTab('all');
+            }}
+          />
         )}
 
         {/* ================= CORE PRINCIPLES ================= */}
@@ -3432,6 +3906,15 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
           summonArtId={summonArtId}
           cachedArtMap={cachedArtMap}
           onClose={() => setSummonPreviewModalOpen(false)}
+        />
+      )}
+
+      {impactPreviewOpen && (
+        <TargetImpactPreviewModal
+          cards={cards}
+          config={draftImpactConfig}
+          cachedArtMap={cachedArtMap}
+          onClose={() => setImpactPreviewOpen(false)}
         />
       )}
 

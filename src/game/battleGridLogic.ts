@@ -5,10 +5,20 @@ import {
   getCardWheelSlots,
   resolveSlotValue,
 } from './effectVisuals';
+import {
+  createActiveBoardTargetImpact,
+  effectModeToTargetImpactId,
+  targetImpactArtworkById,
+  targetImpactEffectMeta,
+  wheelEffectToTargetImpactId,
+} from './targetImpactVisuals';
 import type {
+  ActiveBoardTargetImpact,
   BattleBoardUnit,
   CardData,
   EffectModeId,
+  TargetImpactEffectId,
+  TargetImpactsMap,
   WheelEffectId,
 } from '../types/game';
 
@@ -46,6 +56,35 @@ export interface GridCombatHitEvent {
   color: string;
   secondary: string;
   ko: boolean;
+}
+
+export interface TargetImpactTickEvent {
+  side: 'player' | 'enemy';
+  slot: number;
+  effectId: TargetImpactEffectId;
+  unitName: string;
+  damage: number;
+  heal: number;
+  color: string;
+  secondary: string;
+  ko: boolean;
+}
+
+function attachUnitTargetImpact(
+  unit: BattleBoardUnit,
+  effectId: TargetImpactEffectId | null,
+  sourceCardName: string,
+  targetImpacts?: TargetImpactsMap
+): BattleBoardUnit {
+  if (!effectId || !targetImpacts) return unit;
+  const created = createActiveBoardTargetImpact(effectId, sourceCardName, targetImpacts);
+  if (!created) return unit;
+  const existing = unit.activeImpacts ?? [];
+  const filtered = existing.filter((i) => i.effectId !== effectId);
+  return {
+    ...unit,
+    activeImpacts: [...filtered, created],
+  };
 }
 
 function buildDeckPool(seedCards: CardData[], targetSize: number, priorityIds: string[] = []): CardData[] {
@@ -411,7 +450,9 @@ export function resolveBoardUnitAttack(
   attackerSide: 'player' | 'enemy',
   attackerSlot: number,
   targetSlot: number,
-  modeOverride?: EffectModeId
+  modeOverride?: EffectModeId,
+  targetImpacts?: TargetImpactsMap,
+  wheelEffectOverride?: WheelEffectId
 ): {
   nextState: BattleGridState;
   event: GridCombatHitEvent | null;
@@ -454,18 +495,39 @@ export function resolveBoardUnitAttack(
     nextAttackerHp = Math.min(attacker.maxHealth, attacker.currentHealth + Math.round(shieldAmount * 0.5));
   }
 
-  atkBoard[attackerSlot] = {
+  let updatedAttacker: BattleBoardUnit = {
     ...attacker,
     currentHealth: nextAttackerHp,
     hasAttacked: true,
   };
+  const impactId = wheelEffectOverride
+    ? wheelEffectToTargetImpactId(wheelEffectOverride)
+    : effectModeToTargetImpactId(mode);
+  if (impactId === 'heal' || impactId === 'shield' || impactId === 'overcharge') {
+    updatedAttacker = attachUnitTargetImpact(
+      updatedAttacker,
+      impactId,
+      attacker.card.name,
+      targetImpacts
+    );
+  }
+  atkBoard[attackerSlot] = updatedAttacker;
   if (ko) {
     defBoard[targetSlot] = null;
     defGraveyard.push(defender.card);
   } else {
     const nextDefAtk =
       mode === 'curse' ? Math.max(50, Math.round(defender.attack * 0.9)) : defender.attack;
-    defBoard[targetSlot] = { ...defender, currentHealth: nextHp, attack: nextDefAtk };
+    let updatedDefender: BattleBoardUnit = { ...defender, currentHealth: nextHp, attack: nextDefAtk };
+    if (impactId === 'burn' || impactId === 'poison' || impactId === 'curse' || impactId === 'drain') {
+      updatedDefender = attachUnitTargetImpact(
+        updatedDefender,
+        impactId,
+        attacker.card.name,
+        targetImpacts
+      );
+    }
+    defBoard[targetSlot] = updatedDefender;
   }
 
   const spec = resolveBattleModeActionVisual(attacker.card, mode);
@@ -512,7 +574,8 @@ export function resolveBoardUnitSupportAction(
   side: 'player' | 'enemy',
   casterSlot: number,
   targetSlot: number,
-  mode: 'heal' | 'shield'
+  mode: 'heal' | 'shield',
+  targetImpacts?: TargetImpactsMap
 ): {
   nextState: BattleGridState;
   event: GridCombatHitEvent | null;
@@ -534,17 +597,27 @@ export function resolveBoardUnitSupportAction(
   const shieldAmount = mode === 'shield' ? potency : 0;
 
   if (casterSlot === targetSlot) {
-    board[casterSlot] = {
-      ...caster,
-      currentHealth: caster.currentHealth + actualHeal,
-      hasAttacked: true,
-    };
+    board[casterSlot] = attachUnitTargetImpact(
+      {
+        ...caster,
+        currentHealth: caster.currentHealth + actualHeal,
+        hasAttacked: true,
+      },
+      mode,
+      caster.card.name,
+      targetImpacts
+    );
   } else {
     board[casterSlot] = { ...caster, hasAttacked: true };
-    board[targetSlot] = {
-      ...target,
-      currentHealth: target.currentHealth + actualHeal,
-    };
+    board[targetSlot] = attachUnitTargetImpact(
+      {
+        ...target,
+        currentHealth: target.currentHealth + actualHeal,
+      },
+      mode,
+      caster.card.name,
+      targetImpacts
+    );
   }
 
   const spec = resolveBattleModeActionVisual(caster.card, mode);
@@ -578,7 +651,8 @@ export function resolveBoardWheelEffectTrigger(
   unitSlot: number,
   effectId: WheelEffectId,
   skipDraw = false,
-  slotValueOverride?: number
+  slotValueOverride?: number,
+  targetImpacts?: TargetImpactsMap
 ): {
   nextState: BattleGridState;
   triggered: boolean;
@@ -666,17 +740,27 @@ export function resolveBoardWheelEffectTrigger(
     const healGain = Math.min(amount, Math.max(0, target.maxHealth - target.currentHealth));
 
     if (bestTargetSlot === unitSlot) {
-      board[unitSlot] = {
-        ...caster,
-        currentHealth: caster.currentHealth + healGain,
-        hasAttacked: true,
-      };
+      board[unitSlot] = attachUnitTargetImpact(
+        {
+          ...caster,
+          currentHealth: caster.currentHealth + healGain,
+          hasAttacked: true,
+        },
+        'heal',
+        caster.card.name,
+        targetImpacts
+      );
     } else {
       board[unitSlot] = { ...caster, hasAttacked: true };
-      board[bestTargetSlot] = {
-        ...target,
-        currentHealth: target.currentHealth + healGain,
-      };
+      board[bestTargetSlot] = attachUnitTargetImpact(
+        {
+          ...target,
+          currentHealth: target.currentHealth + healGain,
+        },
+        'heal',
+        caster.card.name,
+        targetImpacts
+      );
     }
 
     return {
@@ -705,12 +789,17 @@ export function resolveBoardWheelEffectTrigger(
   if (effectId === 'shield' || effectId === 'thorns') {
     const shieldGain = amount;
     const nextMax = Math.max(caster.maxHealth, caster.currentHealth + shieldGain);
-    board[unitSlot] = {
-      ...caster,
-      currentHealth: Math.min(1400, caster.currentHealth + shieldGain),
-      maxHealth: Math.min(1400, nextMax),
-      hasAttacked: true,
-    };
+    board[unitSlot] = attachUnitTargetImpact(
+      {
+        ...caster,
+        currentHealth: Math.min(1400, caster.currentHealth + shieldGain),
+        maxHealth: Math.min(1400, nextMax),
+        hasAttacked: true,
+      },
+      'shield',
+      caster.card.name,
+      targetImpacts
+    );
 
     return {
       nextState: {
@@ -761,7 +850,12 @@ export function resolveBoardWheelEffectTrigger(
       oppBoard[targetSlot] = null;
       oppGraveyard.push(target.card);
     } else {
-      oppBoard[targetSlot] = { ...target, currentHealth: nextHp };
+      oppBoard[targetSlot] = attachUnitTargetImpact(
+        { ...target, currentHealth: nextHp },
+        effectId,
+        caster.card.name,
+        targetImpacts
+      );
     }
 
     return {
@@ -800,11 +894,16 @@ export function resolveBoardWheelEffectTrigger(
       oppBoard[targetSlot] = null;
       oppGraveyard.push(target.card);
     } else {
-      oppBoard[targetSlot] = {
-        ...target,
-        currentHealth: nextHp,
-        attack: Math.max(50, Math.round(target.attack * atkFactor)),
-      };
+      oppBoard[targetSlot] = attachUnitTargetImpact(
+        {
+          ...target,
+          currentHealth: nextHp,
+          attack: Math.max(50, Math.round(target.attack * atkFactor)),
+        },
+        'curse',
+        caster.card.name,
+        targetImpacts
+      );
     }
 
     return {
@@ -838,7 +937,12 @@ export function resolveBoardWheelEffectTrigger(
     const damage = clampNumber(Math.round(boostedAtk * 0.44 * elemMult), 75, 720);
     const nextHp = Math.max(0, target.currentHealth - damage);
     const ko = nextHp <= 0;
-    board[unitSlot] = { ...caster, attack: boostedAtk, hasAttacked: true };
+    board[unitSlot] = attachUnitTargetImpact(
+      { ...caster, attack: boostedAtk, hasAttacked: true },
+      'overcharge',
+      caster.card.name,
+      targetImpacts
+    );
     if (ko) {
       oppBoard[targetSlot] = null;
       oppGraveyard.push(target.card);
@@ -887,7 +991,12 @@ export function resolveBoardWheelEffectTrigger(
       oppBoard[targetSlot] = null;
       oppGraveyard.push(target.card);
     } else {
-      oppBoard[targetSlot] = { ...target, currentHealth: nextHp };
+      oppBoard[targetSlot] = attachUnitTargetImpact(
+        { ...target, currentHealth: nextHp },
+        'drain',
+        caster.card.name,
+        targetImpacts
+      );
     }
 
     return {
@@ -1034,3 +1143,98 @@ export function pickEnemyAttackPair(
 
   return { attackerSlot, targetSlot: occupiedPlayerSlots[0] };
 }
+
+export function processBoardTargetImpactTicks(
+  state: BattleGridState,
+  side: 'player' | 'enemy',
+  timing: 'start-of-turn' | 'end-of-turn'
+): {
+  nextState: BattleGridState;
+  events: TargetImpactTickEvent[];
+} {
+  const board = side === 'player' ? [...state.playerBoard] : [...state.enemyBoard];
+  const graveyard = side === 'player' ? [...state.playerGraveyard] : [...state.enemyGraveyard];
+  const events: TargetImpactTickEvent[] = [];
+  let totalPlayerDmg = 0;
+  let enemiesDefeatedDelta = 0;
+
+  for (let slot = 0; slot < board.length; slot++) {
+    const unit = board[slot];
+    if (!unit || unit.currentHealth <= 0 || !unit.activeImpacts?.length) continue;
+
+    let hp = unit.currentHealth;
+    let ko = false;
+    const remainingImpacts: ActiveBoardTargetImpact[] = [];
+
+    for (const impact of unit.activeImpacts) {
+      const shouldTick =
+        impact.timing === timing || (impact.timing === 'always' && timing === 'start-of-turn');
+      if (!shouldTick) {
+        remainingImpacts.push(impact);
+        continue;
+      }
+
+      const meta = targetImpactEffectMeta(impact.effectId);
+      const art = targetImpactArtworkById(impact.artworkId);
+      let dmg = 0;
+      let heal = 0;
+
+      if (!ko) {
+        if (meta.beneficial) {
+          heal = Math.min(unit.maxHealth - hp, Math.max(0, impact.tickHeal));
+          hp += heal;
+        } else if (impact.tickDamage > 0) {
+          dmg = impact.tickDamage;
+          hp = Math.max(0, hp - dmg);
+          if (side === 'enemy') totalPlayerDmg += dmg;
+          if (hp <= 0) ko = true;
+        }
+      }
+
+      if (dmg > 0 || heal > 0) {
+        events.push({
+          side,
+          slot,
+          effectId: impact.effectId,
+          unitName: unit.card.name,
+          damage: dmg,
+          heal,
+          color: art.primaryColor,
+          secondary: art.secondaryColor,
+          ko,
+        });
+      }
+
+      const nextTurns = impact.turnsRemaining - 1;
+      if (!ko && nextTurns > 0) {
+        remainingImpacts.push({ ...impact, turnsRemaining: nextTurns });
+      }
+    }
+
+    if (ko) {
+      board[slot] = null;
+      graveyard.push(unit.card);
+      if (side === 'enemy') enemiesDefeatedDelta++;
+    } else {
+      board[slot] = {
+        ...unit,
+        currentHealth: hp,
+        activeImpacts: remainingImpacts.length > 0 ? remainingImpacts : undefined,
+      };
+    }
+  }
+
+  return {
+    nextState: {
+      ...state,
+      playerBoard: side === 'player' ? board : state.playerBoard,
+      enemyBoard: side === 'player' ? state.enemyBoard : board,
+      playerGraveyard: side === 'player' ? graveyard : state.playerGraveyard,
+      enemyGraveyard: side === 'player' ? state.enemyGraveyard : graveyard,
+      totalDamageDealt: state.totalDamageDealt + totalPlayerDmg,
+      enemiesDefeated: state.enemiesDefeated + enemiesDefeatedDelta,
+    },
+    events,
+  };
+}
+

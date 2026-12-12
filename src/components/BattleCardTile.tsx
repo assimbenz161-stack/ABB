@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Heart, Sword } from 'lucide-react';
 import type {
+  ActiveBoardTargetImpact,
   CardData,
   CardWheelSlot,
   EffectModeId,
@@ -10,9 +11,15 @@ import type {
   WheelEffectId,
 } from '../types/game';
 import { FantasyArt } from './FantasyArt';
-import { ElementEmblem, RarityGemIcon } from './PowerSocketIcon';
+import {
+  ElementEmblem,
+  POWER_ORB_GRADIENT,
+  POWER_ORB_SHADOW,
+  RarityGemIcon,
+} from './PowerSocketIcon';
 import {
   CardScrollWheel,
+  WheelEffectBadge,
   getScrollWheelModeTitle,
 } from './CardScrollWheel';
 import {
@@ -21,8 +28,11 @@ import {
   getCardWheelSlots,
 } from '../game/effectVisuals';
 import { EffectAuraOverlay } from './EffectAuraOverlay';
+import { TargetImpactOverlay } from './TargetImpactOverlay';
 import { BUNDLED_ART_URLS } from '../data/artRegistry';
 import { soundEngine } from '../audio/soundEngine';
+import { getCardFrameSpec } from '../game/cardForgeStyles';
+import { CardFrameOrnament } from './CardFrameOrnament';
 
 // Every rarity shares one neutral grey frame — rarity is shown by the gem, not by frame color.
 const GREY_FRAME = {
@@ -126,6 +136,8 @@ interface BattleCardTileProps {
   wheelSlots?: CardWheelSlot[];
   activeEffectMode?: EffectModeId | null;
   activeWheelEffect?: WheelEffectId | null;
+  /** Persistent selected wheel effect badge shown beside the card when wheel is closed. */
+  selectedWheelBadgeEffect?: WheelEffectId | null;
   scrollWheelAlignLeft?: boolean;
   /** Side the wheel opens on for this card: auto (room), left or right. */
   scrollWheelSide?: 'auto' | 'left' | 'right';
@@ -133,6 +145,10 @@ interface BattleCardTileProps {
   showHoverNameplate?: boolean;
   /** Let the compact hand-card name plate wrap to two lines instead of truncating. */
   namePlateWrap?: boolean;
+  /** Continuous Target Impacts active on this board unit (burn, poison, curse, etc.). */
+  activeImpacts?: ActiveBoardTargetImpact[];
+  /** Rendering scale hint for TargetImpactOverlay. */
+  impactVariant?: 'board' | 'hero' | 'preview';
 }
 
 export const BattleCardTile: React.FC<BattleCardTileProps> = ({
@@ -181,11 +197,14 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
   wheelSlots,
   activeEffectMode = null,
   activeWheelEffect = null,
+  selectedWheelBadgeEffect = null,
   scrollWheelAlignLeft = false,
   scrollWheelSide = 'auto',
   onFieldWheelStep,
   showHoverNameplate = false,
   namePlateWrap = false,
+  activeImpacts,
+  impactVariant,
 }) => {
   const localRef = useRef<HTMLDivElement | null>(null);
   const [tilt, setTilt] = useState({ rx: 0, ry: 0, sx: 50, sy: 50, active: false });
@@ -234,6 +253,9 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
   }, [variant, hasFieldWheelHandler]);
 
   const rStyle = RARITY_FRAME[card.rarity];
+  const frameSpec = getCardFrameSpec(card.cardFrame);
+  const hasCustomFrame = Boolean(card.cardFrame && card.cardFrame !== 'default');
+  const isUnclassicBasic = card.cardStyle === 'unclassic-basic';
   const elemGlow = ELEMENT_AURA[card.element] || rStyle.glow;
   const displayHp = currentHealth ?? card.health;
   const displayMaxHp = maxHealth ?? card.health;
@@ -639,8 +661,16 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
             transform: card3DTransform,
             transitionDuration: animTransitionDuration,
             willChange: fieldHoverZoom || tilt.active ? 'transform' : 'auto',
-            background: 'linear-gradient(165deg, #6b563c 0%, #241d17 50%, #443524 100%)',
-            border: `2px solid ${borderCol}`,
+            background: hasCustomFrame
+              ? frameSpec.outerBg
+              : 'linear-gradient(165deg, #6b563c 0%, #241d17 50%, #443524 100%)',
+            border: `2px solid ${
+              isSelected || isValidTarget || isPlayable
+                ? borderCol
+                : hasCustomFrame
+                ? frameSpec.borderColor
+                : borderCol
+            }`,
             boxShadow: fieldHoverZoom
               ? '0 0 0 2px rgba(253,230,138,0.92), 0 0 34px rgba(253,230,138,0.72), 0 18px 40px rgba(0,0,0,0.94)'
               : dragOverSelf
@@ -649,6 +679,8 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
               ? '0 0 24px rgba(253,224,71,0.88), 0 6px 0 #1f1711, 0 14px 28px rgba(0,0,0,0.94)'
               : isValidTarget
               ? '0 0 24px rgba(251,113,133,0.85), 0 6px 0 #1f1711, 0 14px 26px rgba(0,0,0,0.92)'
+              : hasCustomFrame
+              ? frameSpec.glowShadow
               : `0 6px 0 #1c1510, 0 0 ${isPlayable ? 24 : 16}px ${baseGlow}, 0 0 22px ${elemGlow}, 0 14px 24px rgba(0,0,0,0.9)`,
           }}
         >
@@ -677,6 +709,14 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
                 </>
       )}
 
+      {hasCustomFrame && (
+        <CardFrameOrnament
+          frameId={card.cardFrame}
+          compact
+          hideSideMedallions={isValidTarget}
+        />
+      )}
+
       <div className="relative w-full h-full rounded-t-[19px] sm:rounded-t-[21px] rounded-b-[8px] overflow-hidden bg-[#100e13] border border-[#6a5337] flex flex-col">
             {/* Full-Arch Interactive Creature Portrait Button */}
             <button
@@ -691,6 +731,9 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
                 cachedArtMap={cachedArtMap}
                 alt={card.name}
                 className={!isSpent ? 'animate-card-breathe' : ''}
+                artScale={card.artScale}
+                artPanX={card.artPanX}
+                artPanY={card.artPanY}
               />
               <div
                 className="pointer-events-none absolute inset-0 shadow-[inset_0_0_18px_rgba(0,0,0,0.8)]"
@@ -771,11 +814,21 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
                 aria-expanded={effectOpen}
                 aria-label={`Toggle ${card.name} ${card.rarity} effect overlay`}
                 title="Click to toggle Card Effect Overlay"
-                className="justify-self-center shrink-0 overflow-hidden w-3.5 sm:w-4 xl:w-5 h-3.5 sm:h-4 flex items-center justify-center rounded border border-amber-400/75 bg-gradient-to-b from-[#3d2e22] to-[#1e1712] hover:border-amber-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 shadow"
+                className={
+                  isUnclassicBasic
+                    ? 'justify-self-center shrink-0 px-1.5 py-0.5 rounded-full border border-[#8c9199] bg-gradient-to-b from-[#2b2d34] to-[#17181d] hover:border-slate-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300 shadow'
+                    : 'justify-self-center shrink-0 overflow-hidden w-3.5 sm:w-4 xl:w-5 h-3.5 sm:h-4 flex items-center justify-center rounded border border-amber-400/75 bg-gradient-to-b from-[#3d2e22] to-[#1e1712] hover:border-amber-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 shadow'
+                }
               >
-                <div className="scale-[0.34] sm:scale-[0.38] xl:scale-[0.46] origin-center">
-                  <RarityGemIcon rarity={card.rarity} />
-                </div>
+                {isUnclassicBasic ? (
+                  <span className="block font-display font-bold text-[5.5px] sm:text-[6.5px] tracking-wider text-[#e7e2d8] leading-none">
+                    {card.rarity.slice(0, 4)}
+                  </span>
+                ) : (
+                  <div className="scale-[0.34] sm:scale-[0.38] xl:scale-[0.46] origin-center">
+                    <RarityGemIcon rarity={card.rarity} />
+                  </div>
+                )}
               </button>
 
               <span
@@ -789,16 +842,20 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
           </div>
 
           {/* Top-Left Element Emblem Medallion (Type on top-left, matching Hero) */}
-          <div className="pointer-events-none absolute -top-1.5 -left-1.5 w-5 h-5 sm:w-5.5 sm:h-5.5 rounded-full bg-[#1a1513] border border-amber-400/85 flex items-center justify-center shadow-[0_0_10px_rgba(0,0,0,0.85)] z-20">
-            <ElementEmblem element={card.element} className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+          <div className="pointer-events-none absolute -top-1.5 -left-1.5 flex items-center justify-center z-20">
+            <ElementEmblem
+              element={card.element}
+              secondaryElement={card.secondaryElement}
+              className="w-5 h-5 sm:w-5.5 sm:h-5.5 shadow-[0_0_10px_rgba(0,0,0,0.85)]"
+            />
           </div>
 
-          {/* Top-Right Blue POWER Orb (Power on top-right, matching Hero) */}
+          {/* Top-Right 3D Sapphire POWER Orb (Power on top-right, matching Hero) */}
           <div
-            className="pointer-events-none absolute -top-1.5 -right-1.5 w-5.5 h-5.5 sm:w-6 sm:h-6 rounded-full flex items-center justify-center border border-amber-300 shadow-[0_0_10px_rgba(59,130,246,0.95)] z-20"
+            className="pointer-events-none absolute -top-1.5 -right-1.5 w-5.5 h-5.5 sm:w-6 sm:h-6 rounded-full flex items-center justify-center border border-[#7cc0ff] z-20"
             style={{
-              background:
-                'radial-gradient(circle at 35% 30%, #60a5fa 0%, #1d4ed8 58%, #0f172a 100%)',
+              background: POWER_ORB_GRADIENT,
+              boxShadow: POWER_ORB_SHADOW,
             }}
           >
             <span className="font-display font-extrabold text-[8.5px] sm:text-[9.5px] text-white tabular-nums leading-none">
@@ -813,6 +870,34 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
               variant="board"
             />
           )}
+
+          {activeImpacts?.map((impact) => (
+            <TargetImpactOverlay
+              key={`${impact.effectId}-${impact.artworkId}`}
+              artworkId={impact.artworkId}
+              speed={impact.speed}
+              transparency={impact.transparency}
+              variant={impactVariant ?? 'board'}
+            />
+          ))}
+
+          {(() => {
+            const badgeEffect =
+              activeWheelEffect && activeWheelEffect !== 'strike'
+                ? activeWheelEffect
+                : selectedWheelBadgeEffect && selectedWheelBadgeEffect !== 'strike'
+                ? selectedWheelBadgeEffect
+                : null;
+            if (!badgeEffect || scrollWheelOpen) return null;
+            return (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -right-3 top-1/2 -translate-y-1/2 z-30 scale-[0.78] drop-shadow-[0_0_10px_rgba(249,115,22,0.75)]"
+              >
+                <WheelEffectBadge effectId={badgeEffect} size="sm" />
+              </div>
+            );
+          })()}
         </div>
 
         {scrollWheelOpen && (
@@ -881,8 +966,16 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
         willChange: fieldHoverZoom || tilt.active ? 'transform' : 'auto',
         ...(scrollWheelOpen ? { zIndex: 80 } : {}),
         transform: card3DTransform,
-        background: 'linear-gradient(165deg, #624e35 0%, #241d17 48%, #413322 100%)',
-        border: `2px solid ${borderCol}`,
+        background: hasCustomFrame
+          ? frameSpec.outerBg
+          : 'linear-gradient(165deg, #624e35 0%, #241d17 48%, #413322 100%)',
+        border: `2px solid ${
+          isSelected || isValidTarget || isPlayable
+            ? borderCol
+            : hasCustomFrame
+            ? frameSpec.borderColor
+            : borderCol
+        }`,
         boxShadow: fieldHoverZoom
           ? '0 0 0 2px rgba(253,230,138,0.92), 0 0 34px rgba(253,230,138,0.72), 0 18px 40px rgba(0,0,0,0.94)'
           : dragOverSelf
@@ -891,6 +984,8 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
           ? '0 0 26px rgba(253,224,71,0.9), 0 6px 0 #1c1510, 0 16px 30px rgba(0,0,0,0.94)'
           : isValidTarget
           ? '0 0 24px rgba(251,113,133,0.85), 0 6px 0 #1c1510, 0 16px 28px rgba(0,0,0,0.92)'
+          : hasCustomFrame
+          ? frameSpec.glowShadow
           : isCommander || isHero
           ? `0 6px 0 #1d1510, 0 0 26px ${commanderGlow}, 0 0 32px ${elemGlow}, 0 16px 32px rgba(0,0,0,0.95)`
           : `0 5px 0 #1a1410, 0 0 ${isPlayable ? 24 : 15}px ${baseGlow}, 0 12px 24px rgba(0,0,0,0.9)`,
@@ -921,6 +1016,14 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
         </>
       )}
 
+      {hasCustomFrame && (
+        <CardFrameOrnament
+          frameId={card.cardFrame}
+          compact
+          hideSideMedallions={isValidTarget}
+        />
+      )}
+
       <div className="relative w-full h-full rounded-[7px] overflow-hidden bg-[#121014] border border-[#5b4831] flex flex-col">
         {/* Interactive Full-Bleed Monster Artwork Button */}
         <button
@@ -936,6 +1039,9 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
             cachedArtMap={cachedArtMap}
             alt={card.name}
             className={isHero && !isSpent ? 'animate-card-breathe' : ''}
+            artScale={card.artScale}
+            artPanX={card.artPanX}
+            artPanY={card.artPanY}
           />
           <div
             className="pointer-events-none absolute inset-0 shadow-[inset_0_0_20px_rgba(0,0,0,0.8)]"
@@ -974,33 +1080,26 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
           {/* Top Header Row for all cards (Hero on field & Hand cards): Type on top-left, Power on top-right, NO static text obstructing the artwork */}
           <div className="absolute top-1 inset-x-1.5 flex items-center justify-between pointer-events-none z-10">
             {/* Top-Left Element Emblem Medallion (Type) */}
-            <div
-              className={`rounded-full bg-[#1a1513] border border-amber-400/90 flex items-center justify-center shadow-[0_0_10px_rgba(0,0,0,0.85)] ${
+            <ElementEmblem
+              element={card.element}
+              secondaryElement={card.secondaryElement}
+              className={
                 isHero
-                  ? 'w-5 h-5 sm:w-6 sm:h-6 xl:w-7 xl:h-7'
-                  : 'w-4.5 h-4.5 sm:w-5 sm:h-5 xl:w-6 xl:h-6'
-              }`}
-            >
-              <ElementEmblem
-                element={card.element}
-                className={
-                  isHero
-                    ? 'w-3 h-3 sm:w-3.5 sm:h-3.5 xl:w-4.5 xl:h-4.5'
-                    : 'w-2.5 h-2.5 sm:w-3 sm:h-3 xl:w-3.5 xl:h-3.5'
-                }
-              />
-            </div>
+                  ? 'w-5 h-5 sm:w-6 sm:h-6 xl:w-7 xl:h-7 shadow-[0_0_10px_rgba(0,0,0,0.85)]'
+                  : 'w-4.5 h-4.5 sm:w-5 sm:h-5 xl:w-6 xl:h-6 shadow-[0_0_10px_rgba(0,0,0,0.85)]'
+              }
+            />
 
-            {/* Top-Right Blue POWER Orb (Power) */}
+            {/* Top-Right 3D Sapphire POWER Orb (Power) */}
             <div
-              className={`rounded-full flex items-center justify-center border border-amber-300 shadow-[0_0_10px_rgba(59,130,246,0.92)] ${
+              className={`rounded-full flex items-center justify-center border border-[#7cc0ff] ${
                 isHero
                   ? 'w-5 h-5 sm:w-6 sm:h-6 xl:w-7 xl:h-7'
                   : 'w-4.5 h-4.5 sm:w-5 sm:h-5 xl:w-6 xl:h-6'
               }`}
               style={{
-                background:
-                  'radial-gradient(circle at 35% 30%, #60a5fa 0%, #1d4ed8 58%, #0f172a 100%)',
+                background: POWER_ORB_GRADIENT,
+                boxShadow: POWER_ORB_SHADOW,
               }}
             >
               <span
@@ -1095,19 +1194,29 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
             aria-expanded={effectOpen}
             aria-label={`Toggle ${card.name} ${card.rarity} effect overlay`}
             title="Click to toggle Card Effect Overlay"
-            className={`justify-self-center shrink-0 overflow-hidden flex items-center justify-center rounded border border-amber-400/75 bg-gradient-to-b from-[#3d2e22] to-[#1e1712] hover:border-amber-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 shadow-[0_2px_6px_rgba(0,0,0,0.85)] ${
-              isHero ? 'w-4 h-3.5 sm:w-5 sm:h-4 xl:w-6 xl:h-5' : 'w-3.5 h-3.5 sm:w-4 sm:h-3.5 xl:w-5 xl:h-4.5'
-            }`}
+            className={
+              isUnclassicBasic
+                ? 'justify-self-center shrink-0 px-1.5 py-0.5 rounded-full border border-[#8c9199] bg-gradient-to-b from-[#2b2d34] to-[#17181d] hover:border-slate-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300 shadow-[0_2px_6px_rgba(0,0,0,0.85)]'
+                : `justify-self-center shrink-0 overflow-hidden flex items-center justify-center rounded border border-amber-400/75 bg-gradient-to-b from-[#3d2e22] to-[#1e1712] hover:border-amber-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 shadow-[0_2px_6px_rgba(0,0,0,0.85)] ${
+                    isHero ? 'w-4 h-3.5 sm:w-5 sm:h-4 xl:w-6 xl:h-5' : 'w-3.5 h-3.5 sm:w-4 sm:h-3.5 xl:w-5 xl:h-4.5'
+                  }`
+            }
           >
-            <div
-              className={
-                isHero
-                  ? 'scale-[0.38] sm:scale-[0.46] xl:scale-[0.58] origin-center'
-                  : 'scale-[0.34] sm:scale-[0.38] xl:scale-[0.48] origin-center'
-              }
-            >
-              <RarityGemIcon rarity={card.rarity} />
-            </div>
+            {isUnclassicBasic ? (
+              <span className="block font-display font-bold text-[6px] sm:text-[7px] tracking-wider text-[#e7e2d8] leading-none">
+                {card.rarity.slice(0, 4)}
+              </span>
+            ) : (
+              <div
+                className={
+                  isHero
+                    ? 'scale-[0.38] sm:scale-[0.46] xl:scale-[0.58] origin-center'
+                    : 'scale-[0.34] sm:scale-[0.38] xl:scale-[0.48] origin-center'
+                }
+              >
+                <RarityGemIcon rarity={card.rarity} />
+              </div>
+            )}
           </button>
 
           <div className="flex items-center gap-0.5 justify-self-end min-w-0">
@@ -1142,6 +1251,34 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
           variant="hero"
         />
       )}
+
+      {activeImpacts?.map((impact) => (
+        <TargetImpactOverlay
+          key={`${impact.effectId}-${impact.artworkId}`}
+          artworkId={impact.artworkId}
+          speed={impact.speed}
+          transparency={impact.transparency}
+          variant={impactVariant ?? 'hero'}
+        />
+      ))}
+
+      {(() => {
+        const badgeEffect =
+          activeWheelEffect && activeWheelEffect !== 'strike'
+            ? activeWheelEffect
+            : selectedWheelBadgeEffect && selectedWheelBadgeEffect !== 'strike'
+            ? selectedWheelBadgeEffect
+            : null;
+        if (!isOnField || !badgeEffect || scrollWheelOpen) return null;
+        return (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-3.5 top-1/2 -translate-y-1/2 z-30 scale-[0.82] drop-shadow-[0_0_10px_rgba(249,115,22,0.75)]"
+          >
+            <WheelEffectBadge effectId={badgeEffect} size="sm" />
+          </div>
+        );
+      })()}
       {scrollWheelOpen && (
         <div
           aria-hidden="true"

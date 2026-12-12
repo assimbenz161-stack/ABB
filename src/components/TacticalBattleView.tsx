@@ -8,6 +8,7 @@ import type {
   EffectModeId,
   GameSettings,
   SkillVfxType,
+  TargetImpactsMap,
   WheelEffectId,
 } from '../types/game';
 import {
@@ -19,13 +20,19 @@ import {
   moveOrSwapBoardUnit,
   pickEnemyAttackPair,
   pickEnemySummonSlot,
+  processBoardTargetImpactTicks,
   resolveBoardUnitAttack,
   resolveBoardUnitSupportAction,
   resolveBoardWheelEffectTrigger,
   summonCardToSlot,
   type BattleGridState,
   type GridCombatHitEvent,
+  type TargetImpactTickEvent,
 } from '../game/battleGridLogic';
+import {
+  loadPersistedTargetImpacts,
+  targetImpactEffectMeta,
+} from '../game/targetImpactVisuals';
 import {
   formatCombatAttackBanner,
   formatWheelAbilityBanner,
@@ -71,6 +78,7 @@ interface TacticalBattleViewProps {
   battleLeadHeroId?: string | null;
   cachedArtMap: Record<string, string>;
   settings: GameSettings;
+  targetImpacts?: TargetImpactsMap;
   onExitToMenu: () => void;
   onOpenSettings: () => void;
   onGameStateChange: (state: 'playing' | 'paused' | 'gameover') => void;
@@ -161,10 +169,12 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
   battleLeadHeroId,
   cachedArtMap,
   settings,
+  targetImpacts: targetImpactsProp,
   onExitToMenu,
   onOpenSettings,
   onGameStateChange,
 }) => {
+  const activeTargetImpacts = targetImpactsProp ?? loadPersistedTargetImpacts();
   const [grid, setGrid] = useState<BattleGridState>(() =>
     createInitialBattleGridState(allCards, chosenHeroIds, {
       leadHeroId: battleLeadHeroId,
@@ -1338,7 +1348,8 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
       slotIndex,
       effectId,
       true,
-      resolvedAmount
+      resolvedAmount,
+      activeTargetImpacts
     );
     if (!res.triggered) return;
 
@@ -1883,7 +1894,15 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
       return;
     }
     const activeMode = getUnitActiveMode(attacker.uid, attacker.card);
-    const res = resolveBoardUnitAttack(grid, 'player', attackerSlot, targetSlot, activeMode);
+    const res = resolveBoardUnitAttack(
+      grid,
+      'player',
+      attackerSlot,
+      targetSlot,
+      activeMode,
+      activeTargetImpacts,
+      activeWheelEffect ?? undefined
+    );
     if (!res.event) return;
 
     // Trigger the configured Effect Trigger visual art for this unit's active mode on attack!
@@ -1930,7 +1949,14 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
     const caster = grid.playerBoard[casterSlot];
     if (!caster) return;
     const libCard = cardFromLibrary(caster.card);
-    const res = resolveBoardUnitSupportAction(grid, 'player', casterSlot, targetSlot, mode);
+    const res = resolveBoardUnitSupportAction(
+      grid,
+      'player',
+      casterSlot,
+      targetSlot,
+      mode,
+      activeTargetImpacts
+    );
     if (!res.event) return;
 
     activateFieldEffect(caster.uid, libCard, mode);
@@ -2141,6 +2167,35 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
     };
   }, []);
 
+  const playTargetImpactTickVfx = (events: TargetImpactTickEvent[]) => {
+    if (events.length === 0) return;
+    for (const ev of events) {
+      const pos = getSlotCenter(ev.side, ev.slot);
+      vfxRef.current?.spawnShockwave(pos.x, pos.y, ev.color);
+      vfxRef.current?.spawnSummonPuff(pos.x, pos.y, ev.color, ev.secondary);
+      if (ev.damage > 0) {
+        setHitSlot({ side: ev.side, slot: ev.slot });
+        scheduleTimeout(() => setHitSlot(null), 280);
+      }
+    }
+    const primary = events[0];
+    const meta = targetImpactEffectMeta(primary.effectId);
+    const totalDmg = events.reduce((sum, e) => sum + e.damage, 0);
+    const totalHeal = events.reduce((sum, e) => sum + e.heal, 0);
+    if (totalDmg > 0) {
+      showBannerNotice(
+        `${meta.badgeLabel} TICK · DAMAGE: ${totalDmg}${events.some((e) => e.ko) ? ' (KO!)' : ''}`,
+        'damage'
+      );
+      setCombatLog(
+        `${meta.badgeLabel} burned ${primary.unitName} for ${totalDmg} damage${primary.ko ? ' (KO!)' : ''}!`
+      );
+    } else if (totalHeal > 0) {
+      showBannerNotice(`${meta.badgeLabel} TICK · HEAL: +${totalHeal} HP`, 'heal');
+      setCombatLog(`${meta.badgeLabel} restored +${totalHeal} HP to ${primary.unitName}!`);
+    }
+  };
+
   const runEnemyAttacks = (initialWorking: BattleGridState) => {
     let working = initialWorking;
     const aiDelay = (base: number) => {
@@ -2150,17 +2205,32 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
       else if (base === 420) specific = settings.aiTransitionDelayMs;
       return Math.max(100, Math.round(specific * (settings.aiControlSpeedMs / 520)));
     };
+    const finishEnemyTurnToPlayer = (current: BattleGridState) => {
+      const enemyEndTick = processBoardTargetImpactTicks(current, 'enemy', 'end-of-turn');
+      if (enemyEndTick.events.length > 0) {
+        playTargetImpactTickVfx(enemyEndTick.events);
+      }
+      if (finishIfEnded(enemyEndTick.nextState)) return;
+
+      const nextTurnBase = beginNextPlayerTurn(enemyEndTick.nextState);
+      const playerStartTick = processBoardTargetImpactTicks(nextTurnBase, 'player', 'start-of-turn');
+      if (playerStartTick.events.length > 0) {
+        playTargetImpactTickVfx(playerStartTick.events);
+      }
+      setGrid(playerStartTick.nextState);
+      if (finishIfEnded(playerStartTick.nextState)) return;
+      setPhase('player');
+      setCombatLog(
+        `Turn ${playerStartTick.nextState.turnNumber} — Summon up to 2 monsters or strike!`
+      );
+    };
+
     const executeNextEnemyAttack = (current: BattleGridState, attacksDone: number) => {
       const pair = attacksDone < 3 ? pickEnemyAttackPair(current) : null;
       if (!pair) {
         scheduleTimeout(() => {
           if (finishIfEnded(current)) return;
-          const nextTurn = beginNextPlayerTurn(current);
-          setGrid(nextTurn);
-          setPhase('player');
-          setCombatLog(
-            `Turn ${nextTurn.turnNumber} — Summon up to 2 monsters or strike!`
-          );
+          finishEnemyTurnToPlayer(current);
         }, aiDelay(420));
         return;
       }
@@ -2170,12 +2240,12 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
         current,
         'enemy',
         pair.attackerSlot,
-        pair.targetSlot
+        pair.targetSlot,
+        undefined,
+        activeTargetImpacts
       );
       if (!atkRes.event || !atkUnit) {
-        const nextTurn = beginNextPlayerTurn(current);
-        setGrid(nextTurn);
-        setPhase('player');
+        finishEnemyTurnToPlayer(current);
         return;
       }
 
@@ -2226,6 +2296,29 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
     setSelectedHandIdx(null);
     setDragSource(null);
     setSelectedAttackerSlot(null);
+
+    const playerEndTick = processBoardTargetImpactTicks(grid, 'player', 'end-of-turn');
+    if (playerEndTick.events.length > 0) {
+      playTargetImpactTickVfx(playerEndTick.events);
+    }
+    if (finishIfEnded(playerEndTick.nextState)) {
+      setGrid(playerEndTick.nextState);
+      return;
+    }
+
+    const enemyStartTick = processBoardTargetImpactTicks(
+      playerEndTick.nextState,
+      'enemy',
+      'start-of-turn'
+    );
+    if (enemyStartTick.events.length > 0) {
+      playTargetImpactTickVfx(enemyStartTick.events);
+    }
+    if (finishIfEnded(enemyStartTick.nextState)) {
+      setGrid(enemyStartTick.nextState);
+      return;
+    }
+
     setPhase('enemy');
     setCombatLog('Enemy Turn — Dark forces advance...');
 
@@ -2237,11 +2330,13 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
       return Math.max(100, Math.round(specific * (settings.aiControlSpeedMs / 520)));
     };
 
-    let working = drawCardForSide(grid, 'enemy');
+    const workingBeforeDraw = enemyStartTick.nextState;
+    const working = drawCardForSide(workingBeforeDraw, 'enemy');
 
     // Make the enemy's draw visible: update state now (deck/hand counts) and
     // launch a face-down card flight from the enemy deck to the enemy hand.
-    const drawnEnemyCard = working.enemyHand.length > grid.enemyHand.length ? working.enemyHand[0] : null;
+    const drawnEnemyCard =
+      working.enemyHand.length > workingBeforeDraw.enemyHand.length ? working.enemyHand[0] : null;
     if (drawnEnemyCard) {
       setEnemyDrawFlight({ card: drawnEnemyCard, key: `enemy-draw-${Date.now()}` });
     }
@@ -2682,7 +2777,9 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
                   scrollWheelIndex={fieldWheel?.key === unit.uid ? fieldWheel.index : 0}
                   wheelSlots={getCardWheelSlots(cardFromLibrary(unit.card))}
                   activeWheelEffect={activeFieldWheelEffects[unit.uid] ?? null}
+                  selectedWheelBadgeEffect={unitWheelEffects[unit.uid] ?? null}
                   activeEffectMode={activeFieldEffectModes[unit.uid] ?? null}
+                  activeImpacts={unit.activeImpacts}
                   scrollWheelAlignLeft={idx >= 6}
                   scrollWheelSide={settings.scrollWheelSideBySlot?.[idx] ?? 'auto'}
                   onFieldWheelStep={(dir) =>
@@ -2874,7 +2971,9 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
                   scrollWheelIndex={fieldWheel?.key === unit.uid ? fieldWheel.index : 0}
                   wheelSlots={getCardWheelSlots(cardFromLibrary(unit.card))}
                   activeWheelEffect={activeFieldWheelEffects[unit.uid] ?? null}
+                  selectedWheelBadgeEffect={unitWheelEffects[unit.uid] ?? null}
                   activeEffectMode={activeFieldEffectModes[unit.uid] ?? null}
+                  activeImpacts={unit.activeImpacts}
                   scrollWheelAlignLeft={idx >= 6}
                   scrollWheelSide={settings.scrollWheelSideBySlot?.[idx] ?? 'auto'}
                   onFieldWheelStep={(dir) =>
