@@ -6,6 +6,7 @@ import type {
   CardData,
   CombatantState,
   ElementType,
+  ForgePreset,
   GameSettings,
   PowerSocketId,
   RarityTier,
@@ -18,6 +19,7 @@ export const STORAGE_KEYS = {
   SETTINGS: 'abyssal_legends_settings_v1',
   BATTLE_DECKS: 'abyssal_legends_battle_decks_v1',
   EFFECTS_RESET_V2: 'abyssal_legends_effects_reset_v2',
+  FORGE_PRESETS: 'abyssal_legends_forge_presets_v1',
 };
 
 /** Battle Deck Builder limits (see BattleDeckBuilderView). */
@@ -46,17 +48,42 @@ export function validateAndBuildCustomCard(input: {
   health: number;
   rarity: RarityTier;
   effectText: string;
+  allowEmptyEffect?: boolean;
   artKey: CardData['artKey'];
   customArtUrl?: string;
   sockets: PowerSocketId[];
   subtitle?: string;
+  nameColor?: string;
   classification?: string;
+  classificationColor?: string;
   attackRange?: CardData['attackRange'];
   cardFrame?: CardData['cardFrame'];
   cardStyle?: CardData['cardStyle'];
+  powerStyle?: CardData['powerStyle'];
+  typeShape?: CardData['typeShape'];
+  typeScale?: number;
+  typeWidth?: number;
+  typeHeight?: number;
+  typeOffsetX?: number;
+  typeOffsetY?: number;
+  cardScale?: number;
+  cardWidth?: number;
+  cardHeight?: number;
   artScale?: number;
   artPanX?: number;
   artPanY?: number;
+  attackIcon?: CardData['attackIcon'];
+  attackColor?: string;
+  attackIconColor?: string;
+  attackSize?: number;
+  attackOffsetX?: number;
+  attackOffsetY?: number;
+  healthIcon?: CardData['healthIcon'];
+  healthColor?: string;
+  healthIconColor?: string;
+  healthSize?: number;
+  healthOffsetX?: number;
+  healthOffsetY?: number;
 }): CardValidationResult {
   const errors: string[] = [];
   const trimmedName = input.name.trim().toUpperCase();
@@ -65,7 +92,10 @@ export function validateAndBuildCustomCard(input: {
   if (trimmedName.length < 2) {
     errors.push('Card name must be at least 2 characters.');
   }
-  if (trimmedEffect.length < 6) {
+  if (!input.allowEmptyEffect && trimmedEffect.length < 6) {
+    errors.push('Card effect description must be at least 6 characters.');
+  }
+  if (input.allowEmptyEffect && trimmedEffect.length > 0 && trimmedEffect.length < 6) {
     errors.push('Card effect description must be at least 6 characters.');
   }
   if (input.sockets.length === 0 || input.sockets.length > 5) {
@@ -78,6 +108,46 @@ export function validateAndBuildCustomCard(input: {
 
   const trimmedSubtitle = input.subtitle?.trim();
   const trimmedClass = input.classification?.trim();
+  const rawTypeW = input.typeWidth ?? input.typeScale;
+  const rawTypeH = input.typeHeight ?? input.typeScale;
+  const clampedTypeWidth = typeof rawTypeW === 'number' ? clampNumber(rawTypeW, 25, 300) : 100;
+  const clampedTypeHeight = typeof rawTypeH === 'number' ? clampNumber(rawTypeH, 25, 300) : 100;
+  const clampedTypeOffsetX =
+    typeof input.typeOffsetX === 'number' ? clampNumber(input.typeOffsetX, -40, 40) : 0;
+  const clampedTypeOffsetY =
+    typeof input.typeOffsetY === 'number' ? clampNumber(input.typeOffsetY, -40, 40) : 0;
+
+  const rawCardW = input.cardWidth ?? input.cardScale;
+  const rawCardH = input.cardHeight ?? input.cardScale;
+  const clampedCardWidth = typeof rawCardW === 'number' ? clampNumber(rawCardW, 50, 200) : 100;
+  const clampedCardHeight = typeof rawCardH === 'number' ? clampNumber(rawCardH, 50, 200) : 100;
+
+  const hexColorRegex = /^#[0-9a-fA-F]{6}$/;
+  const sanitizeHex = (val?: string) =>
+    typeof val === 'string' && hexColorRegex.test(val.trim())
+      ? val.trim().toLowerCase()
+      : undefined;
+
+  const sanitizedNameColor = sanitizeHex(input.nameColor);
+  const sanitizedClassColor = sanitizeHex(input.classificationColor);
+  const sanitizedAttackColor = sanitizeHex(input.attackColor);
+  const sanitizedAttackIconColor = sanitizeHex(input.attackIconColor);
+  const sanitizedHealthColor = sanitizeHex(input.healthColor);
+  const sanitizedHealthIconColor = sanitizeHex(input.healthIconColor);
+
+  const clampedAttackSize =
+    typeof input.attackSize === 'number' ? clampNumber(input.attackSize, 60, 160) : 100;
+  const clampedAttackOffsetX =
+    typeof input.attackOffsetX === 'number' ? clampNumber(input.attackOffsetX, -24, 24) : 0;
+  const clampedAttackOffsetY =
+    typeof input.attackOffsetY === 'number' ? clampNumber(input.attackOffsetY, -24, 24) : 0;
+
+  const clampedHealthSize =
+    typeof input.healthSize === 'number' ? clampNumber(input.healthSize, 60, 160) : 100;
+  const clampedHealthOffsetX =
+    typeof input.healthOffsetX === 'number' ? clampNumber(input.healthOffsetX, -24, 24) : 0;
+  const clampedHealthOffsetY =
+    typeof input.healthOffsetY === 'number' ? clampNumber(input.healthOffsetY, -24, 24) : 0;
 
   const sanitized: CardData = {
     id: input.id || `custom-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -95,10 +165,26 @@ export function validateAndBuildCustomCard(input: {
     customArtUrl: input.customArtUrl || undefined,
     sockets: input.sockets.slice(0, 5),
     ...(trimmedSubtitle ? { subtitle: trimmedSubtitle.slice(0, 48) } : {}),
+    ...(sanitizedNameColor ? { nameColor: sanitizedNameColor } : {}),
     ...(trimmedClass ? { classification: trimmedClass.slice(0, 32) } : {}),
+    ...(sanitizedClassColor ? { classificationColor: sanitizedClassColor } : {}),
     ...(input.attackRange ? { attackRange: input.attackRange } : {}),
     ...(input.cardFrame && input.cardFrame !== 'default' ? { cardFrame: input.cardFrame } : {}),
     ...(input.cardStyle && input.cardStyle !== 'classic' ? { cardStyle: input.cardStyle } : {}),
+    ...(input.powerStyle && input.powerStyle !== 'default' ? { powerStyle: input.powerStyle } : {}),
+    ...(input.typeShape && input.typeShape !== 'default' ? { typeShape: input.typeShape } : {}),
+    ...(clampedTypeWidth !== 100 ? { typeWidth: clampedTypeWidth } : {}),
+    ...(clampedTypeHeight !== 100 ? { typeHeight: clampedTypeHeight } : {}),
+    ...(clampedTypeOffsetX !== 0 ? { typeOffsetX: clampedTypeOffsetX } : {}),
+    ...(clampedTypeOffsetY !== 0 ? { typeOffsetY: clampedTypeOffsetY } : {}),
+    ...(clampedTypeWidth === clampedTypeHeight && clampedTypeWidth !== 100
+      ? { typeScale: clampedTypeWidth }
+      : {}),
+    ...(clampedCardWidth !== 100 ? { cardWidth: clampedCardWidth } : {}),
+    ...(clampedCardHeight !== 100 ? { cardHeight: clampedCardHeight } : {}),
+    ...(clampedCardWidth === clampedCardHeight && clampedCardWidth !== 100
+      ? { cardScale: clampedCardWidth }
+      : {}),
     ...(typeof input.artScale === 'number' && input.artScale !== 100
       ? { artScale: clampNumber(input.artScale, 80, 160) }
       : {}),
@@ -108,6 +194,18 @@ export function validateAndBuildCustomCard(input: {
     ...(typeof input.artPanY === 'number' && input.artPanY !== 0
       ? { artPanY: clampNumber(input.artPanY, -50, 50) }
       : {}),
+    ...(input.attackIcon && input.attackIcon !== 'sword' ? { attackIcon: input.attackIcon } : {}),
+    ...(sanitizedAttackColor ? { attackColor: sanitizedAttackColor } : {}),
+    ...(sanitizedAttackIconColor ? { attackIconColor: sanitizedAttackIconColor } : {}),
+    ...(clampedAttackSize !== 100 ? { attackSize: clampedAttackSize } : {}),
+    ...(clampedAttackOffsetX !== 0 ? { attackOffsetX: clampedAttackOffsetX } : {}),
+    ...(clampedAttackOffsetY !== 0 ? { attackOffsetY: clampedAttackOffsetY } : {}),
+    ...(input.healthIcon && input.healthIcon !== 'heart' ? { healthIcon: input.healthIcon } : {}),
+    ...(sanitizedHealthColor ? { healthColor: sanitizedHealthColor } : {}),
+    ...(sanitizedHealthIconColor ? { healthIconColor: sanitizedHealthIconColor } : {}),
+    ...(clampedHealthSize !== 100 ? { healthSize: clampedHealthSize } : {}),
+    ...(clampedHealthOffsetX !== 0 ? { healthOffsetX: clampedHealthOffsetX } : {}),
+    ...(clampedHealthOffsetY !== 0 ? { healthOffsetY: clampedHealthOffsetY } : {}),
     isCustom: true,
     createdAt: Date.now(),
   };
@@ -970,6 +1068,29 @@ export function formatCombatAttackBanner(params: {
 export function savePersistedSettings(settings: GameSettings): void {
   try {
     localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
+  } catch {
+    // Ignore
+  }
+}
+
+export function loadPersistedForgePresets(): ForgePreset[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.FORGE_PRESETS);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (p): p is ForgePreset =>
+        Boolean(p && typeof p.id === 'string' && typeof p.name === 'string')
+    );
+  } catch {
+    return [];
+  }
+}
+
+export function savePersistedForgePresets(presets: ForgePreset[]): void {
+  try {
+    localStorage.setItem(STORAGE_KEYS.FORGE_PRESETS, JSON.stringify(presets));
   } catch {
     // Ignore
   }

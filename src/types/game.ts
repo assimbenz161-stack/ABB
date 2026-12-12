@@ -123,9 +123,52 @@ export type CardFrameId =
   | 'frost-iron'
   | 'venom-thorns';
 
-export type CardStyleId = 'classic' | 'unclassic-basic';
+export type CardStyleId =
+  | 'classic'
+  | 'unclassic-basic'
+  | 'obsidian-royal'
+  | 'crimson-gothic'
+  | 'arcane-runic'
+  | 'emerald-sylvan';
+
+export type PowerStyleId =
+  | 'default'
+  | 'sapphire-crest'
+  | 'crimson-core'
+  | 'solar-gold'
+  | 'void-amethyst'
+  | 'emerald-jade'
+  | 'gunmetal-steel';
+
+export type TypeShapeId =
+  | 'default'
+  | 'hexagon'
+  | 'diamond'
+  | 'shield'
+  | 'octagon'
+  | 'square';
 
 export type CardAttackRange = 'melee' | 'ranged' | 'hybrid' | 'flank';
+
+export type AttackIconId =
+  | 'sword'
+  | 'swords'
+  | 'axe'
+  | 'flame'
+  | 'zap'
+  | 'skull'
+  | 'crosshair'
+  | 'none';
+
+export type HealthIconId =
+  | 'heart'
+  | 'shield'
+  | 'heart-pulse'
+  | 'sparkles'
+  | 'droplet'
+  | 'plus'
+  | 'gem'
+  | 'none';
 
 export interface CardData {
   id: string;
@@ -143,20 +186,68 @@ export interface CardData {
   sockets: PowerSocketId[]; // Up to 5
   /** Optional subtitle / epithet shown on card forge & unclassic style footer. */
   subtitle?: string;
+  /** Custom hex text color for the card name. */
+  nameColor?: string;
   /** Optional creature classification (e.g. DEMON / FIEND, DRAGON, UNDEAD). */
   classification?: string;
+  /** Custom hex text color for the card classification/subline. */
+  classificationColor?: string;
   /** Preferred combat lane / attack range tag from Card Forge. */
   attackRange?: CardAttackRange;
   /** Decorative card frame preset (e.g. default, flame-x). */
   cardFrame?: CardFrameId;
   /** Card layout/badge presentation style (classic or unclassic-basic). */
   cardStyle?: CardStyleId;
+  /** Power orb / badge visual style preset. */
+  powerStyle?: PowerStyleId;
+  /** Element / Type emblem silhouette shape (default circle or custom shapes). */
+  typeShape?: TypeShapeId;
+  /** Legacy uniform Element / Type emblem size percentage (kept for backward compatibility). */
+  typeScale?: number;
+  /** Element / Type emblem width percentage (25 - 300, default 100). */
+  typeWidth?: number;
+  /** Element / Type emblem height percentage (25 - 300, default 100). */
+  typeHeight?: number;
+  /** Element / Type emblem horizontal offset in pixels (-40 to 40, default 0). */
+  typeOffsetX?: number;
+  /** Element / Type emblem vertical offset in pixels (-40 to 40, default 0). */
+  typeOffsetY?: number;
+  /** Legacy uniform per-card size percentage (kept for backward compatibility). */
+  cardScale?: number;
+  /** Per-card width percentage (50 - 200, default 100). */
+  cardWidth?: number;
+  /** Per-card height percentage (50 - 200, default 100). */
+  cardHeight?: number;
   /** Portrait zoom scale percentage (80 - 150, default 100). */
   artScale?: number;
   /** Portrait horizontal pan percentage (-50 to 50, default 0). */
   artPanX?: number;
   /** Portrait vertical pan percentage (-50 to 50, default 0). */
   artPanY?: number;
+  /** Custom ATK icon preset (default 'sword'). */
+  attackIcon?: AttackIconId;
+  /** Custom hex color for ATK stat value. */
+  attackColor?: string;
+  /** Custom hex color for ATK icon. */
+  attackIconColor?: string;
+  /** ATK stat & icon size percentage (60 - 160, default 100). */
+  attackSize?: number;
+  /** ATK horizontal offset in pixels (-24 to 24, default 0). */
+  attackOffsetX?: number;
+  /** ATK vertical offset in pixels (-24 to 24, default 0). */
+  attackOffsetY?: number;
+  /** Custom HEALTH icon preset (default 'heart'). */
+  healthIcon?: HealthIconId;
+  /** Custom hex color for HEALTH stat value. */
+  healthColor?: string;
+  /** Custom hex color for HEALTH icon. */
+  healthIconColor?: string;
+  /** HEALTH stat & icon size percentage (60 - 160, default 100). */
+  healthSize?: number;
+  /** HEALTH horizontal offset in pixels (-24 to 24, default 0). */
+  healthOffsetX?: number;
+  /** HEALTH vertical offset in pixels (-24 to 24, default 0). */
+  healthOffsetY?: number;
   /** When summoned, draw this many cards from your deck into your hand. */
   drawOnSummon?: number;
   isCustom?: boolean;
@@ -183,6 +274,39 @@ export interface CardData {
   effectDurationByWheel?: WheelEffectDurationMap;
   /** Attack / cast VFX projectile art customized per wheel ability. */
   attackArtByWheel?: WheelAttackArtMap;
+}
+
+export interface ForgePreset {
+  id: string;
+  name: string;
+  power: number;
+  attack: number;
+  health: number;
+  cardFrame: CardFrameId;
+  cardStyle: CardStyleId;
+  powerStyle: PowerStyleId;
+  typeShape: TypeShapeId;
+  typeWidth: number;
+  typeHeight: number;
+  typeOffsetX: number;
+  typeOffsetY: number;
+  cardWidth: number;
+  cardHeight: number;
+  nameColor?: string;
+  classificationColor?: string;
+  attackIcon?: AttackIconId;
+  attackColor?: string;
+  attackIconColor?: string;
+  attackSize?: number;
+  attackOffsetX?: number;
+  attackOffsetY?: number;
+  healthIcon?: HealthIconId;
+  healthColor?: string;
+  healthIconColor?: string;
+  healthSize?: number;
+  healthOffsetX?: number;
+  healthOffsetY?: number;
+  createdAt: number;
 }
 
 export interface StatusState {

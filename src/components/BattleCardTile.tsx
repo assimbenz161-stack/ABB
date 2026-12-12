@@ -1,6 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Heart, Sword } from 'lucide-react';
 import type {
   ActiveBoardTargetImpact,
   CardData,
@@ -13,10 +12,9 @@ import type {
 import { FantasyArt } from './FantasyArt';
 import {
   ElementEmblem,
-  POWER_ORB_GRADIENT,
-  POWER_ORB_SHADOW,
   RarityGemIcon,
 } from './PowerSocketIcon';
+import { AttackStatIcon, HealthStatIcon } from './StatIcon';
 import {
   CardScrollWheel,
   WheelEffectBadge,
@@ -31,8 +29,14 @@ import { EffectAuraOverlay } from './EffectAuraOverlay';
 import { TargetImpactOverlay } from './TargetImpactOverlay';
 import { BUNDLED_ART_URLS } from '../data/artRegistry';
 import { soundEngine } from '../audio/soundEngine';
-import { getCardFrameSpec } from '../game/cardForgeStyles';
+import {
+  getCardFrameSpec,
+  getCardStyleSpec,
+  getPowerStyleSpec,
+  getRarityButtonColors,
+} from '../game/cardForgeStyles';
 import { CardFrameOrnament } from './CardFrameOrnament';
+import { renderEffectText } from '../utils/effectTextRenderer';
 
 // Every rarity shares one neutral grey frame — rarity is shown by the gem, not by frame color.
 const GREY_FRAME = {
@@ -254,8 +258,11 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
 
   const rStyle = RARITY_FRAME[card.rarity];
   const frameSpec = getCardFrameSpec(card.cardFrame);
+  const styleSpec = getCardStyleSpec(card.cardStyle);
+  const powerSpec = getPowerStyleSpec(card.powerStyle);
+  const rarityTheme = getRarityButtonColors(card.rarity);
   const hasCustomFrame = Boolean(card.cardFrame && card.cardFrame !== 'default');
-  const isUnclassicBasic = card.cardStyle === 'unclassic-basic';
+  const isCrestStyle = styleSpec.layout === 'crest-bar';
   const elemGlow = ELEMENT_AURA[card.element] || rStyle.glow;
   const displayHp = currentHealth ?? card.health;
   const displayMaxHp = maxHealth ?? card.health;
@@ -276,18 +283,77 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
   const isOnField = isHero || isSummonedMonster;
   const hasFoil = card.rarity === 'LEGENDARY' || card.rarity === 'EPIC' || card.rarity === 'RARE';
 
-  // Calculate scaled dimensions
-  const scale = cardScale || 1.0;
+  // Calculate scaled dimensions (combining global slot/hand scale with independent forged card width & height)
+  const cardWidthFactor = Math.max(
+    0.5,
+    Math.min(2.0, (card.cardWidth ?? card.cardScale ?? 100) / 100)
+  );
+  const cardHeightFactor = Math.max(
+    0.5,
+    Math.min(2.0, (card.cardHeight ?? card.cardScale ?? 100) / 100)
+  );
+  const typeWidthFactor = Math.max(
+    0.25,
+    Math.min(3.0, (card.typeWidth ?? card.typeScale ?? 100) / 100)
+  );
+  const typeHeightFactor = Math.max(
+    0.25,
+    Math.min(3.0, (card.typeHeight ?? card.typeScale ?? 100) / 100)
+  );
+  const slotScale = cardScale || 1.0;
+  const offsetScale =
+    slotScale * (isHero ? 170 / 228 : isSummonedMonster ? 120 / 228 : 124 / 228);
+  const typeOffsetX = Math.round(
+    Math.max(-40, Math.min(40, card.typeOffsetX ?? 0)) * offsetScale
+  );
+  const typeOffsetY = Math.round(
+    Math.max(-40, Math.min(40, card.typeOffsetY ?? 0)) * offsetScale
+  );
+  const scale = slotScale * Math.min(1.2, Math.max(0.68, Math.min(cardWidthFactor, cardHeightFactor)));
   const scaledWidth = isHero
-    ? Math.round(BASE_HERO_WIDTH * scale)
+    ? Math.round(BASE_HERO_WIDTH * slotScale * cardWidthFactor)
     : isSummonedMonster
-    ? Math.round(BASE_MONSTER_WIDTH * scale)
-    : Math.round(BASE_HAND_WIDTH * scale);
+    ? Math.round(BASE_MONSTER_WIDTH * slotScale * cardWidthFactor)
+    : Math.round(BASE_HAND_WIDTH * slotScale * cardWidthFactor);
   const scaledHeight = isHero
-    ? Math.round(BASE_HERO_HEIGHT * scale)
+    ? Math.round(BASE_HERO_HEIGHT * slotScale * cardHeightFactor)
     : isSummonedMonster
-    ? Math.round(BASE_MONSTER_HEIGHT * scale)
-    : Math.round(BASE_HAND_HEIGHT * scale);
+    ? Math.round(BASE_MONSTER_HEIGHT * slotScale * cardHeightFactor)
+    : Math.round(BASE_HAND_HEIGHT * slotScale * cardHeightFactor);
+  const boardPowerOrbPx = Math.max(14, Math.round(22 * scale));
+  const topRowOrbPx = Math.max(14, Math.round((isHero ? 25 : 20) * scale));
+  // Match GameCard's emblem-to-card-width ratio (28 / 228 = ~12.3%) across all field variants
+  const boardEmblemPx = Math.max(11, Math.round(15 * scale));
+  const topRowEmblemPx = Math.max(11, Math.round((isHero ? 21 : 15.5) * scale));
+  // Match GameCard's relative (0, 0) center anchor (~13.6% left, ~9.5% top) so forged offsets align cleanly
+  const boardAnchorLeftPx = Math.round(16 * slotScale);
+  const boardAnchorTopPx = Math.round(14 * slotScale);
+  const attackSizeFactor = Math.max(0.6, Math.min(1.6, (card.attackSize ?? 100) / 100));
+  const healthSizeFactor = Math.max(0.6, Math.min(1.6, (card.healthSize ?? 100) / 100));
+  const statAttackOffsetX = Math.round(
+    Math.max(-24, Math.min(24, card.attackOffsetX ?? 0)) * offsetScale
+  );
+  const statAttackOffsetY = Math.round(
+    Math.max(-24, Math.min(24, card.attackOffsetY ?? 0)) * offsetScale
+  );
+  const statHealthOffsetX = Math.round(
+    Math.max(-24, Math.min(24, card.healthOffsetX ?? 0)) * offsetScale
+  );
+  const statHealthOffsetY = Math.round(
+    Math.max(-24, Math.min(24, card.healthOffsetY ?? 0)) * offsetScale
+  );
+  const showBoardAttackIcon =
+    card.attackIcon !== 'none' &&
+    Boolean(card.attackIcon || card.attackIconColor);
+  const showBoardHealthIcon =
+    card.healthIcon !== 'none' &&
+    Boolean(card.healthIcon || card.healthIconColor);
+  const showTopRowAttackIcon =
+    card.attackIcon !== 'none' &&
+    (isHero || Boolean(card.attackIcon || card.attackIconColor));
+  const showTopRowHealthIcon =
+    card.healthIcon !== 'none' &&
+    (isHero || Boolean(card.healthIcon || card.healthIconColor));
 
   const commanderColor = ownerSide === 'enemy' ? '#f97316' : '#f5b942';
   const commanderGlow = 'rgba(148,163,184,0.35)';
@@ -658,6 +724,9 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
         <div
           className="relative isolate w-full h-full rounded-t-[24px] sm:rounded-t-[26px] rounded-b-[11px] p-[3px] transition-transform ease-out"
           style={{
+            ...(styleSpec.shapeVariant !== 'classic'
+              ? { borderRadius: styleSpec.outerBorderRadius }
+              : {}),
             transform: card3DTransform,
             transitionDuration: animTransitionDuration,
             willChange: fieldHoverZoom || tilt.active ? 'transform' : 'auto',
@@ -690,6 +759,9 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
               aria-hidden="true"
               className="pointer-events-none absolute inset-0 rounded-t-[22px] rounded-b-[9px] z-30"
               style={{
+                ...(styleSpec.shapeVariant !== 'classic'
+                  ? { borderRadius: styleSpec.innerBorderRadius }
+                  : {}),
                 background: `radial-gradient(circle at ${tilt.sx}% ${tilt.sy}%, rgba(255,244,214,0.24) 0%, transparent 62%)`,
               }}
             />
@@ -717,13 +789,25 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
         />
       )}
 
-      <div className="relative w-full h-full rounded-t-[19px] sm:rounded-t-[21px] rounded-b-[8px] overflow-hidden bg-[#100e13] border border-[#6a5337] flex flex-col">
+      <div
+        className="relative w-full h-full rounded-t-[19px] sm:rounded-t-[21px] rounded-b-[8px] overflow-hidden bg-[#100e13] border flex flex-col"
+        style={{
+          ...(styleSpec.shapeVariant !== 'classic'
+            ? { borderRadius: styleSpec.innerBorderRadius }
+            : {}),
+          borderColor: hasCustomFrame ? frameSpec.innerBorderColor : '#6a5337',
+        }}
+      >
             {/* Full-Arch Interactive Creature Portrait Button */}
             <button
               type="button"
               onClick={triggerCardClick}
               aria-label={ariaLabel || `${card.name} (${displayAtk} Attack, ${displayHp} Health)`}
               className="relative flex-1 w-full overflow-hidden cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+              style={{
+                ...(styleSpec.artBorderRadius ? { borderRadius: styleSpec.artBorderRadius } : {}),
+                ...(styleSpec.artClipPath ? { clipPath: styleSpec.artClipPath } : {}),
+              }}
             >
               <FantasyArt
                 artKey={card.artKey}
@@ -784,12 +868,16 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
                 >
                   <div
                     className="font-display font-bold text-[8px] leading-tight mb-0.5 truncate"
-                    style={{ color: rStyle.labelColor }}
+                    style={{ color: card.nameColor || rarityTheme.textColor }}
                   >
                     {card.name}
                   </div>
                   <p className="text-[7px] sm:text-[7.5px] text-[#f5efe2] leading-snug line-clamp-5 whitespace-pre-line">
-                    {card.effectText}
+                    {card.effectText?.trim() ? (
+                      renderEffectText(card.effectText)
+                    ) : (
+                      <span className="text-[#a89b84] italic">No card effect.</span>
+                    )}
                   </p>
                 </div>
               )}
@@ -798,11 +886,42 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
             {/* Non-Overlapping 3-Column Bottom Stat Bar: ATTACK | RARITY GEM | HEALTH */}
             <div
               onClick={triggerCardClick}
-              className="relative grid grid-cols-[1fr_auto_1fr] items-center gap-0.5 px-1 sm:px-1.5 py-0.5 sm:py-1 bg-gradient-to-b from-[#2f251e] to-[#15110d] border-t border-[#755a38] shrink-0 cursor-pointer"
+              className="relative grid grid-cols-[1fr_auto_1fr] items-center gap-0.5 px-1 sm:px-1.5 py-0.5 sm:py-1 border-t shrink-0 cursor-pointer"
+              style={{
+                background: styleSpec.footerBg,
+                borderColor: hasCustomFrame ? frameSpec.innerBorderColor : styleSpec.footerBorder,
+              }}
             >
-              <span className="justify-self-start font-display font-bold text-sky-200 tabular-nums tracking-tight text-[8px] sm:text-[9px] xl:text-[10px] leading-none whitespace-nowrap">
-                {displayAtk}
-              </span>
+              <div
+                className="relative flex items-center gap-0.5 justify-self-start min-w-0"
+                style={
+                  statAttackOffsetX !== 0 || statAttackOffsetY !== 0
+                    ? {
+                        transform: `translate(${statAttackOffsetX}px, ${statAttackOffsetY}px)`,
+                        zIndex: 20,
+                      }
+                    : undefined
+                }
+              >
+                {showBoardAttackIcon && (
+                  <AttackStatIcon
+                    icon={card.attackIcon}
+                    color={card.attackIconColor}
+                    sizePx={Math.max(7, Math.round(8.5 * scale * attackSizeFactor))}
+                  />
+                )}
+                <span
+                  className={`font-display font-bold tabular-nums tracking-tight leading-none whitespace-nowrap ${
+                    card.attackColor ? '' : 'text-sky-200'
+                  }`}
+                  style={{
+                    fontSize: `${Math.max(6, Math.round(9.5 * scale * attackSizeFactor))}px`,
+                    ...(card.attackColor ? { color: card.attackColor } : {}),
+                  }}
+                >
+                  {displayAtk}
+                </span>
+              </div>
 
               <button
                 type="button"
@@ -815,50 +934,154 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
                 aria-label={`Toggle ${card.name} ${card.rarity} effect overlay`}
                 title="Click to toggle Card Effect Overlay"
                 className={
-                  isUnclassicBasic
-                    ? 'justify-self-center shrink-0 px-1.5 py-0.5 rounded-full border border-[#8c9199] bg-gradient-to-b from-[#2b2d34] to-[#17181d] hover:border-slate-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300 shadow'
-                    : 'justify-self-center shrink-0 overflow-hidden w-3.5 sm:w-4 xl:w-5 h-3.5 sm:h-4 flex items-center justify-center rounded border border-amber-400/75 bg-gradient-to-b from-[#3d2e22] to-[#1e1712] hover:border-amber-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 shadow'
+                  isCrestStyle
+                    ? 'group relative z-10 overflow-hidden justify-self-center shrink-0 px-1.5 py-0.5 border cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 shadow transition-all duration-150 hover:scale-[1.06]'
+                    : 'group relative z-10 justify-self-center shrink-0 overflow-hidden w-3.5 sm:w-4 xl:w-5 h-3.5 sm:h-4 flex items-center justify-center rounded border hover:scale-[1.06] transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 shadow'
+                }
+                style={
+                  isCrestStyle
+                    ? {
+                        background: rarityTheme.tileBg,
+                        borderColor: rarityTheme.border,
+                        borderRadius: styleSpec.tileButtonRadius,
+                        ...(styleSpec.crestClipPath
+                          ? { clipPath: styleSpec.crestClipPath }
+                          : {}),
+                      }
+                    : {
+                        background: rarityTheme.tileBg,
+                        borderColor: rarityTheme.border,
+                      }
                 }
               >
-                {isUnclassicBasic ? (
-                  <span className="block font-display font-bold text-[5.5px] sm:text-[6.5px] tracking-wider text-[#e7e2d8] leading-none">
-                    {card.rarity.slice(0, 4)}
-                  </span>
+                {isCrestStyle ? (
+                  <>
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-150 border"
+                      style={{
+                        background: rarityTheme.tileHoverBg,
+                        borderColor: rarityTheme.hoverBorder,
+                        borderRadius: styleSpec.tileButtonRadius,
+                        boxShadow: rarityTheme.hoverGlow,
+                      }}
+                    />
+                    <span
+                      className="relative block font-display font-bold text-[5.5px] sm:text-[6.5px] tracking-wider leading-none transition-all duration-150 group-hover:brightness-125"
+                      style={{ color: rarityTheme.textColor }}
+                    >
+                      {card.rarity.slice(0, 4)}
+                    </span>
+                  </>
                 ) : (
-                  <div className="scale-[0.34] sm:scale-[0.38] xl:scale-[0.46] origin-center">
-                    <RarityGemIcon rarity={card.rarity} />
-                  </div>
+                  <>
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 rounded opacity-0 group-hover:opacity-100 transition-opacity duration-150 border"
+                      style={{
+                        background: rarityTheme.tileHoverBg,
+                        borderColor: rarityTheme.hoverBorder,
+                        boxShadow: rarityTheme.hoverGlow,
+                      }}
+                    />
+                    <div className="relative scale-[0.34] sm:scale-[0.38] xl:scale-[0.46] origin-center transition-transform duration-150 group-hover:scale-[0.38] sm:group-hover:scale-[0.42] xl:group-hover:scale-[0.5]">
+                      <RarityGemIcon rarity={card.rarity} />
+                    </div>
+                  </>
                 )}
               </button>
 
-              <span
-                className={`justify-self-end font-display font-bold tabular-nums tracking-tight text-[8px] sm:text-[9px] xl:text-[10px] leading-none whitespace-nowrap ${
-                  isCritical ? 'text-red-400' : isDamaged ? 'text-amber-300' : 'text-rose-200'
-                }`}
+              <div
+                className="relative flex items-center gap-0.5 justify-self-end min-w-0"
+                style={
+                  statHealthOffsetX !== 0 || statHealthOffsetY !== 0
+                    ? {
+                        transform: `translate(${statHealthOffsetX}px, ${statHealthOffsetY}px)`,
+                        zIndex: 20,
+                      }
+                    : undefined
+                }
               >
-                {displayHp}
-              </span>
+                <span
+                  className={`font-display font-bold tabular-nums tracking-tight leading-none whitespace-nowrap ${
+                    isCritical
+                      ? 'text-red-400'
+                      : isDamaged
+                      ? 'text-amber-300'
+                      : card.healthColor
+                      ? ''
+                      : 'text-rose-200'
+                  }`}
+                  style={{
+                    fontSize: `${Math.max(6, Math.round(9.5 * scale * healthSizeFactor))}px`,
+                    ...(!isCritical && !isDamaged && card.healthColor
+                      ? { color: card.healthColor }
+                      : {}),
+                  }}
+                >
+                  {displayHp}
+                </span>
+                {showBoardHealthIcon && (
+                  <HealthStatIcon
+                    icon={card.healthIcon}
+                    color={card.healthIconColor}
+                    sizePx={Math.max(7, Math.round(8.5 * scale * healthSizeFactor))}
+                    isCritical={isCritical}
+                  />
+                )}
+              </div>
             </div>
+
+            {card.subtitle && (
+              <div
+                className="px-1 py-[1px] border-t text-center truncate italic tracking-wide shrink-0"
+                style={{
+                  fontSize: `${Math.max(5.5, Math.round(6.5 * scale))}px`,
+                  background: styleSpec.subtitleBg,
+                  borderColor: styleSpec.subtitleBorder,
+                  color: styleSpec.subtitleTextColor,
+                }}
+              >
+                {card.subtitle}
+              </div>
+            )}
           </div>
 
-          {/* Top-Left Element Emblem Medallion (Type on top-left, matching Hero) */}
-          <div className="pointer-events-none absolute -top-1.5 -left-1.5 flex items-center justify-center z-20">
+          {/* Top-Left Element Emblem Medallion (Type on top-left, aligned proportionally with GameCard) */}
+          <div
+            className="pointer-events-none absolute flex items-center justify-center z-40"
+            style={{
+              top: `${boardAnchorTopPx + typeOffsetY}px`,
+              left: `${boardAnchorLeftPx + typeOffsetX}px`,
+              transform: 'translate(-50%, -50%)',
+            }}
+          >
             <ElementEmblem
               element={card.element}
               secondaryElement={card.secondaryElement}
-              className="w-5 h-5 sm:w-5.5 sm:h-5.5 shadow-[0_0_10px_rgba(0,0,0,0.85)]"
+              shape={card.typeShape}
+              scaleX={typeWidthFactor}
+              scaleY={typeHeightFactor}
+              sizePx={boardEmblemPx}
+              className="shadow-[0_0_10px_rgba(0,0,0,0.85)]"
             />
           </div>
 
-          {/* Top-Right 3D Sapphire POWER Orb (Power on top-right, matching Hero) */}
+          {/* Top-Right 3D POWER Orb (Power on top-right, rendered above frame ornaments) */}
           <div
-            className="pointer-events-none absolute -top-1.5 -right-1.5 w-5.5 h-5.5 sm:w-6 sm:h-6 rounded-full flex items-center justify-center border border-[#7cc0ff] z-20"
+            className="pointer-events-none absolute -top-1.5 -right-1.5 rounded-full flex items-center justify-center border z-40"
             style={{
-              background: POWER_ORB_GRADIENT,
-              boxShadow: POWER_ORB_SHADOW,
+              width: `${boardPowerOrbPx}px`,
+              height: `${boardPowerOrbPx}px`,
+              borderColor: powerSpec.borderColor,
+              background: powerSpec.gradient,
+              boxShadow: powerSpec.shadow,
             }}
           >
-            <span className="font-display font-extrabold text-[8.5px] sm:text-[9.5px] text-white tabular-nums leading-none">
+            <span
+              className="font-display font-extrabold text-white tabular-nums leading-none"
+              style={{ fontSize: `${Math.max(7, Math.round(9 * scale))}px` }}
+            >
               {card.power}
             </span>
           </div>
@@ -962,6 +1185,7 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
       style={{
         width: `${scaledWidth}px`,
         height: `${scaledHeight}px`,
+        borderRadius: styleSpec.outerBorderRadius,
         transitionDuration: animTransitionDuration,
         willChange: fieldHoverZoom || tilt.active ? 'transform' : 'auto',
         ...(scrollWheelOpen ? { zIndex: 80 } : {}),
@@ -997,6 +1221,7 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 rounded-[9px] z-30"
           style={{
+            borderRadius: styleSpec.innerBorderRadius,
             background: `radial-gradient(circle at ${tilt.sx}% ${tilt.sy}%, rgba(255,244,214,0.22) 0%, transparent 60%)`,
           }}
         />
@@ -1024,7 +1249,13 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
         />
       )}
 
-      <div className="relative w-full h-full rounded-[7px] overflow-hidden bg-[#121014] border border-[#5b4831] flex flex-col">
+      <div
+        className="relative w-full h-full rounded-[7px] overflow-hidden bg-[#121014] border flex flex-col"
+        style={{
+          borderRadius: styleSpec.innerBorderRadius,
+          borderColor: hasCustomFrame ? frameSpec.innerBorderColor : '#5b4831',
+        }}
+      >
         {/* Interactive Full-Bleed Monster Artwork Button */}
         <button
           type="button"
@@ -1032,6 +1263,10 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
           onDoubleClick={onDoubleClick}
           aria-label={ariaLabel || `${card.name} (${displayAtk} Attack, ${displayHp} Health)`}
           className="relative flex-1 w-full bg-[#0b0d12] overflow-hidden text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+          style={{
+            ...(styleSpec.artBorderRadius ? { borderRadius: styleSpec.artBorderRadius } : {}),
+            ...(styleSpec.artClipPath ? { clipPath: styleSpec.artClipPath } : {}),
+          }}
         >
           <FantasyArt
             artKey={card.artKey}
@@ -1077,42 +1312,7 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
             </div>
           )}
 
-          {/* Top Header Row for all cards (Hero on field & Hand cards): Type on top-left, Power on top-right, NO static text obstructing the artwork */}
-          <div className="absolute top-1 inset-x-1.5 flex items-center justify-between pointer-events-none z-10">
-            {/* Top-Left Element Emblem Medallion (Type) */}
-            <ElementEmblem
-              element={card.element}
-              secondaryElement={card.secondaryElement}
-              className={
-                isHero
-                  ? 'w-5 h-5 sm:w-6 sm:h-6 xl:w-7 xl:h-7 shadow-[0_0_10px_rgba(0,0,0,0.85)]'
-                  : 'w-4.5 h-4.5 sm:w-5 sm:h-5 xl:w-6 xl:h-6 shadow-[0_0_10px_rgba(0,0,0,0.85)]'
-              }
-            />
-
-            {/* Top-Right 3D Sapphire POWER Orb (Power) */}
-            <div
-              className={`rounded-full flex items-center justify-center border border-[#7cc0ff] ${
-                isHero
-                  ? 'w-5 h-5 sm:w-6 sm:h-6 xl:w-7 xl:h-7'
-                  : 'w-4.5 h-4.5 sm:w-5 sm:h-5 xl:w-6 xl:h-6'
-              }`}
-              style={{
-                background: POWER_ORB_GRADIENT,
-                boxShadow: POWER_ORB_SHADOW,
-              }}
-            >
-              <span
-                className={`font-display font-extrabold text-white tabular-nums leading-none ${
-                  isHero
-                    ? 'text-[8.5px] sm:text-[9.5px] xl:text-[11px]'
-                    : 'text-[7px] sm:text-[8px] xl:text-[9.5px]'
-                }`}
-              >
-                {card.power}
-              </span>
-            </div>
-          </div>
+          {/* Top-left Element Emblem & top-right Power Orb rendered outside inner frame so neither shifts the other */}
 
           {/* Compact always-visible name plate for hand cards */}
           {!isOnField && (
@@ -1121,6 +1321,7 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
                 className={`${
                   namePlateWrap ? 'line-clamp-2 break-words leading-[1.05]' : 'truncate'
                 } text-center font-display text-[7px] sm:text-[8px] font-bold tracking-wide text-[#f3dfb6] drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]`}
+                style={card.nameColor ? { color: card.nameColor } : undefined}
               >
                 {card.name}
               </div>
@@ -1144,7 +1345,7 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
                 className={`font-display font-bold tracking-wider leading-tight mb-0.5 ${
                   isHero ? 'text-[8.5px] sm:text-[9px]' : 'text-[7px] sm:text-[7.5px]'
                 }`}
-                style={{ color: rStyle.labelColor }}
+                style={{ color: rarityTheme.textColor }}
               >
                 {card.rarity}
               </div>
@@ -1153,7 +1354,11 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
                   isHero ? 'text-[8px] sm:text-[9px]' : 'text-[7px] sm:text-[7.5px]'
                 }`}
               >
-                {card.effectText}
+                {card.effectText?.trim() ? (
+                  renderEffectText(card.effectText)
+                ) : (
+                  <span className="text-[#a89b84] italic">No card effect.</span>
+                )}
               </p>
             </div>
           )}
@@ -1165,20 +1370,41 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
           onDoubleClick={onDoubleClick}
           className={`relative grid grid-cols-[1fr_auto_1fr] items-center gap-0.5 ${
             isHero ? 'px-1.5 sm:px-2 py-0.5 sm:py-1' : 'px-1 sm:px-1.5 py-0.5 sm:py-1'
-          } bg-gradient-to-b from-[#2f251e] to-[#17120e] border-t border-[#755a38] shrink-0 cursor-pointer`}
+          } border-t shrink-0 cursor-pointer`}
+          style={{
+            background: styleSpec.footerBg,
+            borderColor: hasCustomFrame ? frameSpec.innerBorderColor : styleSpec.footerBorder,
+          }}
         >
-          <div className="flex items-center gap-0.5 justify-self-start min-w-0">
-            <Sword
-              className={
-                isHero
-                  ? 'hidden xl:block w-2.5 h-2.5 text-slate-300 shrink-0'
-                  : 'hidden'
-              }
-            />
+          <div
+            className="relative flex items-center gap-0.5 justify-self-start min-w-0"
+            style={
+              statAttackOffsetX !== 0 || statAttackOffsetY !== 0
+                ? {
+                    transform: `translate(${statAttackOffsetX}px, ${statAttackOffsetY}px)`,
+                    zIndex: 20,
+                  }
+                : undefined
+            }
+          >
+            {showTopRowAttackIcon && (
+              <AttackStatIcon
+                icon={card.attackIcon}
+                color={card.attackIconColor}
+                sizePx={Math.max(8, Math.round((isHero ? 10 : 8.5) * scale * attackSizeFactor))}
+                className={
+                  card.attackIcon || card.attackIconColor
+                    ? ''
+                    : 'hidden xl:block'
+                }
+              />
+            )}
             <span
-              className={`font-display font-bold text-white tabular-nums tracking-tight whitespace-nowrap leading-none ${
-                isHero ? 'text-[9px] sm:text-[10px] xl:text-[11px]' : 'text-[8px] sm:text-[9px] xl:text-[10px]'
-              }`}
+              className="font-display font-bold tabular-nums tracking-tight whitespace-nowrap leading-none"
+              style={{
+                fontSize: `${Math.max(6.5, Math.round((isHero ? 10 : 9.5) * scale * attackSizeFactor))}px`,
+                color: card.attackColor || '#ffffff',
+              }}
             >
               {displayAtk}
             </span>
@@ -1195,51 +1421,167 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
             aria-label={`Toggle ${card.name} ${card.rarity} effect overlay`}
             title="Click to toggle Card Effect Overlay"
             className={
-              isUnclassicBasic
-                ? 'justify-self-center shrink-0 px-1.5 py-0.5 rounded-full border border-[#8c9199] bg-gradient-to-b from-[#2b2d34] to-[#17181d] hover:border-slate-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300 shadow-[0_2px_6px_rgba(0,0,0,0.85)]'
-                : `justify-self-center shrink-0 overflow-hidden flex items-center justify-center rounded border border-amber-400/75 bg-gradient-to-b from-[#3d2e22] to-[#1e1712] hover:border-amber-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 shadow-[0_2px_6px_rgba(0,0,0,0.85)] ${
+              isCrestStyle
+                ? 'group relative z-10 overflow-hidden justify-self-center shrink-0 px-1.5 py-0.5 border cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 shadow-[0_2px_6px_rgba(0,0,0,0.85)] transition-all duration-150 hover:scale-[1.06]'
+                : `group relative z-10 justify-self-center shrink-0 overflow-hidden flex items-center justify-center rounded border hover:scale-[1.06] transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 shadow-[0_2px_6px_rgba(0,0,0,0.85)] ${
                     isHero ? 'w-4 h-3.5 sm:w-5 sm:h-4 xl:w-6 xl:h-5' : 'w-3.5 h-3.5 sm:w-4 sm:h-3.5 xl:w-5 xl:h-4.5'
                   }`
             }
+            style={
+              isCrestStyle
+                ? {
+                    background: rarityTheme.tileBg,
+                    borderColor: rarityTheme.border,
+                    borderRadius: styleSpec.tileButtonRadius,
+                    ...(styleSpec.crestClipPath ? { clipPath: styleSpec.crestClipPath } : {}),
+                  }
+                : {
+                    background: rarityTheme.tileBg,
+                    borderColor: rarityTheme.border,
+                  }
+            }
           >
-            {isUnclassicBasic ? (
-              <span className="block font-display font-bold text-[6px] sm:text-[7px] tracking-wider text-[#e7e2d8] leading-none">
-                {card.rarity.slice(0, 4)}
-              </span>
+            {isCrestStyle ? (
+              <>
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-150 border"
+                  style={{
+                    background: rarityTheme.tileHoverBg,
+                    borderColor: rarityTheme.hoverBorder,
+                    borderRadius: styleSpec.tileButtonRadius,
+                    boxShadow: rarityTheme.hoverGlow,
+                  }}
+                />
+                <span
+                  className="relative block font-display font-bold text-[6px] sm:text-[7px] tracking-wider leading-none transition-all duration-150 group-hover:brightness-125"
+                  style={{ color: rarityTheme.textColor }}
+                >
+                  {card.rarity.slice(0, 4)}
+                </span>
+              </>
             ) : (
-              <div
-                className={
-                  isHero
-                    ? 'scale-[0.38] sm:scale-[0.46] xl:scale-[0.58] origin-center'
-                    : 'scale-[0.34] sm:scale-[0.38] xl:scale-[0.48] origin-center'
-                }
-              >
-                <RarityGemIcon rarity={card.rarity} />
-              </div>
+              <>
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 rounded opacity-0 group-hover:opacity-100 transition-opacity duration-150 border"
+                  style={{
+                    background: rarityTheme.tileHoverBg,
+                    borderColor: rarityTheme.hoverBorder,
+                    boxShadow: rarityTheme.hoverGlow,
+                  }}
+                />
+                <div
+                  className={`relative ${
+                    isHero
+                      ? 'scale-[0.38] sm:scale-[0.46] xl:scale-[0.58] origin-center transition-transform duration-150 group-hover:scale-[0.42] sm:group-hover:scale-[0.5] xl:group-hover:scale-[0.62]'
+                      : 'scale-[0.34] sm:scale-[0.38] xl:scale-[0.48] origin-center transition-transform duration-150 group-hover:scale-[0.38] sm:group-hover:scale-[0.42] xl:group-hover:scale-[0.52]'
+                  }`}
+                >
+                  <RarityGemIcon rarity={card.rarity} />
+                </div>
+              </>
             )}
           </button>
 
-          <div className="flex items-center gap-0.5 justify-self-end min-w-0">
+          <div
+            className="relative flex items-center gap-0.5 justify-self-end min-w-0"
+            style={
+              statHealthOffsetX !== 0 || statHealthOffsetY !== 0
+                ? {
+                    transform: `translate(${statHealthOffsetX}px, ${statHealthOffsetY}px)`,
+                    zIndex: 20,
+                  }
+                : undefined
+            }
+          >
             <span
               className={`font-display font-bold tabular-nums tracking-tight whitespace-nowrap leading-none ${
-                isHero ? 'text-[9px] sm:text-[10px] xl:text-[11px]' : 'text-[8px] sm:text-[9px] xl:text-[10px]'
-              } ${
                 isCritical
                   ? 'text-red-400'
                   : isDamaged
                   ? 'text-amber-300'
-                  : 'text-white'
+                  : ''
               }`}
+              style={{
+                fontSize: `${Math.max(6.5, Math.round((isHero ? 10 : 9.5) * scale * healthSizeFactor))}px`,
+                ...(isCritical || isDamaged
+                  ? {}
+                  : { color: card.healthColor || '#ffffff' }),
+              }}
             >
               {displayHp}
             </span>
-            <Heart
-              className={`shrink-0 ${
-                isHero ? 'hidden xl:block w-2.5 h-2.5' : 'hidden'
-              } ${isCritical ? 'text-red-500 fill-red-500' : 'text-rose-500 fill-rose-600'}`}
-            />
+            {showTopRowHealthIcon && (
+              <HealthStatIcon
+                icon={card.healthIcon}
+                color={card.healthIconColor}
+                sizePx={Math.max(8, Math.round((isHero ? 10 : 8.5) * scale * healthSizeFactor))}
+                isCritical={isCritical}
+                className={
+                  card.healthIcon || card.healthIconColor
+                    ? ''
+                    : 'hidden xl:block'
+                }
+              />
+            )}
           </div>
         </div>
+
+        {card.subtitle && (
+          <div
+            className="px-1 py-[1px] border-t text-center truncate italic tracking-wide shrink-0"
+            style={{
+              fontSize: `${Math.max(5.5, Math.round((isHero ? 7 : 6.5) * scale))}px`,
+              background: styleSpec.subtitleBg,
+              borderColor: styleSpec.subtitleBorder,
+              color: styleSpec.subtitleTextColor,
+            }}
+          >
+            {card.subtitle}
+          </div>
+        )}
+      </div>
+
+      {/* Top-Left Element Emblem Medallion (Type) — isolated from inner frame and POWER orb */}
+      <div
+        className="pointer-events-none absolute flex items-center justify-center z-40"
+        style={{
+          top: `${Math.round((isHero ? 18 : 15) * slotScale) + typeOffsetY}px`,
+          left: `${Math.round((isHero ? 23 : 17) * slotScale) + typeOffsetX}px`,
+          transform: 'translate(-50%, -50%)',
+        }}
+      >
+        <ElementEmblem
+          element={card.element}
+          secondaryElement={card.secondaryElement}
+          shape={card.typeShape}
+          scaleX={typeWidthFactor}
+          scaleY={typeHeightFactor}
+          sizePx={topRowEmblemPx}
+          className="shadow-[0_0_10px_rgba(0,0,0,0.85)]"
+        />
+      </div>
+
+      {/* Top-Right 3D POWER Orb (Power) — isolated from Element Emblem */}
+      <div
+        className="pointer-events-none absolute rounded-full flex items-center justify-center border z-40"
+        style={{
+          top: '8px',
+          right: '10px',
+          width: `${topRowOrbPx}px`,
+          height: `${topRowOrbPx}px`,
+          borderColor: powerSpec.borderColor,
+          background: powerSpec.gradient,
+          boxShadow: powerSpec.shadow,
+        }}
+      >
+        <span
+          className="font-display font-extrabold text-white tabular-nums leading-none"
+          style={{ fontSize: `${Math.max(7, Math.round((isHero ? 10 : 8.5) * scale))}px` }}
+        >
+          {card.power}
+        </span>
       </div>
 
 
@@ -1297,7 +1639,10 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
             isHero && ownerSide === 'enemy' ? '-bottom-7' : '-top-7'
           } z-50 px-2 py-0.5 rounded bg-[#14100d]/95 border border-amber-400/75 shadow-lg whitespace-nowrap`}
         >
-          <span className="font-display text-[8.5px] font-bold tracking-wide text-[#f8e7c2]">
+          <span
+            className="font-display text-[8.5px] font-bold tracking-wide text-[#f8e7c2]"
+            style={card.nameColor ? { color: card.nameColor } : undefined}
+          >
             {card.name}
           </span>
         </div>

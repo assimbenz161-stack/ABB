@@ -1,40 +1,57 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Ban,
+  BookmarkPlus,
   Check,
   ChevronDown,
   Hammer,
-  Heart,
+  Maximize2,
   Minus,
+  Palette,
   Plus,
   RotateCcw,
   Sparkles,
-  Sword,
+  Trash2,
   Upload,
   X,
 } from 'lucide-react';
 import type {
   ArtPresetKey,
+  AttackIconId,
   CardAttackRange,
   CardData,
   CardFrameId,
   CardStyleId,
   ElementType,
+  ForgePreset,
+  HealthIconId,
+  PowerStyleId,
   RarityTier,
+  TypeShapeId,
 } from '../types/game';
 import { ART_PRESET_OPTIONS, FantasyArt } from './FantasyArt';
 import { GameCard } from './GameCard';
+import { ElementEmblem } from './PowerSocketIcon';
+import { AttackStatIcon, HealthStatIcon } from './StatIcon';
 import {
-  ElementEmblem,
-  POWER_ORB_GRADIENT,
-  POWER_ORB_SHADOW,
-} from './PowerSocketIcon';
-import { clampNumber, validateAndBuildCustomCard } from '../game/cardLogic';
+  clampNumber,
+  loadPersistedForgePresets,
+  savePersistedForgePresets,
+  validateAndBuildCustomCard,
+} from '../game/cardLogic';
 import {
+  ATTACK_ICON_OPTIONS,
   CARD_ATTACK_RANGES,
   CARD_CLASSIFICATIONS,
   CARD_FRAME_OPTIONS,
   CARD_STYLE_OPTIONS,
+  HEALTH_ICON_OPTIONS,
+  POWER_STYLE_OPTIONS,
+  TYPE_SHAPE_OPTIONS,
   getCardFrameSpec,
+  getCardStyleSpec,
+  getPowerStyleSpec,
+  getTypeShapeSpec,
 } from '../game/cardForgeStyles';
 import { soundEngine } from '../audio/soundEngine';
 import { FrameShapeSwatch } from './CardFrameOrnament';
@@ -98,19 +115,80 @@ const RARITY_CHIP_CLASSES: Record<RarityTier, { active: string; idle: string }> 
   },
 };
 
+const NAME_COLOR_SWATCHES = [
+  '#f3ead8',
+  '#fde68a',
+  '#fbbf24',
+  '#fda4af',
+  '#ef4444',
+  '#bae6fd',
+  '#ddd6fe',
+  '#bbf7d0',
+  '#ffffff',
+];
+
+const CLASSIFICATION_COLOR_SWATCHES = [
+  '#b4bac4',
+  '#d8b4fe',
+  '#fde68a',
+  '#fca5a5',
+  '#7dd3fc',
+  '#86efac',
+  '#f3ead8',
+  '#94a3b8',
+];
+
+const STAT_COLOR_SWATCHES = [
+  '#ffffff',
+  '#f3ead8',
+  '#fde68a',
+  '#fbbf24',
+  '#f97316',
+  '#ef4444',
+  '#fb7185',
+  '#7dd3fc',
+  '#38bdf8',
+  '#a78bfa',
+  '#86efac',
+];
+
 const DEFAULT_FORGE_STATE = {
   name: 'HELLFIRE RAVAGER',
   subtitle: 'Harbinger of the Ashes',
+  subtitleEnabled: false,
   rarity: 'LEGENDARY' as RarityTier,
   elements: ['FIRE', 'DARK'] as ElementType[],
   classification: 'DEMON / FIEND',
+  nameColor: undefined as string | undefined,
+  classificationColor: undefined as string | undefined,
   effectText: 'Unleashes molten hellfire across enemy lines on arrival.',
+  effectTextEnabled: false,
   power: 85,
   attackRange: 'melee' as CardAttackRange,
   attack: 740,
   health: 860,
+  attackIcon: 'sword' as AttackIconId,
+  attackColor: undefined as string | undefined,
+  attackIconColor: undefined as string | undefined,
+  attackSize: 100,
+  attackOffsetX: 0,
+  attackOffsetY: 0,
+  healthIcon: 'heart' as HealthIconId,
+  healthColor: undefined as string | undefined,
+  healthIconColor: undefined as string | undefined,
+  healthSize: 100,
+  healthOffsetX: 0,
+  healthOffsetY: 0,
   cardFrame: 'flame-x' as CardFrameId,
   cardStyle: 'unclassic-basic' as CardStyleId,
+  powerStyle: 'default' as PowerStyleId,
+  typeShape: 'default' as TypeShapeId,
+  typeWidth: 100,
+  typeHeight: 100,
+  typeOffsetX: 0,
+  typeOffsetY: 0,
+  cardWidth: 100,
+  cardHeight: 100,
   artKey: 'shadow-fiend' as ArtPresetKey,
   customArtUrl: '',
   artScale: 100,
@@ -128,18 +206,64 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
 }) => {
   const [name, setName] = useState(DEFAULT_FORGE_STATE.name);
   const [subtitle, setSubtitle] = useState(DEFAULT_FORGE_STATE.subtitle);
+  const [subtitleEnabled, setSubtitleEnabled] = useState(DEFAULT_FORGE_STATE.subtitleEnabled);
   const [rarity, setRarity] = useState<RarityTier>(DEFAULT_FORGE_STATE.rarity);
   const [selectedElements, setSelectedElements] = useState<ElementType[]>(
     DEFAULT_FORGE_STATE.elements
   );
   const [classification, setClassification] = useState(DEFAULT_FORGE_STATE.classification);
+  const [nameColor, setNameColor] = useState<string | undefined>(DEFAULT_FORGE_STATE.nameColor);
+  const [classificationColor, setClassificationColor] = useState<string | undefined>(
+    DEFAULT_FORGE_STATE.classificationColor
+  );
+  const [textColorModalOpen, setTextColorModalOpen] = useState(false);
   const [effectText, setEffectText] = useState(DEFAULT_FORGE_STATE.effectText);
+  const [effectTextEnabled, setEffectTextEnabled] = useState(
+    DEFAULT_FORGE_STATE.effectTextEnabled
+  );
   const [power, setPower] = useState(DEFAULT_FORGE_STATE.power);
   const [attackRange, setAttackRange] = useState<CardAttackRange>(DEFAULT_FORGE_STATE.attackRange);
   const [attack, setAttack] = useState(DEFAULT_FORGE_STATE.attack);
   const [health, setHealth] = useState(DEFAULT_FORGE_STATE.health);
+  const [attackIcon, setAttackIcon] = useState<AttackIconId>(DEFAULT_FORGE_STATE.attackIcon);
+  const [attackColor, setAttackColor] = useState<string | undefined>(
+    DEFAULT_FORGE_STATE.attackColor
+  );
+  const [attackIconColor, setAttackIconColor] = useState<string | undefined>(
+    DEFAULT_FORGE_STATE.attackIconColor
+  );
+  const [attackSize, setAttackSize] = useState(DEFAULT_FORGE_STATE.attackSize);
+  const [attackOffsetX, setAttackOffsetX] = useState(DEFAULT_FORGE_STATE.attackOffsetX);
+  const [attackOffsetY, setAttackOffsetY] = useState(DEFAULT_FORGE_STATE.attackOffsetY);
+  const [attackStyleOpen, setAttackStyleOpen] = useState(false);
+
+  const [healthIcon, setHealthIcon] = useState<HealthIconId>(DEFAULT_FORGE_STATE.healthIcon);
+  const [healthColor, setHealthColor] = useState<string | undefined>(
+    DEFAULT_FORGE_STATE.healthColor
+  );
+  const [healthIconColor, setHealthIconColor] = useState<string | undefined>(
+    DEFAULT_FORGE_STATE.healthIconColor
+  );
+  const [healthSize, setHealthSize] = useState(DEFAULT_FORGE_STATE.healthSize);
+  const [healthOffsetX, setHealthOffsetX] = useState(DEFAULT_FORGE_STATE.healthOffsetX);
+  const [healthOffsetY, setHealthOffsetY] = useState(DEFAULT_FORGE_STATE.healthOffsetY);
+  const [healthStyleOpen, setHealthStyleOpen] = useState(false);
+
   const [cardFrame, setCardFrame] = useState<CardFrameId>(DEFAULT_FORGE_STATE.cardFrame);
   const [cardStyle, setCardStyle] = useState<CardStyleId>(DEFAULT_FORGE_STATE.cardStyle);
+  const [powerStyle, setPowerStyle] = useState<PowerStyleId>(DEFAULT_FORGE_STATE.powerStyle);
+  const [typeShape, setTypeShape] = useState<TypeShapeId>(DEFAULT_FORGE_STATE.typeShape);
+  const [typeWidth, setTypeWidth] = useState(DEFAULT_FORGE_STATE.typeWidth);
+  const [typeHeight, setTypeHeight] = useState(DEFAULT_FORGE_STATE.typeHeight);
+  const [typeOffsetX, setTypeOffsetX] = useState(DEFAULT_FORGE_STATE.typeOffsetX);
+  const [typeOffsetY, setTypeOffsetY] = useState(DEFAULT_FORGE_STATE.typeOffsetY);
+  const [typeResizeOpen, setTypeResizeOpen] = useState(false);
+  const [cardWidth, setCardWidth] = useState(DEFAULT_FORGE_STATE.cardWidth);
+  const [cardHeight, setCardHeight] = useState(DEFAULT_FORGE_STATE.cardHeight);
+  const [presets, setPresets] = useState<ForgePreset[]>(() => loadPersistedForgePresets());
+  const [selectedPresetId, setSelectedPresetId] = useState<string>('');
+  const [presetNameInput, setPresetNameInput] = useState('');
+  const [presetNotice, setPresetNotice] = useState<string | null>(null);
   const [artKey, setArtKey] = useState<ArtPresetKey>(DEFAULT_FORGE_STATE.artKey);
   const [customArtUrl, setCustomArtUrl] = useState(DEFAULT_FORGE_STATE.customArtUrl);
   const [artScale, setArtScale] = useState(DEFAULT_FORGE_STATE.artScale);
@@ -151,8 +275,33 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
   const [savedCard, setSavedCard] = useState<CardData | null>(null);
   const [deckNotice, setDeckNotice] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const colorPopoverRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!textColorModalOpen) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setTextColorModalOpen(false);
+    };
+    const handlePointerDown = (e: MouseEvent) => {
+      if (
+        colorPopoverRef.current &&
+        !colorPopoverRef.current.contains(e.target as Node)
+      ) {
+        setTextColorModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    document.addEventListener('mousedown', handlePointerDown);
+    return () => {
+      window.removeEventListener('keydown', handleKey);
+      document.removeEventListener('mousedown', handlePointerDown);
+    };
+  }, [textColorModalOpen]);
 
   const activeFrameSpec = useMemo(() => getCardFrameSpec(cardFrame), [cardFrame]);
+  const activeStyleSpec = useMemo(() => getCardStyleSpec(cardStyle), [cardStyle]);
+  const activePowerSpec = useMemo(() => getPowerStyleSpec(powerStyle), [powerStyle]);
+  const activeTypeShapeSpec = useMemo(() => getTypeShapeSpec(typeShape), [typeShape]);
 
   const primaryElement = selectedElements[0] ?? 'FIRE';
   const secondaryElement = selectedElements[1];
@@ -176,19 +325,40 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
     () => ({
       id: 'forge-preview-card',
       name: (name || 'UNTITLED LEGEND').trim().toUpperCase(),
-      subtitle: subtitle.trim() || undefined,
+      subtitle: subtitleEnabled ? subtitle.trim() || undefined : undefined,
       classification: classification.trim() || undefined,
+      nameColor,
+      classificationColor,
       attackRange,
       cardFrame,
       cardStyle,
+      powerStyle,
+      typeShape,
+      typeWidth,
+      typeHeight,
+      typeOffsetX,
+      typeOffsetY,
+      cardWidth,
+      cardHeight,
       element: primaryElement,
       secondaryElement,
       power: clampNumber(power, 0, 100),
       attack: clampNumber(attack, 0, 1000),
       health: clampNumber(health, 1, 1000),
+      attackIcon,
+      attackColor,
+      attackIconColor,
+      attackSize,
+      attackOffsetX,
+      attackOffsetY,
+      healthIcon,
+      healthColor,
+      healthIconColor,
+      healthSize,
+      healthOffsetX,
+      healthOffsetY,
       rarity,
-      effectText:
-        effectText.trim() || 'Forged dark-fantasy champion ready for tactical battle.',
+      effectText: effectTextEnabled ? effectText.trim() : '',
       artKey,
       customArtUrl: customArtUrl || undefined,
       artScale,
@@ -199,17 +369,41 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
     [
       name,
       subtitle,
+      subtitleEnabled,
       classification,
+      nameColor,
+      classificationColor,
       attackRange,
       cardFrame,
       cardStyle,
+      powerStyle,
+      typeShape,
+      typeWidth,
+      typeHeight,
+      typeOffsetX,
+      typeOffsetY,
+      cardWidth,
+      cardHeight,
       primaryElement,
       secondaryElement,
       power,
       attack,
       health,
+      attackIcon,
+      attackColor,
+      attackIconColor,
+      attackSize,
+      attackOffsetX,
+      attackOffsetY,
+      healthIcon,
+      healthColor,
+      healthIconColor,
+      healthSize,
+      healthOffsetX,
+      healthOffsetY,
       rarity,
       effectText,
+      effectTextEnabled,
       artKey,
       customArtUrl,
       artScale,
@@ -238,21 +432,41 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
     setDeckNotice(null);
     const result = validateAndBuildCustomCard({
       name,
-      subtitle,
+      subtitle: subtitleEnabled ? subtitle : undefined,
       classification,
+      nameColor,
+      classificationColor,
       attackRange,
       cardFrame,
       cardStyle,
+      powerStyle,
+      typeShape,
+      typeWidth,
+      typeHeight,
+      typeOffsetX,
+      typeOffsetY,
+      cardWidth,
+      cardHeight,
       element: primaryElement,
       secondaryElement,
       power,
       attack,
       health,
+      attackIcon,
+      attackColor,
+      attackIconColor,
+      attackSize,
+      attackOffsetX,
+      attackOffsetY,
+      healthIcon,
+      healthColor,
+      healthIconColor,
+      healthSize,
+      healthOffsetX,
+      healthOffsetY,
       rarity,
-      effectText:
-        effectText.trim().length >= 6
-          ? effectText
-          : 'Forged dark-fantasy legend ready for tactical battle.',
+      effectText: effectTextEnabled ? effectText : '',
+      allowEmptyEffect: !effectTextEnabled,
       artKey,
       customArtUrl: customArtUrl || undefined,
       artScale,
@@ -273,20 +487,141 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
     soundEngine.playCardOverlay();
   };
 
+  const handleSavePreset = () => {
+    soundEngine.playClick();
+    const label =
+      presetNameInput.trim() ||
+      `Preset #${presets.length + 1} (${activeStyleSpec.label.split(' ')[0]})`;
+    const newPreset: ForgePreset = {
+      id: `preset-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      name: label,
+      power: clampNumber(power, 0, 100),
+      attack: clampNumber(attack, 0, 1000),
+      health: clampNumber(health, 1, 1000),
+      cardFrame,
+      cardStyle,
+      powerStyle,
+      typeShape,
+      typeWidth,
+      typeHeight,
+      typeOffsetX,
+      typeOffsetY,
+      cardWidth,
+      cardHeight,
+      nameColor,
+      classificationColor,
+      attackIcon,
+      attackColor,
+      attackIconColor,
+      attackSize,
+      attackOffsetX,
+      attackOffsetY,
+      healthIcon,
+      healthColor,
+      healthIconColor,
+      healthSize,
+      healthOffsetX,
+      healthOffsetY,
+      createdAt: Date.now(),
+    };
+    const next = [newPreset, ...presets];
+    setPresets(next);
+    savePersistedForgePresets(next);
+    setSelectedPresetId(newPreset.id);
+    setPresetNameInput('');
+    setPresetNotice(`Saved "${label}"`);
+    soundEngine.playCardOverlay();
+  };
+
+  const handleApplyPreset = (presetId: string) => {
+    setSelectedPresetId(presetId);
+    const found = presets.find((p) => p.id === presetId);
+    if (!found) return;
+    soundEngine.playClick();
+    setPower(found.power);
+    setAttack(found.attack);
+    setHealth(found.health);
+    setCardFrame(found.cardFrame);
+    setCardStyle(found.cardStyle);
+    setPowerStyle(found.powerStyle);
+    setTypeShape(found.typeShape);
+    setTypeWidth(found.typeWidth);
+    setTypeHeight(found.typeHeight);
+    setTypeOffsetX(found.typeOffsetX);
+    setTypeOffsetY(found.typeOffsetY);
+    setCardWidth(found.cardWidth);
+    setCardHeight(found.cardHeight);
+    setNameColor(found.nameColor);
+    setClassificationColor(found.classificationColor);
+    setAttackIcon(found.attackIcon ?? DEFAULT_FORGE_STATE.attackIcon);
+    setAttackColor(found.attackColor);
+    setAttackIconColor(found.attackIconColor);
+    setAttackSize(found.attackSize ?? DEFAULT_FORGE_STATE.attackSize);
+    setAttackOffsetX(found.attackOffsetX ?? DEFAULT_FORGE_STATE.attackOffsetX);
+    setAttackOffsetY(found.attackOffsetY ?? DEFAULT_FORGE_STATE.attackOffsetY);
+    setHealthIcon(found.healthIcon ?? DEFAULT_FORGE_STATE.healthIcon);
+    setHealthColor(found.healthColor);
+    setHealthIconColor(found.healthIconColor);
+    setHealthSize(found.healthSize ?? DEFAULT_FORGE_STATE.healthSize);
+    setHealthOffsetX(found.healthOffsetX ?? DEFAULT_FORGE_STATE.healthOffsetX);
+    setHealthOffsetY(found.healthOffsetY ?? DEFAULT_FORGE_STATE.healthOffsetY);
+    setSavedCard(null);
+    setPresetNotice(`Loaded "${found.name}"`);
+  };
+
+  const handleDeletePreset = (presetId: string) => {
+    soundEngine.playClick();
+    const target = presets.find((p) => p.id === presetId);
+    const next = presets.filter((p) => p.id !== presetId);
+    setPresets(next);
+    savePersistedForgePresets(next);
+    if (selectedPresetId === presetId) {
+      setSelectedPresetId('');
+    }
+    setPresetNotice(target ? `Deleted "${target.name}"` : null);
+  };
+
   const handleResetForge = () => {
     soundEngine.playClick();
     setName(DEFAULT_FORGE_STATE.name);
     setSubtitle(DEFAULT_FORGE_STATE.subtitle);
+    setSubtitleEnabled(DEFAULT_FORGE_STATE.subtitleEnabled);
     setRarity(DEFAULT_FORGE_STATE.rarity);
     setSelectedElements(DEFAULT_FORGE_STATE.elements);
     setClassification(DEFAULT_FORGE_STATE.classification);
+    setNameColor(DEFAULT_FORGE_STATE.nameColor);
+    setClassificationColor(DEFAULT_FORGE_STATE.classificationColor);
     setEffectText(DEFAULT_FORGE_STATE.effectText);
+    setEffectTextEnabled(DEFAULT_FORGE_STATE.effectTextEnabled);
     setPower(DEFAULT_FORGE_STATE.power);
     setAttackRange(DEFAULT_FORGE_STATE.attackRange);
     setAttack(DEFAULT_FORGE_STATE.attack);
     setHealth(DEFAULT_FORGE_STATE.health);
+    setAttackIcon(DEFAULT_FORGE_STATE.attackIcon);
+    setAttackColor(DEFAULT_FORGE_STATE.attackColor);
+    setAttackIconColor(DEFAULT_FORGE_STATE.attackIconColor);
+    setAttackSize(DEFAULT_FORGE_STATE.attackSize);
+    setAttackOffsetX(DEFAULT_FORGE_STATE.attackOffsetX);
+    setAttackOffsetY(DEFAULT_FORGE_STATE.attackOffsetY);
+    setAttackStyleOpen(false);
+    setHealthIcon(DEFAULT_FORGE_STATE.healthIcon);
+    setHealthColor(DEFAULT_FORGE_STATE.healthColor);
+    setHealthIconColor(DEFAULT_FORGE_STATE.healthIconColor);
+    setHealthSize(DEFAULT_FORGE_STATE.healthSize);
+    setHealthOffsetX(DEFAULT_FORGE_STATE.healthOffsetX);
+    setHealthOffsetY(DEFAULT_FORGE_STATE.healthOffsetY);
+    setHealthStyleOpen(false);
     setCardFrame(DEFAULT_FORGE_STATE.cardFrame);
     setCardStyle(DEFAULT_FORGE_STATE.cardStyle);
+    setPowerStyle(DEFAULT_FORGE_STATE.powerStyle);
+    setTypeShape(DEFAULT_FORGE_STATE.typeShape);
+    setTypeWidth(DEFAULT_FORGE_STATE.typeWidth);
+    setTypeHeight(DEFAULT_FORGE_STATE.typeHeight);
+    setTypeOffsetX(DEFAULT_FORGE_STATE.typeOffsetX);
+    setTypeOffsetY(DEFAULT_FORGE_STATE.typeOffsetY);
+    setTypeResizeOpen(false);
+    setCardWidth(DEFAULT_FORGE_STATE.cardWidth);
+    setCardHeight(DEFAULT_FORGE_STATE.cardHeight);
     setArtKey(DEFAULT_FORGE_STATE.artKey);
     setCustomArtUrl(DEFAULT_FORGE_STATE.customArtUrl);
     setArtScale(DEFAULT_FORGE_STATE.artScale);
@@ -330,14 +665,45 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
             1. CARD IDENTITY &amp; METADATA
           </h3>
 
-          {/* Card Name */}
-          <div>
-            <label
-              htmlFor="forge-card-name"
-              className="block font-display text-[10px] font-bold tracking-[0.14em] text-[#cbb89a] mb-1"
-            >
-              CARD NAME
-            </label>
+          {/* Card Name & Floating Non-Blocking Text Color Window */}
+          <div ref={colorPopoverRef} className="relative">
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <label
+                htmlFor="forge-card-name"
+                className="font-display text-[10px] font-bold tracking-[0.14em] text-[#cbb89a]"
+              >
+                CARD NAME
+              </label>
+              <button
+                type="button"
+                aria-expanded={textColorModalOpen}
+                onClick={() => {
+                  soundEngine.playClick();
+                  setTextColorModalOpen((v) => !v);
+                }}
+                title="Customize Card Name & Classification text colors while watching Live Preview"
+                className={`px-2 py-0.5 rounded border text-[9.5px] font-display font-bold tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                  textColorModalOpen || nameColor || classificationColor
+                    ? 'border-amber-400 bg-gradient-to-b from-[#3d2c19] to-[#20160d] text-amber-100 shadow-[0_0_10px_rgba(251,191,36,0.28)]'
+                    : 'border-[#5b472f] bg-[#171310] hover:border-amber-400 text-[#d8c7ab]'
+                }`}
+              >
+                <Palette className="w-3 h-3 text-amber-300" />
+                <span>TEXT COLORS</span>
+                <span className="inline-flex items-center gap-0.5">
+                  <span
+                    className="w-2 h-2 rounded-full border border-white/40"
+                    style={{ background: nameColor || activeStyleSpec.titleColor }}
+                  />
+                  <span
+                    className="w-2 h-2 rounded-full border border-white/40"
+                    style={{
+                      background: classificationColor || activeStyleSpec.sublineColor,
+                    }}
+                  />
+                </span>
+              </button>
+            </div>
             <input
               id="forge-card-name"
               type="text"
@@ -350,28 +716,199 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
               placeholder="HELLFIRE RAVAGER"
               className="w-full rounded-md border border-[#5b472f] bg-[#0e0c0b] px-3 py-2 text-xs font-semibold tracking-wider text-[#f5ebd6] placeholder:text-[#6e614e] focus:outline-none focus:border-amber-400"
             />
-          </div>
 
-          {/* Title / Subtitle */}
-          <div>
-            <label
-              htmlFor="forge-card-subtitle"
-              className="block font-display text-[10px] font-bold tracking-[0.14em] text-[#cbb89a] mb-1"
-            >
-              TITLE / SUBTITLE
-            </label>
-            <input
-              id="forge-card-subtitle"
-              type="text"
-              maxLength={44}
-              value={subtitle}
-              onChange={(e) => {
-                setSubtitle(e.target.value);
-                setSavedCard(null);
-              }}
-              placeholder="Harbinger of the Ashes"
-              className="w-full rounded-md border border-[#5b472f] bg-[#0e0c0b] px-3 py-2 text-xs text-[#f5ebd6] placeholder:text-[#6e614e] focus:outline-none focus:border-amber-400"
-            />
+            {textColorModalOpen && (
+              <div
+                role="dialog"
+                aria-label="Card Text Colors"
+                className="mt-2 rounded-xl border border-[#8e6f46] bg-gradient-to-b from-[#1e1813] to-[#110e0c] p-3.5 shadow-[0_18px_42px_rgba(0,0,0,0.94)] space-y-3 z-50 sm:absolute sm:left-0 sm:top-full sm:w-[320px]"
+              >
+                <div className="flex items-center justify-between border-b border-[#3f3122] pb-2">
+                  <div className="flex items-center gap-1.5">
+                    <Palette className="w-3.5 h-3.5 text-amber-300" />
+                    <h4 className="font-display text-xs font-bold tracking-wider text-[#f3cf88]">
+                      CARD TEXT COLORS
+                    </h4>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Close text color window"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setTextColorModalOpen(false);
+                    }}
+                    className="p-1 rounded border border-[#4a3a27] bg-[#16120f] hover:border-amber-400 text-[#cbb89a] cursor-pointer"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
+
+                {/* Live Mini Preview Strip (also updates Panel 4 Live Card Preview simultaneously) */}
+                <div className="rounded-lg border border-[#3a2f24] bg-[#121317] px-3 py-2 text-center">
+                  <div
+                    className="font-display text-xs font-bold tracking-wide truncate"
+                    style={{ color: nameColor || activeStyleSpec.titleColor }}
+                  >
+                    {(name || 'UNTITLED LEGEND').trim().toUpperCase()}
+                  </div>
+                  <div
+                    className="text-[9.5px] font-semibold tracking-[0.12em] truncate mt-0.5"
+                    style={{ color: classificationColor || activeStyleSpec.sublineColor }}
+                  >
+                    {classification.toUpperCase()} · {primaryElement}
+                    {secondaryElement ? ` / ${secondaryElement}` : ''}
+                  </div>
+                </div>
+
+                {/* Card Name Text Color */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="font-display text-[9.5px] font-bold tracking-[0.14em] text-[#cbb89a]">
+                      CARD NAME COLOR
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <input
+                        aria-label="Custom Card Name Color"
+                        type="color"
+                        value={nameColor || activeStyleSpec.titleColor}
+                        onInput={(e) => {
+                          setNameColor((e.target as HTMLInputElement).value);
+                          setSavedCard(null);
+                        }}
+                        onChange={(e) => {
+                          setNameColor(e.target.value);
+                          setSavedCard(null);
+                        }}
+                        className="w-6 h-5 rounded border border-[#5b472f] bg-transparent cursor-pointer"
+                      />
+                      {nameColor && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            soundEngine.playClick();
+                            setNameColor(undefined);
+                            setSavedCard(null);
+                          }}
+                          className="text-[9.5px] text-amber-300 hover:underline cursor-pointer"
+                        >
+                          Reset
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {NAME_COLOR_SWATCHES.map((hex) => {
+                      const active = (nameColor || '').toLowerCase() === hex.toLowerCase();
+                      return (
+                        <button
+                          key={`name-${hex}`}
+                          type="button"
+                          aria-label={`Set card name color ${hex}`}
+                          onClick={() => {
+                            soundEngine.playClick();
+                            setNameColor(hex);
+                            setSavedCard(null);
+                          }}
+                          className={`w-5 h-5 rounded border cursor-pointer transition-transform ${
+                            active
+                              ? 'border-2 border-amber-300 scale-110 shadow-[0_0_8px_rgba(251,191,36,0.55)]'
+                              : 'border-[#5b472f] hover:scale-105'
+                          }`}
+                          style={{ background: hex }}
+                        />
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Classification Text Color */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="font-display text-[9.5px] font-bold tracking-[0.14em] text-[#cbb89a]">
+                      CLASSIFICATION COLOR
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <input
+                        aria-label="Custom Classification Color"
+                        type="color"
+                        value={classificationColor || activeStyleSpec.sublineColor}
+                        onInput={(e) => {
+                          setClassificationColor((e.target as HTMLInputElement).value);
+                          setSavedCard(null);
+                        }}
+                        onChange={(e) => {
+                          setClassificationColor(e.target.value);
+                          setSavedCard(null);
+                        }}
+                        className="w-6 h-5 rounded border border-[#5b472f] bg-transparent cursor-pointer"
+                      />
+                      {classificationColor && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            soundEngine.playClick();
+                            setClassificationColor(undefined);
+                            setSavedCard(null);
+                          }}
+                          className="text-[9.5px] text-amber-300 hover:underline cursor-pointer"
+                        >
+                          Reset
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {CLASSIFICATION_COLOR_SWATCHES.map((hex) => {
+                      const active =
+                        (classificationColor || '').toLowerCase() === hex.toLowerCase();
+                      return (
+                        <button
+                          key={`class-${hex}`}
+                          type="button"
+                          aria-label={`Set classification color ${hex}`}
+                          onClick={() => {
+                            soundEngine.playClick();
+                            setClassificationColor(hex);
+                            setSavedCard(null);
+                          }}
+                          className={`w-5 h-5 rounded border cursor-pointer transition-transform ${
+                            active
+                              ? 'border-2 border-amber-300 scale-110 shadow-[0_0_8px_rgba(251,191,36,0.55)]'
+                              : 'border-[#5b472f] hover:scale-105'
+                          }`}
+                          style={{ background: hex }}
+                        />
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#3f3122]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setNameColor(undefined);
+                      setClassificationColor(undefined);
+                      setSavedCard(null);
+                    }}
+                    className="px-2.5 py-1 rounded border border-[#5b472f] bg-[#171310] hover:border-amber-400 text-[10px] font-display font-bold tracking-wider text-[#d8c7ab] cursor-pointer"
+                  >
+                    RESET BOTH
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setTextColorModalOpen(false);
+                    }}
+                    className="btn-bronze-gold px-3.5 py-1 rounded font-display text-[10.5px] font-bold tracking-wider text-amber-50 cursor-pointer"
+                  >
+                    DONE
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Card Rarity */}
@@ -429,7 +966,7 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
                         : 'border-[#4a3a27] bg-[#14110f] text-[#b9aa92] hover:border-[#856741] hover:text-white'
                     }`}
                   >
-                    <ElementEmblem element={el.id} className="w-3.5 h-3.5 shrink-0" />
+                    <ElementEmblem element={el.id} shape={typeShape} className="w-3.5 h-3.5 shrink-0" />
                     <span className="truncate">{el.label}</span>
                     {active && selectedElements.length > 1 && (
                       <span className="ml-auto text-[8px] px-1 rounded bg-amber-400/20 text-amber-200 font-mono-nums">
@@ -500,25 +1037,114 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
             )}
           </div>
 
-          {/* Card Effect Description */}
-          <div className="mt-auto">
+          {/* Attack Range (Moved from Panel 2 to Panel 1) */}
+          <div>
             <label
-              htmlFor="forge-card-effect"
+              htmlFor="forge-attack-range"
               className="block font-display text-[10px] font-bold tracking-[0.14em] text-[#cbb89a] mb-1"
             >
-              CARD EFFECT TEXT
+              ATTACK RANGE
             </label>
-            <textarea
-              id="forge-card-effect"
-              rows={2}
-              value={effectText}
+            <select
+              id="forge-attack-range"
+              value={attackRange}
               onChange={(e) => {
-                setEffectText(e.target.value);
+                soundEngine.playClick();
+                setAttackRange(e.target.value as CardAttackRange);
                 setSavedCard(null);
               }}
-              placeholder="Describe the hero's signature combat effect..."
-              className="w-full rounded-md border border-[#5b472f] bg-[#0e0c0b] px-2.5 py-1.5 text-[11px] text-[#e7dac2] placeholder:text-[#6e614e] focus:outline-none focus:border-amber-400 resize-none"
-            />
+              className="w-full rounded-md border border-[#5b472f] bg-[#0e0c0b] px-3 py-2 text-xs font-semibold text-[#f5ebd6] focus:outline-none focus:border-amber-400 cursor-pointer"
+            >
+              {CARD_ATTACK_RANGES.map((opt) => (
+                <option key={opt.id} value={opt.id} className="bg-[#151210]">
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Grouped Optional Text Fields: Title / Subtitle & Card Effect Text */}
+          <div className="mt-auto rounded-lg border border-[#4a3a27] bg-[#13100d]/90 p-3 space-y-3">
+            {/* Title / Subtitle */}
+            <div>
+              <label
+                htmlFor="forge-enable-subtitle"
+                className="flex items-center justify-between gap-2 mb-1 cursor-pointer select-none"
+              >
+                <span className="flex items-center gap-2 font-display text-[10px] font-bold tracking-[0.14em] text-[#cbb89a]">
+                  <input
+                    id="forge-enable-subtitle"
+                    type="checkbox"
+                    checked={subtitleEnabled}
+                    onChange={(e) => {
+                      soundEngine.playClick();
+                      setSubtitleEnabled(e.target.checked);
+                      setSavedCard(null);
+                    }}
+                    className="h-3.5 w-3.5 rounded border-[#6e5635] bg-[#0e0c0b] accent-amber-400 cursor-pointer"
+                  />
+                  TITLE / SUBTITLE
+                </span>
+                <span className="text-[9px] font-display tracking-wider text-[#9b8c76]">
+                  {subtitleEnabled ? 'ENABLED' : 'DISABLED'}
+                </span>
+              </label>
+              <input
+                id="forge-card-subtitle"
+                type="text"
+                maxLength={44}
+                disabled={!subtitleEnabled}
+                value={subtitle}
+                onChange={(e) => {
+                  setSubtitle(e.target.value);
+                  setSavedCard(null);
+                }}
+                placeholder="Harbinger of the Ashes"
+                className={`w-full rounded-md border border-[#5b472f] bg-[#0e0c0b] px-3 py-2 text-xs text-[#f5ebd6] placeholder:text-[#6e614e] focus:outline-none focus:border-amber-400 ${
+                  !subtitleEnabled ? 'opacity-45 cursor-not-allowed' : ''
+                }`}
+              />
+            </div>
+
+            {/* Card Effect Text */}
+            <div>
+              <label
+                htmlFor="forge-enable-effect"
+                className="flex items-center justify-between gap-2 mb-1 cursor-pointer select-none"
+              >
+                <span className="flex items-center gap-2 font-display text-[10px] font-bold tracking-[0.14em] text-[#cbb89a]">
+                  <input
+                    id="forge-enable-effect"
+                    type="checkbox"
+                    checked={effectTextEnabled}
+                    onChange={(e) => {
+                      soundEngine.playClick();
+                      setEffectTextEnabled(e.target.checked);
+                      setSavedCard(null);
+                    }}
+                    className="h-3.5 w-3.5 rounded border-[#6e5635] bg-[#0e0c0b] accent-amber-400 cursor-pointer"
+                  />
+                  CARD EFFECT TEXT
+                </span>
+                <span className="text-[9px] font-display tracking-wider text-[#9b8c76]">
+                  {effectTextEnabled ? 'ENABLED' : 'DISABLED'}
+                </span>
+              </label>
+              <textarea
+                id="forge-card-effect"
+                rows={2}
+                disabled={!effectTextEnabled}
+                value={effectText}
+                onChange={(e) => {
+                  setEffectText(e.target.value);
+                  setSavedCard(null);
+                }}
+                placeholder="Describe the hero's signature combat effect..."
+                className={`w-full rounded-md border border-[#5b472f] bg-[#0e0c0b] px-2.5 py-1.5 text-[11px] text-[#e7dac2] placeholder:text-[#6e614e] focus:outline-none focus:border-amber-400 resize-none ${
+                  !effectTextEnabled ? 'opacity-45 cursor-not-allowed' : ''
+                }`}
+              />
+            </div>
           </div>
         </section>
 
@@ -575,10 +1201,11 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
 
               <div
                 aria-hidden="true"
-                className="relative overflow-hidden w-11 h-11 rounded-full flex items-center justify-center border-2 border-[#7cc0ff] shrink-0"
+                className="relative overflow-hidden w-11 h-11 rounded-full flex items-center justify-center border-2 shrink-0"
                 style={{
-                  background: POWER_ORB_GRADIENT,
-                  boxShadow: POWER_ORB_SHADOW,
+                  borderColor: activePowerSpec.borderColor,
+                  background: activePowerSpec.gradient,
+                  boxShadow: activePowerSpec.shadow,
                 }}
               >
                 <span
@@ -592,38 +1219,12 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
             </div>
           </div>
 
-          {/* Attack Range */}
-          <div>
-            <label
-              htmlFor="forge-attack-range"
-              className="block font-display text-[10px] font-bold tracking-[0.14em] text-[#cbb89a] mb-1"
-            >
-              ATTACK RANGE
-            </label>
-            <select
-              id="forge-attack-range"
-              value={attackRange}
-              onChange={(e) => {
-                soundEngine.playClick();
-                setAttackRange(e.target.value as CardAttackRange);
-                setSavedCard(null);
-              }}
-              className="w-full rounded-md border border-[#5b472f] bg-[#0e0c0b] px-3 py-2 text-xs font-semibold text-[#f5ebd6] focus:outline-none focus:border-amber-400 cursor-pointer"
-            >
-              {CARD_ATTACK_RANGES.map((opt) => (
-                <option key={opt.id} value={opt.id} className="bg-[#151210]">
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Base Attack */}
+          {/* Base Attack + Icon, Color, Size & Position */}
           <div>
             <span className="block font-display text-[10px] font-bold tracking-[0.14em] text-[#cbb89a] mb-1.5">
               BASE ATTACK
             </span>
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center justify-between gap-2">
               <div className="flex items-center rounded-md border border-[#5b472f] bg-[#0e0c0b] overflow-hidden">
                 <button
                   type="button"
@@ -633,7 +1234,7 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
                     setAttack((v) => clampNumber(v - 20, 0, 1000));
                     setSavedCard(null);
                   }}
-                  className="px-2.5 py-2 bg-[#1c1713] hover:bg-[#2a211b] text-amber-200 cursor-pointer border-r border-[#453523]"
+                  className="px-2 py-2 bg-[#1c1713] hover:bg-[#2a211b] text-amber-200 cursor-pointer border-r border-[#453523]"
                 >
                   <Minus className="w-3.5 h-3.5" />
                 </button>
@@ -647,7 +1248,8 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
                     setAttack(clampNumber(Number(e.target.value) || 0, 0, 1000));
                     setSavedCard(null);
                   }}
-                  className="w-16 bg-transparent text-center font-display text-sm font-bold text-white tabular-nums focus:outline-none"
+                  className="w-14 bg-transparent text-center font-display text-sm font-bold tabular-nums focus:outline-none"
+                  style={{ color: attackColor || '#ffffff' }}
                 />
                 <button
                   type="button"
@@ -657,23 +1259,324 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
                     setAttack((v) => clampNumber(v + 20, 0, 1000));
                     setSavedCard(null);
                   }}
-                  className="px-2.5 py-2 bg-[#1c1713] hover:bg-[#2a211b] text-amber-200 cursor-pointer border-l border-[#453523]"
+                  className="px-2 py-2 bg-[#1c1713] hover:bg-[#2a211b] text-amber-200 cursor-pointer border-l border-[#453523]"
                 >
                   <Plus className="w-3.5 h-3.5" />
                 </button>
               </div>
-              <div className="w-10 h-10 rounded-lg border border-[#4f3e2a] bg-[#16120e] flex items-center justify-center shrink-0">
-                <Sword className="w-5 h-5 text-slate-200" />
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  aria-expanded={attackStyleOpen}
+                  aria-label="Customize attack icon, color, size and position"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setAttackStyleOpen((v) => !v);
+                  }}
+                  title="Customize ATK Icon, Color, Size & Position"
+                  className={`px-2 py-2 rounded-md border text-[9.5px] font-display font-bold tracking-wider inline-flex items-center gap-1 cursor-pointer whitespace-nowrap transition-colors ${
+                    attackStyleOpen ||
+                    attackIcon !== 'sword' ||
+                    attackColor ||
+                    attackIconColor ||
+                    attackSize !== 100 ||
+                    attackOffsetX !== 0 ||
+                    attackOffsetY !== 0
+                      ? 'border-amber-400 bg-gradient-to-b from-[#3d2c19] to-[#20160d] text-amber-100 shadow-[0_0_10px_rgba(251,191,36,0.28)]'
+                      : 'border-[#5b472f] bg-[#171310] hover:border-amber-400 text-[#d8c7ab]'
+                  }`}
+                >
+                  <Palette className="w-3 h-3 text-amber-300" />
+                  <span>
+                    {attackSize !== 100
+                      ? `${attackSize}%`
+                      : attackOffsetX !== 0 || attackOffsetY !== 0
+                      ? `${attackOffsetX >= 0 ? '+' : ''}${attackOffsetX},${attackOffsetY >= 0 ? '+' : ''}${attackOffsetY}`
+                      : 'STYLE'}
+                  </span>
+                </button>
+
+                <div className="w-9 h-9 rounded-lg border border-[#4f3e2a] bg-[#16120e] flex items-center justify-center shrink-0">
+                  {attackIcon === 'none' ? (
+                    <Ban className="w-4 h-4 text-[#7c6d56]" />
+                  ) : (
+                    <AttackStatIcon
+                      icon={attackIcon}
+                      color={attackIconColor}
+                      sizePx={18}
+                    />
+                  )}
+                </div>
               </div>
             </div>
+
+            {attackStyleOpen && (
+              <div className="mt-2 rounded-lg border border-[#5b472f] bg-[#13100d] p-2.5 space-y-2.5">
+                <div className="flex items-center justify-between text-[10px] font-display font-bold tracking-wider text-[#cbb89a]">
+                  <span>ATTACK ICON, COLOR, SIZE &amp; POS</span>
+                  {(attackIcon !== 'sword' ||
+                    attackColor ||
+                    attackIconColor ||
+                    attackSize !== 100 ||
+                    attackOffsetX !== 0 ||
+                    attackOffsetY !== 0) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setAttackIcon('sword');
+                        setAttackColor(undefined);
+                        setAttackIconColor(undefined);
+                        setAttackSize(100);
+                        setAttackOffsetX(0);
+                        setAttackOffsetY(0);
+                        setSavedCard(null);
+                      }}
+                      className="text-[9.5px] text-amber-300 hover:underline cursor-pointer"
+                    >
+                      Reset
+                    </button>
+                  )}
+                </div>
+
+                {/* Attack Icon Grid */}
+                <div>
+                  <span className="block text-[9.5px] text-[#b9a88e] mb-1">ICON</span>
+                  <div className="grid grid-cols-4 gap-1">
+                    {ATTACK_ICON_OPTIONS.map((opt) => {
+                      const active = attackIcon === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          title={opt.label}
+                          aria-pressed={active}
+                          onClick={() => {
+                            soundEngine.playClick();
+                            setAttackIcon(opt.id);
+                            setSavedCard(null);
+                          }}
+                          className={`px-1.5 py-1.5 rounded border flex items-center justify-center gap-1 text-[9px] font-display font-bold cursor-pointer transition-colors ${
+                            active
+                              ? 'border-amber-400 bg-[#2d2114] text-amber-100'
+                              : 'border-[#3d3020] bg-[#0e0c0b] text-[#b9a88e] hover:border-[#7a603e]'
+                          }`}
+                        >
+                          {opt.id === 'none' ? (
+                            <span className="text-[8.5px]">NONE</span>
+                          ) : (
+                            <AttackStatIcon
+                              icon={opt.id}
+                              color={active ? attackIconColor : undefined}
+                              sizePx={14}
+                            />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Number & Icon Colors */}
+                <div className="grid grid-cols-2 gap-2 pt-1 border-t border-[#2f251b]">
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-[9px] text-[#b9a88e]">
+                      <span>VALUE COLOR</span>
+                      <input
+                        aria-label="Attack Value Color"
+                        type="color"
+                        value={attackColor || '#ffffff'}
+                        onInput={(e) => {
+                          setAttackColor((e.target as HTMLInputElement).value);
+                          setSavedCard(null);
+                        }}
+                        onChange={(e) => {
+                          setAttackColor(e.target.value);
+                          setSavedCard(null);
+                        }}
+                        className="w-5 h-4 rounded border border-[#5b472f] bg-transparent cursor-pointer"
+                      />
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      {STAT_COLOR_SWATCHES.slice(0, 6).map((hex) => (
+                        <button
+                          key={`atk-num-${hex}`}
+                          type="button"
+                          aria-label={`Attack number color ${hex}`}
+                          onClick={() => {
+                            soundEngine.playClick();
+                            setAttackColor(hex);
+                            setSavedCard(null);
+                          }}
+                          className={`w-3.5 h-3.5 rounded border cursor-pointer ${
+                            (attackColor || '').toLowerCase() === hex.toLowerCase()
+                              ? 'border-amber-300 ring-1 ring-amber-300 scale-110'
+                              : 'border-[#5b472f]'
+                          }`}
+                          style={{ background: hex }}
+                        />
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-[9px] text-[#b9a88e]">
+                      <span>ICON COLOR</span>
+                      <input
+                        aria-label="Attack Icon Color"
+                        type="color"
+                        value={attackIconColor || '#e2e8f0'}
+                        onInput={(e) => {
+                          setAttackIconColor((e.target as HTMLInputElement).value);
+                          setSavedCard(null);
+                        }}
+                        onChange={(e) => {
+                          setAttackIconColor(e.target.value);
+                          setSavedCard(null);
+                        }}
+                        className="w-5 h-4 rounded border border-[#5b472f] bg-transparent cursor-pointer"
+                      />
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      {STAT_COLOR_SWATCHES.slice(0, 6).map((hex) => (
+                        <button
+                          key={`atk-ico-${hex}`}
+                          type="button"
+                          aria-label={`Attack icon color ${hex}`}
+                          onClick={() => {
+                            soundEngine.playClick();
+                            setAttackIconColor(hex);
+                            setSavedCard(null);
+                          }}
+                          className={`w-3.5 h-3.5 rounded border cursor-pointer ${
+                            (attackIconColor || '').toLowerCase() === hex.toLowerCase()
+                              ? 'border-amber-300 ring-1 ring-amber-300 scale-110'
+                              : 'border-[#5b472f]'
+                          }`}
+                          style={{ background: hex }}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Attack Size */}
+                <div className="space-y-1 pt-1 border-t border-[#2f251b]">
+                  <div className="flex items-center justify-between text-[9.5px] text-[#b9a88e]">
+                    <span>SIZE</span>
+                    <div className="flex items-center gap-1">
+                      <input
+                        aria-label="Attack Size Percentage"
+                        type="number"
+                        min={60}
+                        max={160}
+                        step={1}
+                        value={attackSize}
+                        onChange={(e) => {
+                          const parsed = Number(e.target.value);
+                          if (Number.isFinite(parsed)) {
+                            setAttackSize(clampNumber(parsed, 60, 160));
+                            setSavedCard(null);
+                          }
+                        }}
+                        className="w-12 rounded border border-[#453523] bg-[#0e0c0b] px-1 py-0.5 text-right text-[10px] font-mono-nums text-amber-200 focus:outline-none focus:border-amber-400"
+                      />
+                      <span className="text-[9px] text-[#8f7f69]">%</span>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      aria-label="Decrease attack size"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setAttackSize((v) => clampNumber(v - 2, 60, 160));
+                        setSavedCard(null);
+                      }}
+                      className="p-1 rounded border border-[#453523] bg-[#1c1713] hover:bg-[#2a211b] text-amber-200 cursor-pointer"
+                    >
+                      <Minus className="w-3 h-3" />
+                    </button>
+                    <input
+                      aria-label="Attack Size Slider"
+                      type="range"
+                      min={60}
+                      max={160}
+                      step={1}
+                      value={attackSize}
+                      onChange={(e) => {
+                        setAttackSize(Number(e.target.value));
+                        setSavedCard(null);
+                      }}
+                      className="fantasy-slider flex-1 cursor-pointer"
+                    />
+                    <button
+                      type="button"
+                      aria-label="Increase attack size"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setAttackSize((v) => clampNumber(v + 2, 60, 160));
+                        setSavedCard(null);
+                      }}
+                      className="p-1 rounded border border-[#453523] bg-[#1c1713] hover:bg-[#2a211b] text-amber-200 cursor-pointer"
+                    >
+                      <Plus className="w-3 h-3" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Attack X / Y Position */}
+                <div className="grid grid-cols-2 gap-2 pt-1 border-t border-[#2f251b]">
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-[9px] text-[#b9a88e]">
+                      <span>POS X</span>
+                      <span className="font-mono-nums text-amber-200">{attackOffsetX}px</span>
+                    </div>
+                    <input
+                      aria-label="Attack Position X"
+                      type="range"
+                      min={-24}
+                      max={24}
+                      step={1}
+                      value={attackOffsetX}
+                      onChange={(e) => {
+                        setAttackOffsetX(Number(e.target.value));
+                        setSavedCard(null);
+                      }}
+                      className="fantasy-slider w-full cursor-pointer"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-[9px] text-[#b9a88e]">
+                      <span>POS Y</span>
+                      <span className="font-mono-nums text-amber-200">{attackOffsetY}px</span>
+                    </div>
+                    <input
+                      aria-label="Attack Position Y"
+                      type="range"
+                      min={-24}
+                      max={24}
+                      step={1}
+                      value={attackOffsetY}
+                      onChange={(e) => {
+                        setAttackOffsetY(Number(e.target.value));
+                        setSavedCard(null);
+                      }}
+                      className="fantasy-slider w-full cursor-pointer"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
 
-          {/* Base Health */}
+          {/* Base Health + Icon, Color, Size & Position */}
           <div>
             <span className="block font-display text-[10px] font-bold tracking-[0.14em] text-[#cbb89a] mb-1.5">
               BASE HEALTH
             </span>
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center justify-between gap-2">
               <div className="flex items-center rounded-md border border-[#5b472f] bg-[#0e0c0b] overflow-hidden">
                 <button
                   type="button"
@@ -683,7 +1586,7 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
                     setHealth((v) => clampNumber(v - 20, 1, 1000));
                     setSavedCard(null);
                   }}
-                  className="px-2.5 py-2 bg-[#1c1713] hover:bg-[#2a211b] text-amber-200 cursor-pointer border-r border-[#453523]"
+                  className="px-2 py-2 bg-[#1c1713] hover:bg-[#2a211b] text-amber-200 cursor-pointer border-r border-[#453523]"
                 >
                   <Minus className="w-3.5 h-3.5" />
                 </button>
@@ -697,7 +1600,8 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
                     setHealth(clampNumber(Number(e.target.value) || 1, 1, 1000));
                     setSavedCard(null);
                   }}
-                  className="w-16 bg-transparent text-center font-display text-sm font-bold text-white tabular-nums focus:outline-none"
+                  className="w-14 bg-transparent text-center font-display text-sm font-bold tabular-nums focus:outline-none"
+                  style={{ color: healthColor || '#ffffff' }}
                 />
                 <button
                   type="button"
@@ -707,15 +1611,323 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
                     setHealth((v) => clampNumber(v + 20, 1, 1000));
                     setSavedCard(null);
                   }}
-                  className="px-2.5 py-2 bg-[#1c1713] hover:bg-[#2a211b] text-amber-200 cursor-pointer border-l border-[#453523]"
+                  className="px-2 py-2 bg-[#1c1713] hover:bg-[#2a211b] text-amber-200 cursor-pointer border-l border-[#453523]"
                 >
                   <Plus className="w-3.5 h-3.5" />
                 </button>
               </div>
-              <div className="w-10 h-10 rounded-lg border border-[#4f3e2a] bg-[#16120e] flex items-center justify-center shrink-0">
-                <Heart className="w-5 h-5 text-rose-500 fill-rose-600" />
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  aria-expanded={healthStyleOpen}
+                  aria-label="Customize health icon, color, size and position"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setHealthStyleOpen((v) => !v);
+                  }}
+                  title="Customize HEALTH Icon, Color, Size & Position"
+                  className={`px-2 py-2 rounded-md border text-[9.5px] font-display font-bold tracking-wider inline-flex items-center gap-1 cursor-pointer whitespace-nowrap transition-colors ${
+                    healthStyleOpen ||
+                    healthIcon !== 'heart' ||
+                    healthColor ||
+                    healthIconColor ||
+                    healthSize !== 100 ||
+                    healthOffsetX !== 0 ||
+                    healthOffsetY !== 0
+                      ? 'border-amber-400 bg-gradient-to-b from-[#3d2c19] to-[#20160d] text-amber-100 shadow-[0_0_10px_rgba(251,191,36,0.28)]'
+                      : 'border-[#5b472f] bg-[#171310] hover:border-amber-400 text-[#d8c7ab]'
+                  }`}
+                >
+                  <Palette className="w-3 h-3 text-amber-300" />
+                  <span>
+                    {healthSize !== 100
+                      ? `${healthSize}%`
+                      : healthOffsetX !== 0 || healthOffsetY !== 0
+                      ? `${healthOffsetX >= 0 ? '+' : ''}${healthOffsetX},${healthOffsetY >= 0 ? '+' : ''}${healthOffsetY}`
+                      : 'STYLE'}
+                  </span>
+                </button>
+
+                <div className="w-9 h-9 rounded-lg border border-[#4f3e2a] bg-[#16120e] flex items-center justify-center shrink-0">
+                  {healthIcon === 'none' ? (
+                    <Ban className="w-4 h-4 text-[#7c6d56]" />
+                  ) : (
+                    <HealthStatIcon
+                      icon={healthIcon}
+                      color={healthIconColor}
+                      sizePx={18}
+                    />
+                  )}
+                </div>
               </div>
             </div>
+
+            {healthStyleOpen && (
+              <div className="mt-2 rounded-lg border border-[#5b472f] bg-[#13100d] p-2.5 space-y-2.5">
+                <div className="flex items-center justify-between text-[10px] font-display font-bold tracking-wider text-[#cbb89a]">
+                  <span>HEALTH ICON, COLOR, SIZE &amp; POS</span>
+                  {(healthIcon !== 'heart' ||
+                    healthColor ||
+                    healthIconColor ||
+                    healthSize !== 100 ||
+                    healthOffsetX !== 0 ||
+                    healthOffsetY !== 0) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setHealthIcon('heart');
+                        setHealthColor(undefined);
+                        setHealthIconColor(undefined);
+                        setHealthSize(100);
+                        setHealthOffsetX(0);
+                        setHealthOffsetY(0);
+                        setSavedCard(null);
+                      }}
+                      className="text-[9.5px] text-amber-300 hover:underline cursor-pointer"
+                    >
+                      Reset
+                    </button>
+                  )}
+                </div>
+
+                {/* Health Icon Grid */}
+                <div>
+                  <span className="block text-[9.5px] text-[#b9a88e] mb-1">ICON</span>
+                  <div className="grid grid-cols-4 gap-1">
+                    {HEALTH_ICON_OPTIONS.map((opt) => {
+                      const active = healthIcon === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          title={opt.label}
+                          aria-pressed={active}
+                          onClick={() => {
+                            soundEngine.playClick();
+                            setHealthIcon(opt.id);
+                            setSavedCard(null);
+                          }}
+                          className={`px-1.5 py-1.5 rounded border flex items-center justify-center gap-1 text-[9px] font-display font-bold cursor-pointer transition-colors ${
+                            active
+                              ? 'border-amber-400 bg-[#2d2114] text-amber-100'
+                              : 'border-[#3d3020] bg-[#0e0c0b] text-[#b9a88e] hover:border-[#7a603e]'
+                          }`}
+                        >
+                          {opt.id === 'none' ? (
+                            <span className="text-[8.5px]">NONE</span>
+                          ) : (
+                            <HealthStatIcon
+                              icon={opt.id}
+                              color={active ? healthIconColor : undefined}
+                              sizePx={14}
+                            />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Number & Icon Colors */}
+                <div className="grid grid-cols-2 gap-2 pt-1 border-t border-[#2f251b]">
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-[9px] text-[#b9a88e]">
+                      <span>VALUE COLOR</span>
+                      <input
+                        aria-label="Health Value Color"
+                        type="color"
+                        value={healthColor || '#ffffff'}
+                        onInput={(e) => {
+                          setHealthColor((e.target as HTMLInputElement).value);
+                          setSavedCard(null);
+                        }}
+                        onChange={(e) => {
+                          setHealthColor(e.target.value);
+                          setSavedCard(null);
+                        }}
+                        className="w-5 h-4 rounded border border-[#5b472f] bg-transparent cursor-pointer"
+                      />
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      {STAT_COLOR_SWATCHES.slice(0, 6).map((hex) => (
+                        <button
+                          key={`hp-num-${hex}`}
+                          type="button"
+                          aria-label={`Health number color ${hex}`}
+                          onClick={() => {
+                            soundEngine.playClick();
+                            setHealthColor(hex);
+                            setSavedCard(null);
+                          }}
+                          className={`w-3.5 h-3.5 rounded border cursor-pointer ${
+                            (healthColor || '').toLowerCase() === hex.toLowerCase()
+                              ? 'border-amber-300 ring-1 ring-amber-300 scale-110'
+                              : 'border-[#5b472f]'
+                          }`}
+                          style={{ background: hex }}
+                        />
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-[9px] text-[#b9a88e]">
+                      <span>ICON COLOR</span>
+                      <input
+                        aria-label="Health Icon Color"
+                        type="color"
+                        value={healthIconColor || '#f43f5e'}
+                        onInput={(e) => {
+                          setHealthIconColor((e.target as HTMLInputElement).value);
+                          setSavedCard(null);
+                        }}
+                        onChange={(e) => {
+                          setHealthIconColor(e.target.value);
+                          setSavedCard(null);
+                        }}
+                        className="w-5 h-4 rounded border border-[#5b472f] bg-transparent cursor-pointer"
+                      />
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      {[
+                        '#f43f5e',
+                        '#ef4444',
+                        '#22c55e',
+                        '#38bdf8',
+                        '#fbbf24',
+                        '#ffffff',
+                      ].map((hex) => (
+                        <button
+                          key={`hp-ico-${hex}`}
+                          type="button"
+                          aria-label={`Health icon color ${hex}`}
+                          onClick={() => {
+                            soundEngine.playClick();
+                            setHealthIconColor(hex);
+                            setSavedCard(null);
+                          }}
+                          className={`w-3.5 h-3.5 rounded border cursor-pointer ${
+                            (healthIconColor || '').toLowerCase() === hex.toLowerCase()
+                              ? 'border-amber-300 ring-1 ring-amber-300 scale-110'
+                              : 'border-[#5b472f]'
+                          }`}
+                          style={{ background: hex }}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Health Size */}
+                <div className="space-y-1 pt-1 border-t border-[#2f251b]">
+                  <div className="flex items-center justify-between text-[9.5px] text-[#b9a88e]">
+                    <span>SIZE</span>
+                    <div className="flex items-center gap-1">
+                      <input
+                        aria-label="Health Size Percentage"
+                        type="number"
+                        min={60}
+                        max={160}
+                        step={1}
+                        value={healthSize}
+                        onChange={(e) => {
+                          const parsed = Number(e.target.value);
+                          if (Number.isFinite(parsed)) {
+                            setHealthSize(clampNumber(parsed, 60, 160));
+                            setSavedCard(null);
+                          }
+                        }}
+                        className="w-12 rounded border border-[#453523] bg-[#0e0c0b] px-1 py-0.5 text-right text-[10px] font-mono-nums text-amber-200 focus:outline-none focus:border-amber-400"
+                      />
+                      <span className="text-[9px] text-[#8f7f69]">%</span>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      aria-label="Decrease health size"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setHealthSize((v) => clampNumber(v - 2, 60, 160));
+                        setSavedCard(null);
+                      }}
+                      className="p-1 rounded border border-[#453523] bg-[#1c1713] hover:bg-[#2a211b] text-amber-200 cursor-pointer"
+                    >
+                      <Minus className="w-3 h-3" />
+                    </button>
+                    <input
+                      aria-label="Health Size Slider"
+                      type="range"
+                      min={60}
+                      max={160}
+                      step={1}
+                      value={healthSize}
+                      onChange={(e) => {
+                        setHealthSize(Number(e.target.value));
+                        setSavedCard(null);
+                      }}
+                      className="fantasy-slider flex-1 cursor-pointer"
+                    />
+                    <button
+                      type="button"
+                      aria-label="Increase health size"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setHealthSize((v) => clampNumber(v + 2, 60, 160));
+                        setSavedCard(null);
+                      }}
+                      className="p-1 rounded border border-[#453523] bg-[#1c1713] hover:bg-[#2a211b] text-amber-200 cursor-pointer"
+                    >
+                      <Plus className="w-3 h-3" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Health X / Y Position */}
+                <div className="grid grid-cols-2 gap-2 pt-1 border-t border-[#2f251b]">
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-[9px] text-[#b9a88e]">
+                      <span>POS X</span>
+                      <span className="font-mono-nums text-amber-200">{healthOffsetX}px</span>
+                    </div>
+                    <input
+                      aria-label="Health Position X"
+                      type="range"
+                      min={-24}
+                      max={24}
+                      step={1}
+                      value={healthOffsetX}
+                      onChange={(e) => {
+                        setHealthOffsetX(Number(e.target.value));
+                        setSavedCard(null);
+                      }}
+                      className="fantasy-slider w-full cursor-pointer"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-[9px] text-[#b9a88e]">
+                      <span>POS Y</span>
+                      <span className="font-mono-nums text-amber-200">{healthOffsetY}px</span>
+                    </div>
+                    <input
+                      aria-label="Health Position Y"
+                      type="range"
+                      min={-24}
+                      max={24}
+                      step={1}
+                      value={healthOffsetY}
+                      onChange={(e) => {
+                        setHealthOffsetY(Number(e.target.value));
+                        setSavedCard(null);
+                      }}
+                      className="fantasy-slider w-full cursor-pointer"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Select Frame */}
@@ -765,7 +1977,7 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
           </div>
 
           {/* Card Style */}
-          <div className="mt-auto">
+          <div>
             <label
               htmlFor="forge-card-style"
               className="block font-display text-[10px] font-bold tracking-[0.14em] text-[#cbb89a] mb-1"
@@ -790,6 +2002,407 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
             </select>
             <p className="text-[10px] text-[#9b8c76] mt-1">
               {CARD_STYLE_OPTIONS.find((s) => s.id === cardStyle)?.description}
+            </p>
+          </div>
+
+          {/* Power Style */}
+          <div>
+            <label
+              htmlFor="forge-power-style"
+              className="block font-display text-[10px] font-bold tracking-[0.14em] text-[#cbb89a] mb-1"
+            >
+              POWER STYLE
+            </label>
+            <select
+              id="forge-power-style"
+              value={powerStyle}
+              onChange={(e) => {
+                soundEngine.playClick();
+                setPowerStyle(e.target.value as PowerStyleId);
+                setSavedCard(null);
+              }}
+              className="w-full rounded-md border border-[#5b472f] bg-[#0e0c0b] px-3 py-2 text-xs font-semibold text-[#f5ebd6] focus:outline-none focus:border-amber-400 cursor-pointer"
+            >
+              {POWER_STYLE_OPTIONS.map((opt) => (
+                <option key={opt.id} value={opt.id} className="bg-[#151210]">
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+            <p className="text-[10px] text-[#9b8c76] mt-1 truncate">
+              {activePowerSpec.description}
+            </p>
+          </div>
+
+          {/* Type Shape & Size */}
+          <div className="mt-auto">
+            <label
+              htmlFor="forge-type-shape"
+              className="block font-display text-[10px] font-bold tracking-[0.14em] text-[#cbb89a] mb-1"
+            >
+              TYPE SHAPE
+            </label>
+            <div className="flex items-center gap-2">
+              <select
+                id="forge-type-shape"
+                value={typeShape}
+                onChange={(e) => {
+                  soundEngine.playClick();
+                  setTypeShape(e.target.value as TypeShapeId);
+                  setSavedCard(null);
+                }}
+                className="flex-1 min-w-0 rounded-md border border-[#5b472f] bg-[#0e0c0b] px-3 py-2 text-xs font-semibold text-[#f5ebd6] focus:outline-none focus:border-amber-400 cursor-pointer"
+              >
+                {TYPE_SHAPE_OPTIONS.map((opt) => (
+                  <option key={opt.id} value={opt.id} className="bg-[#151210]">
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+
+              <button
+                type="button"
+                aria-expanded={typeResizeOpen}
+                aria-label="Resize and position element emblem"
+                onClick={() => {
+                  soundEngine.playClick();
+                  setTypeResizeOpen((v) => !v);
+                }}
+                title="Adjust Element / Type Emblem Size & Position"
+                className={`px-2.5 py-2 rounded-md border text-[10px] font-display font-bold tracking-wider flex items-center gap-1 cursor-pointer whitespace-nowrap transition-colors ${
+                  typeResizeOpen ||
+                  typeWidth !== 100 ||
+                  typeHeight !== 100 ||
+                  typeOffsetX !== 0 ||
+                  typeOffsetY !== 0
+                    ? 'border-amber-400 bg-gradient-to-b from-[#3d2c19] to-[#20160d] text-amber-100 shadow-[0_0_10px_rgba(251,191,36,0.28)]'
+                    : 'border-[#5b472f] bg-[#171310] hover:border-amber-400 text-[#d8c7ab]'
+                }`}
+              >
+                <Maximize2 className="w-3 h-3 text-amber-300" />
+                <span>
+                  {typeWidth !== 100 || typeHeight !== 100
+                    ? `${typeWidth}×${typeHeight}`
+                    : typeOffsetX !== 0 || typeOffsetY !== 0
+                    ? `${typeOffsetX >= 0 ? '+' : ''}${typeOffsetX},${typeOffsetY >= 0 ? '+' : ''}${typeOffsetY}`
+                    : 'SIZE / POS'}
+                </span>
+              </button>
+
+              <div className="w-11 h-11 rounded-md border border-[#3e3020] bg-[#0e0c0b] flex items-center justify-center overflow-hidden shrink-0">
+                <div
+                  className="flex items-center justify-center"
+                  style={{
+                    transform: `translate(${Math.round(typeOffsetX * 0.18)}px, ${Math.round(
+                      typeOffsetY * 0.18
+                    )}px) scale(${Math.min(
+                      1,
+                      34 / Math.max(26 * (typeWidth / 100), 26 * (typeHeight / 100))
+                    )})`,
+                  }}
+                >
+                  <ElementEmblem
+                    element={primaryElement}
+                    secondaryElement={secondaryElement}
+                    shape={typeShape}
+                    scaleX={typeWidth / 100}
+                    scaleY={typeHeight / 100}
+                    sizePx={26}
+                    className="shrink-0"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {typeResizeOpen && (
+              <div className="mt-2 rounded-lg border border-[#5b472f] bg-[#13100d] p-2.5 space-y-2.5">
+                <div className="flex items-center justify-between text-[10px] font-display font-bold tracking-wider text-[#cbb89a]">
+                  <span>ELEMENT SIZE &amp; POSITION</span>
+                  {(typeWidth !== 100 ||
+                    typeHeight !== 100 ||
+                    typeOffsetX !== 0 ||
+                    typeOffsetY !== 0) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setTypeWidth(100);
+                        setTypeHeight(100);
+                        setTypeOffsetX(0);
+                        setTypeOffsetY(0);
+                        setSavedCard(null);
+                      }}
+                      className="text-[9.5px] text-amber-300 hover:underline cursor-pointer"
+                    >
+                      Reset
+                    </button>
+                  )}
+                </div>
+
+                {/* Element Width */}
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-[9.5px] text-[#b9a88e]">
+                    <span>WIDTH</span>
+                    <div className="flex items-center gap-1">
+                      <input
+                        aria-label="Element Width Percentage"
+                        type="number"
+                        min={25}
+                        max={300}
+                        step={1}
+                        value={typeWidth}
+                        onChange={(e) => {
+                          const parsed = Number(e.target.value);
+                          if (Number.isFinite(parsed)) {
+                            setTypeWidth(clampNumber(parsed, 25, 300));
+                            setSavedCard(null);
+                          }
+                        }}
+                        className="w-14 rounded border border-[#453523] bg-[#0e0c0b] px-1.5 py-0.5 text-right text-[10px] font-mono-nums text-amber-200 focus:outline-none focus:border-amber-400"
+                      />
+                      <span className="text-[9px] text-[#8f7f69]">%</span>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      aria-label="Decrease element width"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setTypeWidth((v) => clampNumber(v - 1, 25, 300));
+                        setSavedCard(null);
+                      }}
+                      className="p-1 rounded border border-[#453523] bg-[#1c1713] hover:bg-[#2a211b] text-amber-200 cursor-pointer"
+                    >
+                      <Minus className="w-3 h-3" />
+                    </button>
+                    <input
+                      aria-label="Element Emblem Width"
+                      type="range"
+                      min={25}
+                      max={300}
+                      step={1}
+                      value={typeWidth}
+                      onChange={(e) => {
+                        setTypeWidth(Number(e.target.value));
+                        setSavedCard(null);
+                      }}
+                      className="fantasy-slider flex-1 cursor-pointer"
+                    />
+                    <button
+                      type="button"
+                      aria-label="Increase element width"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setTypeWidth((v) => clampNumber(v + 1, 25, 300));
+                        setSavedCard(null);
+                      }}
+                      className="p-1 rounded border border-[#453523] bg-[#1c1713] hover:bg-[#2a211b] text-amber-200 cursor-pointer"
+                    >
+                      <Plus className="w-3 h-3" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Element Height */}
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-[9.5px] text-[#b9a88e]">
+                    <span>HEIGHT</span>
+                    <div className="flex items-center gap-1">
+                      <input
+                        aria-label="Element Height Percentage"
+                        type="number"
+                        min={25}
+                        max={300}
+                        step={1}
+                        value={typeHeight}
+                        onChange={(e) => {
+                          const parsed = Number(e.target.value);
+                          if (Number.isFinite(parsed)) {
+                            setTypeHeight(clampNumber(parsed, 25, 300));
+                            setSavedCard(null);
+                          }
+                        }}
+                        className="w-14 rounded border border-[#453523] bg-[#0e0c0b] px-1.5 py-0.5 text-right text-[10px] font-mono-nums text-amber-200 focus:outline-none focus:border-amber-400"
+                      />
+                      <span className="text-[9px] text-[#8f7f69]">%</span>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      aria-label="Decrease element height"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setTypeHeight((v) => clampNumber(v - 1, 25, 300));
+                        setSavedCard(null);
+                      }}
+                      className="p-1 rounded border border-[#453523] bg-[#1c1713] hover:bg-[#2a211b] text-amber-200 cursor-pointer"
+                    >
+                      <Minus className="w-3 h-3" />
+                    </button>
+                    <input
+                      aria-label="Element Emblem Height"
+                      type="range"
+                      min={25}
+                      max={300}
+                      step={1}
+                      value={typeHeight}
+                      onChange={(e) => {
+                        setTypeHeight(Number(e.target.value));
+                        setSavedCard(null);
+                      }}
+                      className="fantasy-slider flex-1 cursor-pointer"
+                    />
+                    <button
+                      type="button"
+                      aria-label="Increase element height"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setTypeHeight((v) => clampNumber(v + 1, 25, 300));
+                        setSavedCard(null);
+                      }}
+                      className="p-1 rounded border border-[#453523] bg-[#1c1713] hover:bg-[#2a211b] text-amber-200 cursor-pointer"
+                    >
+                      <Plus className="w-3 h-3" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Element Position X */}
+                <div className="space-y-1 pt-1.5 border-t border-[#2f251b]">
+                  <div className="flex items-center justify-between text-[9.5px] text-[#b9a88e]">
+                    <span>POSITION X (LEFT / RIGHT)</span>
+                    <div className="flex items-center gap-1">
+                      <input
+                        aria-label="Element Position X"
+                        type="number"
+                        min={-40}
+                        max={40}
+                        step={1}
+                        value={typeOffsetX}
+                        onChange={(e) => {
+                          const parsed = Number(e.target.value);
+                          if (Number.isFinite(parsed)) {
+                            setTypeOffsetX(clampNumber(parsed, -40, 40));
+                            setSavedCard(null);
+                          }
+                        }}
+                        className="w-14 rounded border border-[#453523] bg-[#0e0c0b] px-1.5 py-0.5 text-right text-[10px] font-mono-nums text-amber-200 focus:outline-none focus:border-amber-400"
+                      />
+                      <span className="text-[9px] text-[#8f7f69]">px</span>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      aria-label="Move element left"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setTypeOffsetX((v) => clampNumber(v - 1, -40, 40));
+                        setSavedCard(null);
+                      }}
+                      className="p-1 rounded border border-[#453523] bg-[#1c1713] hover:bg-[#2a211b] text-amber-200 cursor-pointer"
+                    >
+                      <Minus className="w-3 h-3" />
+                    </button>
+                    <input
+                      aria-label="Element Emblem Offset X"
+                      type="range"
+                      min={-40}
+                      max={40}
+                      step={1}
+                      value={typeOffsetX}
+                      onChange={(e) => {
+                        setTypeOffsetX(Number(e.target.value));
+                        setSavedCard(null);
+                      }}
+                      className="fantasy-slider flex-1 cursor-pointer"
+                    />
+                    <button
+                      type="button"
+                      aria-label="Move element right"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setTypeOffsetX((v) => clampNumber(v + 1, -40, 40));
+                        setSavedCard(null);
+                      }}
+                      className="p-1 rounded border border-[#453523] bg-[#1c1713] hover:bg-[#2a211b] text-amber-200 cursor-pointer"
+                    >
+                      <Plus className="w-3 h-3" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Element Position Y */}
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-[9.5px] text-[#b9a88e]">
+                    <span>POSITION Y (UP / DOWN)</span>
+                    <div className="flex items-center gap-1">
+                      <input
+                        aria-label="Element Position Y"
+                        type="number"
+                        min={-40}
+                        max={40}
+                        step={1}
+                        value={typeOffsetY}
+                        onChange={(e) => {
+                          const parsed = Number(e.target.value);
+                          if (Number.isFinite(parsed)) {
+                            setTypeOffsetY(clampNumber(parsed, -40, 40));
+                            setSavedCard(null);
+                          }
+                        }}
+                        className="w-14 rounded border border-[#453523] bg-[#0e0c0b] px-1.5 py-0.5 text-right text-[10px] font-mono-nums text-amber-200 focus:outline-none focus:border-amber-400"
+                      />
+                      <span className="text-[9px] text-[#8f7f69]">px</span>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      aria-label="Move element up"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setTypeOffsetY((v) => clampNumber(v - 1, -40, 40));
+                        setSavedCard(null);
+                      }}
+                      className="p-1 rounded border border-[#453523] bg-[#1c1713] hover:bg-[#2a211b] text-amber-200 cursor-pointer"
+                    >
+                      <Minus className="w-3 h-3" />
+                    </button>
+                    <input
+                      aria-label="Element Emblem Offset Y"
+                      type="range"
+                      min={-40}
+                      max={40}
+                      step={1}
+                      value={typeOffsetY}
+                      onChange={(e) => {
+                        setTypeOffsetY(Number(e.target.value));
+                        setSavedCard(null);
+                      }}
+                      className="fantasy-slider flex-1 cursor-pointer"
+                    />
+                    <button
+                      type="button"
+                      aria-label="Move element down"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setTypeOffsetY((v) => clampNumber(v + 1, -40, 40));
+                        setSavedCard(null);
+                      }}
+                      className="p-1 rounded border border-[#453523] bg-[#1c1713] hover:bg-[#2a211b] text-amber-200 cursor-pointer"
+                    >
+                      <Plus className="w-3 h-3" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <p className="text-[10px] text-[#9b8c76] mt-1 truncate">
+              {activeTypeShapeSpec.description}
             </p>
           </div>
         </section>
@@ -962,13 +2575,240 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
             4. LIVE CARD FORGE PREVIEW
           </h3>
 
-          <div className="flex-1 flex items-center justify-center py-3">
+          {/* Saved Forge Presets (Panel 2 & 4 Configuration) */}
+          <div className="w-full rounded-lg border border-[#5b472f] bg-[#13100d]/95 px-3 py-2.5 space-y-2">
+            <div className="flex items-center justify-between gap-2 text-[10px] font-display font-bold tracking-wider text-[#cbb89a]">
+              <span>FORGE PRESETS (PANEL 2 &amp; 4)</span>
+              <span className="font-mono-nums text-[9.5px] text-amber-300/90">
+                {presets.length} SAVED
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <input
+                type="text"
+                maxLength={28}
+                aria-label="Forge Preset Name"
+                value={presetNameInput}
+                onChange={(e) => setPresetNameInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleSavePreset();
+                  }
+                }}
+                placeholder="Preset name (e.g. Boss Tank)"
+                className="flex-1 min-w-0 rounded border border-[#4a3a27] bg-[#0e0c0b] px-2 py-1 text-[11px] text-[#f5ebd6] placeholder:text-[#6e614e] focus:outline-none focus:border-amber-400"
+              />
+              <button
+                type="button"
+                onClick={handleSavePreset}
+                title="Save Panel 2 & Panel 4 config as reusable preset"
+                className="px-2.5 py-1 rounded border border-amber-500/70 bg-gradient-to-b from-[#453118] to-[#261a0c] hover:border-amber-300 text-[10px] font-display font-bold tracking-wider text-amber-100 inline-flex items-center gap-1 cursor-pointer shrink-0"
+              >
+                <BookmarkPlus className="w-3 h-3 text-amber-300" />
+                <span>SAVE</span>
+              </button>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <select
+                aria-label="Load Forge Preset"
+                value={selectedPresetId}
+                onChange={(e) => handleApplyPreset(e.target.value)}
+                disabled={presets.length === 0}
+                className={`flex-1 min-w-0 rounded border border-[#4a3a27] bg-[#0e0c0b] px-2 py-1 text-[11px] text-[#f5ebd6] focus:outline-none focus:border-amber-400 ${
+                  presets.length === 0 ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
+                }`}
+              >
+                <option value="" className="bg-[#151210]">
+                  {presets.length === 0 ? 'No presets saved yet' : '— Apply saved preset —'}
+                </option>
+                {presets.map((preset) => (
+                  <option key={preset.id} value={preset.id} className="bg-[#151210]">
+                    {preset.name} · P{preset.power} {preset.attack}/{preset.health} · {preset.cardWidth}×
+                    {preset.cardHeight}%
+                  </option>
+                ))}
+              </select>
+
+              {selectedPresetId && (
+                <button
+                  type="button"
+                  onClick={() => handleDeletePreset(selectedPresetId)}
+                  aria-label="Delete selected preset"
+                  title="Delete selected preset"
+                  className="p-1.5 rounded border border-rose-500/60 bg-rose-950/60 hover:bg-rose-900/80 text-rose-200 cursor-pointer shrink-0"
+                >
+                  <Trash2 className="w-3 h-3" />
+                </button>
+              )}
+            </div>
+
+            {presetNotice && (
+              <div className="text-[9.5px] font-semibold text-emerald-300">{presetNotice}</div>
+            )}
+          </div>
+
+          {/* Per-Card Free Width & Height Size Control */}
+          <div className="w-full rounded-lg border border-[#4a3a27] bg-[#13100d]/90 px-3 py-2 space-y-2">
+            <div className="flex items-center justify-between text-[10px] font-display font-bold tracking-wider text-[#cbb89a]">
+              <span>CARD SIZE (FREE W × H)</span>
+              {(cardWidth !== 100 || cardHeight !== 100) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setCardWidth(100);
+                    setCardHeight(100);
+                    setSavedCard(null);
+                  }}
+                  className="text-[9.5px] text-amber-300 hover:underline cursor-pointer"
+                >
+                  Reset Size
+                </button>
+              )}
+            </div>
+
+            {/* Card Width */}
+            <div className="space-y-1">
+              <div className="flex items-center justify-between text-[9.5px] text-[#b9a88e]">
+                <span>WIDTH</span>
+                <div className="flex items-center gap-1">
+                  <input
+                    aria-label="Card Width Percentage"
+                    type="number"
+                    min={50}
+                    max={200}
+                    step={1}
+                    value={cardWidth}
+                    onChange={(e) => {
+                      const parsed = Number(e.target.value);
+                      if (Number.isFinite(parsed)) {
+                        setCardWidth(clampNumber(parsed, 50, 200));
+                        setSavedCard(null);
+                      }
+                    }}
+                    className="w-14 rounded border border-[#453523] bg-[#0e0c0b] px-1.5 py-0.5 text-right text-[10px] font-mono-nums text-amber-200 focus:outline-none focus:border-amber-400"
+                  />
+                  <span className="text-[9px] text-[#8f7f69]">%</span>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  aria-label="Decrease card width"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setCardWidth((v) => clampNumber(v - 1, 50, 200));
+                    setSavedCard(null);
+                  }}
+                  className="p-1 rounded border border-[#453523] bg-[#1c1713] hover:bg-[#2a211b] text-amber-200 cursor-pointer"
+                >
+                  <Minus className="w-3 h-3" />
+                </button>
+                <input
+                  aria-label="Card Width"
+                  type="range"
+                  min={50}
+                  max={200}
+                  step={1}
+                  value={cardWidth}
+                  onChange={(e) => {
+                    setCardWidth(Number(e.target.value));
+                    setSavedCard(null);
+                  }}
+                  className="fantasy-slider flex-1 cursor-pointer"
+                />
+                <button
+                  type="button"
+                  aria-label="Increase card width"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setCardWidth((v) => clampNumber(v + 1, 50, 200));
+                    setSavedCard(null);
+                  }}
+                  className="p-1 rounded border border-[#453523] bg-[#1c1713] hover:bg-[#2a211b] text-amber-200 cursor-pointer"
+                >
+                  <Plus className="w-3 h-3" />
+                </button>
+              </div>
+            </div>
+
+            {/* Card Height */}
+            <div className="space-y-1">
+              <div className="flex items-center justify-between text-[9.5px] text-[#b9a88e]">
+                <span>HEIGHT</span>
+                <div className="flex items-center gap-1">
+                  <input
+                    aria-label="Card Height Percentage"
+                    type="number"
+                    min={50}
+                    max={200}
+                    step={1}
+                    value={cardHeight}
+                    onChange={(e) => {
+                      const parsed = Number(e.target.value);
+                      if (Number.isFinite(parsed)) {
+                        setCardHeight(clampNumber(parsed, 50, 200));
+                        setSavedCard(null);
+                      }
+                    }}
+                    className="w-14 rounded border border-[#453523] bg-[#0e0c0b] px-1.5 py-0.5 text-right text-[10px] font-mono-nums text-amber-200 focus:outline-none focus:border-amber-400"
+                  />
+                  <span className="text-[9px] text-[#8f7f69]">%</span>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  aria-label="Decrease card height"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setCardHeight((v) => clampNumber(v - 1, 50, 200));
+                    setSavedCard(null);
+                  }}
+                  className="p-1 rounded border border-[#453523] bg-[#1c1713] hover:bg-[#2a211b] text-amber-200 cursor-pointer"
+                >
+                  <Minus className="w-3 h-3" />
+                </button>
+                <input
+                  aria-label="Card Height"
+                  type="range"
+                  min={50}
+                  max={200}
+                  step={1}
+                  value={cardHeight}
+                  onChange={(e) => {
+                    setCardHeight(Number(e.target.value));
+                    setSavedCard(null);
+                  }}
+                  className="fantasy-slider flex-1 cursor-pointer"
+                />
+                <button
+                  type="button"
+                  aria-label="Increase card height"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setCardHeight((v) => clampNumber(v + 1, 50, 200));
+                    setSavedCard(null);
+                  }}
+                  className="p-1 rounded border border-[#453523] bg-[#1c1713] hover:bg-[#2a211b] text-amber-200 cursor-pointer"
+                >
+                  <Plus className="w-3 h-3" />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex-1 w-full overflow-x-auto flex items-center justify-center py-4 min-h-[340px]">
             <GameCard
               card={previewCard}
               cachedArtMap={cachedArtMap}
               socketLayout="none"
               compact
-              showPowerLabel={cardStyle === 'unclassic-basic'}
+              previewHalo
+              showPowerLabel={getCardStyleSpec(cardStyle).layout === 'crest-bar'}
             />
           </div>
 

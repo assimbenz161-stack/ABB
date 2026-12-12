@@ -38,6 +38,7 @@ import {
   formatWheelAbilityBanner,
   getExplainBannerText,
 } from '../game/cardLogic';
+import { getCardStyleSpec } from '../game/cardForgeStyles';
 import {
   WHEEL_EFFECT_META,
   cardWheelAura,
@@ -135,15 +136,22 @@ function computeZoomPreviewPosition(
   const vw = typeof window !== 'undefined' ? window.innerWidth : 1440;
   const vh = typeof window !== 'undefined' ? window.innerHeight : 900;
 
-  // GameCard compact has its own fixed dimensions. Do not size the preview from
-  // the small source tile: that made the real card overflow its centered shell.
-  const baseCardW = 228;
-  const baseCardH = 324;
+  // GameCard compact base dimensions scaled by the card's custom forged width & height.
+  const cardWidthFactor = Math.max(
+    0.5,
+    Math.min(2.0, (target.card.cardWidth ?? target.card.cardScale ?? 100) / 100)
+  );
+  const cardHeightFactor = Math.max(
+    0.5,
+    Math.min(2.0, (target.card.cardHeight ?? target.card.cardScale ?? 100) / 100)
+  );
+  const baseCardW = Math.round(228 * cardWidthFactor);
+  const baseCardH = Math.round(316 * cardHeightFactor);
   const pad = 12;
 
   // Clamp the visual scale to the viewport while preserving the center point.
   const maxScale = Math.min((vw - pad * 2) / baseCardW, (vh - pad * 2) / baseCardH);
-  const finalScale = Math.min(Math.max(0.5, hoverPreviewScale), maxScale);
+  const finalScale = Math.min(Math.max(0.45, hoverPreviewScale), maxScale);
   const sourceCenterX = target.rect.left + target.rect.width / 2;
   const sourceCenterY = target.rect.top + target.rect.height / 2;
   const desiredCenterX = positionMode === 'follow-card' ? sourceCenterX : vw / 2;
@@ -2112,7 +2120,7 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
       const hoverSlot = findSlot(ev.clientX, ev.clientY);
       setHandDrag({
         index,
-        card,
+        card: cardFromLibrary(card),
         x: ev.clientX,
         y: ev.clientY,
         tiltX: Math.max(-18, Math.min(18, -vy * 9)),
@@ -2431,8 +2439,8 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
   const gapPixels = parseFloat(slotGapValue) * 16; // rem to px approximation
   // 9 cards total: 4 monsters + 1 hero + 4 monsters, 8 gaps
   const rowTotalWidth = (monsterWidth * 8) + heroWidth + (gapPixels * 8);
-  // Add some padding to ensure cards don't get cut off at edges
-  const rowStyle = { width: `${rowTotalWidth + 40}px`, margin: '0 auto' };
+  // Ensure at least the 9-slot baseline width while allowing custom oversized cards to expand cleanly
+  const rowStyle = { minWidth: `${rowTotalWidth + 40}px`, width: 'max-content', margin: '0 auto' };
 
   return (
     <div
@@ -3054,7 +3062,7 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
                       {grid.enemyBoard[4] ? (
                         <div className="w-full h-full flex items-center justify-center" style={{ transform: 'scale(1.3)' }}>
                           <BattleCardTile
-                            card={grid.enemyBoard[4].card}
+                            card={cardFromLibrary(grid.enemyBoard[4].card)}
                             cachedArtMap={cachedArtMap}
                             variant="hero"
                             ownerSide="enemy"
@@ -3107,7 +3115,7 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
                       {grid.playerBoard[4] ? (
                         <div className="w-full h-full flex items-center justify-center" style={{ transform: 'scale(1.3)' }}>
                           <BattleCardTile
-                            card={grid.playerBoard[4].card}
+                            card={cardFromLibrary(grid.playerBoard[4].card)}
                             cachedArtMap={cachedArtMap}
                             variant="hero"
                             ownerSide="player"
@@ -3398,7 +3406,7 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
           }}
         >
           <BattleCardTile
-            card={handDrag.card}
+            card={cardFromLibrary(handDrag.card)}
             cachedArtMap={cachedArtMap}
             variant="hand"
             isPlayable
@@ -3501,7 +3509,7 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
           }`}
         >
           <GameCard
-            card={hoverPreview.card}
+            card={cardFromLibrary(hoverPreview.card)}
             cachedArtMap={cachedArtMap}
             currentHealth={hoverPreview.currentHealth}
             maxHealth={hoverPreview.maxHealth}
@@ -3510,6 +3518,9 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
             enableTilt
             idleBreathe
             compact
+            showPowerLabel={
+              getCardStyleSpec(cardFromLibrary(hoverPreview.card).cardStyle).layout === 'crest-bar'
+            }
             effectOpen={Boolean(effectOpenKeys[hoverPreview.key])}
             onToggleEffect={() => toggleEffectKey(hoverPreview.key)}
           />
@@ -3533,7 +3544,7 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
           <div className="relative animate-draw-flip [transform-style:preserve-3d]">
             {/* Front face (revealed mid-flight) */}
             <div style={{ backfaceVisibility: 'hidden' }}>
-              <BattleCardTile card={drawFlight.card} cachedArtMap={cachedArtMap} variant="hand" cardScale={settings.handCardScale} />
+              <BattleCardTile card={cardFromLibrary(drawFlight.card)} cachedArtMap={cachedArtMap} variant="hand" cardScale={settings.handCardScale} />
             </div>
             {/* Back face (shown leaving the deck) */}
             <div
@@ -3870,7 +3881,7 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
                   (c, idx) => (
                     <div key={`gy-${inspectGraveyard}-${c.id}-${idx}`} className="pointer-events-none">
                       <BattleCardTile
-                        card={c}
+                        card={cardFromLibrary(c)}
                         cachedArtMap={cachedArtMap}
                         variant="hand"
                         cardScale={settings.handCardScale}
@@ -3886,12 +3897,11 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
 
       {/* RIGHT-CLICK CARD PREVIEW — enlarged in place, following the source card */}
       {inspectedCardPreview && (() => {
-        const baseCardW = 228;
-        const baseCardH = 324;
+        const previewCardData = cardFromLibrary(inspectedCardPreview.card);
         const previewPosition = computeZoomPreviewPosition(
           {
             key: inspectedCardPreview.key,
-            card: inspectedCardPreview.card,
+            card: previewCardData,
             currentHealth: inspectedCardPreview.currentHealth,
             maxHealth: inspectedCardPreview.maxHealth,
             attack: inspectedCardPreview.attack,
@@ -3911,7 +3921,7 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
             data-testid="right-click-card-preview"
             role="dialog"
             aria-modal="true"
-            aria-label={`Card Preview: ${inspectedCardPreview.card.name}`}
+            aria-label={`Card Preview: ${previewCardData.name}`}
             onClick={() => setInspectedCardPreview(null)}
             onContextMenu={(e) => {
               e.preventDefault();
@@ -3926,8 +3936,8 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
               style={{
                 left: `${previewPosition.centerX}px`,
                 top: `${previewPosition.centerY}px`,
-                width: `${baseCardW}px`,
-                height: `${baseCardH}px`,
+                width: `${previewPosition.cardW}px`,
+                height: `${previewPosition.cardH}px`,
                 transform:
                   `translate(-50%, -50%) scale(${previewPosition.scale}) perspective(920px) rotateX(-5deg) rotateY(7deg) translateZ(24px)`,
                 transformOrigin: 'center center',
@@ -3935,7 +3945,7 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
               }}
             >
               <GameCard
-                card={cardFromLibrary(inspectedCardPreview.card)}
+                card={previewCardData}
                 cachedArtMap={cachedArtMap}
                 currentHealth={inspectedCardPreview.currentHealth}
                 maxHealth={inspectedCardPreview.maxHealth}

@@ -59,6 +59,7 @@ import { POWER_SOCKETS } from '../data/powerSockets';
 import { AI_ART_PROMPTS, BUNDLED_ART_URLS } from '../data/artRegistry';
 import { ElementEmblem, PowerSocketIcon } from './PowerSocketIcon';
 import { soundEngine } from '../audio/soundEngine';
+import { getCardStyleSpec } from '../game/cardForgeStyles';
 import {
   ALL_VISUAL_ART_OPTIONS,
   DEFAULT_SLOT_DURATION_MS,
@@ -1521,7 +1522,13 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 justify-items-center">
                 {filteredCards.map((card) => (
                   <div key={card.id} className="flex flex-col items-center gap-2.5">
-                    <GameCard card={card} cachedArtMap={cachedArtMap} compact socketLayout="bottom" />
+                    <GameCard
+                      card={card}
+                      cachedArtMap={cachedArtMap}
+                      compact
+                      socketLayout="bottom"
+                      showPowerLabel={getCardStyleSpec(card.cardStyle).layout === 'crest-bar'}
+                    />
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
@@ -3683,7 +3690,12 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
           aria-label={`Inspect ${inspectedCard.name}`}
         >
           <div className="fantasy-panel rounded-xl p-4 sm:p-6 max-w-2xl w-full max-h-[90dvh] overflow-y-auto flex flex-col md:flex-row gap-5 sm:gap-6 items-center">
-            <GameCard card={inspectedCard} cachedArtMap={cachedArtMap} socketLayout="none" />
+            <GameCard
+              card={inspectedCard}
+              cachedArtMap={cachedArtMap}
+              socketLayout="none"
+              showPowerLabel={getCardStyleSpec(inspectedCard.cardStyle).layout === 'crest-bar'}
+            />
             <div className="flex-1 space-y-3">
               <h3 className="font-display text-xl font-bold text-[#f3cf88]">
                 {inspectedCard.name}

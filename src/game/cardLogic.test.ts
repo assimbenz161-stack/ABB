@@ -28,7 +28,18 @@ import {
   stepNonEmptyWheelSlot,
 } from './effectVisuals';
 import { SUMMON_ART_OPTIONS, summonArtColors } from './summonVisuals';
-import { CARD_FRAME_OPTIONS } from './cardForgeStyles';
+import {
+  ATTACK_ICON_OPTIONS,
+  CARD_FRAME_OPTIONS,
+  CARD_STYLE_OPTIONS,
+  HEALTH_ICON_OPTIONS,
+  POWER_STYLE_OPTIONS,
+  RARITY_BUTTON_COLORS,
+  TYPE_SHAPE_OPTIONS,
+  getCardStyleSpec,
+  getRarityButtonColors,
+} from './cardForgeStyles';
+import type { ForgePreset } from '../types/game';
 import { SEED_CARDS } from '../data/seedCards';
 
 test('clampNumber clamps out-of-range stats cleanly', () => {
@@ -533,4 +544,357 @@ test('all CARD_FRAME_OPTIONS use neutral metallic gunmetal grey finishes and dis
     assert.match(frame.outerBg, /#52565e/);
     assert.match(frame.outerBg, /#23252a/);
   }
+});
+
+test('validateAndBuildCustomCard persists powerStyle, typeShape, and optional empty effectText', () => {
+  const res = validateAndBuildCustomCard({
+    name: 'Shadow Sentinel',
+    element: 'DARK',
+    power: 60,
+    attack: 500,
+    health: 650,
+    rarity: 'RARE',
+    effectText: '',
+    allowEmptyEffect: true,
+    powerStyle: 'crimson-core',
+    typeShape: 'hexagon',
+    artKey: 'shadow-fiend',
+    sockets: ['burn'],
+  });
+  assert.equal(res.valid, true);
+  assert.equal(res.sanitized?.effectText, '');
+  assert.equal(res.sanitized?.powerStyle, 'crimson-core');
+  assert.equal(res.sanitized?.typeShape, 'hexagon');
+
+  const defaultRes = validateAndBuildCustomCard({
+    name: 'Default Sentinel',
+    element: 'FIRE',
+    power: 45,
+    attack: 420,
+    health: 480,
+    rarity: 'COMMON',
+    effectText: '',
+    allowEmptyEffect: true,
+    powerStyle: 'default',
+    typeShape: 'default',
+    artKey: 'ember-drake',
+    sockets: ['burn'],
+  });
+  assert.equal(defaultRes.valid, true);
+  assert.equal(defaultRes.sanitized?.powerStyle, undefined);
+  assert.equal(defaultRes.sanitized?.typeShape, undefined);
+
+  assert.ok(POWER_STYLE_OPTIONS.some((o) => o.id === 'default'));
+  assert.ok(TYPE_SHAPE_OPTIONS.some((o) => o.id === 'default'));
+  assert.ok(TYPE_SHAPE_OPTIONS.length >= 2);
+});
+
+test('validateAndBuildCustomCard clamps and persists independent width/height and legacy scales', () => {
+  const freeDimensions = validateAndBuildCustomCard({
+    name: 'Titanic Colossus',
+    element: 'EARTH',
+    power: 75,
+    attack: 820,
+    health: 940,
+    rarity: 'EPIC',
+    effectText: '',
+    allowEmptyEffect: true,
+    typeShape: 'hexagon',
+    typeWidth: 185,
+    typeHeight: 75,
+    cardWidth: 145,
+    cardHeight: 85,
+    artKey: 'abyssal-titan',
+    sockets: ['armor'],
+  });
+  assert.equal(freeDimensions.valid, true);
+  assert.equal(freeDimensions.sanitized?.typeWidth, 185);
+  assert.equal(freeDimensions.sanitized?.typeHeight, 75);
+  assert.equal(freeDimensions.sanitized?.typeScale, undefined);
+  assert.equal(freeDimensions.sanitized?.cardWidth, 145);
+  assert.equal(freeDimensions.sanitized?.cardHeight, 85);
+  assert.equal(freeDimensions.sanitized?.cardScale, undefined);
+
+  const clamped = validateAndBuildCustomCard({
+    name: 'Tiny Spark',
+    element: 'LIGHTNING',
+    power: 20,
+    attack: 180,
+    health: 220,
+    rarity: 'COMMON',
+    effectText: '',
+    allowEmptyEffect: true,
+    typeScale: 10,
+    cardScale: 300,
+    artKey: 'solar-valkyrie',
+    sockets: ['haste'],
+  });
+  assert.equal(clamped.valid, true);
+  assert.equal(clamped.sanitized?.typeWidth, 25);
+  assert.equal(clamped.sanitized?.typeHeight, 25);
+  assert.equal(clamped.sanitized?.typeScale, 25);
+  assert.equal(clamped.sanitized?.cardWidth, 200);
+  assert.equal(clamped.sanitized?.cardHeight, 200);
+  assert.equal(clamped.sanitized?.cardScale, 200);
+
+  const defaulted = validateAndBuildCustomCard({
+    name: 'Standard Knight',
+    element: 'LIGHT',
+    power: 50,
+    attack: 500,
+    health: 500,
+    rarity: 'RARE',
+    effectText: '',
+    allowEmptyEffect: true,
+    typeWidth: 100,
+    typeHeight: 100,
+    cardWidth: 100,
+    cardHeight: 100,
+    artKey: 'solar-valkyrie',
+    sockets: ['armor'],
+  });
+  assert.equal(defaulted.valid, true);
+  assert.equal(defaulted.sanitized?.typeWidth, undefined);
+  assert.equal(defaulted.sanitized?.typeHeight, undefined);
+  assert.equal(defaulted.sanitized?.typeScale, undefined);
+  assert.equal(defaulted.sanitized?.cardWidth, undefined);
+  assert.equal(defaulted.sanitized?.cardHeight, undefined);
+  assert.equal(defaulted.sanitized?.cardScale, undefined);
+});
+
+test('validateAndBuildCustomCard persists element position offsets and expanded card styles', () => {
+  assert.equal(CARD_STYLE_OPTIONS.length, 6);
+  for (const styleId of [
+    'unclassic-basic',
+    'classic',
+    'obsidian-royal',
+    'crimson-gothic',
+    'arcane-runic',
+    'emerald-sylvan',
+  ] as const) {
+    const spec = getCardStyleSpec(styleId);
+    assert.equal(spec.id, styleId);
+    assert.ok(spec.crestOuterHoverBg.length > 0);
+    assert.ok(spec.tileButtonHoverBg.length > 0);
+  }
+
+  const moved = validateAndBuildCustomCard({
+    name: 'Astral Sovereign',
+    element: 'LIGHTNING',
+    power: 88,
+    attack: 760,
+    health: 820,
+    rarity: 'LEGENDARY',
+    effectText: '',
+    allowEmptyEffect: true,
+    cardStyle: 'arcane-runic',
+    typeShape: 'default',
+    typeOffsetX: 65,
+    typeOffsetY: -65,
+    artKey: 'storm-archon',
+    sockets: ['haste'],
+  });
+  assert.equal(moved.valid, true);
+  assert.equal(moved.sanitized?.cardStyle, 'arcane-runic');
+  assert.equal(moved.sanitized?.typeOffsetX, 40);
+  assert.equal(moved.sanitized?.typeOffsetY, -40);
+
+  const centered = validateAndBuildCustomCard({
+    name: 'Centered Paladin',
+    element: 'LIGHT',
+    power: 60,
+    attack: 540,
+    health: 600,
+    rarity: 'RARE',
+    effectText: '',
+    allowEmptyEffect: true,
+    cardStyle: 'obsidian-royal',
+    typeOffsetX: 0,
+    typeOffsetY: 0,
+    artKey: 'solar-valkyrie',
+    sockets: ['armor'],
+  });
+  assert.equal(centered.valid, true);
+  assert.equal(centered.sanitized?.cardStyle, 'obsidian-royal');
+  assert.equal(centered.sanitized?.typeOffsetX, undefined);
+  assert.equal(centered.sanitized?.typeOffsetY, undefined);
+});
+
+test('card styles use distinct shapes, rarity buttons depend solely on rarity, and custom text colors sanitize cleanly', () => {
+  // All 6 card styles represent distinct structural shapes rather than frame colors
+  const shapeVariants = new Set(CARD_STYLE_OPTIONS.map((s) => s.shapeVariant));
+  assert.equal(shapeVariants.size, 6);
+
+  // Non-classic crest styles share neutral metallic header/footer tones
+  const crestStyles = CARD_STYLE_OPTIONS.filter((s) => s.layout === 'crest-bar');
+  const uniqueHeaderBgs = new Set(crestStyles.map((s) => s.headerBg));
+  assert.equal(uniqueHeaderBgs.size, 1);
+
+  // Rarity button colors depend strictly on selected rarity tier
+  const borderColors = new Set(
+    (['COMMON', 'UNCOMMON', 'RARE', 'EPIC', 'LEGENDARY'] as const).map(
+      (tier) => getRarityButtonColors(tier).border
+    )
+  );
+  assert.equal(borderColors.size, 5);
+  assert.equal(getRarityButtonColors('LEGENDARY').border, RARITY_BUTTON_COLORS.LEGENDARY.border);
+
+  // Valid hex colors persist; invalid values are ignored
+  const colored = validateAndBuildCustomCard({
+    name: 'Gilded Warlord',
+    classification: 'Construct',
+    nameColor: '#fde68a',
+    classificationColor: '#7dd3fc',
+    element: 'LIGHTNING',
+    power: 70,
+    attack: 620,
+    health: 700,
+    rarity: 'EPIC',
+    effectText: '',
+    allowEmptyEffect: true,
+    artKey: 'storm-archon',
+    sockets: ['haste'],
+  });
+  assert.equal(colored.valid, true);
+  assert.equal(colored.sanitized?.nameColor, '#fde68a');
+  assert.equal(colored.sanitized?.classificationColor, '#7dd3fc');
+
+  const invalidColor = validateAndBuildCustomCard({
+    name: 'Plain Warrior',
+    nameColor: 'not-a-hex',
+    classificationColor: 'red',
+    element: 'FIRE',
+    power: 40,
+    attack: 380,
+    health: 420,
+    rarity: 'COMMON',
+    effectText: '',
+    allowEmptyEffect: true,
+    artKey: 'ember-drake',
+    sockets: ['burn'],
+  });
+  assert.equal(invalidColor.valid, true);
+  assert.equal(invalidColor.sanitized?.nameColor, undefined);
+  assert.equal(invalidColor.sanitized?.classificationColor, undefined);
+
+  const presetSample: ForgePreset = {
+    id: 'preset-test',
+    name: 'Titan Setup',
+    power: 90,
+    attack: 820,
+    health: 950,
+    cardFrame: 'flame-x',
+    cardStyle: 'crimson-gothic',
+    powerStyle: 'solar-gold',
+    typeShape: 'hexagon',
+    typeWidth: 110,
+    typeHeight: 110,
+    typeOffsetX: 4,
+    typeOffsetY: -2,
+    cardWidth: 112,
+    cardHeight: 108,
+    nameColor: '#fde68a',
+    classificationColor: '#bae6fd',
+    attackIcon: 'axe',
+    attackColor: '#fbbf24',
+    attackIconColor: '#f97316',
+    attackSize: 120,
+    attackOffsetX: 6,
+    attackOffsetY: -4,
+    healthIcon: 'shield',
+    healthColor: '#86efac',
+    healthIconColor: '#22c55e',
+    healthSize: 115,
+    healthOffsetX: -6,
+    healthOffsetY: 3,
+    createdAt: 1700000000000,
+  };
+  assert.equal(presetSample.cardStyle, 'crimson-gothic');
+  assert.equal(presetSample.attackIcon, 'axe');
+  assert.equal(presetSample.healthIcon, 'shield');
+});
+
+test('validateAndBuildCustomCard sanitizes, clamps, and defaults ATK & HEALTH style properties', () => {
+  assert.equal(ATTACK_ICON_OPTIONS.length, 8);
+  assert.equal(HEALTH_ICON_OPTIONS.length, 8);
+  assert.ok(ATTACK_ICON_OPTIONS.some((o) => o.id === 'sword'));
+  assert.ok(ATTACK_ICON_OPTIONS.some((o) => o.id === 'none'));
+  assert.ok(HEALTH_ICON_OPTIONS.some((o) => o.id === 'heart'));
+  assert.ok(HEALTH_ICON_OPTIONS.some((o) => o.id === 'none'));
+
+  const styled = validateAndBuildCustomCard({
+    name: 'Crimson Executioner',
+    element: 'FIRE',
+    power: 75,
+    attack: 800,
+    health: 750,
+    rarity: 'EPIC',
+    effectText: '',
+    allowEmptyEffect: true,
+    attackIcon: 'axe',
+    attackColor: '#FBBF24',
+    attackIconColor: '#EF4444',
+    attackSize: 220, // clamped to 160
+    attackOffsetX: -50, // clamped to -24
+    attackOffsetY: 50, // clamped to 24
+    healthIcon: 'shield',
+    healthColor: '#86EFAC',
+    healthIconColor: '#38BDF8',
+    healthSize: 30, // clamped to 60
+    healthOffsetX: 35, // clamped to 24
+    healthOffsetY: -35, // clamped to -24
+    artKey: 'blood-knight',
+    sockets: ['burn'],
+  });
+  assert.equal(styled.valid, true);
+  assert.equal(styled.sanitized?.attackIcon, 'axe');
+  assert.equal(styled.sanitized?.attackColor, '#fbbf24');
+  assert.equal(styled.sanitized?.attackIconColor, '#ef4444');
+  assert.equal(styled.sanitized?.attackSize, 160);
+  assert.equal(styled.sanitized?.attackOffsetX, -24);
+  assert.equal(styled.sanitized?.attackOffsetY, 24);
+  assert.equal(styled.sanitized?.healthIcon, 'shield');
+  assert.equal(styled.sanitized?.healthColor, '#86efac');
+  assert.equal(styled.sanitized?.healthIconColor, '#38bdf8');
+  assert.equal(styled.sanitized?.healthSize, 60);
+  assert.equal(styled.sanitized?.healthOffsetX, 24);
+  assert.equal(styled.sanitized?.healthOffsetY, -24);
+
+  const defaults = validateAndBuildCustomCard({
+    name: 'Baseline Knight',
+    element: 'LIGHT',
+    power: 50,
+    attack: 500,
+    health: 500,
+    rarity: 'COMMON',
+    effectText: '',
+    allowEmptyEffect: true,
+    attackIcon: 'sword',
+    attackColor: 'bad-color',
+    attackIconColor: '#12',
+    attackSize: 100,
+    attackOffsetX: 0,
+    attackOffsetY: 0,
+    healthIcon: 'heart',
+    healthColor: 'rgb(0,0,0)',
+    healthIconColor: '#zzzzzz',
+    healthSize: 100,
+    healthOffsetX: 0,
+    healthOffsetY: 0,
+    artKey: 'solar-valkyrie',
+    sockets: ['armor'],
+  });
+  assert.equal(defaults.valid, true);
+  assert.equal(defaults.sanitized?.attackIcon, undefined);
+  assert.equal(defaults.sanitized?.attackColor, undefined);
+  assert.equal(defaults.sanitized?.attackIconColor, undefined);
+  assert.equal(defaults.sanitized?.attackSize, undefined);
+  assert.equal(defaults.sanitized?.attackOffsetX, undefined);
+  assert.equal(defaults.sanitized?.attackOffsetY, undefined);
+  assert.equal(defaults.sanitized?.healthIcon, undefined);
+  assert.equal(defaults.sanitized?.healthColor, undefined);
+  assert.equal(defaults.sanitized?.healthIconColor, undefined);
+  assert.equal(defaults.sanitized?.healthSize, undefined);
+  assert.equal(defaults.sanitized?.healthOffsetX, undefined);
+  assert.equal(defaults.sanitized?.healthOffsetY, undefined);
 });

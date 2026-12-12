@@ -20,6 +20,7 @@ import { BattleCardTile } from './BattleCardTile';
 import { GameCard } from './GameCard';
 import { ElementEmblem } from './PowerSocketIcon';
 import { soundEngine } from '../audio/soundEngine';
+import { getCardStyleSpec } from '../game/cardForgeStyles';
 
 interface BattleDeckBuilderViewProps {
   cards: CardData[];
@@ -463,7 +464,7 @@ export const BattleDeckBuilderView: React.FC<BattleDeckBuilderViewProps> = ({
             No cards match those filters. Widen the Power / Attack ranges or clear the search.
           </div>
         ) : (
-          <div className="grid grid-cols-4 sm:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 2xl:grid-cols-8 justify-items-center gap-x-2 gap-y-4">
+          <div className="grid grid-cols-4 sm:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 2xl:grid-cols-8 justify-items-center items-center gap-x-2 gap-y-4">
             {filteredCards.map((card) => {
               const count = deckCounts.get(card.id) ?? 0;
               const isLead = leadHeroId === card.id;
@@ -523,6 +524,7 @@ export const BattleDeckBuilderView: React.FC<BattleDeckBuilderViewProps> = ({
             socketLayout="none"
             enableTilt={false}
             compact
+            showPowerLabel={getCardStyleSpec(inspect.card.cardStyle).layout === 'crest-bar'}
             effectOpen={showEffectText}
           />
         </div>

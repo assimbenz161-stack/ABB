@@ -1,6 +1,7 @@
 import React from 'react';
 import { POWER_SOCKETS } from '../data/powerSockets';
-import type { ElementType, PowerSocketId, RarityTier } from '../types/game';
+import type { ElementType, PowerSocketId, RarityTier, TypeShapeId } from '../types/game';
+import { getTypeShapeSpec } from '../game/cardForgeStyles';
 
 import { soundEngine } from '../audio/soundEngine';
 
@@ -369,67 +370,169 @@ function renderElementGlyph(element: ElementType, fillColor: string, className: 
 export const ElementEmblem: React.FC<{
   element: ElementType;
   secondaryElement?: ElementType;
+  shape?: TypeShapeId;
+  scale?: number;
+  scaleX?: number;
+  scaleY?: number;
+  sizePx?: number;
   className?: string;
-}> = ({ element, secondaryElement, className = 'w-7 h-7' }) => {
+}> = ({
+  element,
+  secondaryElement,
+  shape = 'default',
+  scale = 1,
+  scaleX,
+  scaleY,
+  sizePx,
+  className = 'w-7 h-7',
+}) => {
   const p = ELEMENT_PALETTE[element] || ELEMENT_PALETTE.DARK;
   const hasDual = Boolean(secondaryElement && secondaryElement !== element);
   const p2 = hasDual && secondaryElement ? ELEMENT_PALETTE[secondaryElement] || ELEMENT_PALETTE.DARK : null;
+  const shapeSpec = getTypeShapeSpec(shape);
+  const isClippedShape = Boolean(shapeSpec.clipPath);
+  const radiusClass = shape === 'square' ? 'rounded-[22%]' : 'rounded-full';
+  const rawScaleX = scaleX ?? scale;
+  const rawScaleY = scaleY ?? scale;
+  const safeScaleX = Number.isFinite(rawScaleX) ? Math.max(0.2, Math.min(3.5, rawScaleX)) : 1;
+  const safeScaleY = Number.isFinite(rawScaleY) ? Math.max(0.2, Math.min(3.5, rawScaleY)) : 1;
+  const resolvedW =
+    typeof sizePx === 'number' && Number.isFinite(sizePx)
+      ? Math.max(8, Math.round(sizePx * safeScaleX))
+      : null;
+  const resolvedH =
+    typeof sizePx === 'number' && Number.isFinite(sizePx)
+      ? Math.max(8, Math.round(sizePx * safeScaleY))
+      : null;
+  const dimensionStyle: React.CSSProperties =
+    resolvedW !== null && resolvedH !== null
+      ? { width: `${resolvedW}px`, height: `${resolvedH}px` }
+      : safeScaleX !== 1 || safeScaleY !== 1
+      ? { transform: `scale(${safeScaleX}, ${safeScaleY})`, transformOrigin: 'center center' }
+      : {};
+  const dualGlyphCornerClass =
+    shape === 'diamond'
+      ? 'w-[34%] h-[34%]'
+      : isClippedShape
+      ? 'w-[38%] h-[38%]'
+      : 'w-[44%] h-[44%]';
+  const topLeftOffset =
+    shape === 'diamond'
+      ? 'top-[20%] left-[20%]'
+      : isClippedShape
+      ? 'top-[15%] left-[15%]'
+      : 'top-[11%] left-[11%]';
+  const bottomRightOffset =
+    shape === 'diamond'
+      ? 'bottom-[20%] right-[20%]'
+      : isClippedShape
+      ? 'bottom-[15%] right-[15%]'
+      : 'bottom-[11%] right-[11%]';
+
+  const renderDualInner = () => (
+    <>
+      {/* Top-left primary element diagonal half */}
+      <div
+        className="absolute inset-0"
+        style={{
+          clipPath: 'polygon(0 0, 100% 0, 0 100%)',
+          background: `linear-gradient(135deg, ${p.topBg} 0%, ${p.bg} 100%)`,
+        }}
+      >
+        <div className={`absolute ${topLeftOffset} ${dualGlyphCornerClass} flex items-center justify-center`}>
+          {renderElementGlyph(element, p.glow, 'w-full h-full drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]')}
+        </div>
+      </div>
+
+      {/* Bottom-right secondary element diagonal half */}
+      <div
+        className="absolute inset-0"
+        style={{
+          clipPath: 'polygon(100% 0, 100% 100%, 0 100%)',
+          background: `linear-gradient(135deg, ${p2!.topBg} 0%, ${p2!.bg} 100%)`,
+        }}
+      >
+        <div className={`absolute ${bottomRightOffset} ${dualGlyphCornerClass} flex items-center justify-center`}>
+          {renderElementGlyph(
+            secondaryElement!,
+            p2!.glow,
+            'w-full h-full drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]'
+          )}
+        </div>
+      </div>
+
+      {/* Crisp metallic diagonal separator */}
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 24 24"
+        preserveAspectRatio="none"
+        className="pointer-events-none absolute inset-0 w-full h-full"
+      >
+        <line x1="24" y1="0" x2="0" y2="24" stroke="#cbd5e1" strokeWidth="1.6" vectorEffect="non-scaling-stroke" />
+      </svg>
+    </>
+  );
+
+  if (isClippedShape && shapeSpec.clipPath) {
+    const outerBg = hasDual ? '#9aa0a8' : p.border;
+    const outerDropShadow = hasDual
+      ? 'drop-shadow(0 2px 5px rgba(0,0,0,0.85))'
+      : `drop-shadow(0 0 6px ${p.border}88)`;
+
+    return (
+      <div
+        className={`relative ${className} shrink-0`}
+        style={{ ...dimensionStyle, filter: outerDropShadow }}
+      >
+        <div
+          className="absolute inset-0"
+          style={{
+            clipPath: shapeSpec.clipPath,
+            background: outerBg,
+          }}
+        >
+          <div
+            className="absolute inset-[2px] overflow-hidden flex items-center justify-center"
+            style={{
+              clipPath: shapeSpec.clipPath,
+              background: hasDual
+                ? '#14151a'
+                : `radial-gradient(circle at 35% 30%, ${p.glow}44, ${p.bg} 75%)`,
+            }}
+          >
+            {hasDual && p2
+              ? renderDualInner()
+              : renderElementGlyph(
+                  element,
+                  p.glow,
+                  shape === 'diamond' ? 'w-[50%] h-[50%]' : 'w-[58%] h-[58%]'
+                )}
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (hasDual && p2) {
     return (
       <div
-        className={`relative ${className} rounded-full overflow-hidden shrink-0`}
+        className={`relative ${className} ${radiusClass} overflow-hidden shrink-0`}
         style={{
+          ...dimensionStyle,
           border: '2px solid #9aa0a8',
           boxShadow: 'inset 0 1px 2px rgba(255,255,255,0.28), 0 2px 8px rgba(0,0,0,0.85)',
         }}
       >
-        {/* Top-left primary element diagonal half */}
-        <div
-          className="absolute inset-0"
-          style={{
-            clipPath: 'polygon(0 0, 100% 0, 0 100%)',
-            background: `linear-gradient(135deg, ${p.topBg} 0%, ${p.bg} 100%)`,
-          }}
-        >
-          <div className="absolute top-[11%] left-[11%] w-[44%] h-[44%] flex items-center justify-center">
-            {renderElementGlyph(element, p.glow, 'w-full h-full drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]')}
-          </div>
-        </div>
-
-        {/* Bottom-right secondary element diagonal half */}
-        <div
-          className="absolute inset-0"
-          style={{
-            clipPath: 'polygon(100% 0, 100% 100%, 0 100%)',
-            background: `linear-gradient(135deg, ${p2.topBg} 0%, ${p2.bg} 100%)`,
-          }}
-        >
-          <div className="absolute bottom-[11%] right-[11%] w-[44%] h-[44%] flex items-center justify-center">
-            {renderElementGlyph(
-              secondaryElement!,
-              p2.glow,
-              'w-full h-full drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]'
-            )}
-          </div>
-        </div>
-
-        {/* Crisp metallic diagonal separator */}
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 24 24"
-          className="pointer-events-none absolute inset-0 w-full h-full"
-        >
-          <line x1="24" y1="0" x2="0" y2="24" stroke="#cbd5e1" strokeWidth="1.6" />
-        </svg>
+        {renderDualInner()}
       </div>
     );
   }
 
   return (
     <div
-      className={`${className} rounded-full flex items-center justify-center shrink-0`}
+      className={`${className} ${radiusClass} flex items-center justify-center shrink-0`}
       style={{
+        ...dimensionStyle,
         background: `radial-gradient(circle at 35% 30%, ${p.glow}44, ${p.bg} 75%)`,
         border: `2px solid ${p.border}`,
         boxShadow: `0 0 10px ${p.border}55`,
