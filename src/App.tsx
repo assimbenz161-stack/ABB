@@ -23,15 +23,10 @@ import {
 import { soundEngine } from './audio/soundEngine';
 import { MainMenu } from './components/MainMenu';
 import { OptionsModal } from './components/OptionsModal';
-import { PlayModeModal } from './components/PlayModeModal';
 import { CardsLibraryView } from './components/CardsLibraryView';
 import { CreateCardView } from './components/CreateCardView';
 import { BattleCardForgeView } from './components/BattleCardForgeView';
-import { CardForgeModeModal } from './components/CardForgeModeModal';
-import { DeckEditView } from './components/DeckEditView';
-import { DeckEditSelectView } from './components/DeckEditSelectView';
 import { BattleDeckBuilderView } from './components/BattleDeckBuilderView';
-import { BattleArenaView } from './components/BattleArenaView';
 import { TacticalBattleView } from './components/TacticalBattleView';
 
 export default function App() {
@@ -53,14 +48,11 @@ export default function App() {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       const auto = params.get('autostart');
-      if (auto === 'battle') return 'battle-grid';
-      if (auto === '1' || auto === 'duel') return 'battle';
+      if (auto === 'battle' || auto === '1' || auto === 'duel') return 'battle-grid';
     }
     return 'title';
   });
   const [optionsOpen, setOptionsOpen] = useState(false);
-  const [playModeOpen, setPlayModeOpen] = useState(false);
-  const [cardForgeOpen, setCardForgeOpen] = useState(false);
 
   // Keep the in-memory card list in sync with the bundled seed set. A tab left
   // open across an update keeps the card list created at mount, so newly
@@ -232,10 +224,7 @@ export default function App() {
     });
   };
 
-  const handleSaveDeck = (ids: string[]) => {
-    setChosenHeroIds(ids);
-    savePersistedDeck(ids);
-  };
+
 
   const handlePersistBattleDecks = (state: BattleDecksState) => {
     setBattleDecks(state);
@@ -251,11 +240,6 @@ export default function App() {
 
   const handleToggleAmbient = () => {
     handleUpdateSettings({ ...settings, ambientEnabled: !settings.ambientEnabled });
-  };
-
-  const handleSelectPlayMode = (mode: PlayMode) => {
-    setPlayModeOpen(false);
-    setScreen(mode === 'battle' ? 'battle-grid' : 'battle');
   };
 
   if (!artCacheReady) {
@@ -280,14 +264,14 @@ export default function App() {
           menuBackgroundUrl={cachedArtMap['bg-menu']}
           onStartPlay={() => {
             soundEngine.playModalOpen();
-            setPlayModeOpen(true);
+            setScreen('battle-grid');
           }}
-          onDeckEdit={() => setScreen('deck-edit-select')}
+          onDeckEdit={() => setScreen('battle-deck-edit')}
           onOpenOptions={() => {
             soundEngine.playModalOpen();
             setOptionsOpen(true);
           }}
-          onOpenCardForge={() => setCardForgeOpen(true)}
+          onOpenCardForge={() => setScreen('battle-card-forge')}
           onOpenLibraries={() => setScreen('libraries')}
         />
       )}
@@ -329,63 +313,16 @@ export default function App() {
         />
       )}
 
-      {screen === 'deck-edit-select' && (
-        <DeckEditSelectView
-          cards={cards}
-          cachedArtMap={cachedArtMap}
-          chosenHeroCount={chosenHeroIds.length}
-          battleDeckSummary={
-            equippedBattleDeck
-              ? `${equippedBattleDeck.name} · ${equippedBattleDeck.cardIds.length} CARDS`
-              : undefined
-          }
-          menuBackgroundUrl={cachedArtMap['bg-menu']}
-          onBack={() => setScreen('title')}
-          onSelectDuel={() => setScreen('deck-edit')}
-          onSelectBattle={() => setScreen('battle-deck-edit')}
-        />
-      )}
-
-      {screen === 'deck-edit' && (
-        <DeckEditView
-          cards={cards}
-          chosenHeroIds={chosenHeroIds}
-          cachedArtMap={cachedArtMap}
-          onSaveDeck={handleSaveDeck}
-          onBack={() => setScreen('deck-edit-select')}
-          onStartBattle={(ids) => {
-            handleSaveDeck(ids);
-            soundEngine.playModalOpen();
-            setPlayModeOpen(true);
-          }}
-        />
-      )}
-
       {screen === 'battle-deck-edit' && (
         <BattleDeckBuilderView
           cards={cards}
           cachedArtMap={cachedArtMap}
           battleDecks={battleDecks}
           onPersist={handlePersistBattleDecks}
-          onBack={() => setScreen('deck-edit-select')}
+          onBack={() => setScreen('title')}
           onEnterBattle={(state) => {
             handlePersistBattleDecks(state);
             setScreen('battle-grid');
-          }}
-        />
-      )}
-
-      {screen === 'battle' && (
-        <BattleArenaView
-          allCards={cards}
-          chosenHeroIds={chosenHeroIds}
-          cachedArtMap={cachedArtMap}
-          settings={settings}
-          onToggleMute={handleToggleMute}
-          onToggleAmbient={handleToggleAmbient}
-          onExitToMenu={() => setScreen('title')}
-          onGameStateChange={(state) => {
-            document.body.dataset.state = state;
           }}
         />
       )}
@@ -411,27 +348,6 @@ export default function App() {
         />
       )}
 
-      <PlayModeModal
-        isOpen={playModeOpen}
-        chosenHeroCount={chosenHeroIds.length}
-        onSelectMode={handleSelectPlayMode}
-        onClose={() => setPlayModeOpen(false)}
-      />
-
-      <CardForgeModeModal
-        isOpen={cardForgeOpen}
-        battleDeckSummary={
-          equippedBattleDeck
-            ? `${equippedBattleDeck.name} · ${equippedBattleDeck.cardIds.length} CARDS`
-            : undefined
-        }
-        onSelectMode={(mode) => {
-          setCardForgeOpen(false);
-          setScreen(mode === 'battle' ? 'battle-card-forge' : 'create-card');
-        }}
-        onClose={() => setCardForgeOpen(false)}
-      />
-
       <OptionsModal
         isOpen={optionsOpen}
         settings={settings}
@@ -439,13 +355,13 @@ export default function App() {
         onClose={() => setOptionsOpen(false)}
         onOpenCardForge={() => {
           setOptionsOpen(false);
-          setCardForgeOpen(true);
+          setScreen('battle-card-forge');
         }}
         onOpenLibraries={() => {
           setOptionsOpen(false);
           setScreen('libraries');
         }}
-        battleMode={screen === 'battle' || screen === 'battle-grid'}
+        battleMode={screen === 'battle-grid'}
       />
     </>
   );

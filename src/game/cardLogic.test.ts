@@ -405,7 +405,7 @@ test('all default SEED_CARDS start with zero effects and buildEffectTextFromSlot
       { slotNumber: 5, effectId: null, enabled: false, durationMs: 1500 },
     ],
   });
-  assert.equal(buildEffectTextFromSlots(oracleDrawFive), 'Draw Ability : 5 Cards');
+  assert.equal(buildEffectTextFromSlots(oracleDrawFive), 'Draw : 5 Cards');
 });
 
 test('small hover preview settings and 6-second longer hover preview bounds sanitize cleanly', () => {

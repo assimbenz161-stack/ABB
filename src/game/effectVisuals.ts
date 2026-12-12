@@ -108,7 +108,7 @@ export const WHEEL_EFFECT_META: Record<WheelEffectId, WheelEffectMeta> = {
     },
     formatShortDetail: (v) => `${v} ${v === 1 ? 'Card' : 'Cards'}`,
     formatBannerText: (v) => `+${v} ${v === 1 ? 'CARD' : 'CARDS'}`,
-    formatEffectTextLine: (v) => `Draw Ability : ${v} ${v === 1 ? 'Card' : 'Cards'}`,
+    formatEffectTextLine: (v) => `Draw : ${v} ${v === 1 ? 'Card' : 'Cards'}`,
   },
   heal: {
     id: 'heal',
@@ -136,7 +136,7 @@ export const WHEEL_EFFECT_META: Record<WheelEffectId, WheelEffectMeta> = {
     },
     formatShortDetail: (v) => `+${v} HP`,
     formatBannerText: (v) => `+${v} HEAL`,
-    formatEffectTextLine: (v) => `Heal Ability : +${v} HP`,
+    formatEffectTextLine: (v) => `Heal : +${v} HP`,
   },
   shield: {
     id: 'shield',
@@ -164,7 +164,7 @@ export const WHEEL_EFFECT_META: Record<WheelEffectId, WheelEffectMeta> = {
     },
     formatShortDetail: (v) => `+${v} Shield`,
     formatBannerText: (v) => `+${v} SHIELD`,
-    formatEffectTextLine: (v) => `Shield Ability : +${v} Shield`,
+    formatEffectTextLine: (v) => `Shield : +${v} Shield`,
   },
   burn: {
     id: 'burn',
@@ -192,7 +192,7 @@ export const WHEEL_EFFECT_META: Record<WheelEffectId, WheelEffectMeta> = {
     },
     formatShortDetail: (v) => `+${v} Burn`,
     formatBannerText: (v) => `BURN +${v}`,
-    formatEffectTextLine: (v) => `Burn Ability : +${v} Burn DMG`,
+    formatEffectTextLine: (v) => `Burn : +${v} Burn DMG`,
   },
   curse: {
     id: 'curse',
@@ -220,7 +220,7 @@ export const WHEEL_EFFECT_META: Record<WheelEffectId, WheelEffectMeta> = {
     },
     formatShortDetail: (v) => `Hex -${v}% ATK`,
     formatBannerText: (v) => `HEX -${v}% ATK`,
-    formatEffectTextLine: (v) => `Curse Ability : -${v}% Enemy ATK`,
+    formatEffectTextLine: (v) => `Curse : -${v}% Enemy ATK`,
   },
   overcharge: {
     id: 'overcharge',
@@ -248,7 +248,7 @@ export const WHEEL_EFFECT_META: Record<WheelEffectId, WheelEffectMeta> = {
     },
     formatShortDetail: (v) => `+${v}% ATK Surge`,
     formatBannerText: (v) => `OVERCHARGE +${v}%`,
-    formatEffectTextLine: (v) => `Overcharge Ability : +${v}% ATK Surge`,
+    formatEffectTextLine: (v) => `Overcharge : +${v}% ATK Surge`,
   },
   poison: {
     id: 'poison',
@@ -276,7 +276,7 @@ export const WHEEL_EFFECT_META: Record<WheelEffectId, WheelEffectMeta> = {
     },
     formatShortDetail: (v) => `+${v} Poison`,
     formatBannerText: (v) => `POISON +${v}`,
-    formatEffectTextLine: (v) => `Poison Ability : +${v} Poison DMG`,
+    formatEffectTextLine: (v) => `Poison : +${v} Poison DMG`,
   },
   drain: {
     id: 'drain',
@@ -304,7 +304,7 @@ export const WHEEL_EFFECT_META: Record<WheelEffectId, WheelEffectMeta> = {
     },
     formatShortDetail: (v) => `${v} Void + Heal`,
     formatBannerText: (v) => `VOID DRAIN ${v}`,
-    formatEffectTextLine: (v) => `Void Drain Ability : ${v} Void DMG (+50 Heal)`,
+    formatEffectTextLine: (v) => `Void Drain : ${v} Void DMG (+50 Heal)`,
   },
   blood: {
     id: 'blood',
@@ -332,7 +332,7 @@ export const WHEEL_EFFECT_META: Record<WheelEffectId, WheelEffectMeta> = {
     },
     formatShortDetail: (v) => `+${v} HP Siphon`,
     formatBannerText: (v) => `SIPHON +${v} HP`,
-    formatEffectTextLine: (v) => `Blood Leech Ability : +${v} HP Siphon`,
+    formatEffectTextLine: (v) => `Blood Leech : +${v} HP Siphon`,
   },
   fury: {
     id: 'fury',
@@ -360,7 +360,7 @@ export const WHEEL_EFFECT_META: Record<WheelEffectId, WheelEffectMeta> = {
     },
     formatShortDetail: (v) => `+${v}% Fury`,
     formatBannerText: (v) => `FURY +${v}% ATK`,
-    formatEffectTextLine: (v) => `Fury Ability : +${v}% Attack Surge`,
+    formatEffectTextLine: (v) => `Fury : +${v}% Attack Surge`,
   },
   thorns: {
     id: 'thorns',
@@ -388,7 +388,7 @@ export const WHEEL_EFFECT_META: Record<WheelEffectId, WheelEffectMeta> = {
     },
     formatShortDetail: (v) => `+${v} Guard + Thorns`,
     formatBannerText: (v) => `THORNS +${v}`,
-    formatEffectTextLine: (v) => `Thorn Guard Ability : +${v} Shield & Reflect`,
+    formatEffectTextLine: (v) => `Thorn Guard : +${v} Shield & Reflect`,
   },
   crit: {
     id: 'crit',
@@ -416,7 +416,7 @@ export const WHEEL_EFFECT_META: Record<WheelEffectId, WheelEffectMeta> = {
     },
     formatShortDetail: (v) => `+${v} Execute (2x Crit)`,
     formatBannerText: (v) => `EXECUTE +${v} (2×)`,
-    formatEffectTextLine: (v) => `Execute Ability : +${v} DMG (2x Crit)`,
+    formatEffectTextLine: (v) => `Execute : +${v} DMG (2x Crit)`,
   },
   'summon-burst': {
     id: 'summon-burst',
@@ -444,7 +444,7 @@ export const WHEEL_EFFECT_META: Record<WheelEffectId, WheelEffectMeta> = {
     },
     formatShortDetail: (v) => `${v} Summon DMG`,
     formatBannerText: (v) => `SUMMON BLAST ${v}`,
-    formatEffectTextLine: (v) => `Summon Blast Ability : ${v} DMG on Summon`,
+    formatEffectTextLine: (v) => `Summon Blast : ${v} DMG on Summon`,
   },
   'summon-bless': {
     id: 'summon-bless',
@@ -472,7 +472,7 @@ export const WHEEL_EFFECT_META: Record<WheelEffectId, WheelEffectMeta> = {
     },
     formatShortDetail: (v) => `+${v} Summon Heal`,
     formatBannerText: (v) => `BLESSING +${v} HP`,
-    formatEffectTextLine: (v) => `Summon Blessing Ability : +${v} Ally Heal on Summon`,
+    formatEffectTextLine: (v) => `Summon Blessing : +${v} Ally Heal on Summon`,
   },
 };
 

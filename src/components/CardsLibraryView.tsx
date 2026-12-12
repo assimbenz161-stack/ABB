@@ -190,7 +190,7 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
   onUpdateCard,
 }) => {
   const [mainCategory, setMainCategory] = useState<MainCategory>('core-principles');
-  const [generalSubTab, setGeneralSubTab] = useState<GeneralSubTab>('tutorial');
+  const [generalSubTab, setGeneralSubTab] = useState<GeneralSubTab>('all');
   const [artForgeSubTab, setArtForgeSubTab] = useState<ArtForgeSubTab>('effect-triggers');
   const [coreSubTab, setCoreSubTab] = useState<CoreSubTab>('trigger-abilities');
 
@@ -1023,21 +1023,6 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
               type="button"
               onClick={() => {
                 soundEngine.playClick();
-                setGeneralSubTab('tutorial');
-              }}
-              className={`px-4 py-1.5 rounded font-display text-xs font-bold tracking-wider flex items-center gap-2 cursor-pointer transition-all ${
-                generalSubTab === 'tutorial'
-                  ? 'btn-bronze-gold text-amber-100 shadow'
-                  : 'btn-bronze-stone text-[#cfc2ab]'
-              }`}
-            >
-              <BookOpen className="w-3.5 h-3.5" />
-              TUTORIAL GUIDE
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.playClick();
                 setGeneralSubTab('all');
               }}
               className={`px-4 py-1.5 rounded font-display text-xs font-bold tracking-wider flex items-center gap-2 cursor-pointer transition-all ${
@@ -1063,6 +1048,21 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
             >
               <ImageIcon className="w-3.5 h-3.5" />
               ARENA &amp; PILE ARTWORK
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                setGeneralSubTab('tutorial');
+              }}
+              className={`px-4 py-1.5 rounded font-display text-xs font-bold tracking-wider flex items-center gap-2 cursor-pointer transition-all ${
+                generalSubTab === 'tutorial'
+                  ? 'btn-bronze-gold text-amber-100 shadow'
+                  : 'btn-bronze-stone text-[#cfc2ab]'
+              }`}
+            >
+              <BookOpen className="w-3.5 h-3.5" />
+              TUTORIAL GUIDE
             </button>
           </>
         )}

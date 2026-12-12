@@ -4,6 +4,7 @@ import type { CardData, RarityTier, StatusState } from '../types/game';
 import { FantasyArt } from './FantasyArt';
 import { ElementEmblem, PowerSocketIcon, RarityGemIcon } from './PowerSocketIcon';
 import { soundEngine } from '../audio/soundEngine';
+import { renderEffectText } from '../utils/effectTextRenderer';
 
 export type SocketLayoutMode = 'none' | 'bottom' | 'left' | 'right';
 
@@ -402,13 +403,13 @@ export const GameCard: React.FC<GameCardProps> = ({
                   >
                     CARD EFFECT [{card.rarity}]:
                   </div>
-                  <p
+                  <div
                     className={`${
                       compact ? 'text-[10.5px]' : 'text-[11.5px]'
                     } leading-snug text-[#f5efe2] text-center whitespace-pre-line`}
                   >
-                    {card.effectText}
-                  </p>
+                    {renderEffectText(card.effectText)}
+                  </div>
                 </div>
               )}
             </div>

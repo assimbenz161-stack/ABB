@@ -642,7 +642,7 @@ export const DEFAULT_OPTIONS_SECTIONS_OPEN: Record<string, boolean> = {
 export const DEFAULT_SETTINGS: GameSettings = {
   soundVolume: 70,
   ambientEnabled: true,
-  adminActivated: false,
+  adminActivated: true,
   handPreviewMode: 'preview',
   handEnlargeScale: 1.3,
   handPreviewFadeInMs: 400,
@@ -729,7 +729,7 @@ export function sanitizeSettings(input: unknown): GameSettings {
   return {
       soundVolume: clampNumber(parsed.soundVolume ?? 70, 0, 100),
       ambientEnabled: parsed.ambientEnabled !== undefined ? Boolean(parsed.ambientEnabled) : true,
-      adminActivated: Boolean(parsed.adminActivated),
+      adminActivated: parsed.adminActivated !== undefined ? Boolean(parsed.adminActivated) : true,
       handPreviewMode: parsed.handPreviewMode === 'enlarge' ? 'enlarge' : 'preview',
       handEnlargeScale: Math.max(1.0, Math.min(2.0, parsed.handEnlargeScale ?? 1.3)),
       handPreviewFadeInMs: clampNumber(parsed.handPreviewFadeInMs ?? 400, 0, 2000),
