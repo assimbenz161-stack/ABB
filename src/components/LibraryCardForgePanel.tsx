@@ -216,6 +216,90 @@ const GALLERY_PORTRAIT_META: Partial<Record<ArtPresetKey, string>> = {
   'umbris-lvl4': 'Umbris Lv4 #110',
   'umbris-lvl5': 'Umbris Lv5 #111',
   'umbris-lvl6': 'Umbris Lv6 #112',
+  'sylphora-lvl1': 'Sylphora Lv1 #113',
+  'sylphora-lvl2': 'Sylphora Lv2 #114',
+  'sylphora-lvl3': 'Sylphora Lv3 #115',
+  'sylphora-lvl4': 'Sylphora Lv4 #116',
+  'sylphora-lvl5': 'Sylphora Lv5 #117',
+  'sylphora-lvl6': 'Sylphora Lv6 #118',
+  'vorgrim-lvl1': 'Vorgrim Lv1 #119',
+  'vorgrim-lvl2': 'Vorgrim Lv2 #120',
+  'vorgrim-lvl3': 'Vorgrim Lv3 #121',
+  'vorgrim-lvl4': 'Vorgrim Lv4 #122',
+  'vorgrim-lvl5': 'Vorgrim Lv5 #123',
+  'vorgrim-lvl6': 'Vorgrim Lv6 #124',
+  'astralon-lvl1': 'Astralon Lv1 #125',
+  'astralon-lvl2': 'Astralon Lv2 #126',
+  'astralon-lvl3': 'Astralon Lv3 #127',
+  'astralon-lvl4': 'Astralon Lv4 #128',
+  'astralon-lvl5': 'Astralon Lv5 #129',
+  'astralon-lvl6': 'Astralon Lv6 #130',
+  'malakor-lvl1': 'Malakor Lv1 #131',
+  'malakor-lvl2': 'Malakor Lv2 #132',
+  'malakor-lvl3': 'Malakor Lv3 #133',
+  'malakor-lvl4': 'Malakor Lv4 #134',
+  'malakor-lvl5': 'Malakor Lv5 #135',
+  'malakor-lvl6': 'Malakor Lv6 #136',
+  'nyxaris-lvl1': 'Nyxaris Lv1 #137',
+  'nyxaris-lvl2': 'Nyxaris Lv2 #138',
+  'nyxaris-lvl3': 'Nyxaris Lv3 #139',
+  'nyxaris-lvl4': 'Nyxaris Lv4 #140',
+  'nyxaris-lvl5': 'Nyxaris Lv5 #141',
+  'nyxaris-lvl6': 'Nyxaris Lv6 #142',
+  'thornguard-lvl1': 'Thornguard Lv1 #143',
+  'thornguard-lvl2': 'Thornguard Lv2 #144',
+  'thornguard-lvl3': 'Thornguard Lv3 #145',
+  'thornguard-lvl4': 'Thornguard Lv4 #146',
+  'thornguard-lvl5': 'Thornguard Lv5 #147',
+  'thornguard-lvl6': 'Thornguard Lv6 #148',
+  'kryovex-lvl1': 'Kryovex Lv1 #149',
+  'kryovex-lvl2': 'Kryovex Lv2 #150',
+  'kryovex-lvl3': 'Kryovex Lv3 #151',
+  'kryovex-lvl4': 'Kryovex Lv4 #152',
+  'kryovex-lvl5': 'Kryovex Lv5 #153',
+  'kryovex-lvl6': 'Kryovex Lv6 #154',
+  'aurelius-lvl1': 'Aurelius Lv1 #155',
+  'aurelius-lvl2': 'Aurelius Lv2 #156',
+  'aurelius-lvl3': 'Aurelius Lv3 #157',
+  'aurelius-lvl4': 'Aurelius Lv4 #158',
+  'aurelius-lvl5': 'Aurelius Lv5 #159',
+  'aurelius-lvl6': 'Aurelius Lv6 #160',
+  'voltcaliber-lvl1': 'Voltcaliber Lv1 #161',
+  'voltcaliber-lvl2': 'Voltcaliber Lv2 #162',
+  'voltcaliber-lvl3': 'Voltcaliber Lv3 #163',
+  'voltcaliber-lvl4': 'Voltcaliber Lv4 #164',
+  'voltcaliber-lvl5': 'Voltcaliber Lv5 #165',
+  'voltcaliber-lvl6': 'Voltcaliber Lv6 #166',
+  'veilwing-lvl1': 'Veilwing Lv1 #167',
+  'veilwing-lvl2': 'Veilwing Lv2 #168',
+  'veilwing-lvl3': 'Veilwing Lv3 #169',
+  'veilwing-lvl4': 'Veilwing Lv4 #170',
+  'veilwing-lvl5': 'Veilwing Lv5 #171',
+  'veilwing-lvl6': 'Veilwing Lv6 #172',
+  'cindermaw-lvl1': 'Cindermaw Lv1 #173',
+  'cindermaw-lvl2': 'Cindermaw Lv2 #174',
+  'cindermaw-lvl3': 'Cindermaw Lv3 #175',
+  'cindermaw-lvl4': 'Cindermaw Lv4 #176',
+  'cindermaw-lvl5': 'Cindermaw Lv5 #177',
+  'cindermaw-lvl6': 'Cindermaw Lv6 #178',
+  'basaltion-lvl1': 'Basaltion Lv1 #179',
+  'basaltion-lvl2': 'Basaltion Lv2 #180',
+  'basaltion-lvl3': 'Basaltion Lv3 #181',
+  'basaltion-lvl4': 'Basaltion Lv4 #182',
+  'basaltion-lvl5': 'Basaltion Lv5 #183',
+  'basaltion-lvl6': 'Basaltion Lv6 #184',
+  'solarion-lvl1': 'Solarion Lv1 #185',
+  'solarion-lvl2': 'Solarion Lv2 #186',
+  'solarion-lvl3': 'Solarion Lv3 #187',
+  'solarion-lvl4': 'Solarion Lv4 #188',
+  'solarion-lvl5': 'Solarion Lv5 #189',
+  'solarion-lvl6': 'Solarion Lv6 #190',
+  'plagueborn-lvl1': 'Plagueborn Lv1 #191',
+  'plagueborn-lvl2': 'Plagueborn Lv2 #192',
+  'plagueborn-lvl3': 'Plagueborn Lv3 #193',
+  'plagueborn-lvl4': 'Plagueborn Lv4 #194',
+  'plagueborn-lvl5': 'Plagueborn Lv5 #195',
+  'plagueborn-lvl6': 'Plagueborn Lv6 #196',
 };
 
 const EVO_COLLECTION_FRAMES: { id: CardFrameId; shortLabel: string; title: string }[] = [
@@ -1252,6 +1336,90 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
     return seeds.map((seed) => pool.find((c) => c.id === seed.id) ?? seed);
   }, [allCards]);
 
+  const sylphoraCardPresets = useMemo(() => {
+    const pool = allCards && allCards.length > 0 ? allCards : SEED_CARDS;
+    const seeds = SEED_CARDS.filter((c) => c.id.startsWith('card-sylphora-lvl'));
+    return seeds.map((seed) => pool.find((c) => c.id === seed.id) ?? seed);
+  }, [allCards]);
+
+  const vorgrimCardPresets = useMemo(() => {
+    const pool = allCards && allCards.length > 0 ? allCards : SEED_CARDS;
+    const seeds = SEED_CARDS.filter((c) => c.id.startsWith('card-vorgrim-lvl'));
+    return seeds.map((seed) => pool.find((c) => c.id === seed.id) ?? seed);
+  }, [allCards]);
+
+  const astralonCardPresets = useMemo(() => {
+    const pool = allCards && allCards.length > 0 ? allCards : SEED_CARDS;
+    const seeds = SEED_CARDS.filter((c) => c.id.startsWith('card-astralon-lvl'));
+    return seeds.map((seed) => pool.find((c) => c.id === seed.id) ?? seed);
+  }, [allCards]);
+
+  const malakorCardPresets = useMemo(() => {
+    const pool = allCards && allCards.length > 0 ? allCards : SEED_CARDS;
+    const seeds = SEED_CARDS.filter((c) => c.id.startsWith('card-malakor-lvl'));
+    return seeds.map((seed) => pool.find((c) => c.id === seed.id) ?? seed);
+  }, [allCards]);
+
+  const nyxarisCardPresets = useMemo(() => {
+    const pool = allCards && allCards.length > 0 ? allCards : SEED_CARDS;
+    const seeds = SEED_CARDS.filter((c) => c.id.startsWith('card-nyxaris-lvl'));
+    return seeds.map((seed) => pool.find((c) => c.id === seed.id) ?? seed);
+  }, [allCards]);
+
+  const thornguardCardPresets = useMemo(() => {
+    const pool = allCards && allCards.length > 0 ? allCards : SEED_CARDS;
+    const seeds = SEED_CARDS.filter((c) => c.id.startsWith('card-thornguard-lvl'));
+    return seeds.map((seed) => pool.find((c) => c.id === seed.id) ?? seed);
+  }, [allCards]);
+
+  const kryovexCardPresets = useMemo(() => {
+    const pool = allCards && allCards.length > 0 ? allCards : SEED_CARDS;
+    const seeds = SEED_CARDS.filter((c) => c.id.startsWith('card-kryovex-lvl'));
+    return seeds.map((seed) => pool.find((c) => c.id === seed.id) ?? seed);
+  }, [allCards]);
+
+  const aureliusCardPresets = useMemo(() => {
+    const pool = allCards && allCards.length > 0 ? allCards : SEED_CARDS;
+    const seeds = SEED_CARDS.filter((c) => c.id.startsWith('card-aurelius-lvl'));
+    return seeds.map((seed) => pool.find((c) => c.id === seed.id) ?? seed);
+  }, [allCards]);
+
+  const voltcaliberCardPresets = useMemo(() => {
+    const pool = allCards && allCards.length > 0 ? allCards : SEED_CARDS;
+    const seeds = SEED_CARDS.filter((c) => c.id.startsWith('card-voltcaliber-lvl'));
+    return seeds.map((seed) => pool.find((c) => c.id === seed.id) ?? seed);
+  }, [allCards]);
+
+  const veilwingCardPresets = useMemo(() => {
+    const pool = allCards && allCards.length > 0 ? allCards : SEED_CARDS;
+    const seeds = SEED_CARDS.filter((c) => c.id.startsWith('card-veilwing-lvl'));
+    return seeds.map((seed) => pool.find((c) => c.id === seed.id) ?? seed);
+  }, [allCards]);
+
+  const cindermawCardPresets = useMemo(() => {
+    const pool = allCards && allCards.length > 0 ? allCards : SEED_CARDS;
+    const seeds = SEED_CARDS.filter((c) => c.id.startsWith('card-cindermaw-lvl'));
+    return seeds.map((seed) => pool.find((c) => c.id === seed.id) ?? seed);
+  }, [allCards]);
+
+  const basaltionCardPresets = useMemo(() => {
+    const pool = allCards && allCards.length > 0 ? allCards : SEED_CARDS;
+    const seeds = SEED_CARDS.filter((c) => c.id.startsWith('card-basaltion-lvl'));
+    return seeds.map((seed) => pool.find((c) => c.id === seed.id) ?? seed);
+  }, [allCards]);
+
+  const solarionCardPresets = useMemo(() => {
+    const pool = allCards && allCards.length > 0 ? allCards : SEED_CARDS;
+    const seeds = SEED_CARDS.filter((c) => c.id.startsWith('card-solarion-lvl'));
+    return seeds.map((seed) => pool.find((c) => c.id === seed.id) ?? seed);
+  }, [allCards]);
+
+  const plaguebornCardPresets = useMemo(() => {
+    const pool = allCards && allCards.length > 0 ? allCards : SEED_CARDS;
+    const seeds = SEED_CARDS.filter((c) => c.id.startsWith('card-plagueborn-lvl'));
+    return seeds.map((seed) => pool.find((c) => c.id === seed.id) ?? seed);
+  }, [allCards]);
+
   const createdCardPresets = useMemo(() => {
     const pool = allCards && allCards.length > 0 ? allCards : SEED_CARDS;
     const others = pool.filter(
@@ -1272,7 +1440,21 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
         !c.id.startsWith('card-pyresoul-lvl') &&
         !c.id.startsWith('card-drakos-lvl') &&
         !c.id.startsWith('card-valoris-lvl') &&
-        !c.id.startsWith('card-umbris-lvl')
+        !c.id.startsWith('card-umbris-lvl') &&
+        !c.id.startsWith('card-sylphora-lvl') &&
+        !c.id.startsWith('card-vorgrim-lvl') &&
+        !c.id.startsWith('card-astralon-lvl') &&
+        !c.id.startsWith('card-malakor-lvl') &&
+        !c.id.startsWith('card-nyxaris-lvl') &&
+        !c.id.startsWith('card-thornguard-lvl') &&
+        !c.id.startsWith('card-kryovex-lvl') &&
+        !c.id.startsWith('card-aurelius-lvl') &&
+        !c.id.startsWith('card-voltcaliber-lvl') &&
+        !c.id.startsWith('card-veilwing-lvl') &&
+        !c.id.startsWith('card-cindermaw-lvl') &&
+        !c.id.startsWith('card-basaltion-lvl') &&
+        !c.id.startsWith('card-solarion-lvl') &&
+        !c.id.startsWith('card-plagueborn-lvl')
     );
     return [
       ...others.filter((c) => c.isCustom),
@@ -1436,6 +1618,132 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
           badgeClass: 'border-purple-400/50 bg-purple-950/60 text-purple-200',
           cards: umbrisCardPresets,
         },
+        {
+          id: 'sylphora',
+          label: 'SYLPHORA',
+          classification: 'SYLVAN ENCHANTRESS',
+          primaryElement: 'FROST' as ElementType,
+          accentClass: 'border-[#0f766e] bg-[#061514]',
+          badgeClass: 'border-teal-400/50 bg-teal-950/60 text-teal-200',
+          cards: sylphoraCardPresets,
+        },
+        {
+          id: 'vorgrim',
+          label: 'VORGRIM',
+          classification: 'DREAD EXECUTIONER',
+          primaryElement: 'DARK' as ElementType,
+          accentClass: 'border-[#15803d] bg-[#06140b]',
+          badgeClass: 'border-emerald-400/50 bg-emerald-950/60 text-emerald-200',
+          cards: vorgrimCardPresets,
+        },
+        {
+          id: 'astralon',
+          label: 'ASTRALON',
+          classification: 'STARFORGE WARDEN',
+          primaryElement: 'LIGHTNING' as ElementType,
+          accentClass: 'border-[#1d4ed8] bg-[#070f21]',
+          badgeClass: 'border-blue-400/50 bg-blue-950/60 text-blue-200',
+          cards: astralonCardPresets,
+        },
+        {
+          id: 'malakor',
+          label: 'MALAKOR',
+          classification: 'ABYSSAL JUGGERNAUT',
+          primaryElement: 'FIRE' as ElementType,
+          accentClass: 'border-[#b91c1c] bg-[#1a0708]',
+          badgeClass: 'border-red-400/50 bg-red-950/60 text-red-200',
+          cards: malakorCardPresets,
+        },
+        {
+          id: 'nyxaris',
+          label: 'NYXARIS',
+          classification: 'NIGHTSHADE STALKER',
+          primaryElement: 'POISON / DARK' as ElementType,
+          accentClass: 'border-[#0f766e] bg-[#081312]',
+          badgeClass: 'border-emerald-400/50 bg-emerald-950/60 text-emerald-200',
+          cards: nyxarisCardPresets,
+        },
+        {
+          id: 'thornguard',
+          label: 'THORNGUARD',
+          classification: 'ANCIENT TREANT',
+          primaryElement: 'EARTH' as ElementType,
+          accentClass: 'border-[#3f6212] bg-[#0c1408]',
+          badgeClass: 'border-lime-400/50 bg-lime-950/60 text-lime-200',
+          cards: thornguardCardPresets,
+        },
+        {
+          id: 'kryovex',
+          label: 'KRYOVEX',
+          classification: 'CRYO TEMPLAR',
+          primaryElement: 'FROST' as ElementType,
+          accentClass: 'border-[#0369a1] bg-[#07121e]',
+          badgeClass: 'border-sky-400/50 bg-sky-950/60 text-sky-200',
+          cards: kryovexCardPresets,
+        },
+        {
+          id: 'aurelius',
+          label: 'AURELIUS',
+          classification: 'AURELIAN LIONHEART',
+          primaryElement: 'LIGHT' as ElementType,
+          accentClass: 'border-[#ca8a04] bg-[#171206]',
+          badgeClass: 'border-yellow-400/50 bg-yellow-950/60 text-yellow-200',
+          cards: aureliusCardPresets,
+        },
+        {
+          id: 'voltcaliber',
+          label: 'VOLTCALIBER',
+          classification: 'ARC-PLASMA ARTILLERIST',
+          primaryElement: 'LIGHTNING' as ElementType,
+          accentClass: 'border-[#4f46e5] bg-[#0a0c1f]',
+          badgeClass: 'border-indigo-400/50 bg-indigo-950/60 text-indigo-200',
+          cards: voltcaliberCardPresets,
+        },
+        {
+          id: 'veilwing',
+          label: 'VEILWING',
+          classification: 'NIGHTWING BANSHEE',
+          primaryElement: 'DARK' as ElementType,
+          accentClass: 'border-[#7e22ce] bg-[#160b29]',
+          badgeClass: 'border-violet-400/50 bg-violet-950/60 text-violet-200',
+          cards: veilwingCardPresets,
+        },
+        {
+          id: 'cindermaw',
+          label: 'CINDERMAW',
+          classification: 'HELLHOUND ALPHA',
+          primaryElement: 'FIRE' as ElementType,
+          accentClass: 'border-[#ea580c] bg-[#1c0c06]',
+          badgeClass: 'border-orange-400/50 bg-orange-950/60 text-orange-200',
+          cards: cindermawCardPresets,
+        },
+        {
+          id: 'basaltion',
+          label: 'BASALTION',
+          classification: 'OBSIDIAN COLOSSUS',
+          primaryElement: 'EARTH' as ElementType,
+          accentClass: 'border-[#d97706] bg-[#191208]',
+          badgeClass: 'border-amber-400/50 bg-amber-950/60 text-amber-200',
+          cards: basaltionCardPresets,
+        },
+        {
+          id: 'solarion',
+          label: 'SOLARION',
+          classification: 'CELESTIAL VALKYRIE',
+          primaryElement: 'LIGHT' as ElementType,
+          accentClass: 'border-[#eab308] bg-[#1a1506]',
+          badgeClass: 'border-yellow-400/50 bg-yellow-950/60 text-yellow-200',
+          cards: solarionCardPresets,
+        },
+        {
+          id: 'plagueborn',
+          label: 'PLAGUEBORN',
+          classification: 'BLIGHT ALCHEMIST',
+          primaryElement: 'POISON / DARK' as ElementType,
+          accentClass: 'border-[#16a34a] bg-[#06180d]',
+          badgeClass: 'border-emerald-400/50 bg-emerald-950/60 text-emerald-200',
+          cards: plaguebornCardPresets,
+        },
       ].filter((fam) => fam.cards.length > 0),
     [
       terrabaneCardPresets,
@@ -1455,6 +1763,20 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
       drakosCardPresets,
       valorisCardPresets,
       umbrisCardPresets,
+      sylphoraCardPresets,
+      vorgrimCardPresets,
+      astralonCardPresets,
+      malakorCardPresets,
+      nyxarisCardPresets,
+      thornguardCardPresets,
+      kryovexCardPresets,
+      aureliusCardPresets,
+      voltcaliberCardPresets,
+      veilwingCardPresets,
+      cindermawCardPresets,
+      basaltionCardPresets,
+      solarionCardPresets,
+      plaguebornCardPresets,
     ]
   );
 
@@ -1623,6 +1945,20 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
         ...drakosCardPresets,
         ...valorisCardPresets,
         ...umbrisCardPresets,
+        ...sylphoraCardPresets,
+        ...vorgrimCardPresets,
+        ...astralonCardPresets,
+        ...malakorCardPresets,
+        ...nyxarisCardPresets,
+        ...thornguardCardPresets,
+        ...kryovexCardPresets,
+        ...aureliusCardPresets,
+        ...voltcaliberCardPresets,
+        ...veilwingCardPresets,
+        ...cindermawCardPresets,
+        ...basaltionCardPresets,
+        ...solarionCardPresets,
+        ...plaguebornCardPresets,
         ...createdCardPresets,
       ].find((c) => c.id === targetCardId);
       if (!cardPreset) return;
@@ -1791,6 +2127,23 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
           ...gravehowlCardPresets,
           ...ironvowCardPresets,
           ...pyresoulCardPresets,
+          ...drakosCardPresets,
+          ...valorisCardPresets,
+          ...umbrisCardPresets,
+          ...sylphoraCardPresets,
+          ...vorgrimCardPresets,
+          ...astralonCardPresets,
+          ...malakorCardPresets,
+          ...nyxarisCardPresets,
+          ...thornguardCardPresets,
+          ...kryovexCardPresets,
+          ...aureliusCardPresets,
+          ...voltcaliberCardPresets,
+          ...veilwingCardPresets,
+          ...cindermawCardPresets,
+          ...basaltionCardPresets,
+          ...solarionCardPresets,
+          ...plaguebornCardPresets,
           ...createdCardPresets,
         ].find((c) => c.id === targetId)?.name ?? null
       );
@@ -1812,6 +2165,23 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
     gravehowlCardPresets,
     ironvowCardPresets,
     pyresoulCardPresets,
+    drakosCardPresets,
+    valorisCardPresets,
+    umbrisCardPresets,
+    sylphoraCardPresets,
+    vorgrimCardPresets,
+    astralonCardPresets,
+    malakorCardPresets,
+    nyxarisCardPresets,
+    thornguardCardPresets,
+    kryovexCardPresets,
+    aureliusCardPresets,
+    voltcaliberCardPresets,
+    veilwingCardPresets,
+    cindermawCardPresets,
+    basaltionCardPresets,
+    solarionCardPresets,
+    plaguebornCardPresets,
     createdCardPresets,
     presets,
   ]);
@@ -1831,6 +2201,23 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
     gravehowlCardPresets.length +
     ironvowCardPresets.length +
     pyresoulCardPresets.length +
+    drakosCardPresets.length +
+    valorisCardPresets.length +
+    umbrisCardPresets.length +
+    sylphoraCardPresets.length +
+    vorgrimCardPresets.length +
+    astralonCardPresets.length +
+    malakorCardPresets.length +
+    nyxarisCardPresets.length +
+    thornguardCardPresets.length +
+    kryovexCardPresets.length +
+    aureliusCardPresets.length +
+    voltcaliberCardPresets.length +
+    veilwingCardPresets.length +
+    cindermawCardPresets.length +
+    basaltionCardPresets.length +
+    solarionCardPresets.length +
+    plaguebornCardPresets.length +
     createdCardPresets.length +
     presets.length;
 
@@ -5299,6 +5686,118 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
                 </optgroup>
                 <optgroup label="THE EXTRACT X · UMBRIS (LVL 1 – 6)" className="bg-[#151210] text-purple-300">
                   {umbrisCardPresets.map((c) => (
+                    <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">
+                      {c.name} · P{formatStatDisplay(c.power)} {formatStatDisplay(c.attack)}/{formatStatDisplay(c.health)}
+                      {c.subtitle ? ` (${c.subtitle.replace(/^Level \d+:\s*/i, '')})` : ''}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="THE EXTRACT X · SYLPHORA (LVL 1 – 6)" className="bg-[#151210] text-teal-300">
+                  {sylphoraCardPresets.map((c) => (
+                    <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">
+                      {c.name} · P{formatStatDisplay(c.power)} {formatStatDisplay(c.attack)}/{formatStatDisplay(c.health)}
+                      {c.subtitle ? ` (${c.subtitle.replace(/^Level \d+:\s*/i, '')})` : ''}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="THE EXTRACT X · VORGRIM (LVL 1 – 6)" className="bg-[#151210] text-emerald-300">
+                  {vorgrimCardPresets.map((c) => (
+                    <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">
+                      {c.name} · P{formatStatDisplay(c.power)} {formatStatDisplay(c.attack)}/{formatStatDisplay(c.health)}
+                      {c.subtitle ? ` (${c.subtitle.replace(/^Level \d+:\s*/i, '')})` : ''}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="THE EXTRACT X · ASTRALON (LVL 1 – 6)" className="bg-[#151210] text-blue-300">
+                  {astralonCardPresets.map((c) => (
+                    <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">
+                      {c.name} · P{formatStatDisplay(c.power)} {formatStatDisplay(c.attack)}/{formatStatDisplay(c.health)}
+                      {c.subtitle ? ` (${c.subtitle.replace(/^Level \d+:\s*/i, '')})` : ''}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="THE EXTRACT X · MALAKOR (LVL 1 – 6)" className="bg-[#151210] text-red-300">
+                  {malakorCardPresets.map((c) => (
+                    <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">
+                      {c.name} · P{formatStatDisplay(c.power)} {formatStatDisplay(c.attack)}/{formatStatDisplay(c.health)}
+                      {c.subtitle ? ` (${c.subtitle.replace(/^Level \d+:\s*/i, '')})` : ''}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="THE EXTRACT X · NYXARIS (LVL 1 – 6)" className="bg-[#151210] text-emerald-300">
+                  {nyxarisCardPresets.map((c) => (
+                    <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">
+                      {c.name} · P{formatStatDisplay(c.power)} {formatStatDisplay(c.attack)}/{formatStatDisplay(c.health)}
+                      {c.subtitle ? ` (${c.subtitle.replace(/^Level \d+:\s*/i, '')})` : ''}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="THE EXTRACT X · THORNGUARD (LVL 1 – 6)" className="bg-[#151210] text-lime-300">
+                  {thornguardCardPresets.map((c) => (
+                    <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">
+                      {c.name} · P{formatStatDisplay(c.power)} {formatStatDisplay(c.attack)}/{formatStatDisplay(c.health)}
+                      {c.subtitle ? ` (${c.subtitle.replace(/^Level \d+:\s*/i, '')})` : ''}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="THE EXTRACT X · KRYOVEX (LVL 1 – 6)" className="bg-[#151210] text-sky-300">
+                  {kryovexCardPresets.map((c) => (
+                    <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">
+                      {c.name} · P{formatStatDisplay(c.power)} {formatStatDisplay(c.attack)}/{formatStatDisplay(c.health)}
+                      {c.subtitle ? ` (${c.subtitle.replace(/^Level \d+:\s*/i, '')})` : ''}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="THE EXTRACT X · AURELIUS (LVL 1 – 6)" className="bg-[#151210] text-yellow-200">
+                  {aureliusCardPresets.map((c) => (
+                    <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">
+                      {c.name} · P{formatStatDisplay(c.power)} {formatStatDisplay(c.attack)}/{formatStatDisplay(c.health)}
+                      {c.subtitle ? ` (${c.subtitle.replace(/^Level \d+:\s*/i, '')})` : ''}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="THE EXTRACT X · VOLTCALIBER (LVL 1 – 6)" className="bg-[#151210] text-indigo-300">
+                  {voltcaliberCardPresets.map((c) => (
+                    <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">
+                      {c.name} · P{formatStatDisplay(c.power)} {formatStatDisplay(c.attack)}/{formatStatDisplay(c.health)}
+                      {c.subtitle ? ` (${c.subtitle.replace(/^Level \d+:\s*/i, '')})` : ''}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="THE EXTRACT X · VEILWING (LVL 1 – 6)" className="bg-[#151210] text-violet-300">
+                  {veilwingCardPresets.map((c) => (
+                    <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">
+                      {c.name} · P{formatStatDisplay(c.power)} {formatStatDisplay(c.attack)}/{formatStatDisplay(c.health)}
+                      {c.subtitle ? ` (${c.subtitle.replace(/^Level \d+:\s*/i, '')})` : ''}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="THE EXTRACT X · CINDERMAW (LVL 1 – 6)" className="bg-[#151210] text-orange-300">
+                  {cindermawCardPresets.map((c) => (
+                    <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">
+                      {c.name} · P{formatStatDisplay(c.power)} {formatStatDisplay(c.attack)}/{formatStatDisplay(c.health)}
+                      {c.subtitle ? ` (${c.subtitle.replace(/^Level \d+:\s*/i, '')})` : ''}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="THE EXTRACT X · BASALTION (LVL 1 – 6)" className="bg-[#151210] text-amber-300">
+                  {basaltionCardPresets.map((c) => (
+                    <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">
+                      {c.name} · P{formatStatDisplay(c.power)} {formatStatDisplay(c.attack)}/{formatStatDisplay(c.health)}
+                      {c.subtitle ? ` (${c.subtitle.replace(/^Level \d+:\s*/i, '')})` : ''}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="THE EXTRACT X · SOLARION (LVL 1 – 6)" className="bg-[#151210] text-yellow-200">
+                  {solarionCardPresets.map((c) => (
+                    <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">
+                      {c.name} · P{formatStatDisplay(c.power)} {formatStatDisplay(c.attack)}/{formatStatDisplay(c.health)}
+                      {c.subtitle ? ` (${c.subtitle.replace(/^Level \d+:\s*/i, '')})` : ''}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="THE EXTRACT X · PLAGUEBORN (LVL 1 – 6)" className="bg-[#151210] text-emerald-300">
+                  {plaguebornCardPresets.map((c) => (
                     <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">
                       {c.name} · P{formatStatDisplay(c.power)} {formatStatDisplay(c.attack)}/{formatStatDisplay(c.health)}
                       {c.subtitle ? ` (${c.subtitle.replace(/^Level \d+:\s*/i, '')})` : ''}

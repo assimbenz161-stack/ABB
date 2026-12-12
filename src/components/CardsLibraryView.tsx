@@ -1553,44 +1553,47 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
                         <Hammer className="w-4 h-4" />
                         1. The Extract X Protocol &amp; Multi-Character Evolution
                       </h4>
+                      <div className="rounded-md border border-amber-500/40 bg-amber-950/30 px-3 py-2 text-xs text-amber-100 leading-relaxed">
+                        <strong>Strict Rule:</strong> Never do Extract X without following every instruction below — <strong>always generate dedicated Lv 1–6 portraits immediately</strong> during the same build and never defer portraits to a later turn or substitute filtered clones.
+                      </div>
                       <p className="text-xs text-[#d6c9b2] leading-relaxed">
-                        When an image attachment is provided under the name <strong>"Extract X"</strong> (or when requested to create new Extract X characters), the AI executes a strict multi-step evolution and generation workflow:
+                        When an image attachment is provided under the name <strong>&quot;Extract X&quot;</strong> (or when requested to create new Extract X characters), the workflow executes every mandatory step in full:
                       </p>
                       <ul className="text-xs text-[#c8b99f] space-y-1.5 list-disc list-inside">
-                        <li><strong>Unique Lv 1–6 Evolution Portraits:</strong> Each character MUST have distinct artwork for EVERY level from Lv 1 through Lv 6 showing their visual progression (apprentice/scout at Lv 1 &rarr; seasoned warrior &rarr; champion/archon &rarr; ascended/mythic sovereign apex at Lv 6). Never reuse the same photo across all 6 levels. For multiple characters, generate 3&times;2 grid evolution sheets, slice them into square Lv 1–6 portraits, register them in asset registries, and expose all 6 level buttons in the Card Forge.</li>
-                        <li><strong>Creative Varied Starting Power:</strong> Characters must NOT all start at the same flat Power (e.g. not all at 8). Each character receives a unique, lore-fitting starting Power and stat distribution based on archetype (e.g. 4 for rapid venom reapers, 5 for fierce brawlers, 6 for holy paladins, 9 for void warlocks, 12 for heavy stone fortress tanks), scaling smoothly with whole integers (zero decimals).</li>
-                        <li><strong>Complete 6-Tier Component Suite:</strong> Detects and vectorizes all 6 evolved frames (Lv 1–6) with distinct geometry and gunmetal grey styling, 6 center crest buttons with custom SVG emblems, 6 sculpted power badge seals (discs, hexes, gears, winged dynamos, shields, starbursts), 1 custom card style, and 1 bespoke element medallion.</li>
-                        <li><strong>Seed Cards &amp; Presets:</strong> Forges all 6 level progression cards with clean integer stats and empty default effect descriptions (secondary elements unlock at Lv 5–6), wiring them into Card Forge Panel 4 as instant presets.</li>
+                        <li><strong>Always Generate Unique Lv 1–6 Portraits Immediately:</strong> Every character MUST receive dedicated, distinct artwork for EVERY level from Lv 1 through Lv 6 showing clear visual progression (apprentice/hatchling at Lv 1 &rarr; seasoned vanguard &rarr; champion &rarr; mythic sovereign apex at Lv 6). Always generate a 3&times;2 evolution sheet per character, slice all 6 cells cleanly into square Lv 1–6 portraits, register distinct portrait files in the art registry, and never reuse or tint-clone one base image across levels.</li>
+                        <li><strong>Creative Varied Starting Power:</strong> Characters must NOT all start at the same flat Power. Each character receives a unique, lore-fitting starting Power and whole-integer stat curve based on archetype (e.g. 4 for rapid void reapers, 5 for agile hunters, 6 for shadow beasts, 9 for magma drakes, 10 for solar phoenixes, 11 for seraphs, 14 for fortress golems) with zero UI decimals.</li>
+                        <li><strong>Complete 6-Tier Component Suite:</strong> Forges all 6 evolved frames (Lv 1–6) with distinct geometry and metallic gunmetal finishes, 6 center crest buttons with custom SVG emblems, 6 sculpted power seals, 1 custom card style, and 1 bespoke element medallion.</li>
+                        <li><strong>Clean Seed Cards &amp; Full Presets:</strong> Creates all 6 progression seed cards with whole-integer stats and empty default effect descriptions (secondary elements unlock at Lv 5–6), wired into Load Forge Preset and Full Character Presets.</li>
                       </ul>
                     </div>
 
                     <div className="fantasy-inset rounded-lg p-4 space-y-3">
                       <h4 className="font-display text-sm font-bold text-sky-300 flex items-center gap-2">
                         <Layers className="w-4 h-4" />
-                        2. Card Forge &amp; 5-Socket Ability Wheel
+                        2. Card Forge, Presets &amp; Dynamic Library Effects
                       </h4>
                       <p className="text-xs text-[#d6c9b2] leading-relaxed">
-                        Every custom card features a 5-slot ability wheel configured in the Card Forge:
+                        Customize visual styles and build exact card mechanics directly in the Library:
                       </p>
                       <ul className="text-xs text-[#c8b99f] space-y-1.5 list-disc list-inside">
-                        <li><strong>Slot 1 (Strike Mode):</strong> Standard physical strike using unit attack rating. Can be toggled on or off.</li>
-                        <li><strong>Slots 2–5 (Triggers):</strong> Magical effects (Burn, Heal, Shield, Draw Cards, Curse, Overcharge) with custom potency values and duration timers.</li>
-                        <li><strong>Battle Mode Wheel:</strong> In Tactical Battle, hover or click cards on the battlefield and scroll the wheel to cycle through active ability slots instantly.</li>
+                        <li><strong>Dynamic Effect Text:</strong> All default cards begin with zero effects and empty effect text. Assigning an Attack, Trigger, or Wheel ability in the Library automatically updates the card&apos;s effect description (such as &quot;Draw Ability : 5 Cards&quot;).</li>
+                        <li><strong>5-Socket Ability Wheel:</strong> Toggle Slot 1 physical strikes or configure Slots 2–5 abilities with custom potency and durations. In Tactical Battle, scroll over a field card to open the wheel, highlight an ability, and release/close the wheel to trigger it cleanly.</li>
+                        <li><strong>Full Character Presets &amp; Scrollable Gallery:</strong> Use <em>Full Character Presets</em> to browse every character with collapsible Lv 1–6 rows, and browse portraits smoothly inside the scrollable Card Forge gallery.</li>
                       </ul>
                     </div>
 
                     <div className="fantasy-inset rounded-lg p-4 space-y-3">
                       <h4 className="font-display text-sm font-bold text-emerald-300 flex items-center gap-2">
                         <Shield className="w-4 h-4" />
-                        3. Tactical Battle &amp; Power Scaling
+                        3. Tactical Battle, Previews &amp; General Archives
                       </h4>
                       <p className="text-xs text-[#d6c9b2] leading-relaxed">
-                        Turn-based combat rules for Abyssal Legends:
+                        Turn-based combat, inspection controls, and arena customization:
                       </p>
                       <ul className="text-xs text-[#c8b99f] space-y-1.5 list-disc list-inside">
-                        <li><strong>Power Economy:</strong> Player and enemy power increases by +2 each turn (Turn 1 = 2 Power, Turn 10 = 20 Power), gating card summons. Testing option available in Settings to set all card costs to 1 power.</li>
-                        <li><strong>Fullscreen Mode:</strong> Dedicated fullscreen toggle button right below restart battle for immersive arena immersion.</li>
-                        <li><strong>Admin Store / Backup:</strong> Export or import settings, decks, and forged cards in a single backup file.</li>
+                        <li><strong>3-Tier Card Previews &amp; Clean Right-Click:</strong> Hover any card or Deck Editor/Hero slot for the quick small hover zoom (customizable timing and size), hold hover up to 6 seconds for the longer hover preview, or right-click for the big card preview (with native browser menus disabled on the battlefield).</li>
+                        <li><strong>Arena, Pile &amp; Visual Tabs:</strong> Arena &amp; Pile art customization lives inside <em>General Archives</em>, while <em>Target Impacts</em> sits right after <em>Summoning Arts</em> in Visual Effects.</li>
+                        <li><strong>Power Economy &amp; Controls:</strong> Player and enemy power scales by +2 per turn (Turn 1 = 2 Power), with Fullscreen mode and Admin Backup/Restore in Settings.</li>
                       </ul>
                     </div>
 

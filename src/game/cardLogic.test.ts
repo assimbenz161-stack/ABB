@@ -702,7 +702,7 @@ test('validateAndBuildCustomCard clamps and persists independent width/height an
 });
 
 test('validateAndBuildCustomCard persists element position offsets and expanded card styles', () => {
-  assert.equal(CARD_STYLE_OPTIONS.length, 23);
+  assert.equal(CARD_STYLE_OPTIONS.length, 37);
   for (const styleId of [
     'unclassic-basic',
     'classic',
@@ -727,6 +727,20 @@ test('validateAndBuildCustomCard persists element position offsets and expanded 
     'drakos-inferno',
     'valoris-solstice',
     'umbris-void',
+    'sylphora-glade',
+    'vorgrim-necropolis',
+    'astralon-starforge',
+    'malakor-caldera',
+    'nyxaris-umbra',
+    'thornguard-grove',
+    'kryovex-citadel',
+    'aurelius-sanctum',
+    'voltcaliber-foundry',
+    'veilwing-shroud',
+    'cindermaw-furnace',
+    'basaltion-monolith',
+    'solarion-aegis',
+    'plagueborn-vial',
   ] as const) {
     const spec = getCardStyleSpec(styleId);
     assert.equal(spec.id, styleId);
@@ -777,9 +791,9 @@ test('validateAndBuildCustomCard persists element position offsets and expanded 
 });
 
 test('card styles use distinct shapes, rarity buttons depend solely on rarity, and custom text colors sanitize cleanly', () => {
-  // All 23 card styles represent distinct structural shapes rather than frame colors
+  // All 37 card styles represent distinct structural shapes rather than frame colors
   const shapeVariants = new Set(CARD_STYLE_OPTIONS.map((s) => s.shapeVariant));
-  assert.equal(shapeVariants.size, 23);
+  assert.equal(shapeVariants.size, 37);
 
   // Non-classic crest styles share neutral metallic header/footer tones
   const crestStyles = CARD_STYLE_OPTIONS.filter((s) => s.layout === 'crest-bar');
@@ -1576,13 +1590,251 @@ test('5 new Extract X characters (Tidemir, Zephyra, Gravehowl, Ironvow, Pyresoul
       maxButton: 'umb-l6-crown' as const,
       maxPower: 'umb-l6-star' as const,
     },
+    {
+      prefix: 'card-sylphora-lvl',
+      artPrefix: 'sylphora-lvl',
+      framePrefix: 'sylph-l',
+      buttonPrefix: 'sylph-l',
+      powerPrefix: 'sylph-l',
+      cardStyle: 'sylphora-glade' as const,
+      typeShape: 'sylph-blossom' as const,
+      classification: 'SYLVAN ENCHANTRESS',
+      element: 'FROST' as const,
+      secondaryLv56: 'LIGHT' as const,
+      lvl1: { attack: 13, health: 52, power: 3 },
+      lvl6: { attack: 66, health: 258, power: 25 },
+      maxFrame: 'sylph-l6-apex' as const,
+      maxButton: 'sylph-l6-crown' as const,
+      maxPower: 'sylph-l6-star' as const,
+    },
+    {
+      prefix: 'card-vorgrim-lvl',
+      artPrefix: 'vorgrim-lvl',
+      framePrefix: 'vorg-l',
+      buttonPrefix: 'vorg-l',
+      powerPrefix: 'vorg-l',
+      cardStyle: 'vorgrim-necropolis' as const,
+      typeShape: 'dread-scythe' as const,
+      classification: 'DREAD EXECUTIONER',
+      element: 'DARK' as const,
+      secondaryLv56: 'POISON / DARK' as const,
+      lvl1: { attack: 20, health: 64, power: 8 },
+      lvl6: { attack: 98, health: 305, power: 38 },
+      maxFrame: 'vorg-l6-apex' as const,
+      maxButton: 'vorg-l6-crown' as const,
+      maxPower: 'vorg-l6-star' as const,
+    },
+    {
+      prefix: 'card-astralon-lvl',
+      artPrefix: 'astralon-lvl',
+      framePrefix: 'astr-l',
+      buttonPrefix: 'astr-l',
+      powerPrefix: 'astr-l',
+      cardStyle: 'astralon-starforge' as const,
+      typeShape: 'astral-orrery' as const,
+      classification: 'STARFORGE WARDEN',
+      element: 'LIGHTNING' as const,
+      secondaryLv56: 'LIGHT' as const,
+      lvl1: { attack: 15, health: 78, power: 12 },
+      lvl6: { attack: 74, health: 380, power: 50 },
+      maxFrame: 'astr-l6-apex' as const,
+      maxButton: 'astr-l6-crown' as const,
+      maxPower: 'astr-l6-star' as const,
+    },
+    {
+      prefix: 'card-malakor-lvl',
+      artPrefix: 'malakor-lvl',
+      framePrefix: 'mala-l',
+      buttonPrefix: 'mala-l',
+      powerPrefix: 'mala-l',
+      cardStyle: 'malakor-caldera' as const,
+      typeShape: 'hellfire-maul' as const,
+      classification: 'ABYSSAL JUGGERNAUT',
+      element: 'FIRE' as const,
+      secondaryLv56: 'DARK' as const,
+      lvl1: { attack: 17, health: 92, power: 15 },
+      lvl6: { attack: 84, health: 450, power: 62 },
+      maxFrame: 'mala-l6-apex' as const,
+      maxButton: 'mala-l6-crown' as const,
+      maxPower: 'mala-l6-star' as const,
+    },
+    {
+      prefix: 'card-nyxaris-lvl',
+      artPrefix: 'nyxaris-lvl',
+      framePrefix: 'nyx-l',
+      buttonPrefix: 'nyx-l',
+      powerPrefix: 'nyx-l',
+      cardStyle: 'nyxaris-umbra' as const,
+      typeShape: 'venom-dagger' as const,
+      classification: 'NIGHTSHADE STALKER',
+      element: 'POISON / DARK' as const,
+      secondaryLv56: 'DARK' as const,
+      lvl1: { attack: 19, health: 48, power: 2 },
+      lvl6: { attack: 95, health: 240, power: 22 },
+      maxFrame: 'nyx-l6-apex' as const,
+      maxButton: 'nyx-l6-crown' as const,
+      maxPower: 'nyx-l6-star' as const,
+    },
+    {
+      prefix: 'card-thornguard-lvl',
+      artPrefix: 'thornguard-lvl',
+      framePrefix: 'thorn-l',
+      buttonPrefix: 'thorn-l',
+      powerPrefix: 'thorn-l',
+      cardStyle: 'thornguard-grove' as const,
+      typeShape: 'thorn-totem' as const,
+      classification: 'ANCIENT TREANT',
+      element: 'EARTH' as const,
+      secondaryLv56: 'POISON / DARK' as const,
+      lvl1: { attack: 14, health: 90, power: 13 },
+      lvl6: { attack: 68, health: 445, power: 54 },
+      maxFrame: 'thorn-l6-apex' as const,
+      maxButton: 'thorn-l6-crown' as const,
+      maxPower: 'thorn-l6-star' as const,
+    },
+    {
+      prefix: 'card-kryovex-lvl',
+      artPrefix: 'kryovex-lvl',
+      framePrefix: 'kryo-l',
+      buttonPrefix: 'kryo-l',
+      powerPrefix: 'kryo-l',
+      cardStyle: 'kryovex-citadel' as const,
+      typeShape: 'cryo-halberd' as const,
+      classification: 'CRYO TEMPLAR',
+      element: 'FROST' as const,
+      secondaryLv56: 'LIGHTNING' as const,
+      lvl1: { attack: 15, health: 86, power: 16 },
+      lvl6: { attack: 76, health: 425, power: 64 },
+      maxFrame: 'kryo-l6-apex' as const,
+      maxButton: 'kryo-l6-crown' as const,
+      maxPower: 'kryo-l6-star' as const,
+    },
+    {
+      prefix: 'card-aurelius-lvl',
+      artPrefix: 'aurelius-lvl',
+      framePrefix: 'aure-l',
+      buttonPrefix: 'aure-l',
+      powerPrefix: 'aure-l',
+      cardStyle: 'aurelius-sanctum' as const,
+      typeShape: 'radiant-lion' as const,
+      classification: 'AURELIAN LIONHEART',
+      element: 'LIGHT' as const,
+      secondaryLv56: 'EARTH' as const,
+      lvl1: { attack: 18, health: 88, power: 17 },
+      lvl6: { attack: 88, health: 435, power: 68 },
+      maxFrame: 'aure-l6-apex' as const,
+      maxButton: 'aure-l6-crown' as const,
+      maxPower: 'aure-l6-star' as const,
+    },
+    {
+      prefix: 'card-voltcaliber-lvl',
+      artPrefix: 'voltcaliber-lvl',
+      framePrefix: 'vcal-l',
+      buttonPrefix: 'vcal-l',
+      powerPrefix: 'vcal-l',
+      cardStyle: 'voltcaliber-foundry' as const,
+      typeShape: 'plasma-coil' as const,
+      classification: 'ARC-PLASMA ARTILLERIST',
+      element: 'LIGHTNING' as const,
+      secondaryLv56: 'FIRE' as const,
+      lvl1: { attack: 21, health: 76, power: 19 },
+      lvl6: { attack: 104, health: 372, power: 72 },
+      maxFrame: 'vcal-l6-apex' as const,
+      maxButton: 'vcal-l6-crown' as const,
+      maxPower: 'vcal-l6-star' as const,
+    },
+    {
+      prefix: 'card-veilwing-lvl',
+      artPrefix: 'veilwing-lvl',
+      framePrefix: 'vwng-l',
+      buttonPrefix: 'vwng-l',
+      powerPrefix: 'vwng-l',
+      cardStyle: 'veilwing-shroud' as const,
+      typeShape: 'banshee-wing' as const,
+      classification: 'NIGHTWING BANSHEE',
+      element: 'DARK' as const,
+      secondaryLv56: 'FROST' as const,
+      lvl1: { attack: 16, health: 44, power: 1 },
+      lvl6: { attack: 86, health: 220, power: 18 },
+      maxFrame: 'vwng-l6-apex' as const,
+      maxButton: 'vwng-l6-crown' as const,
+      maxPower: 'vwng-l6-star' as const,
+    },
+    {
+      prefix: 'card-cindermaw-lvl',
+      artPrefix: 'cindermaw-lvl',
+      framePrefix: 'cind-l',
+      buttonPrefix: 'cind-l',
+      powerPrefix: 'cind-l',
+      cardStyle: 'cindermaw-furnace' as const,
+      typeShape: 'hellhound-fang' as const,
+      classification: 'HELLHOUND ALPHA',
+      element: 'FIRE' as const,
+      secondaryLv56: 'POISON / DARK' as const,
+      lvl1: { attack: 20, health: 84, power: 18 },
+      lvl6: { attack: 98, health: 416, power: 70 },
+      maxFrame: 'cind-l6-apex' as const,
+      maxButton: 'cind-l6-crown' as const,
+      maxPower: 'cind-l6-star' as const,
+    },
+    {
+      prefix: 'card-basaltion-lvl',
+      artPrefix: 'basaltion-lvl',
+      framePrefix: 'bslt-l',
+      buttonPrefix: 'bslt-l',
+      powerPrefix: 'bslt-l',
+      cardStyle: 'basaltion-monolith' as const,
+      typeShape: 'obsidian-bastion' as const,
+      classification: 'OBSIDIAN COLOSSUS',
+      element: 'EARTH' as const,
+      secondaryLv56: 'FIRE' as const,
+      lvl1: { attack: 16, health: 112, power: 22 },
+      lvl6: { attack: 78, health: 540, power: 84 },
+      maxFrame: 'bslt-l6-apex' as const,
+      maxButton: 'bslt-l6-crown' as const,
+      maxPower: 'bslt-l6-star' as const,
+    },
+    {
+      prefix: 'card-solarion-lvl',
+      artPrefix: 'solarion-lvl',
+      framePrefix: 'slrn-l',
+      buttonPrefix: 'slrn-l',
+      powerPrefix: 'slrn-l',
+      cardStyle: 'solarion-aegis' as const,
+      typeShape: 'celestial-lance' as const,
+      classification: 'CELESTIAL VALKYRIE',
+      element: 'LIGHT' as const,
+      secondaryLv56: 'LIGHTNING' as const,
+      lvl1: { attack: 19, health: 90, power: 20 },
+      lvl6: { attack: 92, health: 440, power: 76 },
+      maxFrame: 'slrn-l6-apex' as const,
+      maxButton: 'slrn-l6-crown' as const,
+      maxPower: 'slrn-l6-star' as const,
+    },
+    {
+      prefix: 'card-plagueborn-lvl',
+      artPrefix: 'plagueborn-lvl',
+      framePrefix: 'plag-l',
+      buttonPrefix: 'plag-l',
+      powerPrefix: 'plag-l',
+      cardStyle: 'plagueborn-vial' as const,
+      typeShape: 'alchemical-flask' as const,
+      classification: 'BLIGHT ALCHEMIST',
+      element: 'POISON / DARK' as const,
+      secondaryLv56: 'EARTH' as const,
+      lvl1: { attack: 17, health: 78, power: 21 },
+      lvl6: { attack: 86, health: 385, power: 78 },
+      maxFrame: 'plag-l6-apex' as const,
+      maxButton: 'plag-l6-crown' as const,
+      maxPower: 'plag-l6-star' as const,
+    },
   ];
 
-  assert.equal(SEED_CARDS.length, 114);
+  assert.equal(SEED_CARDS.length, 198);
 
-  // All 8 evolution characters must have distinct Lv 1 starting power values (7, 5, 6, 14, 10, 9, 11, 4)
+  // All 22 evolution characters must have distinct Lv 1 starting power values (1..22)
   const lv1Powers = new Set(kits.map((k) => k.lvl1.power));
-  assert.equal(lv1Powers.size, 8);
+  assert.equal(lv1Powers.size, 22);
 
   for (const kit of kits) {
     const frames = CARD_FRAME_OPTIONS.filter((f) => f.id.startsWith(kit.framePrefix));
@@ -1636,9 +1888,11 @@ test('5 new Extract X characters (Tidemir, Zephyra, Gravehowl, Ironvow, Pyresoul
     assert.equal(seeds[5].health, kit.lvl6.health);
     assert.equal(seeds[5].power, kit.lvl6.power);
 
-    // Every level 1..6 must have its own unique portrait key and bundled image path
+    // Every level 1..6 must have its own unique portrait key and distinct bundled image path
     const uniqueArts = new Set(seeds.map((s) => s.artKey));
     assert.equal(uniqueArts.size, 6);
+    const uniqueBundledUrls = new Set(seeds.map((s) => BUNDLED_CARD_ART[s.artKey]));
+    assert.equal(uniqueBundledUrls.size, 6);
 
     for (let i = 0; i < seeds.length; i++) {
       const seed = seeds[i];

@@ -875,6 +875,300 @@ export const ElementEmblem: React.FC<{
     );
   }
 
+  if (shape === 'sylph-blossom') {
+    return (
+      <div
+        className={`relative ${className} rounded-full flex items-center justify-center shrink-0 overflow-hidden`}
+        style={{
+          ...dimensionStyle,
+          background:
+            hasDual && p2
+              ? `linear-gradient(135deg, #0f766e 0%, #042f2e 48%, ${p2.bg} 52%, ${p2.topBg} 100%)`
+              : 'radial-gradient(circle at 35% 30%, #14b8a6 0%, #0f766e 72%, #042f2e 100%)',
+          border: '2px solid #5eead4',
+          boxShadow: 'inset 0 0 0 1.5px rgba(204,251,241,0.48), 0 0 11px rgba(45,212,191,0.55)',
+        }}
+      >
+        {hasDual && p2
+          ? renderDualInner()
+          : renderElementGlyph(element, p.glow, 'w-[64%] h-[64%] drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]')}
+      </div>
+    );
+  }
+
+  if (shape === 'dread-scythe') {
+    return (
+      <div
+        className={`relative ${className} rounded-full flex items-center justify-center shrink-0 overflow-hidden`}
+        style={{
+          ...dimensionStyle,
+          background:
+            hasDual && p2
+              ? `linear-gradient(135deg, #166534 0%, #052e16 48%, ${p2.bg} 52%, ${p2.topBg} 100%)`
+              : 'radial-gradient(circle at 35% 30%, #16a34a 0%, #14532d 72%, #052e16 100%)',
+          border: '2px solid #4ade80',
+          boxShadow: 'inset 0 0 0 1.5px rgba(187,247,208,0.48), 0 0 11px rgba(34,197,94,0.55)',
+        }}
+      >
+        {hasDual && p2
+          ? renderDualInner()
+          : renderElementGlyph(element, p.glow, 'w-[64%] h-[64%] drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]')}
+      </div>
+    );
+  }
+
+  if (shape === 'astral-orrery') {
+    return (
+      <div
+        className={`relative ${className} rounded-full flex items-center justify-center shrink-0 overflow-hidden`}
+        style={{
+          ...dimensionStyle,
+          background:
+            hasDual && p2
+              ? `linear-gradient(135deg, #1d4ed8 0%, #0f172a 48%, ${p2.bg} 52%, ${p2.topBg} 100%)`
+              : 'radial-gradient(circle at 35% 30%, #2563eb 0%, #1e3a8a 72%, #0f172a 100%)',
+          border: '2px solid #60a5fa',
+          boxShadow: 'inset 0 0 0 1.5px rgba(219,234,254,0.48), 0 0 11px rgba(59,130,246,0.55)',
+        }}
+      >
+        {hasDual && p2
+          ? renderDualInner()
+          : renderElementGlyph(element, p.glow, 'w-[64%] h-[64%] drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]')}
+      </div>
+    );
+  }
+
+  if (shape === 'hellfire-maul') {
+    return (
+      <div
+        className={`relative ${className} rounded-full flex items-center justify-center shrink-0 overflow-hidden`}
+        style={{
+          ...dimensionStyle,
+          background:
+            hasDual && p2
+              ? `linear-gradient(135deg, #b91c1c 0%, #450a0a 48%, ${p2.bg} 52%, ${p2.topBg} 100%)`
+              : 'radial-gradient(circle at 35% 30%, #dc2626 0%, #7f1d1d 72%, #450a0a 100%)',
+          border: '2px solid #f87171',
+          boxShadow: 'inset 0 0 0 1.5px rgba(254,226,226,0.48), 0 0 11px rgba(239,68,68,0.55)',
+        }}
+      >
+        {hasDual && p2
+          ? renderDualInner()
+          : renderElementGlyph(element, p.glow, 'w-[64%] h-[64%] drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]')}
+      </div>
+    );
+  }
+
+  if (shape === 'venom-dagger') {
+    return (
+      <div
+        className={`relative ${className} rounded-full flex items-center justify-center shrink-0 overflow-hidden`}
+        style={{
+          ...dimensionStyle,
+          background:
+            hasDual && p2
+              ? `linear-gradient(135deg, #6b21a8 0%, #2e1065 48%, ${p2.bg} 52%, ${p2.topBg} 100%)`
+              : 'radial-gradient(circle at 35% 30%, #9333ea 0%, #581c87 72%, #2e1065 100%)',
+          border: '2px solid #c084fc',
+          boxShadow: 'inset 0 0 0 1.5px rgba(134,239,172,0.5), 0 0 11px rgba(168,85,247,0.55)',
+        }}
+      >
+        {hasDual && p2
+          ? renderDualInner()
+          : renderElementGlyph(element, p.glow, 'w-[64%] h-[64%] drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]')}
+      </div>
+    );
+  }
+
+  if (shape === 'thorn-totem') {
+    return (
+      <div
+        className={`relative ${className} rounded-full flex items-center justify-center shrink-0 overflow-hidden`}
+        style={{
+          ...dimensionStyle,
+          background:
+            hasDual && p2
+              ? `linear-gradient(135deg, #059669 0%, #022c22 48%, ${p2.bg} 52%, ${p2.topBg} 100%)`
+              : 'radial-gradient(circle at 35% 30%, #10b981 0%, #065f46 72%, #022c22 100%)',
+          border: '2px solid #34d399',
+          boxShadow: 'inset 0 0 0 1.5px rgba(209,250,229,0.48), 0 0 11px rgba(16,185,129,0.55)',
+        }}
+      >
+        {hasDual && p2
+          ? renderDualInner()
+          : renderElementGlyph(element, p.glow, 'w-[64%] h-[64%] drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]')}
+      </div>
+    );
+  }
+
+  if (shape === 'cryo-halberd') {
+    return (
+      <div
+        className={`relative ${className} rounded-full flex items-center justify-center shrink-0 overflow-hidden`}
+        style={{
+          ...dimensionStyle,
+          background:
+            hasDual && p2
+              ? `linear-gradient(135deg, #0891b2 0%, #083344 48%, ${p2.bg} 52%, ${p2.topBg} 100%)`
+              : 'radial-gradient(circle at 35% 30%, #06b6d4 0%, #155e75 72%, #083344 100%)',
+          border: '2px solid #67e8f9',
+          boxShadow: 'inset 0 0 0 1.5px rgba(207,250,254,0.48), 0 0 11px rgba(34,211,238,0.55)',
+        }}
+      >
+        {hasDual && p2
+          ? renderDualInner()
+          : renderElementGlyph(element, p.glow, 'w-[64%] h-[64%] drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]')}
+      </div>
+    );
+  }
+
+  if (shape === 'radiant-lion') {
+    return (
+      <div
+        className={`relative ${className} rounded-full flex items-center justify-center shrink-0 overflow-hidden`}
+        style={{
+          ...dimensionStyle,
+          background:
+            hasDual && p2
+              ? `linear-gradient(135deg, #ca8a04 0%, #422006 48%, ${p2.bg} 52%, ${p2.topBg} 100%)`
+              : 'radial-gradient(circle at 35% 30%, #eab308 0%, #854d0e 72%, #422006 100%)',
+          border: '2px solid #fde047',
+          boxShadow: 'inset 0 0 0 1.5px rgba(254,249,195,0.55), 0 0 11px rgba(250,204,21,0.55)',
+        }}
+      >
+        {hasDual && p2
+          ? renderDualInner()
+          : renderElementGlyph(element, p.glow, 'w-[64%] h-[64%] drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]')}
+      </div>
+    );
+  }
+
+  if (shape === 'plasma-coil') {
+    return (
+      <div
+        className={`relative ${className} rounded-full flex items-center justify-center shrink-0 overflow-hidden`}
+        style={{
+          ...dimensionStyle,
+          background:
+            hasDual && p2
+              ? `linear-gradient(135deg, #2563eb 0%, #0f172a 48%, ${p2.bg} 52%, ${p2.topBg} 100%)`
+              : 'radial-gradient(circle at 35% 30%, #3b82f6 0%, #1e3a8a 72%, #0f172a 100%)',
+          border: '2px solid #60a5fa',
+          boxShadow: 'inset 0 0 0 1.5px rgba(244,63,94,0.52), 0 0 11px rgba(59,130,246,0.55)',
+        }}
+      >
+        {hasDual && p2
+          ? renderDualInner()
+          : renderElementGlyph(element, p.glow, 'w-[64%] h-[64%] drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]')}
+      </div>
+    );
+  }
+
+  if (shape === 'banshee-wing') {
+    return (
+      <div
+        className={`relative ${className} rounded-full flex items-center justify-center shrink-0 overflow-hidden`}
+        style={{
+          ...dimensionStyle,
+          background:
+            hasDual && p2
+              ? `linear-gradient(135deg, #6b21a8 0%, #1e0b3b 48%, ${p2.bg} 52%, ${p2.topBg} 100%)`
+              : 'radial-gradient(circle at 35% 30%, #9333ea 0%, #4c1d95 72%, #1e0b3b 100%)',
+          border: '2px solid #d8b4fe',
+          boxShadow: 'inset 0 0 0 1.5px rgba(34,211,238,0.52), 0 0 11px rgba(168,85,247,0.58)',
+        }}
+      >
+        {hasDual && p2
+          ? renderDualInner()
+          : renderElementGlyph(element, p.glow, 'w-[64%] h-[64%] drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]')}
+      </div>
+    );
+  }
+
+  if (shape === 'hellhound-fang') {
+    return (
+      <div
+        className={`relative ${className} rounded-full flex items-center justify-center shrink-0 overflow-hidden`}
+        style={{
+          ...dimensionStyle,
+          background:
+            hasDual && p2
+              ? `linear-gradient(135deg, #ea580c 0%, #3b0f06 48%, ${p2.bg} 52%, ${p2.topBg} 100%)`
+              : 'radial-gradient(circle at 35% 30%, #f97316 0%, #9a3412 72%, #3b0f06 100%)',
+          border: '2px solid #fdba74',
+          boxShadow: 'inset 0 0 0 1.5px rgba(239,68,68,0.55), 0 0 11px rgba(249,115,22,0.58)',
+        }}
+      >
+        {hasDual && p2
+          ? renderDualInner()
+          : renderElementGlyph(element, p.glow, 'w-[64%] h-[64%] drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]')}
+      </div>
+    );
+  }
+
+  if (shape === 'obsidian-bastion') {
+    return (
+      <div
+        className={`relative ${className} rounded-full flex items-center justify-center shrink-0 overflow-hidden`}
+        style={{
+          ...dimensionStyle,
+          background:
+            hasDual && p2
+              ? `linear-gradient(135deg, #b45309 0%, #291204 48%, ${p2.bg} 52%, ${p2.topBg} 100%)`
+              : 'radial-gradient(circle at 35% 30%, #d97706 0%, #78350f 72%, #291204 100%)',
+          border: '2px solid #fcd34d',
+          boxShadow: 'inset 0 0 0 1.5px rgba(245,158,11,0.52), 0 0 11px rgba(217,119,6,0.56)',
+        }}
+      >
+        {hasDual && p2
+          ? renderDualInner()
+          : renderElementGlyph(element, p.glow, 'w-[64%] h-[64%] drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]')}
+      </div>
+    );
+  }
+
+  if (shape === 'celestial-lance') {
+    return (
+      <div
+        className={`relative ${className} rounded-full flex items-center justify-center shrink-0 overflow-hidden`}
+        style={{
+          ...dimensionStyle,
+          background:
+            hasDual && p2
+              ? `linear-gradient(135deg, #ca8a04 0%, #2e1904 48%, ${p2.bg} 52%, ${p2.topBg} 100%)`
+              : 'radial-gradient(circle at 35% 30%, #eab308 0%, #854d0e 72%, #2e1904 100%)',
+          border: '2px solid #fef08a',
+          boxShadow: 'inset 0 0 0 1.5px rgba(56,189,248,0.52), 0 0 11px rgba(250,204,21,0.58)',
+        }}
+      >
+        {hasDual && p2
+          ? renderDualInner()
+          : renderElementGlyph(element, p.glow, 'w-[64%] h-[64%] drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]')}
+      </div>
+    );
+  }
+
+  if (shape === 'alchemical-flask') {
+    return (
+      <div
+        className={`relative ${className} rounded-full flex items-center justify-center shrink-0 overflow-hidden`}
+        style={{
+          ...dimensionStyle,
+          background:
+            hasDual && p2
+              ? `linear-gradient(135deg, #16a34a 0%, #05210e 48%, ${p2.bg} 52%, ${p2.topBg} 100%)`
+              : 'radial-gradient(circle at 35% 30%, #22c55e 0%, #14532d 72%, #05210e 100%)',
+          border: '2px solid #86efac',
+          boxShadow: 'inset 0 0 0 1.5px rgba(163,230,53,0.52), 0 0 11px rgba(74,222,128,0.56)',
+        }}
+      >
+        {hasDual && p2
+          ? renderDualInner()
+          : renderElementGlyph(element, p.glow, 'w-[64%] h-[64%] drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]')}
+      </div>
+    );
+  }
+
   if (shape === 'solar-halo') {
     return (
       <div
@@ -1167,7 +1461,63 @@ export const CrestButtonEmblem: React.FC<{
     crestButton === 'umb-l3-spire' ||
     crestButton === 'umb-l4-wings' ||
     crestButton === 'umb-l5-shield' ||
-    crestButton === 'umb-l6-crown';
+    crestButton === 'umb-l6-crown' ||
+    crestButton === 'sylph-l3-prism' ||
+    crestButton === 'sylph-l4-wings' ||
+    crestButton === 'sylph-l5-shield' ||
+    crestButton === 'sylph-l6-crown' ||
+    crestButton === 'vorg-l3-scythes' ||
+    crestButton === 'vorg-l4-wings' ||
+    crestButton === 'vorg-l5-shield' ||
+    crestButton === 'vorg-l6-crown' ||
+    crestButton === 'astr-l3-orrery' ||
+    crestButton === 'astr-l4-wings' ||
+    crestButton === 'astr-l5-shield' ||
+    crestButton === 'astr-l6-crown' ||
+    crestButton === 'mala-l3-maul' ||
+    crestButton === 'mala-l4-wings' ||
+    crestButton === 'mala-l5-shield' ||
+    crestButton === 'mala-l6-crown' ||
+    crestButton === 'nyx-l3-daggers' ||
+    crestButton === 'nyx-l4-wings' ||
+    crestButton === 'nyx-l5-shield' ||
+    crestButton === 'nyx-l6-crown' ||
+    crestButton === 'thorn-l3-antlers' ||
+    crestButton === 'thorn-l4-wings' ||
+    crestButton === 'thorn-l5-shield' ||
+    crestButton === 'thorn-l6-crown' ||
+    crestButton === 'kryo-l3-halberd' ||
+    crestButton === 'kryo-l4-wings' ||
+    crestButton === 'kryo-l5-shield' ||
+    crestButton === 'kryo-l6-crown' ||
+    crestButton === 'aure-l3-lion' ||
+    crestButton === 'aure-l4-wings' ||
+    crestButton === 'aure-l5-shield' ||
+    crestButton === 'aure-l6-crown' ||
+    crestButton === 'vcal-l3-coils' ||
+    crestButton === 'vcal-l4-wings' ||
+    crestButton === 'vcal-l5-shield' ||
+    crestButton === 'vcal-l6-crown' ||
+    crestButton === 'vwng-l3-crescents' ||
+    crestButton === 'vwng-l4-wings' ||
+    crestButton === 'vwng-l5-shield' ||
+    crestButton === 'vwng-l6-crown' ||
+    crestButton === 'cind-l3-fangs' ||
+    crestButton === 'cind-l4-wings' ||
+    crestButton === 'cind-l5-shield' ||
+    crestButton === 'cind-l6-crown' ||
+    crestButton === 'bslt-l3-monolith' ||
+    crestButton === 'bslt-l4-wings' ||
+    crestButton === 'bslt-l5-shield' ||
+    crestButton === 'bslt-l6-crown' ||
+    crestButton === 'slrn-l3-lance' ||
+    crestButton === 'slrn-l4-wings' ||
+    crestButton === 'slrn-l5-shield' ||
+    crestButton === 'slrn-l6-crown' ||
+    crestButton === 'plag-l3-vials' ||
+    crestButton === 'plag-l4-wings' ||
+    crestButton === 'plag-l5-shield' ||
+    crestButton === 'plag-l6-crown';
   const ratio = isWideWinged ? 1.45 : 1.1;
   const width = Math.round(sizePx * ratio);
   const height = sizePx;
@@ -2260,6 +2610,329 @@ export const CrestButtonEmblem: React.FC<{
             <polygon points="32,15 35,22 32,29 29,22" fill="#ffffff" />
           </svg>
         );
+      case 'sylph-l1-gem':
+        return (
+          <svg viewBox="0 0 44 40" className="w-full h-full">
+            <polygon points="22,4 36,15 31,34 13,34 8,15" fill="#0f766e" stroke="#5eead4" strokeWidth="2.1" strokeLinejoin="round" />
+            <circle cx="22" cy="20" r="6" fill="#2dd4bf" stroke="#f0fdfa" strokeWidth="1.2" />
+          </svg>
+        );
+      case 'sylph-l2-hex':
+        return (
+          <svg viewBox="0 0 44 40" className="w-full h-full">
+            <polygon points="22,3 37,11 37,29 22,37 7,29 7,11" fill="#042f2e" stroke="#99f6e4" strokeWidth="2.1" strokeLinejoin="round" />
+            <polygon points="22,10 30,20 22,30 14,20" fill="#14b8a6" />
+          </svg>
+        );
+      case 'sylph-l3-prism':
+        return (
+          <svg viewBox="0 0 64 40" className="w-full h-full">
+            <path d="M10 30L22 7l7 5-13 21z" fill="#0f766e" stroke="#ccfbf1" strokeWidth="1.4" />
+            <path d="M54 30L42 7l-7 5 13 21z" fill="#0f766e" stroke="#ccfbf1" strokeWidth="1.4" />
+            <polygon points="32,7 41,20 32,34 23,20" fill="#042f2e" stroke="#5eead4" strokeWidth="1.7" />
+            <circle cx="32" cy="20" r="3.6" fill="#99f6e4" />
+          </svg>
+        );
+      case 'sylph-l4-wings':
+        return (
+          <svg viewBox="0 0 64 40" className="w-full h-full">
+            <path d="M25 18L3 6l5 8-3 4 11 4-2 4 12 1z" fill="#115e59" stroke="#ccfbf1" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M39 18L61 6l-5 8 3 4-11 4 2 4-12 1z" fill="#115e59" stroke="#ccfbf1" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M32 6l10 10-3 15-7 5-7-5-3-15z" fill="#042f2e" stroke="#ffffff" strokeWidth="1.7" strokeLinejoin="round" />
+            <polygon points="32,11 36,19 32,29 28,19" fill="#2dd4bf" />
+          </svg>
+        );
+      case 'sylph-l5-shield':
+        return (
+          <svg viewBox="0 0 64 40" className="w-full h-full">
+            <path d="M22 14L4 7l4 8-4 4 10 3-2 5 13 3.5z" fill="#0f766e" stroke="#f0fdfa" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M42 14l18-7-4 8 4 4-10 3 2 5-13 3.5z" fill="#0f766e" stroke="#f0fdfa" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M20 7l12-3 12 3v14c0 7.5-5.2 12.6-12 15.5C25.2 33.6 20 28.5 20 21V7z" fill="#042f2e" stroke="#ffffff" strokeWidth="2" strokeLinejoin="round" />
+            <polygon points="32,12 37,20 32,28 27,20" fill="#14b8a6" stroke="#ffffff" strokeWidth="1" />
+          </svg>
+        );
+      case 'sylph-l6-crown':
+        return (
+          <svg viewBox="0 0 64 44" className="w-full h-full">
+            <polygon points="32,2 37,12 49,5 45,17 61,15 47,25 53,35 38,32 32,42 26,32 11,35 17,25 3,15 19,17 15,5 27,12" fill="#042f2e" stroke="#ffffff" strokeWidth="1.5" strokeLinejoin="round" />
+            <polygon points="32,10 38,22 32,34 26,22" fill="#0d9488" stroke="#f0fdfa" strokeWidth="1.2" />
+            <polygon points="32,15 35,22 32,29 29,22" fill="#ffffff" />
+          </svg>
+        );
+      case 'vorg-l1-gem':
+        return (
+          <svg viewBox="0 0 44 40" className="w-full h-full">
+            <polygon points="22,4 36,15 31,34 13,34 8,15" fill="#14532d" stroke="#4ade80" strokeWidth="2.1" strokeLinejoin="round" />
+            <circle cx="22" cy="20" r="6" fill="#22c55e" stroke="#dcfce7" strokeWidth="1.2" />
+          </svg>
+        );
+      case 'vorg-l2-hex':
+        return (
+          <svg viewBox="0 0 44 40" className="w-full h-full">
+            <polygon points="22,3 37,11 37,29 22,37 7,29 7,11" fill="#052e16" stroke="#86efac" strokeWidth="2.1" strokeLinejoin="round" />
+            <polygon points="22,10 30,20 22,30 14,20" fill="#16a34a" />
+          </svg>
+        );
+      case 'vorg-l3-scythes':
+        return (
+          <svg viewBox="0 0 64 40" className="w-full h-full">
+            <path d="M10 30L22 7l7 5-13 21z" fill="#15803d" stroke="#bbf7d0" strokeWidth="1.4" />
+            <path d="M54 30L42 7l-7 5 13 21z" fill="#15803d" stroke="#bbf7d0" strokeWidth="1.4" />
+            <polygon points="32,7 41,20 32,34 23,20" fill="#052e16" stroke="#4ade80" strokeWidth="1.7" />
+            <circle cx="32" cy="20" r="3.6" fill="#86efac" />
+          </svg>
+        );
+      case 'vorg-l4-wings':
+        return (
+          <svg viewBox="0 0 64 40" className="w-full h-full">
+            <path d="M25 18L3 6l5 8-3 4 11 4-2 4 12 1z" fill="#166534" stroke="#bbf7d0" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M39 18L61 6l-5 8 3 4-11 4 2 4-12 1z" fill="#166534" stroke="#bbf7d0" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M32 6l10 10-3 15-7 5-7-5-3-15z" fill="#052e16" stroke="#ffffff" strokeWidth="1.7" strokeLinejoin="round" />
+            <polygon points="32,11 36,19 32,29 28,19" fill="#22c55e" />
+          </svg>
+        );
+      case 'vorg-l5-shield':
+        return (
+          <svg viewBox="0 0 64 40" className="w-full h-full">
+            <path d="M22 14L4 7l4 8-4 4 10 3-2 5 13 3.5z" fill="#14532d" stroke="#dcfce7" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M42 14l18-7-4 8 4 4-10 3 2 5-13 3.5z" fill="#14532d" stroke="#dcfce7" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M20 7l12-3 12 3v14c0 7.5-5.2 12.6-12 15.5C25.2 33.6 20 28.5 20 21V7z" fill="#052e16" stroke="#ffffff" strokeWidth="2" strokeLinejoin="round" />
+            <polygon points="32,12 37,20 32,28 27,20" fill="#16a34a" stroke="#ffffff" strokeWidth="1" />
+          </svg>
+        );
+      case 'vorg-l6-crown':
+        return (
+          <svg viewBox="0 0 64 44" className="w-full h-full">
+            <polygon points="32,2 37,12 49,5 45,17 61,15 47,25 53,35 38,32 32,42 26,32 11,35 17,25 3,15 19,17 15,5 27,12" fill="#052e16" stroke="#ffffff" strokeWidth="1.5" strokeLinejoin="round" />
+            <polygon points="32,10 38,22 32,34 26,22" fill="#15803d" stroke="#dcfce7" strokeWidth="1.2" />
+            <polygon points="32,15 35,22 32,29 29,22" fill="#ffffff" />
+          </svg>
+        );
+      case 'astr-l1-gem':
+        return (
+          <svg viewBox="0 0 44 40" className="w-full h-full">
+            <polygon points="22,4 36,15 31,34 13,34 8,15" fill="#1e3a8a" stroke="#60a5fa" strokeWidth="2.1" strokeLinejoin="round" />
+            <circle cx="22" cy="20" r="6" fill="#3b82f6" stroke="#dbeafe" strokeWidth="1.2" />
+          </svg>
+        );
+      case 'astr-l2-hex':
+        return (
+          <svg viewBox="0 0 44 40" className="w-full h-full">
+            <polygon points="22,3 37,11 37,29 22,37 7,29 7,11" fill="#0f172a" stroke="#93c5fd" strokeWidth="2.1" strokeLinejoin="round" />
+            <polygon points="22,10 30,20 22,30 14,20" fill="#2563eb" />
+          </svg>
+        );
+      case 'astr-l3-orrery':
+        return (
+          <svg viewBox="0 0 64 40" className="w-full h-full">
+            <path d="M10 30L22 7l7 5-13 21z" fill="#1d4ed8" stroke="#bfdbfe" strokeWidth="1.4" />
+            <path d="M54 30L42 7l-7 5 13 21z" fill="#1d4ed8" stroke="#bfdbfe" strokeWidth="1.4" />
+            <polygon points="32,7 41,20 32,34 23,20" fill="#0f172a" stroke="#60a5fa" strokeWidth="1.7" />
+            <circle cx="32" cy="20" r="3.6" fill="#93c5fd" />
+          </svg>
+        );
+      case 'astr-l4-wings':
+        return (
+          <svg viewBox="0 0 64 40" className="w-full h-full">
+            <path d="M25 18L3 6l5 8-3 4 11 4-2 4 12 1z" fill="#1e40af" stroke="#bfdbfe" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M39 18L61 6l-5 8 3 4-11 4 2 4-12 1z" fill="#1e40af" stroke="#bfdbfe" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M32 6l10 10-3 15-7 5-7-5-3-15z" fill="#0f172a" stroke="#ffffff" strokeWidth="1.7" strokeLinejoin="round" />
+            <polygon points="32,11 36,19 32,29 28,19" fill="#3b82f6" />
+          </svg>
+        );
+      case 'astr-l5-shield':
+        return (
+          <svg viewBox="0 0 64 40" className="w-full h-full">
+            <path d="M22 14L4 7l4 8-4 4 10 3-2 5 13 3.5z" fill="#1e3a8a" stroke="#dbeafe" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M42 14l18-7-4 8 4 4-10 3 2 5-13 3.5z" fill="#1e3a8a" stroke="#dbeafe" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M20 7l12-3 12 3v14c0 7.5-5.2 12.6-12 15.5C25.2 33.6 20 28.5 20 21V7z" fill="#0f172a" stroke="#ffffff" strokeWidth="2" strokeLinejoin="round" />
+            <polygon points="32,12 37,20 32,28 27,20" fill="#2563eb" stroke="#ffffff" strokeWidth="1" />
+          </svg>
+        );
+      case 'astr-l6-crown':
+        return (
+          <svg viewBox="0 0 64 44" className="w-full h-full">
+            <polygon points="32,2 37,12 49,5 45,17 61,15 47,25 53,35 38,32 32,42 26,32 11,35 17,25 3,15 19,17 15,5 27,12" fill="#0f172a" stroke="#ffffff" strokeWidth="1.5" strokeLinejoin="round" />
+            <polygon points="32,10 38,22 32,34 26,22" fill="#1d4ed8" stroke="#dbeafe" strokeWidth="1.2" />
+            <polygon points="32,15 35,22 32,29 29,22" fill="#ffffff" />
+          </svg>
+        );
+      case 'mala-l1-gem':
+        return (
+          <svg viewBox="0 0 44 40" className="w-full h-full">
+            <polygon points="22,4 36,15 31,34 13,34 8,15" fill="#7f1d1d" stroke="#f87171" strokeWidth="2.1" strokeLinejoin="round" />
+            <circle cx="22" cy="20" r="6" fill="#ef4444" stroke="#fee2e2" strokeWidth="1.2" />
+          </svg>
+        );
+      case 'mala-l2-hex':
+        return (
+          <svg viewBox="0 0 44 40" className="w-full h-full">
+            <polygon points="22,3 37,11 37,29 22,37 7,29 7,11" fill="#450a0a" stroke="#fca5a5" strokeWidth="2.1" strokeLinejoin="round" />
+            <polygon points="22,10 30,20 22,30 14,20" fill="#dc2626" />
+          </svg>
+        );
+      case 'mala-l3-maul':
+        return (
+          <svg viewBox="0 0 64 40" className="w-full h-full">
+            <path d="M10 30L22 7l7 5-13 21z" fill="#b91c1c" stroke="#fecaca" strokeWidth="1.4" />
+            <path d="M54 30L42 7l-7 5 13 21z" fill="#b91c1c" stroke="#fecaca" strokeWidth="1.4" />
+            <polygon points="32,7 41,20 32,34 23,20" fill="#450a0a" stroke="#f87171" strokeWidth="1.7" />
+            <circle cx="32" cy="20" r="3.6" fill="#fca5a5" />
+          </svg>
+        );
+      case 'mala-l4-wings':
+        return (
+          <svg viewBox="0 0 64 40" className="w-full h-full">
+            <path d="M25 18L3 6l5 8-3 4 11 4-2 4 12 1z" fill="#991b1b" stroke="#fecaca" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M39 18L61 6l-5 8 3 4-11 4 2 4-12 1z" fill="#991b1b" stroke="#fecaca" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M32 6l10 10-3 15-7 5-7-5-3-15z" fill="#450a0a" stroke="#ffffff" strokeWidth="1.7" strokeLinejoin="round" />
+            <polygon points="32,11 36,19 32,29 28,19" fill="#ef4444" />
+          </svg>
+        );
+      case 'mala-l5-shield':
+        return (
+          <svg viewBox="0 0 64 40" className="w-full h-full">
+            <path d="M22 14L4 7l4 8-4 4 10 3-2 5 13 3.5z" fill="#7f1d1d" stroke="#fee2e2" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M42 14l18-7-4 8 4 4-10 3 2 5-13 3.5z" fill="#7f1d1d" stroke="#fee2e2" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M20 7l12-3 12 3v14c0 7.5-5.2 12.6-12 15.5C25.2 33.6 20 28.5 20 21V7z" fill="#450a0a" stroke="#ffffff" strokeWidth="2" strokeLinejoin="round" />
+            <polygon points="32,12 37,20 32,28 27,20" fill="#dc2626" stroke="#ffffff" strokeWidth="1" />
+          </svg>
+        );
+      case 'mala-l6-crown':
+        return (
+          <svg viewBox="0 0 64 44" className="w-full h-full">
+            <polygon points="32,2 37,12 49,5 45,17 61,15 47,25 53,35 38,32 32,42 26,32 11,35 17,25 3,15 19,17 15,5 27,12" fill="#450a0a" stroke="#ffffff" strokeWidth="1.5" strokeLinejoin="round" />
+            <polygon points="32,10 38,22 32,34 26,22" fill="#b91c1c" stroke="#fee2e2" strokeWidth="1.2" />
+            <polygon points="32,15 35,22 32,29 29,22" fill="#ffffff" />
+          </svg>
+        );
+      case 'nyx-l1-gem':
+      case 'thorn-l1-gem':
+      case 'kryo-l1-gem':
+      case 'aure-l1-gem':
+      case 'vcal-l1-gem':
+      case 'vwng-l1-gem':
+      case 'cind-l1-gem':
+      case 'bslt-l1-gem':
+      case 'slrn-l1-gem':
+      case 'plag-l1-gem': {
+        const gFill = crestButton.startsWith('nyx') ? '#581c87' : crestButton.startsWith('thorn') ? '#065f46' : crestButton.startsWith('kryo') ? '#155e75' : crestButton.startsWith('aure') ? '#854d0e' : crestButton.startsWith('vcal') ? '#1e3a8a' : crestButton.startsWith('vwng') ? '#4c1d95' : crestButton.startsWith('cind') ? '#9a3412' : crestButton.startsWith('bslt') ? '#78350f' : crestButton.startsWith('slrn') ? '#854d0e' : '#14532d';
+        const gStroke = crestButton.startsWith('nyx') ? '#c084fc' : crestButton.startsWith('thorn') ? '#34d399' : crestButton.startsWith('kryo') ? '#67e8f9' : crestButton.startsWith('aure') ? '#fde047' : crestButton.startsWith('vcal') ? '#60a5fa' : crestButton.startsWith('vwng') ? '#d8b4fe' : crestButton.startsWith('cind') ? '#fb923c' : crestButton.startsWith('bslt') ? '#fbbf24' : crestButton.startsWith('slrn') ? '#fde047' : '#4ade80';
+        const gCore = crestButton.startsWith('nyx') ? '#22c55e' : crestButton.startsWith('thorn') ? '#10b981' : crestButton.startsWith('kryo') ? '#22d3ee' : crestButton.startsWith('aure') ? '#facc15' : crestButton.startsWith('vcal') ? '#3b82f6' : crestButton.startsWith('vwng') ? '#c084fc' : crestButton.startsWith('cind') ? '#f97316' : crestButton.startsWith('bslt') ? '#f59e0b' : crestButton.startsWith('slrn') ? '#facc15' : '#22c55e';
+        return (
+          <svg viewBox="0 0 44 40" className="w-full h-full">
+            <polygon points="22,4 36,15 31,34 13,34 8,15" fill={gFill} stroke={gStroke} strokeWidth="2.1" strokeLinejoin="round" />
+            <circle cx="22" cy="20" r="6" fill={gCore} stroke="#ffffff" strokeWidth="1.2" />
+          </svg>
+        );
+      }
+      case 'nyx-l2-hex':
+      case 'thorn-l2-hex':
+      case 'kryo-l2-hex':
+      case 'aure-l2-hex':
+      case 'vcal-l2-hex':
+      case 'vwng-l2-hex':
+      case 'cind-l2-hex':
+      case 'bslt-l2-hex':
+      case 'slrn-l2-hex':
+      case 'plag-l2-hex': {
+        const hFill = crestButton.startsWith('nyx') ? '#2e1065' : crestButton.startsWith('thorn') ? '#022c22' : crestButton.startsWith('kryo') ? '#083344' : crestButton.startsWith('aure') ? '#422006' : crestButton.startsWith('vcal') ? '#0f172a' : crestButton.startsWith('vwng') ? '#1e0b3b' : crestButton.startsWith('cind') ? '#3b0f06' : crestButton.startsWith('bslt') ? '#291204' : crestButton.startsWith('slrn') ? '#2e1904' : '#05210e';
+        const hStroke = crestButton.startsWith('nyx') ? '#d8b4fe' : crestButton.startsWith('thorn') ? '#6ee7b7' : crestButton.startsWith('kryo') ? '#67e8f9' : crestButton.startsWith('aure') ? '#fde047' : crestButton.startsWith('vcal') ? '#93c5fd' : crestButton.startsWith('vwng') ? '#e9d5ff' : crestButton.startsWith('cind') ? '#fdba74' : crestButton.startsWith('bslt') ? '#fcd34d' : crestButton.startsWith('slrn') ? '#fef08a' : '#86efac';
+        const hCore = crestButton.startsWith('nyx') ? '#9333ea' : crestButton.startsWith('thorn') ? '#059669' : crestButton.startsWith('kryo') ? '#0891b2' : crestButton.startsWith('aure') ? '#ca8a04' : crestButton.startsWith('vcal') ? '#2563eb' : crestButton.startsWith('vwng') ? '#7e22ce' : crestButton.startsWith('cind') ? '#ea580c' : crestButton.startsWith('bslt') ? '#d97706' : crestButton.startsWith('slrn') ? '#eab308' : '#16a34a';
+        return (
+          <svg viewBox="0 0 44 40" className="w-full h-full">
+            <polygon points="22,3 37,11 37,29 22,37 7,29 7,11" fill={hFill} stroke={hStroke} strokeWidth="2.1" strokeLinejoin="round" />
+            <polygon points="22,10 30,20 22,30 14,20" fill={hCore} />
+          </svg>
+        );
+      }
+      case 'nyx-l3-daggers':
+      case 'thorn-l3-antlers':
+      case 'kryo-l3-halberd':
+      case 'aure-l3-lion':
+      case 'vcal-l3-coils':
+      case 'vwng-l3-crescents':
+      case 'cind-l3-fangs':
+      case 'bslt-l3-monolith':
+      case 'slrn-l3-lance':
+      case 'plag-l3-vials': {
+        const tFill = crestButton.startsWith('nyx') ? '#7e22ce' : crestButton.startsWith('thorn') ? '#059669' : crestButton.startsWith('kryo') ? '#0891b2' : crestButton.startsWith('aure') ? '#ca8a04' : crestButton.startsWith('vcal') ? '#2563eb' : crestButton.startsWith('vwng') ? '#6b21a8' : crestButton.startsWith('cind') ? '#dc2626' : crestButton.startsWith('bslt') ? '#b45309' : crestButton.startsWith('slrn') ? '#ca8a04' : '#15803d';
+        const tCore = crestButton.startsWith('nyx') ? '#2e1065' : crestButton.startsWith('thorn') ? '#022c22' : crestButton.startsWith('kryo') ? '#083344' : crestButton.startsWith('aure') ? '#422006' : crestButton.startsWith('vcal') ? '#0f172a' : crestButton.startsWith('vwng') ? '#1e0b3b' : crestButton.startsWith('cind') ? '#450a0a' : crestButton.startsWith('bslt') ? '#451a03' : crestButton.startsWith('slrn') ? '#422006' : '#052e16';
+        const tStroke = crestButton.startsWith('nyx') ? '#e9d5ff' : crestButton.startsWith('thorn') ? '#a7f3d0' : crestButton.startsWith('kryo') ? '#a5f3fc' : crestButton.startsWith('aure') ? '#fef08a' : crestButton.startsWith('vcal') ? '#bfdbfe' : crestButton.startsWith('vwng') ? '#f3e8ff' : crestButton.startsWith('cind') ? '#fed7aa' : crestButton.startsWith('bslt') ? '#fde68a' : crestButton.startsWith('slrn') ? '#fef9c3' : '#bbf7d0';
+        return (
+          <svg viewBox="0 0 64 40" className="w-full h-full">
+            <path d="M10 30L22 7l7 5-13 21z" fill={tFill} stroke={tStroke} strokeWidth="1.4" />
+            <path d="M54 30L42 7l-7 5 13 21z" fill={tFill} stroke={tStroke} strokeWidth="1.4" />
+            <polygon points="32,7 41,20 32,34 23,20" fill={tCore} stroke={tStroke} strokeWidth="1.7" />
+            <circle cx="32" cy="20" r="3.6" fill="#ffffff" />
+          </svg>
+        );
+      }
+      case 'nyx-l4-wings':
+      case 'thorn-l4-wings':
+      case 'kryo-l4-wings':
+      case 'aure-l4-wings':
+      case 'vcal-l4-wings':
+      case 'vwng-l4-wings':
+      case 'cind-l4-wings':
+      case 'bslt-l4-wings':
+      case 'slrn-l4-wings':
+      case 'plag-l4-wings': {
+        const wFill = crestButton.startsWith('nyx') ? '#6b21a8' : crestButton.startsWith('thorn') ? '#047857' : crestButton.startsWith('kryo') ? '#0e7490' : crestButton.startsWith('aure') ? '#a16207' : crestButton.startsWith('vcal') ? '#1d4ed8' : crestButton.startsWith('vwng') ? '#7e22ce' : crestButton.startsWith('cind') ? '#c2410c' : crestButton.startsWith('bslt') ? '#b45309' : crestButton.startsWith('slrn') ? '#ca8a04' : '#15803d';
+        const wCore = crestButton.startsWith('nyx') ? '#2e1065' : crestButton.startsWith('thorn') ? '#022c22' : crestButton.startsWith('kryo') ? '#083344' : crestButton.startsWith('aure') ? '#422006' : crestButton.startsWith('vcal') ? '#0f172a' : crestButton.startsWith('vwng') ? '#1e0b3b' : crestButton.startsWith('cind') ? '#450a0a' : crestButton.startsWith('bslt') ? '#451a03' : crestButton.startsWith('slrn') ? '#422006' : '#052e16';
+        const wStroke = crestButton.startsWith('nyx') ? '#f3e8ff' : crestButton.startsWith('thorn') ? '#d1fae5' : crestButton.startsWith('kryo') ? '#cffafe' : crestButton.startsWith('aure') ? '#fef9c3' : crestButton.startsWith('vcal') ? '#dbeafe' : crestButton.startsWith('vwng') ? '#f3e8ff' : crestButton.startsWith('cind') ? '#ffedd5' : crestButton.startsWith('bslt') ? '#fef3c7' : crestButton.startsWith('slrn') ? '#fefce8' : '#dcfce7';
+        const wGem = crestButton.startsWith('nyx') ? '#22c55e' : crestButton.startsWith('thorn') ? '#34d399' : crestButton.startsWith('kryo') ? '#22d3ee' : crestButton.startsWith('aure') ? '#facc15' : crestButton.startsWith('vcal') ? '#f43f5e' : crestButton.startsWith('vwng') ? '#22d3ee' : crestButton.startsWith('cind') ? '#dc2626' : crestButton.startsWith('bslt') ? '#f59e0b' : crestButton.startsWith('slrn') ? '#38bdf8' : '#a3e635';
+        return (
+          <svg viewBox="0 0 64 40" className="w-full h-full">
+            <path d="M25 18L3 6l5 8-3 4 11 4-2 4 12 1z" fill={wFill} stroke={wStroke} strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M39 18L61 6l-5 8 3 4-11 4 2 4-12 1z" fill={wFill} stroke={wStroke} strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M32 6l10 10-3 15-7 5-7-5-3-15z" fill={wCore} stroke="#ffffff" strokeWidth="1.7" strokeLinejoin="round" />
+            <polygon points="32,11 36,19 32,29 28,19" fill={wGem} />
+          </svg>
+        );
+      }
+      case 'nyx-l5-shield':
+      case 'thorn-l5-shield':
+      case 'kryo-l5-shield':
+      case 'aure-l5-shield':
+      case 'vcal-l5-shield':
+      case 'vwng-l5-shield':
+      case 'cind-l5-shield':
+      case 'bslt-l5-shield':
+      case 'slrn-l5-shield':
+      case 'plag-l5-shield': {
+        const sFill = crestButton.startsWith('nyx') ? '#581c87' : crestButton.startsWith('thorn') ? '#065f46' : crestButton.startsWith('kryo') ? '#155e75' : crestButton.startsWith('aure') ? '#854d0e' : crestButton.startsWith('vcal') ? '#1e3a8a' : crestButton.startsWith('vwng') ? '#6b21a8' : crestButton.startsWith('cind') ? '#b91c1c' : crestButton.startsWith('bslt') ? '#92400e' : crestButton.startsWith('slrn') ? '#854d0e' : '#166534';
+        const sCore = crestButton.startsWith('nyx') ? '#2e1065' : crestButton.startsWith('thorn') ? '#022c22' : crestButton.startsWith('kryo') ? '#083344' : crestButton.startsWith('aure') ? '#422006' : crestButton.startsWith('vcal') ? '#0f172a' : crestButton.startsWith('vwng') ? '#1e0b3b' : crestButton.startsWith('cind') ? '#450a0a' : crestButton.startsWith('bslt') ? '#451a03' : crestButton.startsWith('slrn') ? '#422006' : '#052e16';
+        const sGem = crestButton.startsWith('nyx') ? '#a855f7' : crestButton.startsWith('thorn') ? '#10b981' : crestButton.startsWith('kryo') ? '#06b6d4' : crestButton.startsWith('aure') ? '#eab308' : crestButton.startsWith('vcal') ? '#3b82f6' : crestButton.startsWith('vwng') ? '#22d3ee' : crestButton.startsWith('cind') ? '#f97316' : crestButton.startsWith('bslt') ? '#f59e0b' : crestButton.startsWith('slrn') ? '#38bdf8' : '#4ade80';
+        return (
+          <svg viewBox="0 0 64 40" className="w-full h-full">
+            <path d="M22 14L4 7l4 8-4 4 10 3-2 5 13 3.5z" fill={sFill} stroke="#ffffff" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M42 14l18-7-4 8 4 4-10 3 2 5-13 3.5z" fill={sFill} stroke="#ffffff" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M20 7l12-3 12 3v14c0 7.5-5.2 12.6-12 15.5C25.2 33.6 20 28.5 20 21V7z" fill={sCore} stroke="#ffffff" strokeWidth="2" strokeLinejoin="round" />
+            <polygon points="32,12 37,20 32,28 27,20" fill={sGem} stroke="#ffffff" strokeWidth="1" />
+          </svg>
+        );
+      }
+      case 'nyx-l6-crown':
+      case 'thorn-l6-crown':
+      case 'kryo-l6-crown':
+      case 'aure-l6-crown':
+      case 'vcal-l6-crown':
+      case 'vwng-l6-crown':
+      case 'cind-l6-crown':
+      case 'bslt-l6-crown':
+      case 'slrn-l6-crown':
+      case 'plag-l6-crown': {
+        const cBg = crestButton.startsWith('nyx') ? '#2e1065' : crestButton.startsWith('thorn') ? '#022c22' : crestButton.startsWith('kryo') ? '#083344' : crestButton.startsWith('aure') ? '#422006' : crestButton.startsWith('vcal') ? '#0f172a' : crestButton.startsWith('vwng') ? '#1e0b3b' : crestButton.startsWith('cind') ? '#450a0a' : crestButton.startsWith('bslt') ? '#451a03' : crestButton.startsWith('slrn') ? '#422006' : '#052e16';
+        const cMid = crestButton.startsWith('nyx') ? '#9333ea' : crestButton.startsWith('thorn') ? '#059669' : crestButton.startsWith('kryo') ? '#0891b2' : crestButton.startsWith('aure') ? '#ca8a04' : crestButton.startsWith('vcal') ? '#2563eb' : crestButton.startsWith('vwng') ? '#7e22ce' : crestButton.startsWith('cind') ? '#dc2626' : crestButton.startsWith('bslt') ? '#d97706' : crestButton.startsWith('slrn') ? '#eab308' : '#16a34a';
+        return (
+          <svg viewBox="0 0 64 44" className="w-full h-full">
+            <polygon points="32,2 37,12 49,5 45,17 61,15 47,25 53,35 38,32 32,42 26,32 11,35 17,25 3,15 19,17 15,5 27,12" fill={cBg} stroke="#ffffff" strokeWidth="1.5" strokeLinejoin="round" />
+            <polygon points="32,10 38,22 32,34 26,22" fill={cMid} stroke="#ffffff" strokeWidth="1.2" />
+            <polygon points="32,15 35,22 32,29 29,22" fill="#ffffff" />
+          </svg>
+        );
+      }
       case 'vr-l6-maelstrom-crown':
       default:
         return (
@@ -2734,7 +3407,21 @@ export const PowerBadgeVisual: React.FC<{
     shape === 'pyre-disc' ||
     shape === 'drak-gem' ||
     shape === 'val-gem' ||
-    shape === 'umb-gem'
+    shape === 'umb-gem' ||
+    shape === 'sylph-gem' ||
+    shape === 'vorg-gem' ||
+    shape === 'astr-gem' ||
+    shape === 'mala-gem' ||
+    shape === 'nyx-gem' ||
+    shape === 'thorn-gem' ||
+    shape === 'kryo-gem' ||
+    shape === 'aure-gem' ||
+    shape === 'vcal-gem' ||
+    shape === 'vwng-gem' ||
+    shape === 'cind-gem' ||
+    shape === 'bslt-gem' ||
+    shape === 'slrn-gem' ||
+    shape === 'plag-gem'
   ) {
     return (
       <div
@@ -2770,7 +3457,21 @@ export const PowerBadgeVisual: React.FC<{
     shape === 'pyre-fire' ||
     shape === 'drak-hex' ||
     shape === 'val-hex' ||
-    shape === 'umb-hex'
+    shape === 'umb-hex' ||
+    shape === 'sylph-hex' ||
+    shape === 'vorg-hex' ||
+    shape === 'astr-hex' ||
+    shape === 'mala-hex' ||
+    shape === 'nyx-hex' ||
+    shape === 'thorn-hex' ||
+    shape === 'kryo-hex' ||
+    shape === 'aure-hex' ||
+    shape === 'vcal-hex' ||
+    shape === 'vwng-hex' ||
+    shape === 'cind-hex' ||
+    shape === 'bslt-hex' ||
+    shape === 'slrn-hex' ||
+    shape === 'plag-hex'
   ) {
     const hexClip = 'polygon(50% 0%, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%)';
     return (
@@ -2808,10 +3509,52 @@ export const PowerBadgeVisual: React.FC<{
     shape === 'pyre-cog' ||
     shape === 'drak-gear' ||
     shape === 'val-gear' ||
-    shape === 'umb-gear'
+    shape === 'umb-gear' ||
+    shape === 'sylph-gear' ||
+    shape === 'vorg-gear' ||
+    shape === 'astr-gear' ||
+    shape === 'mala-gear' ||
+    shape === 'nyx-gear' ||
+    shape === 'thorn-gear' ||
+    shape === 'kryo-gear' ||
+    shape === 'aure-gear' ||
+    shape === 'vcal-gear' ||
+    shape === 'vwng-gear' ||
+    shape === 'cind-gear' ||
+    shape === 'bslt-gear' ||
+    shape === 'slrn-gear' ||
+    shape === 'plag-gear'
   ) {
     const gearTheme =
-      shape === 'drak-gear'
+      shape === 'vwng-gear'
+        ? { outer: '#1e0b3b', stroke: '#f3e8ff', inner: '#0f0521', ring: '#c084fc' }
+        : shape === 'cind-gear'
+        ? { outer: '#450a0a', stroke: '#fed7aa', inner: '#1f0505', ring: '#f97316' }
+        : shape === 'bslt-gear'
+        ? { outer: '#451a03', stroke: '#fde68a', inner: '#1c0b02', ring: '#f59e0b' }
+        : shape === 'slrn-gear'
+        ? { outer: '#422006', stroke: '#fef9c3', inner: '#1a0e02', ring: '#eab308' }
+        : shape === 'plag-gear'
+        ? { outer: '#052e16', stroke: '#bbf7d0', inner: '#02170a', ring: '#22c55e' }
+        : shape === 'nyx-gear'
+        ? { outer: '#2e1065', stroke: '#e9d5ff', inner: '#120729', ring: '#a855f7' }
+        : shape === 'thorn-gear'
+        ? { outer: '#022c22', stroke: '#a7f3d0', inner: '#011711', ring: '#10b981' }
+        : shape === 'kryo-gear'
+        ? { outer: '#083344', stroke: '#a5f3fc', inner: '#041a24', ring: '#22d3ee' }
+        : shape === 'aure-gear'
+        ? { outer: '#422006', stroke: '#fef08a', inner: '#1c0d02', ring: '#facc15' }
+        : shape === 'vcal-gear'
+        ? { outer: '#0f172a', stroke: '#bfdbfe', inner: '#060c1a', ring: '#3b82f6' }
+        : shape === 'sylph-gear'
+        ? { outer: '#042f2e', stroke: '#ccfbf1', inner: '#021a19', ring: '#14b8a6' }
+        : shape === 'vorg-gear'
+        ? { outer: '#052e16', stroke: '#bbf7d0', inner: '#02170b', ring: '#22c55e' }
+        : shape === 'astr-gear'
+        ? { outer: '#0f172a', stroke: '#bfdbfe', inner: '#060c1a', ring: '#3b82f6' }
+        : shape === 'mala-gear'
+        ? { outer: '#450a0a', stroke: '#fecaca', inner: '#1c0404', ring: '#ef4444' }
+        : shape === 'drak-gear'
         ? { outer: '#450a0a', stroke: '#fed7aa', inner: '#1f0604', ring: '#f97316' }
         : shape === 'val-gear'
         ? { outer: '#422006', stroke: '#fef9c3', inner: '#1c1204', ring: '#eab308' }
@@ -2871,10 +3614,52 @@ export const PowerBadgeVisual: React.FC<{
     shape === 'pyre-wings' ||
     shape === 'drak-wing' ||
     shape === 'val-wing' ||
-    shape === 'umb-wing'
+    shape === 'umb-wing' ||
+    shape === 'sylph-wing' ||
+    shape === 'vorg-wing' ||
+    shape === 'astr-wing' ||
+    shape === 'mala-wing' ||
+    shape === 'nyx-wing' ||
+    shape === 'thorn-wing' ||
+    shape === 'kryo-wing' ||
+    shape === 'aure-wing' ||
+    shape === 'vcal-wing' ||
+    shape === 'vwng-wing' ||
+    shape === 'cind-wing' ||
+    shape === 'bslt-wing' ||
+    shape === 'slrn-wing' ||
+    shape === 'plag-wing'
   ) {
     const wingTheme =
-      shape === 'drak-wing'
+      shape === 'vwng-wing'
+        ? { wing: '#1e0b3b', stroke: '#f3e8ff', core: '#0f0521', ring: '#22d3ee' }
+        : shape === 'cind-wing'
+        ? { wing: '#450a0a', stroke: '#ffedd5', core: '#1f0505', ring: '#f97316' }
+        : shape === 'bslt-wing'
+        ? { wing: '#451a03', stroke: '#fef3c7', core: '#1c0b02', ring: '#f59e0b' }
+        : shape === 'slrn-wing'
+        ? { wing: '#422006', stroke: '#fefce8', core: '#1a0e02', ring: '#facc15' }
+        : shape === 'plag-wing'
+        ? { wing: '#052e16', stroke: '#dcfce7', core: '#02170a', ring: '#a3e635' }
+        : shape === 'nyx-wing'
+        ? { wing: '#2e1065', stroke: '#f3e8ff', core: '#120729', ring: '#c084fc' }
+        : shape === 'thorn-wing'
+        ? { wing: '#022c22', stroke: '#d1fae5', core: '#011711', ring: '#34d399' }
+        : shape === 'kryo-wing'
+        ? { wing: '#083344', stroke: '#cffafe', core: '#041a24', ring: '#22d3ee' }
+        : shape === 'aure-wing'
+        ? { wing: '#422006', stroke: '#fef9c3', core: '#1c0d02', ring: '#facc15' }
+        : shape === 'vcal-wing'
+        ? { wing: '#0f172a', stroke: '#dbeafe', core: '#060c1a', ring: '#f43f5e' }
+        : shape === 'sylph-wing'
+        ? { wing: '#042f2e', stroke: '#f0fdfa', core: '#021a19', ring: '#2dd4bf' }
+        : shape === 'vorg-wing'
+        ? { wing: '#052e16', stroke: '#dcfce7', core: '#02170b', ring: '#22c55e' }
+        : shape === 'astr-wing'
+        ? { wing: '#0f172a', stroke: '#dbeafe', core: '#060c1a', ring: '#3b82f6' }
+        : shape === 'mala-wing'
+        ? { wing: '#450a0a', stroke: '#fee2e2', core: '#1c0404', ring: '#ef4444' }
+        : shape === 'drak-wing'
         ? { wing: '#450a0a', stroke: '#ffedd5', core: '#1f0604', ring: '#ea580c' }
         : shape === 'val-wing'
         ? { wing: '#422006', stroke: '#ffffff', core: '#1c1204', ring: '#facc15' }
@@ -2932,10 +3717,52 @@ export const PowerBadgeVisual: React.FC<{
     shape === 'pyre-shield' ||
     shape === 'drak-shield' ||
     shape === 'val-shield' ||
-    shape === 'umb-shield'
+    shape === 'umb-shield' ||
+    shape === 'sylph-shield' ||
+    shape === 'vorg-shield' ||
+    shape === 'astr-shield' ||
+    shape === 'mala-shield' ||
+    shape === 'nyx-shield' ||
+    shape === 'thorn-shield' ||
+    shape === 'kryo-shield' ||
+    shape === 'aure-shield' ||
+    shape === 'vcal-shield' ||
+    shape === 'vwng-shield' ||
+    shape === 'cind-shield' ||
+    shape === 'bslt-shield' ||
+    shape === 'slrn-shield' ||
+    shape === 'plag-shield'
   ) {
     const shieldTheme =
-      shape === 'drak-shield'
+      shape === 'vwng-shield'
+        ? { outer: '#1e0b3b', stroke: '#a5f3fc', inner: '#0f0521', trim: '#7e22ce' }
+        : shape === 'cind-shield'
+        ? { outer: '#450a0a', stroke: '#fed7aa', inner: '#1f0505', trim: '#ea580c' }
+        : shape === 'bslt-shield'
+        ? { outer: '#451a03', stroke: '#fde68a', inner: '#1c0b02', trim: '#d97706' }
+        : shape === 'slrn-shield'
+        ? { outer: '#422006', stroke: '#bae6fd', inner: '#1a0e02', trim: '#eab308' }
+        : shape === 'plag-shield'
+        ? { outer: '#052e16', stroke: '#d9f99d', inner: '#02170a', trim: '#16a34a' }
+        : shape === 'nyx-shield'
+        ? { outer: '#2e1065', stroke: '#d8b4fe', inner: '#120729', trim: '#9333ea' }
+        : shape === 'thorn-shield'
+        ? { outer: '#022c22', stroke: '#6ee7b7', inner: '#011711', trim: '#059669' }
+        : shape === 'kryo-shield'
+        ? { outer: '#083344', stroke: '#67e8f9', inner: '#041a24', trim: '#0891b2' }
+        : shape === 'aure-shield'
+        ? { outer: '#422006', stroke: '#fef08a', inner: '#1c0d02', trim: '#ca8a04' }
+        : shape === 'vcal-shield'
+        ? { outer: '#0f172a', stroke: '#93c5fd', inner: '#060c1a', trim: '#2563eb' }
+        : shape === 'sylph-shield'
+        ? { outer: '#042f2e', stroke: '#99f6e4', inner: '#021a19', trim: '#14b8a6' }
+        : shape === 'vorg-shield'
+        ? { outer: '#052e16', stroke: '#86efac', inner: '#02170b', trim: '#16a34a' }
+        : shape === 'astr-shield'
+        ? { outer: '#0f172a', stroke: '#93c5fd', inner: '#060c1a', trim: '#2563eb' }
+        : shape === 'mala-shield'
+        ? { outer: '#450a0a', stroke: '#fca5a5', inner: '#1c0404', trim: '#dc2626' }
+        : shape === 'drak-shield'
         ? { outer: '#450a0a', stroke: '#fdba74', inner: '#1f0604', trim: '#dc2626' }
         : shape === 'val-shield'
         ? { outer: '#422006', stroke: '#fef08a', inner: '#1c1204', trim: '#ca8a04' }
@@ -2991,10 +3818,52 @@ export const PowerBadgeVisual: React.FC<{
     shape === 'pyre-star' ||
     shape === 'drak-star' ||
     shape === 'val-star' ||
-    shape === 'umb-star'
+    shape === 'umb-star' ||
+    shape === 'sylph-star' ||
+    shape === 'vorg-star' ||
+    shape === 'astr-star' ||
+    shape === 'mala-star' ||
+    shape === 'nyx-star' ||
+    shape === 'thorn-star' ||
+    shape === 'kryo-star' ||
+    shape === 'aure-star' ||
+    shape === 'vcal-star' ||
+    shape === 'vwng-star' ||
+    shape === 'cind-star' ||
+    shape === 'bslt-star' ||
+    shape === 'slrn-star' ||
+    shape === 'plag-star'
   ) {
     const starTheme =
-      shape === 'drak-star'
+      shape === 'vwng-star'
+        ? { rays: '#1e0b3b', stroke: '#ffffff', core: '#0f0521', ring: '#22d3ee' }
+        : shape === 'cind-star'
+        ? { rays: '#450a0a', stroke: '#ffffff', core: '#1f0505', ring: '#f97316' }
+        : shape === 'bslt-star'
+        ? { rays: '#451a03', stroke: '#ffffff', core: '#1c0b02', ring: '#f59e0b' }
+        : shape === 'slrn-star'
+        ? { rays: '#422006', stroke: '#ffffff', core: '#1a0e02', ring: '#facc15' }
+        : shape === 'plag-star'
+        ? { rays: '#052e16', stroke: '#ffffff', core: '#02170a', ring: '#4ade80' }
+        : shape === 'nyx-star'
+        ? { rays: '#2e1065', stroke: '#ffffff', core: '#120729', ring: '#c084fc' }
+        : shape === 'thorn-star'
+        ? { rays: '#022c22', stroke: '#ffffff', core: '#011711', ring: '#34d399' }
+        : shape === 'kryo-star'
+        ? { rays: '#083344', stroke: '#ffffff', core: '#041a24', ring: '#22d3ee' }
+        : shape === 'aure-star'
+        ? { rays: '#422006', stroke: '#ffffff', core: '#1c0d02', ring: '#facc15' }
+        : shape === 'vcal-star'
+        ? { rays: '#0f172a', stroke: '#ffffff', core: '#060c1a', ring: '#f43f5e' }
+        : shape === 'sylph-star'
+        ? { rays: '#042f2e', stroke: '#ffffff', core: '#021a19', ring: '#5eead4' }
+        : shape === 'vorg-star'
+        ? { rays: '#052e16', stroke: '#ffffff', core: '#02170b', ring: '#4ade80' }
+        : shape === 'astr-star'
+        ? { rays: '#0f172a', stroke: '#ffffff', core: '#060c1a', ring: '#60a5fa' }
+        : shape === 'mala-star'
+        ? { rays: '#450a0a', stroke: '#ffffff', core: '#1c0404', ring: '#f87171' }
+        : shape === 'drak-star'
         ? { rays: '#450a0a', stroke: '#fff7ed', core: '#1f0604', ring: '#f97316' }
         : shape === 'val-star'
         ? { rays: '#422006', stroke: '#ffffff', core: '#1c1204', ring: '#facc15' }

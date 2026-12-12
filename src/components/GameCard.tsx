@@ -172,6 +172,20 @@ export const GameCard: React.FC<GameCardProps> = ({
   const isDrakosStyle = card.cardStyle === 'drakos-inferno';
   const isValorisStyle = card.cardStyle === 'valoris-solstice';
   const isUmbrisStyle = card.cardStyle === 'umbris-void';
+  const isSylphoraStyle = card.cardStyle === 'sylphora-glade';
+  const isVorgrimStyle = card.cardStyle === 'vorgrim-necropolis';
+  const isAstralonStyle = card.cardStyle === 'astralon-starforge';
+  const isMalakorStyle = card.cardStyle === 'malakor-caldera';
+  const isNyxarisStyle = card.cardStyle === 'nyxaris-umbra';
+  const isThornguardStyle = card.cardStyle === 'thornguard-grove';
+  const isKryovexStyle = card.cardStyle === 'kryovex-citadel';
+  const isAureliusStyle = card.cardStyle === 'aurelius-sanctum';
+  const isVoltcaliberStyle = card.cardStyle === 'voltcaliber-foundry';
+  const isVeilwingStyle = card.cardStyle === 'veilwing-shroud';
+  const isCindermawStyle = card.cardStyle === 'cindermaw-furnace';
+  const isBasaltionStyle = card.cardStyle === 'basaltion-monolith';
+  const isSolarionStyle = card.cardStyle === 'solarion-aegis';
+  const isPlaguebornStyle = card.cardStyle === 'plagueborn-vial';
   const hasCustomCrestButton = Boolean(card.crestButton && card.crestButton !== 'default');
   const elementLine =
     card.secondaryElement && card.secondaryElement !== card.element
@@ -195,7 +209,21 @@ export const GameCard: React.FC<GameCardProps> = ({
       isPyresoulStyle ||
       isDrakosStyle ||
       isValorisStyle ||
-      isUmbrisStyle) &&
+      isUmbrisStyle ||
+      isSylphoraStyle ||
+      isVorgrimStyle ||
+      isAstralonStyle ||
+      isMalakorStyle ||
+      isNyxarisStyle ||
+      isThornguardStyle ||
+      isKryovexStyle ||
+      isAureliusStyle ||
+      isVoltcaliberStyle ||
+      isVeilwingStyle ||
+      isCindermawStyle ||
+      isBasaltionStyle ||
+      isSolarionStyle ||
+      isPlaguebornStyle) &&
     trimmedClass
       ? trimmedClass.toUpperCase()
       : trimmedClass && trimmedClass.toUpperCase() !== elementLine.toUpperCase()
@@ -830,17 +858,17 @@ export const GameCard: React.FC<GameCardProps> = ({
                     <div className="min-w-0">
                       <div
                         className={`text-[8px] font-semibold tracking-normal leading-none ${
-                          isFrostveilStyle || isVoltreaverStyle || isTidemirStyle
+                          isFrostveilStyle || isVoltreaverStyle || isTidemirStyle || isAstralonStyle || isKryovexStyle || isVoltcaliberStyle
                             ? 'text-sky-200/85'
-                            : isZephyraStyle
+                            : isZephyraStyle || isSylphoraStyle
                             ? 'text-teal-200/85'
-                            : isGravehowlStyle || isDuskweaverStyle || isUmbrisStyle
+                            : isGravehowlStyle || isDuskweaverStyle || isUmbrisStyle || isNyxarisStyle || isVeilwingStyle
                             ? 'text-violet-200/85'
-                            : isIronvowStyle || isValorisStyle
+                            : isIronvowStyle || isValorisStyle || isAureliusStyle || isBasaltionStyle || isSolarionStyle
                             ? 'text-amber-200/90'
-                            : isPyresoulStyle || isDrakosStyle
+                            : isPyresoulStyle || isDrakosStyle || isMalakorStyle || isCindermawStyle
                             ? 'text-orange-200/90'
-                            : isBlightfangStyle
+                            : isBlightfangStyle || isVorgrimStyle || isThornguardStyle || isPlaguebornStyle
                             ? 'text-emerald-200/85'
                             : isCrimsonhornStyle
                             ? 'text-rose-200/85'
@@ -928,17 +956,17 @@ export const GameCard: React.FC<GameCardProps> = ({
                     <div className="min-w-0">
                       <div
                         className={`text-[8px] font-semibold tracking-normal leading-none ${
-                          isFrostveilStyle || isVoltreaverStyle || isTidemirStyle
+                          isFrostveilStyle || isVoltreaverStyle || isTidemirStyle || isAstralonStyle || isKryovexStyle || isVoltcaliberStyle
                             ? 'text-sky-200/85'
-                            : isZephyraStyle
+                            : isZephyraStyle || isSylphoraStyle
                             ? 'text-teal-200/85'
-                            : isGravehowlStyle || isDuskweaverStyle || isUmbrisStyle
+                            : isGravehowlStyle || isDuskweaverStyle || isUmbrisStyle || isNyxarisStyle || isVeilwingStyle
                             ? 'text-violet-200/85'
-                            : isIronvowStyle || isValorisStyle
+                            : isIronvowStyle || isValorisStyle || isAureliusStyle || isBasaltionStyle || isSolarionStyle
                             ? 'text-amber-200/90'
-                            : isPyresoulStyle || isDrakosStyle
+                            : isPyresoulStyle || isDrakosStyle || isMalakorStyle || isCindermawStyle
                             ? 'text-orange-200/90'
-                            : isBlightfangStyle
+                            : isBlightfangStyle || isVorgrimStyle || isThornguardStyle || isPlaguebornStyle
                             ? 'text-emerald-200/85'
                             : isCrimsonhornStyle
                             ? 'text-rose-200/85'
