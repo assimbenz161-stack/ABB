@@ -1551,15 +1551,16 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
                     <div className="fantasy-inset rounded-lg p-4 space-y-3">
                       <h4 className="font-display text-sm font-bold text-amber-300 flex items-center gap-2">
                         <Hammer className="w-4 h-4" />
-                        1. The Extract X Protocol
+                        1. The Extract X Protocol &amp; Multi-Character Evolution
                       </h4>
                       <p className="text-xs text-[#d6c9b2] leading-relaxed">
-                        When an image attachment is provided under the name <strong>"Extract X"</strong>, the AI model executes a rigorous multi-step extraction and generation workflow:
+                        When an image attachment is provided under the name <strong>"Extract X"</strong> (or when requested to create new Extract X characters), the AI executes a strict multi-step evolution and generation workflow:
                       </p>
                       <ul className="text-xs text-[#c8b99f] space-y-1.5 list-disc list-inside">
-                        <li><strong>Portrait Extraction:</strong> Precisely crops portrait artwork from the reference image, scales and stores them in asset registries (e.g. Ironclad, Emberfang, Frostveil, and Voltreaver).</li>
-                        <li><strong>Kit Parts Generation:</strong> Detects and vectorizes all 6 evolved frames (Level 1 to 6), crest buttons, sculpted power badge seals, and element medallions into the Card Forge component libraries.</li>
-                        <li><strong>Seed Cards &amp; Presets:</strong> Forges all 6 level progression cards with balanced stats and exposes them as presets in Card Forge Panel 4 while keeping raw kit parts hidden until a preset is chosen.</li>
+                        <li><strong>Unique Lv 1–6 Evolution Portraits:</strong> Each character MUST have distinct artwork for EVERY level from Lv 1 through Lv 6 showing their visual progression (apprentice/scout at Lv 1 &rarr; seasoned warrior &rarr; champion/archon &rarr; ascended/mythic sovereign apex at Lv 6). Never reuse the same photo across all 6 levels. For multiple characters, generate 3&times;2 grid evolution sheets, slice them into square Lv 1–6 portraits, register them in asset registries, and expose all 6 level buttons in the Card Forge.</li>
+                        <li><strong>Creative Varied Starting Power:</strong> Characters must NOT all start at the same flat Power (e.g. not all at 8). Each character receives a unique, lore-fitting starting Power and stat distribution based on archetype (e.g. 4 for rapid venom reapers, 5 for fierce brawlers, 6 for holy paladins, 9 for void warlocks, 12 for heavy stone fortress tanks), scaling smoothly with whole integers (zero decimals).</li>
+                        <li><strong>Complete 6-Tier Component Suite:</strong> Detects and vectorizes all 6 evolved frames (Lv 1–6) with distinct geometry and gunmetal grey styling, 6 center crest buttons with custom SVG emblems, 6 sculpted power badge seals (discs, hexes, gears, winged dynamos, shields, starbursts), 1 custom card style, and 1 bespoke element medallion.</li>
+                        <li><strong>Seed Cards &amp; Presets:</strong> Forges all 6 level progression cards with clean integer stats and empty default effect descriptions (secondary elements unlock at Lv 5–6), wiring them into Card Forge Panel 4 as instant presets.</li>
                       </ul>
                     </div>
 
