@@ -224,6 +224,7 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
   const [hoverPreview, setHoverPreview] = useState<HoverPreviewTarget | null>(null);
   const [hoverPreviewVisible, setHoverPreviewVisible] = useState(false);
   const [hoveredHandIdx, setHoveredHandIdx] = useState<number | null>(null);
+  const handSmallHoverTimerRef = useRef<number | null>(null);
   // Sequential draw flight: multi-card draws (e.g. draw 3) fly one card at a
   // time, landing on hand slots 0, 1, 2 ... so each arrival gets its own arc.
   const [drawFlight, setDrawFlight] = useState<{
@@ -811,6 +812,7 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
       timeoutsRef.current = [];
       if (hoverOpenTimerRef.current !== null) clearTimeout(hoverOpenTimerRef.current);
       if (hoverCloseTimerRef.current !== null) clearTimeout(hoverCloseTimerRef.current);
+      if (handSmallHoverTimerRef.current !== null) clearTimeout(handSmallHoverTimerRef.current);
       if (wheelHideTimerRef.current !== null) clearTimeout(wheelHideTimerRef.current);
       if (wheelTriggerTimerRef.current !== null) clearTimeout(wheelTriggerTimerRef.current);
       Object.values(fieldEffectTimersRef.current).forEach((id) => clearTimeout(id));
@@ -2067,6 +2069,10 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
     }
     soundEngine.playClick();
     closeHoverImmediately();
+    if (handSmallHoverTimerRef.current !== null) {
+      clearTimeout(handSmallHoverTimerRef.current);
+      handSmallHoverTimerRef.current = null;
+    }
     setHoveredHandIdx(null); // Clear hover so draw animation doesn't trigger transition on fan rearrange
     setSelectedHandIdx(null);
     setDragSource(null);
@@ -2185,7 +2191,10 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
   const rowStyle = { width: `${rowTotalWidth + 40}px`, margin: '0 auto' };
 
   return (
-    <div className="relative h-[100dvh] w-full overflow-hidden flex flex-col justify-between bg-[#0c0e13]">
+    <div
+      onContextMenu={(e) => e.preventDefault()}
+      className="relative h-[100dvh] w-full overflow-hidden flex flex-col justify-between bg-[#0c0e13]"
+    >
       {/* Underground Cavern Battlefield Backdrop */}
       <img
         src={arenaBgSrc}
@@ -2497,6 +2506,9 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
                   }}
                   showHoverNameplate={settings.showCardHoverNameplates}
                   cardScale={idx === 4 ? settings.heroSlotScale : settings.monsterSlotScale}
+                  smallHoverScale={settings.smallHoverScale}
+                  smallHoverDelayMs={settings.smallHoverDelayMs}
+                  smallHoverDurationMs={settings.smallHoverDurationMs}
                   tileRef={(el) => {
                     enemySlotRefs.current[idx] = el;
                   }}
@@ -2686,6 +2698,9 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
                   }}
                   showHoverNameplate={settings.showCardHoverNameplates}
                   cardScale={idx === 4 ? settings.heroSlotScale : settings.monsterSlotScale}
+                  smallHoverScale={settings.smallHoverScale}
+                  smallHoverDelayMs={settings.smallHoverDelayMs}
+                  smallHoverDurationMs={settings.smallHoverDurationMs}
                   tileRef={(el) => {
                     playerSlotRefs.current[idx] = el;
                   }}
@@ -2949,9 +2964,10 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
                 style={{
                   marginLeft: idx === 0 ? 0 : cardOverlap,
                   transform: isHovered
-                    ? `translateY(-18px) rotate(0deg) scale(${enlargeMode ? 1.02 : 1.14})`
+                    ? `translateY(-18px) rotate(0deg) scale(${enlargeMode ? 1.02 : settings.smallHoverScale})`
                     : `translateY(${lift}px) rotate(${deg}deg)`,
                   transformOrigin: 'bottom center',
+                  transitionDuration: isHovered ? `${settings.smallHoverDurationMs}ms` : undefined,
                   // Hearthstone-style draw: while a card flies in from the
                   // deck, its hand slot stays reserved (layout intact) but
                   // invisible — the card "exists" only as the flying clone and
@@ -2975,6 +2991,10 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
                   draggable={false}
                   onDragStart={(e) => {
                     closeHoverImmediately();
+                    if (handSmallHoverTimerRef.current !== null) {
+                      clearTimeout(handSmallHoverTimerRef.current);
+                      handSmallHoverTimerRef.current = null;
+                    }
                     setHoveredHandIdx(null);
                     setSelectedAttackerSlot(null);
                     setDragSource({ type: 'hand', index: idx });
@@ -3004,6 +3024,10 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
                     });
                   }}
                   onMouseDown={() => {
+                    if (handSmallHoverTimerRef.current !== null) {
+                      clearTimeout(handSmallHoverTimerRef.current);
+                      handSmallHoverTimerRef.current = null;
+                    }
                     setHoveredHandIdx(null);
                     closeHoverImmediately();
                   }}
@@ -3017,7 +3041,18 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
                     handleHandCardDoubleClick(idx);
                   }}
                   onHoverStart={(el) => {
-                    setHoveredHandIdx(idx);
+                    if (handSmallHoverTimerRef.current !== null) {
+                      clearTimeout(handSmallHoverTimerRef.current);
+                      handSmallHoverTimerRef.current = null;
+                    }
+                    if (settings.smallHoverDelayMs <= 0) {
+                      setHoveredHandIdx(idx);
+                    } else {
+                      handSmallHoverTimerRef.current = window.setTimeout(() => {
+                        handSmallHoverTimerRef.current = null;
+                        setHoveredHandIdx(idx);
+                      }, settings.smallHoverDelayMs);
+                    }
                     setHoverCardExplain(card.name.toUpperCase());
                     openHoverPreview(
                       {
@@ -3033,6 +3068,10 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
                     );
                   }}
                   onHoverEnd={() => {
+                    if (handSmallHoverTimerRef.current !== null) {
+                      clearTimeout(handSmallHoverTimerRef.current);
+                      handSmallHoverTimerRef.current = null;
+                    }
                     setHoveredHandIdx((cur) => (cur === idx ? null : cur));
                     setHoverCardExplain(null);
                     scheduleHoverClose(hKey);
@@ -3041,6 +3080,9 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
                   enlargeOnHover={settings.handPreviewMode === 'enlarge'}
                   enlargeScale={settings.handEnlargeScale}
                   cardScale={settings.handCardScale}
+                  smallHoverScale={settings.smallHoverScale}
+                  smallHoverDelayMs={settings.smallHoverDelayMs}
+                  smallHoverDurationMs={settings.smallHoverDurationMs}
                   ariaLabel={`Hand card ${card.name} (${card.attack} Attack, ${card.health} Health)`}
                 />
               </div>

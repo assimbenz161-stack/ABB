@@ -94,6 +94,12 @@ interface BattleCardTileProps {
   enlargeScale?: number;
   /** Global scale multiplier for card size. Default 1.0. */
   cardScale?: number;
+  /** Small direct-hover scale multiplier. Default 1.15. */
+  smallHoverScale?: number;
+  /** Delay (ms) before the small direct-hover scale engages. Default 0. */
+  smallHoverDelayMs?: number;
+  /** Transition duration (ms) of the small direct-hover scale. Default 150. */
+  smallHoverDurationMs?: number;
   isDragOrigin?: boolean;
   canAcceptDrop?: boolean;
   isDraggingActive?: boolean;
@@ -147,6 +153,9 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
   enlargeOnHover = false,
   enlargeScale = 1.3,
   cardScale = 1.0,
+  smallHoverScale = 1.15,
+  smallHoverDelayMs = 0,
+  smallHoverDurationMs = 150,
   isDragOrigin = false,
   canAcceptDrop = false,
   isDraggingActive = false,
@@ -182,6 +191,7 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
   const [tilt, setTilt] = useState({ rx: 0, ry: 0, sx: 50, sy: 50, active: false });
   const [dragOverSelf, setDragOverSelf] = useState(false);
   const [hovered, setHovered] = useState(false);
+  const smallHoverTimerRef = useRef<number | null>(null);
   // Hearthstone-style held-card rotation, accumulated from pointer velocity while grabbed.
   const [grab, setGrab] = useState<{ rx: number; ry: number } | null>(null);
   const pointerStartRef = useRef<{ x: number; y: number } | null>(null);
@@ -190,6 +200,15 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
   onFieldWheelStepRef.current = onFieldWheelStep;
   const lastWheelTimeRef = useRef(0);
   const hasFieldWheelHandler = Boolean(onFieldWheelStep);
+
+  useEffect(() => {
+    return () => {
+      if (smallHoverTimerRef.current !== null) {
+        window.clearTimeout(smallHoverTimerRef.current);
+        smallHoverTimerRef.current = null;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const el = localRef.current;
@@ -313,16 +332,40 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
     showCursorAgain();
   };
 
+  const handleTileMouseEnter = () => {
+    if (smallHoverTimerRef.current !== null) {
+      window.clearTimeout(smallHoverTimerRef.current);
+      smallHoverTimerRef.current = null;
+    }
+    if (smallHoverDelayMs <= 0) {
+      setHovered(true);
+    } else {
+      smallHoverTimerRef.current = window.setTimeout(() => {
+        smallHoverTimerRef.current = null;
+        setHovered(true);
+      }, smallHoverDelayMs);
+    }
+    if (localRef.current) onHoverStart?.(localRef.current);
+  };
+
+  const handleTileMouseLeave = () => {
+    if (smallHoverTimerRef.current !== null) {
+      window.clearTimeout(smallHoverTimerRef.current);
+      smallHoverTimerRef.current = null;
+    }
+    setHovered(false);
+    resetTilt();
+    onHoverEnd?.();
+  };
+
   const tiltScale = dragOverSelf
     ? 1.07
     : isSelected
     ? 1.07
     : isOnField
-    ? tilt.active
-      ? 1.08
+    ? hovered && tilt.active
+      ? smallHoverScale
       : 1
-    : tilt.active
-    ? 1.05
     : 1;
 
   const enlargeActive = enlargeOnHover && variant === 'hand' && hovered;
@@ -373,9 +416,9 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
       window.removeEventListener('scroll', update, true);
     };
   }, [scrollWheelOpen, scrollWheelIndex, scrollWheelAlignLeft, scrollWheelSide]);
-  // Gentle field hover zoom (~15%) — just enough to pop the card off the board.
+  // Adjustable direct hover zoom (default 1.15) — lifts the card gently off the board.
   const effectiveScale = fieldHoverZoom
-    ? 1.15
+    ? smallHoverScale
     : enlargeActive
     ? Math.max(tiltScale, enlargeScale)
     : tiltScale;
@@ -391,7 +434,7 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
         -38,
         38
       )}deg) translateZ(54px) scale(1.14)`
-    : tilt.active || enlargeActive || fieldHoverZoom
+    : (hovered && tilt.active) || enlargeActive || fieldHoverZoom
     ? `perspective(920px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg) translate3d(0, ${
         fieldHoverZoom ? -6 : 0
       }px, ${fieldHoverZoom ? 22 : 16}px) scale(${effectiveScale})`
@@ -536,16 +579,9 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
         }}
         onMouseDown={handlePointerDown} onMouseUp={handlePointerUp}
         onMouseMove={handleMouseMove}
-        onMouseEnter={() => {
-          setHovered(true);
-          if (localRef.current) onHoverStart?.(localRef.current);
-        }}
-        onMouseLeave={() => {
-          setHovered(false);
-          resetTilt();
-          onHoverEnd?.();
-        }}
-        className={`group/field relative select-none transition-transform duration-150 ease-out [transform-style:preserve-3d] cursor-pointer ${animClass} ${
+        onMouseEnter={handleTileMouseEnter}
+        onMouseLeave={handleTileMouseLeave}
+        className={`group/field relative select-none transition-transform ease-out [transform-style:preserve-3d] cursor-pointer ${animClass} ${
           isDragOrigin ? 'opacity-45 scale-95' : ''
         } ${
           isSelected
@@ -554,13 +590,16 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
             ? 'scale-[1.06] -translate-y-2 z-30 ring-2 ring-amber-300'
             : isValidTarget
             ? 'hover:-translate-y-2 z-30 ring-4 ring-rose-500 shadow-[0_0_24px_rgba(244,63,94,1)] animate-pulse'
-            : 'hover:-translate-y-2 hover:z-40'
+            : fieldHoverZoom
+            ? '-translate-y-2 z-40'
+            : 'hover:z-40'
         } ${fieldHoverZoom || scrollWheelOpen ? 'z-50' : ''} ${isSpent ? 'opacity-80 saturate-[0.78]' : ''} ${
           draggable ? 'cursor-grab active:cursor-grabbing' : ''
         }`}
         style={{
           width: `${scaledWidth}px`,
           height: `${scaledHeight}px`,
+          transitionDuration: grabLift ? '70ms' : `${smallHoverDurationMs}ms`,
           ...(scrollWheelOpen ? { zIndex: 80 } : {}),
           ...(animDurationMs ? { '--card-slam-duration': `${animDurationMs}ms` } : {}),
         } as React.CSSProperties}
@@ -572,9 +611,10 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
         />
 
         <div
-          className="relative isolate w-full h-full rounded-t-[24px] sm:rounded-t-[26px] rounded-b-[11px] p-[3px] transition-transform duration-150 ease-out"
+          className="relative isolate w-full h-full rounded-t-[24px] sm:rounded-t-[26px] rounded-b-[11px] p-[3px] transition-transform ease-out"
           style={{
             transform: card3DTransform,
+            transitionDuration: grabLift ? '70ms' : `${smallHoverDurationMs}ms`,
             background: 'linear-gradient(165deg, #6b563c 0%, #241d17 50%, #443524 100%)',
             border: `2px solid ${borderCol}`,
             boxShadow: fieldHoverZoom
@@ -793,16 +833,9 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
       }}
       onMouseDown={handlePointerDown} onMouseUp={handlePointerUp}
       onMouseMove={handleMouseMove}
-      onMouseEnter={() => {
-        setHovered(true);
-        if (localRef.current) onHoverStart?.(localRef.current);
-      }}
-      onMouseLeave={() => {
-        setHovered(false);
-        resetTilt();
-        onHoverEnd?.();
-      }}
-      className={`group/field relative isolate rounded-[10px] p-[3.5px] select-none transition-transform duration-150 ease-out cursor-pointer ${animClass} ${
+      onMouseEnter={handleTileMouseEnter}
+      onMouseLeave={handleTileMouseLeave}
+      className={`group/field relative isolate rounded-[10px] p-[3.5px] select-none transition-transform ease-out cursor-pointer ${animClass} ${
         isDragOrigin ? 'opacity-45 scale-95' : ''
       } ${
         isSelected
@@ -812,14 +845,15 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
           : isValidTarget
           ? 'hover:-translate-y-2 z-30 ring-4 ring-rose-500 shadow-[0_0_24px_rgba(244,63,94,1)] animate-pulse'
           : isOnField
-          ? 'hover:-translate-y-1.5 hover:z-40'
-          : 'hover:z-30 hover:-translate-y-2'
+          ? 'hover:z-40'
+          : 'hover:z-30'
       } ${enlargeActive || fieldHoverZoom || scrollWheelOpen ? 'z-50' : ''} ${isSpent && isHero ? 'opacity-80 saturate-[0.78]' : ''} ${
         draggable ? 'cursor-grab active:cursor-grabbing' : ''
       }`}
       style={{
         width: `${scaledWidth}px`,
         height: `${scaledHeight}px`,
+        transitionDuration: grabLift ? '70ms' : `${smallHoverDurationMs}ms`,
         ...(scrollWheelOpen ? { zIndex: 80 } : {}),
         transform: card3DTransform,
         background: 'linear-gradient(165deg, #624e35 0%, #241d17 48%, #413322 100%)',

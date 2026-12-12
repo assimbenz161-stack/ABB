@@ -319,9 +319,15 @@ export interface GameSettings {
   graveyardScale: number;
   /** Scale multiplier for slot gap spacing. Default 1.0. Range 0.5 to 2.0. */
   slotGapScale: number;
-  /** Scale multiplier for right-click card preview. Default 1.0. Range 0.5 to 2.0. */
+  /** Scale multiplier for small direct-hover zoom on cards. Default 1.15. Range 1.0 to 1.5. */
+  smallHoverScale: number;
+  /** Hover dwell (ms) before the small direct-hover scale engages. Default 0. Range 0 to 2000. */
+  smallHoverDelayMs: number;
+  /** Transition speed (ms) of the small direct-hover scale animation. Default 150. Range 50 to 1000. */
+  smallHoverDurationMs: number;
+  /** Scale multiplier for right-click card preview (big preview). Default 1.0. Range 0.5 to 2.0. */
   rightClickPreviewScale: number;
-  /** Scale multiplier for hover card preview. Default 1.0. Range 0.5 to 2.0. */
+  /** Scale multiplier for hover card preview (longer hover). Default 1.0. Range 0.5 to 2.0. */
   hoverPreviewScale: number;
   /** Size multiplier for the POWER badge on big cards. Default 1.0. Range 0.6 to 1.6. */
   powerBadgeScale: number;

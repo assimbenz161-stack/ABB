@@ -408,3 +408,34 @@ test('all default SEED_CARDS start with zero effects and buildEffectTextFromSlot
   assert.equal(buildEffectTextFromSlots(oracleDrawFive), 'Draw Ability : 5 Cards');
 });
 
+test('small hover preview settings and 6-second longer hover preview bounds sanitize cleanly', () => {
+  assert.equal(DEFAULT_SETTINGS.smallHoverScale, 1.15);
+  assert.equal(DEFAULT_SETTINGS.smallHoverDelayMs, 0);
+  assert.equal(DEFAULT_SETTINGS.smallHoverDurationMs, 150);
+
+  const custom = sanitizeSettings({
+    smallHoverScale: 1.35,
+    smallHoverDelayMs: 450,
+    smallHoverDurationMs: 300,
+    handPreviewAppearMs: 5500,
+    fieldPreviewAppearMs: 6000,
+  });
+  assert.equal(custom.smallHoverScale, 1.35);
+  assert.equal(custom.smallHoverDelayMs, 450);
+  assert.equal(custom.smallHoverDurationMs, 300);
+  assert.equal(custom.handPreviewAppearMs, 5500);
+  assert.equal(custom.fieldPreviewAppearMs, 6000);
+
+  const clamped = sanitizeSettings({
+    smallHoverScale: 2.5,
+    smallHoverDelayMs: 5000,
+    smallHoverDurationMs: 10,
+    handPreviewAppearMs: 9000,
+    fieldPreviewAppearMs: 8500,
+  });
+  assert.equal(clamped.smallHoverScale, 1.5);
+  assert.equal(clamped.smallHoverDelayMs, 2000);
+  assert.equal(clamped.smallHoverDurationMs, 50);
+  assert.equal(clamped.handPreviewAppearMs, 6000);
+  assert.equal(clamped.fieldPreviewAppearMs, 6000);
+});

@@ -28,7 +28,9 @@ const FadeSlider: React.FC<{
   <div>
     <div className="flex items-center justify-between mb-1">
       <span className="text-[11px] font-semibold tracking-wide text-[#d9ccb4]">{label}</span>
-      <span className="font-mono-nums text-[11px] font-bold text-amber-200">{value}ms</span>
+      <span className="font-mono-nums text-[11px] font-bold text-amber-200">
+        {max >= 3000 ? `${value}ms (${(value / 1000).toFixed(1)}s)` : `${value}ms`}
+      </span>
     </div>
     <input
       type="range"
@@ -659,7 +661,31 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
 
               <div className="mt-4 pt-4 border-t border-[#3b2d1f]">
                 <div className="flex items-center justify-between mb-1">
-                  <span className="text-[11px] font-semibold tracking-wide text-[#d9ccb4]">RIGHT-CLICK PREVIEW SIZE</span>
+                  <span className="text-[11px] font-semibold tracking-wide text-[#d9ccb4]">SMALL PREVIEW SIZE (DIRECT HOVER)</span>
+                  <span className="font-mono-nums text-[11px] font-bold text-amber-200">{Math.round(settings.smallHoverScale * 100)}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={1.0}
+                  max={1.5}
+                  step={0.05}
+                  value={settings.smallHoverScale}
+                  onChange={(e) => onUpdateSettings({ ...settings, smallHoverScale: Number(e.target.value) })}
+                  aria-label="Small Preview Size"
+                  className="fantasy-slider w-full cursor-pointer"
+                  style={{
+                    background: `linear-gradient(90deg, #e59a34 ${((settings.smallHoverScale - 1.0) / 0.5) * 100}%, #14100d ${((settings.smallHoverScale - 1.0) / 0.5) * 100}%)`,
+                  }}
+                />
+                <div className="flex justify-between text-[10px] text-[#a99a82] mt-1">
+                  <span>100%</span>
+                  <span>150%</span>
+                </div>
+              </div>
+
+              <div className="mt-4 pt-4 border-t border-[#3b2d1f]">
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-[11px] font-semibold tracking-wide text-[#d9ccb4]">RIGHT-CLICK PREVIEW SIZE (BIG PREVIEW)</span>
                   <span className="font-mono-nums text-[11px] font-bold text-amber-200">{Math.round(settings.rightClickPreviewScale * 100)}%</span>
                 </div>
                 <input
@@ -683,7 +709,7 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
 
               <div className="mt-4 pt-4 border-t border-[#3b2d1f]">
                 <div className="flex items-center justify-between mb-1">
-                  <span className="text-[11px] font-semibold tracking-wide text-[#d9ccb4]">HOVER PREVIEW SIZE</span>
+                  <span className="text-[11px] font-semibold tracking-wide text-[#d9ccb4]">HOVER PREVIEW SIZE (LONGER HOVER)</span>
                   <span className="font-mono-nums text-[11px] font-bold text-amber-200">{Math.round(settings.hoverPreviewScale * 100)}%</span>
                 </div>
                 <input
@@ -742,14 +768,70 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
             onToggle={() => handleToggleSection('card-preview-timing')}
           >
             <p className="text-[10px] leading-relaxed text-[#a99a82] mb-3">
-              How long to hover before the big card preview appears, and how long it stays after
-              you move away. Hand cards default to 1s, field cards to 2s.
+              Control all three card previews: Small Preview (direct hover scale &amp; time), Longer
+              Hover Preview (up to 6s), and Big Preview (right-click).
             </p>
             <div className="space-y-3">
+              <div className="pb-3 border-b border-[#3b2d1f] space-y-3">
+                <div className="text-[10px] font-display font-bold tracking-wider text-amber-300/90">
+                  1. SMALL PREVIEW (DIRECT HOVER SCALE)
+                </div>
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-[11px] font-semibold tracking-wide text-[#d9ccb4]">SMALL PREVIEW — SIZE</span>
+                    <span className="font-mono-nums text-[11px] font-bold text-amber-200">
+                      {Math.round(settings.smallHoverScale * 100)}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={1.0}
+                    max={1.5}
+                    step={0.05}
+                    value={settings.smallHoverScale}
+                    onChange={(e) =>
+                      onUpdateSettings({ ...settings, smallHoverScale: Number(e.target.value) })
+                    }
+                    aria-label="Small Hover Scale Size"
+                    className="fantasy-slider w-full cursor-pointer"
+                    style={{
+                      background: `linear-gradient(90deg, #e59a34 ${((settings.smallHoverScale - 1.0) / 0.5) * 100}%, #14100d ${((settings.smallHoverScale - 1.0) / 0.5) * 100}%)`,
+                    }}
+                  />
+                  <div className="flex justify-between text-[10px] text-[#a99a82] mt-1">
+                    <span>100%</span>
+                    <span>150%</span>
+                  </div>
+                </div>
+                <FadeSlider
+                  label="SMALL PREVIEW — SCALE AFTER"
+                  value={settings.smallHoverDelayMs}
+                  min={0}
+                  max={2000}
+                  step={50}
+                  onChange={(value) =>
+                    onUpdateSettings({ ...settings, smallHoverDelayMs: value })
+                  }
+                />
+                <FadeSlider
+                  label="SMALL PREVIEW — SCALE SPEED"
+                  value={settings.smallHoverDurationMs}
+                  min={50}
+                  max={1000}
+                  step={25}
+                  onChange={(value) =>
+                    onUpdateSettings({ ...settings, smallHoverDurationMs: value })
+                  }
+                />
+              </div>
+
+              <div className="text-[10px] font-display font-bold tracking-wider text-amber-300/90">
+                2. LONGER HOVER PREVIEW (UP TO 6 SECONDS)
+              </div>
               <FadeSlider
                 label="HAND — APPEAR AFTER"
                 value={settings.handPreviewAppearMs}
-                max={3000}
+                max={6000}
                 step={100}
                 onChange={(value) =>
                   onUpdateSettings({ ...settings, handPreviewAppearMs: value })
@@ -765,7 +847,7 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
               <FadeSlider
                 label="FIELD — APPEAR AFTER"
                 value={settings.fieldPreviewAppearMs}
-                max={3000}
+                max={6000}
                 step={100}
                 onChange={(value) =>
                   onUpdateSettings({ ...settings, fieldPreviewAppearMs: value })
