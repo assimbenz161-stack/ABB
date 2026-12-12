@@ -354,6 +354,84 @@ export const CARD_FRAME_OPTIONS: CardFrameSpec[] = [
     previewHalo: 'rgba(56, 189, 248, 0.56)',
     shapeVariant: 'frost-l6-sovereign',
   },
+  {
+    id: 'volt-l1-conduit',
+    label: 'VOLT L1: STORM CONDUIT',
+    subtitle: 'Gunmetal-slate iron frame with electric cobalt corner rivets',
+    outerBg: STEEL_OUTER_BG,
+    borderColor: '#7689a3',
+    innerBorderColor: '#435166',
+    glowShadow: STEEL_SHADOW,
+    diamondBg: '#667b96',
+    diamondBorder: '#7dd3fc',
+    previewHalo: 'rgba(56, 189, 248, 0.28)',
+    shapeVariant: 'volt-l1-conduit',
+  },
+  {
+    id: 'volt-l2-bevel',
+    label: 'VOLT L2: SURGE BEVEL',
+    subtitle: 'Chamfered storm-steel corners with etched copper-gold conduit lines',
+    outerBg: STEEL_OUTER_BG,
+    borderColor: '#8aa0bc',
+    innerBorderColor: '#4d5f78',
+    glowShadow: STEEL_SHADOW,
+    diamondBg: '#778ea8',
+    diamondBorder: '#bae6fd',
+    previewHalo: 'rgba(56, 189, 248, 0.34)',
+    shapeVariant: 'volt-l2-bevel',
+  },
+  {
+    id: 'volt-l3-horned',
+    label: 'VOLT L3: HORNED TEMPEST',
+    subtitle: 'Charged apex lightning crest with horned corner brackets & coil clasps',
+    outerBg: STEEL_OUTER_BG,
+    borderColor: '#9bb3d1',
+    innerBorderColor: '#586c87',
+    glowShadow: STEEL_SHADOW,
+    diamondBg: '#839bb8',
+    diamondBorder: '#e0f2fe',
+    previewHalo: 'rgba(59, 130, 246, 0.38)',
+    shapeVariant: 'volt-l3-horned',
+  },
+  {
+    id: 'volt-l4-thunder-wings',
+    label: 'VOLT L4: THUNDER WINGS',
+    subtitle: 'Sweeping storm-blade shoulder wings, arc spurs & charged base',
+    outerBg: STEEL_OUTER_BG,
+    borderColor: '#abc4e3',
+    innerBorderColor: '#637a96',
+    glowShadow: STEEL_SHADOW,
+    diamondBg: '#90a9c7',
+    diamondBorder: '#f0f9ff',
+    previewHalo: 'rgba(56, 189, 248, 0.44)',
+    shapeVariant: 'volt-l4-thunder-wings',
+  },
+  {
+    id: 'volt-l5-rune-archon',
+    label: 'VOLT L5: RUNE ARCHON',
+    subtitle: 'Tiered tempest pauldrons, twin arc-blades & pointed maelstrom keel',
+    outerBg: STEEL_OUTER_BG,
+    borderColor: '#bdd4f0',
+    innerBorderColor: '#6f87a6',
+    glowShadow: STEEL_SHADOW,
+    diamondBg: '#9fb8d6',
+    diamondBorder: '#f8fafc',
+    previewHalo: 'rgba(56, 189, 248, 0.50)',
+    shapeVariant: 'volt-l5-rune-archon',
+  },
+  {
+    id: 'volt-l6-maelstrom',
+    label: 'VOLT L6: MAELSTROM APEX',
+    subtitle: 'Mythic storm-dragon wings, gilded thunder crown & razor lightning talons',
+    outerBg: STEEL_OUTER_BG,
+    borderColor: '#d4e6fc',
+    innerBorderColor: '#7f98b8',
+    glowShadow: STEEL_SHADOW,
+    diamondBg: '#b3cbe6',
+    diamondBorder: '#ffffff',
+    previewHalo: 'rgba(56, 189, 248, 0.60)',
+    shapeVariant: 'volt-l6-maelstrom',
+  },
 ];
 
 export interface CrestButtonSpec {
@@ -458,6 +536,36 @@ export const CREST_BUTTON_OPTIONS: CrestButtonSpec[] = [
     label: 'FROST L6: ARCTIC STAR-CROWN',
     description: 'Mythic winged crystal crown cradling a luminous frost-lightning core',
   },
+  {
+    id: 'vr-l1-spark',
+    label: 'VOLT L1: SPARK CORE',
+    description: 'Gunmetal storm diamond housing a crackling electric spark node',
+  },
+  {
+    id: 'vr-l2-chevron',
+    label: 'VOLT L2: SURGE CHEVRON',
+    description: 'Beveled slate-indigo chevron shield crest with gilded arc trim',
+  },
+  {
+    id: 'vr-l3-twin-blades',
+    label: 'VOLT L3: TWIN STORM BLADES',
+    description: 'Electric cobalt core flanked by swept twin lightning war-blades',
+  },
+  {
+    id: 'vr-l4-storm-wings',
+    label: 'VOLT L4: THUNDER WINGS',
+    description: 'Spread-wing storm crest guarding an arc-charged steel shield',
+  },
+  {
+    id: 'vr-l5-rune-ring',
+    label: 'VOLT L5: RUNE ARCHON CREST',
+    description: 'Armored storm-runed shield backed by blazing thunder pinions',
+  },
+  {
+    id: 'vr-l6-maelstrom-crown',
+    label: 'VOLT L6: MAELSTROM CROWN',
+    description: 'Mythic multi-spiked thunder crown cradling a radiant storm-diamond core',
+  },
 ];
 
 export function getCrestButtonSpec(buttonId?: CrestButtonId | null): CrestButtonSpec {
@@ -554,6 +662,7 @@ export interface CardStyleOption {
     | 'ironclad'
     | 'emberfang-charcoal'
     | 'frostveil-glacial'
+    | 'voltreaver-storm'
     | 'hexagon'
     | 'chamfered'
     | 'cathedral-arch'
@@ -800,6 +909,29 @@ export const CARD_STYLE_OPTIONS: CardStyleOption[] = [
     crestOuterHoverBg: 'linear-gradient(180deg, #7dd3fc 0%, #0369a1 100%)',
     tileButtonHoverBg: 'linear-gradient(180deg, #27384d 0%, #141d29 100%)',
   },
+  {
+    id: 'voltreaver-storm',
+    label: 'VOLTREAVER STORM',
+    description:
+      'Deep storm-indigo iron header & footer, electric sky filigree & tempest emblems',
+    layout: 'classic',
+    shapeVariant: 'voltreaver-storm',
+    headerBg: 'linear-gradient(180deg, #1d2236 0%, #0e111d 100%)',
+    titleColor: '#f0f6ff',
+    sublineColor: '#7dd3fc',
+    footerBg: 'linear-gradient(180deg, #1a1f31 0%, #0c0f1a 100%)',
+    footerBorder: '#4b5f85',
+    subtitleBg: '#0b0e18',
+    subtitleBorder: '#2e3b57',
+    subtitleTextColor: '#cbd5e1',
+    crestClipPath: 'polygon(12% 0%, 88% 0%, 100% 50%, 50% 100%, 0% 50%)',
+    tileButtonRadius: '6px',
+    outerBorderRadius: '8px',
+    innerBorderRadius: '5px',
+    statWellStyle: 'flat',
+    crestOuterHoverBg: 'linear-gradient(180deg, #7dd3fc 0%, #1d4ed8 100%)',
+    tileButtonHoverBg: 'linear-gradient(180deg, #273352 0%, #13192b 100%)',
+  },
 ];
 
 export function getCardStyleSpec(styleId?: CardStyleId | null): CardStyleOption {
@@ -818,7 +950,13 @@ export type PowerBadgeShapeVariant =
   | 'starburst'
   | 'diamond'
   | 'hex-crest'
-  | 'frost-crown';
+  | 'frost-crown'
+  | 'volt-capacitor'
+  | 'volt-hex'
+  | 'volt-gear'
+  | 'volt-winged'
+  | 'volt-aegis'
+  | 'volt-maelstrom';
 
 export interface PowerStyleSpec {
   id: PowerStyleId;
@@ -1049,6 +1187,66 @@ export const POWER_STYLE_OPTIONS: PowerStyleSpec[] = [
     labelColor: '#f0f9ff',
     shapeVariant: 'frost-crown',
   },
+  {
+    id: 'volt-l1-capacitor',
+    label: 'VOLT L1: STORM CAPACITOR',
+    description: 'Storm-indigo iron disc rimmed with an electric sky-blue arc ring',
+    gradient: 'radial-gradient(circle at 35% 28%, #38bdf8 0%, #1e3a5f 48%, #0c1526 100%)',
+    borderColor: '#7dd3fc',
+    shadow: '0 4px 14px rgba(56, 189, 248, 0.35)',
+    labelColor: '#e0f2fe',
+    shapeVariant: 'volt-capacitor',
+  },
+  {
+    id: 'volt-l2-hex-coil',
+    label: 'VOLT L2: SURGE HEX COIL',
+    description: 'Chamfered tempest-steel hexagon framing an arc-charged core',
+    gradient: 'linear-gradient(165deg, #3b5982 0%, #1a2842 54%, #0b1220 100%)',
+    borderColor: '#bae6fd',
+    shadow: '0 4px 14px rgba(56, 189, 248, 0.40)',
+    labelColor: '#e0f2fe',
+    shapeVariant: 'volt-hex',
+  },
+  {
+    id: 'volt-l3-spark-gear',
+    label: 'VOLT L3: TURBINE GEAR',
+    description: 'Notched electric dynamo gear bezel around a storm-indigo node',
+    gradient: 'radial-gradient(circle at 35% 30%, #3b5d8a 0%, #192842 58%, #0a111f 100%)',
+    borderColor: '#7dd3fc',
+    shadow: '0 4px 15px rgba(56, 189, 248, 0.44)',
+    labelColor: '#e0f2fe',
+    shapeVariant: 'volt-gear',
+  },
+  {
+    id: 'volt-l4-wing-dynamo',
+    label: 'VOLT L4: WINGED DYNAMO',
+    description: 'Swept lightning-blade wings cradling a cobalt dynamo seal',
+    gradient: 'radial-gradient(circle at 35% 30%, #3b5d8a 0%, #192842 58%, #0a111f 100%)',
+    borderColor: '#e0f2fe',
+    shadow: '0 4px 16px rgba(56, 189, 248, 0.48)',
+    labelColor: '#f0f9ff',
+    shapeVariant: 'volt-winged',
+  },
+  {
+    id: 'volt-l5-storm-aegis',
+    label: 'VOLT L5: STORM AEGIS',
+    description: 'Armored electric-cobalt heater shield with gilded thunder trim',
+    gradient: 'linear-gradient(165deg, #385885 0%, #17253e 56%, #0a101e 100%)',
+    borderColor: '#bae6fd',
+    shadow: '0 4px 16px rgba(56, 189, 248, 0.50)',
+    labelColor: '#f0f9ff',
+    shapeVariant: 'volt-aegis',
+  },
+  {
+    id: 'volt-l6-maelstrom-seal',
+    label: 'VOLT L6: MAELSTROM SEAL',
+    description: 'Crowned 8-point lightning maelstrom starburst medallion',
+    gradient: 'radial-gradient(circle at 35% 30%, #38bdf8 0%, #1a325c 52%, #091020 100%)',
+    borderColor: '#f0f9ff',
+    shadow: '0 4px 20px rgba(56, 189, 248, 0.60)',
+    labelColor: '#ffffff',
+    shapeVariant: 'volt-maelstrom',
+  },
 ];
 
 export interface TypeShapeSpec {
@@ -1082,6 +1280,12 @@ export const TYPE_SHAPE_OPTIONS: TypeShapeSpec[] = [
     id: 'frost-crystal',
     label: 'FROST CRYSTAL MEDALLION',
     description: 'Faceted silver-cobalt octagonal crystal ring framing elemental sigils',
+    borderRadius: '9999px',
+  },
+  {
+    id: 'storm-coil',
+    label: 'STORM COIL MEDALLION',
+    description: 'Storm-indigo arc-coil ring charged with electric cobalt & gold highlights',
     borderRadius: '9999px',
   },
   {
@@ -1120,6 +1324,7 @@ export const TYPE_SHAPE_OPTIONS: TypeShapeSpec[] = [
 export const CARD_CLASSIFICATIONS: string[] = [
   'WARRIOR',
   'FROST KNIGHT',
+  'STORM KNIGHT',
   'FIRE',
   'DEMON / FIEND',
   'DEMON KNIGHT',

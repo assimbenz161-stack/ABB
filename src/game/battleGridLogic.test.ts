@@ -19,6 +19,7 @@ import {
   summonCardToSlot,
 } from './battleGridLogic';
 import { DEFAULT_TARGET_IMPACTS } from './targetImpactVisuals';
+import { roundStat } from './cardLogic';
 import { SEED_CARDS } from '../data/seedCards';
 
 test('createInitialBattleGridState places initial hero and enemy commander in Center Slot 5 (index 4)', () => {
@@ -53,7 +54,7 @@ test('summonCardToSlot summons bare cards with zero hidden effects, and triggers
   assert.equal(bareRes.drawn, 0);
   assert.equal(bareRes.intendedDraw, 0);
   assert.equal(bareRes.events.length, 0);
-  assert.equal(bareRes.nextState.enemyBoard[4]?.currentHealth, 920);
+  assert.equal(bareRes.nextState.enemyBoard[4]?.currentHealth, 265);
 
   // When a card has summon-burst assigned in its wheel slots, summoning triggers it
   const burstCard = {
@@ -74,7 +75,7 @@ test('summonCardToSlot summons bare cards with zero hidden effects, and triggers
   const burstRes = summonCardToSlot(burstHandState, 'player', 0, 3, 'p-unit-burst');
   assert.equal(burstRes.summoned, true);
   assert.equal(burstRes.nextState.playerPower, 0);
-  assert.equal(burstRes.nextState.enemyBoard[4]?.currentHealth, 920 - 150);
+  assert.equal(burstRes.nextState.enemyBoard[4]?.currentHealth, 265 - 150);
   assert.equal(burstRes.events[0]?.damage, 150);
 });
 
@@ -83,7 +84,7 @@ test('resolveBoardUnitAttack deals damage, marks attacker spent, moves KO card t
   // Drop enemy commander HP low so one Shadow Fiend strike finishes it
   state.enemyBoard[CENTER_SLOT_INDEX] = {
     ...state.enemyBoard[CENTER_SLOT_INDEX]!,
-    currentHealth: 180,
+    currentHealth: 20,
   };
 
   const atk = resolveBoardUnitAttack(state, 'player', CENTER_SLOT_INDEX, CENTER_SLOT_INDEX);
@@ -155,14 +156,14 @@ test('resolveBoardUnitAttack applies distinct wheel mode effects (heal, curse, l
   // Injure player commander slightly so heal mode can restore HP
   baseState.playerBoard[CENTER_SLOT_INDEX] = {
     ...baseState.playerBoard[CENTER_SLOT_INDEX]!,
-    currentHealth: 500,
+    currentHealth: 150,
   };
 
   const healAtk = resolveBoardUnitAttack(baseState, 'player', CENTER_SLOT_INDEX, CENTER_SLOT_INDEX, 'heal');
   assert.equal(healAtk.event?.mode, 'heal');
   assert.equal(healAtk.event?.color, '#38bdf8');
   assert.ok((healAtk.event?.selfHeal ?? 0) > 0);
-  assert.ok((healAtk.nextState.playerBoard[CENTER_SLOT_INDEX]?.currentHealth ?? 0) > 500);
+  assert.ok((healAtk.nextState.playerBoard[CENTER_SLOT_INDEX]?.currentHealth ?? 0) > 150);
 
   const curseAtk = resolveBoardUnitAttack(baseState, 'player', CENTER_SLOT_INDEX, CENTER_SLOT_INDEX, 'curse');
   assert.equal(curseAtk.event?.mode, 'curse');
@@ -182,16 +183,17 @@ test('resolveBoardUnitSupportAction heals or shields injured friendly allies on 
   state = summonCardToSlot(state, 'player', 0, 2, 'p-ally-1', false, {
     allCardsCostOnePower: true,
   }).nextState;
+  const allyBefore = Math.max(10, Math.round((state.playerBoard[2]?.maxHealth ?? 100) * 0.4));
   state.playerBoard[2] = {
     ...state.playerBoard[2]!,
-    currentHealth: 200,
+    currentHealth: allyBefore,
   };
 
   const healed = resolveBoardUnitSupportAction(state, 'player', CENTER_SLOT_INDEX, 2, 'heal');
   assert.ok(healed.event);
   assert.equal(healed.event?.mode, 'heal');
   assert.ok((healed.event?.heal ?? 0) > 0);
-  assert.ok((healed.nextState.playerBoard[2]?.currentHealth ?? 0) > 200);
+  assert.ok((healed.nextState.playerBoard[2]?.currentHealth ?? 0) > allyBefore);
   assert.equal(healed.nextState.playerBoard[CENTER_SLOT_INDEX]?.hasAttacked, true);
 });
 
@@ -227,13 +229,13 @@ test('resolveBoardWheelEffectTrigger executes tweaked draw (5 cards), heal, shie
   const wounded = {
     ...base,
     playerBoard: base.playerBoard.map((u, idx) =>
-      idx === CENTER_SLOT_INDEX && u ? { ...u, currentHealth: 400 } : u
+      idx === CENTER_SLOT_INDEX && u ? { ...u, currentHealth: 50 } : u
     ),
   };
   const healRes = resolveBoardWheelEffectTrigger(wounded, 'player', CENTER_SLOT_INDEX, 'heal');
   assert.equal(healRes.triggered, true);
   assert.equal(healRes.event?.heal, 200);
-  assert.equal(healRes.nextState.playerBoard[CENTER_SLOT_INDEX]?.currentHealth, 600);
+  assert.equal(healRes.nextState.playerBoard[CENTER_SLOT_INDEX]?.currentHealth, 250);
 
   // SHIELD (+180 Shield fortify)
   const shieldRes = resolveBoardWheelEffectTrigger(base, 'player', CENTER_SLOT_INDEX, 'shield');
@@ -274,7 +276,7 @@ test('resolveBoardWheelEffectTrigger executes tweaked draw (5 cards), heal, shie
   const bloodRes = resolveBoardWheelEffectTrigger(wounded, 'player', CENTER_SLOT_INDEX, 'blood', false, 120);
   assert.equal(bloodRes.triggered, true);
   assert.equal(bloodRes.event?.selfHeal, 120);
-  assert.equal(bloodRes.nextState.playerBoard[CENTER_SLOT_INDEX]?.currentHealth, 520);
+  assert.equal(bloodRes.nextState.playerBoard[CENTER_SLOT_INDEX]?.currentHealth, 170);
 
   // POISON, THORNS, CRIT, DRAIN, FURY
   const poisonRes = resolveBoardWheelEffectTrigger(base, 'player', CENTER_SLOT_INDEX, 'poison', false, 60);
@@ -425,4 +427,30 @@ test('summoning is no longer capped at 2 per turn when Power and empty board slo
   assert.ok(s3.nextState.playerBoard[2]);
 });
 
+test('benchmark Emberfang Lv 4 stats use clean integers in summon cost and combat damage while roundStat stays dormant', () => {
+  const emberLv4 = SEED_CARDS.find((c) => c.id === 'card-emberfang-lvl4')!;
+  assert.equal(getCardSummonPowerCost(emberLv4), 21);
+
+  const baseState = createInitialBattleGridState(SEED_CARDS, ['card-emberfang-lvl4']);
+  assert.equal(baseState.playerBoard[CENTER_SLOT_INDEX]?.currentHealth, 169);
+  assert.equal(baseState.playerBoard[CENTER_SLOT_INDEX]?.attack, 34);
+
+  const handState = {
+    ...baseState,
+    playerPower: 22,
+    playerMaxPower: 22,
+    playerHand: [emberLv4, ...baseState.playerHand.slice(1)],
+  };
+  const summonRes = summonCardToSlot(handState, 'player', 0, 0, 'ember-4-summon');
+  assert.equal(summonRes.summoned, true);
+  assert.equal(summonRes.nextState.playerPower, 1);
+
+  const atkRes = resolveBoardUnitAttack(summonRes.nextState, 'enemy', CENTER_SLOT_INDEX, 0);
+  assert.ok(atkRes.event);
+  const remainingHp = atkRes.nextState.playerBoard[0]?.currentHealth;
+  if (typeof remainingHp === 'number') {
+    assert.equal(Math.round(remainingHp), remainingHp);
+  }
+  assert.equal(roundStat(169.31 - 24.75, 2), 144.56);
+});
 

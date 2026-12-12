@@ -23,6 +23,8 @@ export const STORAGE_KEYS = {
   FORGE_PRESETS: 'abyssal_legends_forge_presets_v1',
   DELETED_ITEMS: 'abyssal_legends_deleted_items_v1',
   DELETED_SEED_IDS: 'abyssal_legends_deleted_seed_ids_v1',
+  EMBERFANG_SCALING_V1: 'abyssal_legends_emberfang_scaling_v1',
+  MONSTER_AVG_REBALANCE_V1: 'abyssal_legends_monster_avg_rebalance_v1',
 };
 
 /** Battle Deck Builder limits (see BattleDeckBuilderView). */
@@ -33,6 +35,118 @@ export const MAX_BATTLE_DECK_COPIES = 4;
 export function clampNumber(value: number, min: number, max: number): number {
   if (!Number.isFinite(value)) return min;
   return Math.max(min, Math.min(max, Math.round(value)));
+}
+
+export function roundStat(value: number, maxDecimals = 2): number {
+  if (!Number.isFinite(value)) return 0;
+  const factor = 10 ** maxDecimals;
+  return Math.round((value + Number.EPSILON) * factor) / factor;
+}
+
+export function clampStatValue(
+  value: number,
+  min: number,
+  max: number,
+  maxDecimals = 2
+): number {
+  if (!Number.isFinite(value)) return min;
+  return Math.max(min, Math.min(max, roundStat(value, maxDecimals)));
+}
+
+export function formatStatDisplay(value: number): string {
+  if (!Number.isFinite(value)) return '0';
+  return String(Math.round(value));
+}
+
+export const EVOLUTION_MAX_LEVEL = 6;
+export const EVOLUTION_GAIN_MULTIPLIER = 1.35;
+export const EMBERFANG_STAT_BASE = {
+  attack: 13,
+  health: 65,
+  power: 8,
+  attackStepGain: 5,
+  healthStepGain: 25,
+  powerStepGain: 3,
+  growthFactor: EVOLUTION_GAIN_MULTIPLIER,
+} as const;
+
+export interface EvolutionLevelRow {
+  level: number;
+  attack: number;
+  health: number;
+  power: number;
+  attackGain: number;
+  healthGain: number;
+  powerGain: number;
+}
+
+/**
+ * Computes a 6-level stat progression where Lv 2 adds the initial step gains
+ * (+5 ATK / +25 HP / +3 PWR by default) and each subsequent level multiplies
+ * the previous level's gain by 1.35x. Defaults to whole-integer benchmark rows;
+ * pass `{ includeDecimals: true }` to inspect the dormant fractional values.
+ */
+export function computeEvolutionStatProgression(options?: {
+  baseAttack?: number;
+  baseHealth?: number;
+  basePower?: number;
+  attackStepGain?: number;
+  healthStepGain?: number;
+  powerStepGain?: number;
+  growthFactor?: number;
+  maxLevel?: number;
+  includeDecimals?: boolean;
+}): EvolutionLevelRow[] {
+  const baseAttack = options?.baseAttack ?? EMBERFANG_STAT_BASE.attack;
+  const baseHealth = options?.baseHealth ?? EMBERFANG_STAT_BASE.health;
+  const basePower = options?.basePower ?? EMBERFANG_STAT_BASE.power;
+  const attackStepGain = options?.attackStepGain ?? EMBERFANG_STAT_BASE.attackStepGain;
+  const healthStepGain = options?.healthStepGain ?? EMBERFANG_STAT_BASE.healthStepGain;
+  const powerStepGain = options?.powerStepGain ?? EMBERFANG_STAT_BASE.powerStepGain;
+  const growthFactor = options?.growthFactor ?? EVOLUTION_GAIN_MULTIPLIER;
+  const maxLevel = Math.max(1, Math.floor(options?.maxLevel ?? EVOLUTION_MAX_LEVEL));
+  const decimals = options?.includeDecimals ? 2 : 0;
+
+  const rows: EvolutionLevelRow[] = [
+    {
+      level: 1,
+      attack: clampStatValue(baseAttack, 0, 1000, decimals),
+      health: clampStatValue(baseHealth, 1, 1000, decimals),
+      power: clampStatValue(basePower, 0, 100, decimals),
+      attackGain: 0,
+      healthGain: 0,
+      powerGain: 0,
+    },
+  ];
+
+  let rawAtk = baseAttack;
+  let rawHp = baseHealth;
+  let rawPwr = basePower;
+  let curAtkGain = attackStepGain;
+  let curHpGain = healthStepGain;
+  let curPwrGain = powerStepGain;
+
+  for (let lvl = 2; lvl <= maxLevel; lvl++) {
+    if (lvl > 2) {
+      curAtkGain *= growthFactor;
+      curHpGain *= growthFactor;
+      curPwrGain *= growthFactor;
+    }
+    rawAtk += curAtkGain;
+    rawHp += curHpGain;
+    rawPwr += curPwrGain;
+    rows.push({
+      level: lvl,
+      attack: clampStatValue(rawAtk, 0, 1000, decimals),
+      health: clampStatValue(rawHp, 1, 1000, decimals),
+      power: clampStatValue(rawPwr, 0, 100, decimals),
+      attackGain: roundStat(curAtkGain, decimals),
+      healthGain: roundStat(curHpGain, decimals),
+      powerGain: roundStat(curPwrGain, decimals),
+    });
+  }
+
+  return rows;
 }
 
 export interface CardValidationResult {
@@ -160,9 +274,9 @@ export function validateAndBuildCustomCard(input: {
     ...(input.secondaryElement && input.secondaryElement !== input.element
       ? { secondaryElement: input.secondaryElement }
       : {}),
-    power: clampNumber(input.power, 0, 100),
-    attack: clampNumber(input.attack, 0, 1000),
-    health: clampNumber(input.health, 1, 1000),
+    power: clampStatValue(input.power, 0, 100, 0),
+    attack: clampStatValue(input.attack, 0, 1000, 0),
+    health: clampStatValue(input.health, 1, 1000, 0),
     rarity: input.rarity,
     effectText: trimmedEffect.slice(0, 220),
     artKey: input.artKey,
@@ -236,8 +350,8 @@ export function createEmptyStatuses(): StatusState {
 export function createCombatant(card: CardData): CombatantState {
   return {
     card: { ...card, sockets: [...card.sockets] },
-    currentHealth: clampNumber(card.health, 1, 1000),
-    maxHealth: clampNumber(card.health, 1, 1000),
+    currentHealth: clampStatValue(card.health, 1, 1000),
+    maxHealth: clampStatValue(card.health, 1, 1000),
     usedSocketIndices: [],
     socketCooldowns: {},
     statuses: createEmptyStatuses(),
@@ -646,6 +760,8 @@ export function loadPersistedCards(): CardData[] {
     const raw = localStorage.getItem(STORAGE_KEYS.CARDS);
     if (!raw) {
       localStorage.setItem(STORAGE_KEYS.EFFECTS_RESET_V2, '1');
+      localStorage.setItem(STORAGE_KEYS.EMBERFANG_SCALING_V1, '1');
+      localStorage.setItem(STORAGE_KEYS.MONSTER_AVG_REBALANCE_V1, '1');
       return SEED_CARDS;
     }
     const parsed = JSON.parse(raw) as CardData[];
@@ -658,6 +774,7 @@ export function loadPersistedCards(): CardData[] {
       (c) => !savedIds.has(c.id) && !deletedSeedIds.has(c.id)
     );
     let merged = missingSeeds.length > 0 ? [...parsed, ...missingSeeds] : parsed;
+    let changed = missingSeeds.length > 0;
 
     // One-time migration: strip all legacy default effects & recompute effectText strictly from assigned wheel slots.
     if (!localStorage.getItem(STORAGE_KEYS.EFFECTS_RESET_V2)) {
@@ -672,8 +789,70 @@ export function loadPersistedCards(): CardData[] {
           effectText: cleanSlots ? buildEffectTextFromSlots(cleanSlots) : '',
         };
       });
-      localStorage.setItem(STORAGE_KEYS.CARDS, JSON.stringify(merged));
+      changed = true;
       localStorage.setItem(STORAGE_KEYS.EFFECTS_RESET_V2, '1');
+    }
+
+    // One-time migration: apply Lv 2-6 1.35x stat progression to untouched flat Emberfang seeds (8/13/65).
+    if (!localStorage.getItem(STORAGE_KEYS.EMBERFANG_SCALING_V1)) {
+      const seedById = new Map(SEED_CARDS.map((s) => [s.id, s]));
+      merged = merged.map((c) => {
+        if (
+          c.id.startsWith('card-emberfang-lvl') &&
+          c.id !== 'card-emberfang-lvl1' &&
+          c.power === 8 &&
+          c.attack === 13 &&
+          c.health === 65
+        ) {
+          const updatedSeed = seedById.get(c.id);
+          if (updatedSeed) {
+            changed = true;
+            return {
+              ...c,
+              power: updatedSeed.power,
+              attack: updatedSeed.attack,
+              health: updatedSeed.health,
+            };
+          }
+        }
+        return c;
+      });
+      localStorage.setItem(STORAGE_KEYS.EMBERFANG_SCALING_V1, '1');
+    }
+
+    // One-time migration: align all seed monsters with the Lv 1-6 whole-integer average benchmark (Power 8-38, ATK 13-63, HP 65-314).
+    if (!localStorage.getItem(STORAGE_KEYS.MONSTER_AVG_REBALANCE_V1)) {
+      const seedById = new Map(SEED_CARDS.map((s) => [s.id, s]));
+      merged = merged.map((c) => {
+        const updatedSeed = seedById.get(c.id);
+        if (!updatedSeed || c.isCustom) return c;
+        const hasDecimals =
+          !Number.isInteger(c.power) ||
+          !Number.isInteger(c.attack) ||
+          !Number.isInteger(c.health);
+        const isLegacyHighSeed = c.power > 40 || c.attack > 70 || c.health > 340;
+        const isLegacyFlatIronclad =
+          c.id.startsWith('card-ironclad-lvl') &&
+          c.id !== 'card-ironclad-lvl1' &&
+          c.power === 9 &&
+          c.attack === 14 &&
+          c.health === 68;
+        if (hasDecimals || isLegacyHighSeed || isLegacyFlatIronclad) {
+          changed = true;
+          return {
+            ...c,
+            power: updatedSeed.power,
+            attack: updatedSeed.attack,
+            health: updatedSeed.health,
+          };
+        }
+        return c;
+      });
+      localStorage.setItem(STORAGE_KEYS.MONSTER_AVG_REBALANCE_V1, '1');
+    }
+
+    if (changed) {
+      localStorage.setItem(STORAGE_KEYS.CARDS, JSON.stringify(merged));
     }
 
     return merged;

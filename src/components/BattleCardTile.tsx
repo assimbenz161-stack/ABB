@@ -30,6 +30,7 @@ import { EffectAuraOverlay } from './EffectAuraOverlay';
 import { TargetImpactOverlay } from './TargetImpactOverlay';
 import { BUNDLED_ART_URLS } from '../data/artRegistry';
 import { soundEngine } from '../audio/soundEngine';
+import { formatStatDisplay } from '../game/cardLogic';
 import {
   getCardFrameSpec,
   getCardStyleSpec,
@@ -271,6 +272,13 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
   const displayMaxHp = maxHealth ?? card.health;
   const displayAtk = attackOverride ?? card.attack;
   const displayPower = powerOverride ?? card.power;
+  const atkLabel = formatStatDisplay(displayAtk);
+  const hpLabel = formatStatDisplay(displayHp);
+  const powerLabel = formatStatDisplay(displayPower);
+  const atkTileFontScale = atkLabel.length >= 6 ? 0.76 : atkLabel.length >= 5 ? 0.85 : 1;
+  const hpTileFontScale = hpLabel.length >= 6 ? 0.76 : hpLabel.length >= 5 ? 0.85 : 1;
+  const powerOrbWidthFactor = powerLabel.length >= 5 ? 1.48 : powerLabel.length === 4 ? 1.24 : 1;
+  const powerOrbFontScale = powerLabel.length >= 5 ? 0.74 : powerLabel.length === 4 ? 0.84 : 1;
   const isDamaged = displayHp < displayMaxHp;
   const isCritical = displayHp > 0 && displayHp <= displayMaxHp * 0.35;
 
@@ -919,11 +927,11 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
                     card.attackColor ? '' : 'text-sky-200'
                   }`}
                   style={{
-                    fontSize: `${Math.max(6, Math.round(9.5 * scale * attackSizeFactor))}px`,
+                    fontSize: `${Math.max(5.5, Math.round(9.5 * scale * attackSizeFactor * atkTileFontScale))}px`,
                     ...(card.attackColor ? { color: card.attackColor } : {}),
                   }}
                 >
-                  {displayAtk}
+                  {atkLabel}
                 </span>
               </div>
 
@@ -1038,13 +1046,13 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
                       : 'text-rose-200'
                   }`}
                   style={{
-                    fontSize: `${Math.max(6, Math.round(9.5 * scale * healthSizeFactor))}px`,
+                    fontSize: `${Math.max(5.5, Math.round(9.5 * scale * healthSizeFactor * hpTileFontScale))}px`,
                     ...(!isCritical && !isDamaged && card.healthColor
                       ? { color: card.healthColor }
                       : {}),
                   }}
                 >
-                  {displayHp}
+                  {hpLabel}
                 </span>
                 {showBoardHealthIcon && (
                   <HealthStatIcon
@@ -1094,9 +1102,9 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
 
           {/* Top-Right 3D POWER Orb (Power on top-right, rendered above frame ornaments) */}
           <div
-            className="pointer-events-none absolute -top-1.5 -right-1.5 rounded-full flex items-center justify-center border z-40"
+            className="pointer-events-none absolute -top-1.5 -right-1.5 rounded-full flex items-center justify-center border z-40 px-0.5"
             style={{
-              width: `${boardPowerOrbPx}px`,
+              width: `${Math.round(boardPowerOrbPx * powerOrbWidthFactor)}px`,
               height: `${boardPowerOrbPx}px`,
               borderColor: powerSpec.borderColor,
               background: powerSpec.gradient,
@@ -1104,10 +1112,10 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
             }}
           >
             <span
-              className="font-display font-extrabold text-white tabular-nums leading-none"
-              style={{ fontSize: `${Math.max(7, Math.round(9 * scale))}px` }}
+              className="font-display font-extrabold text-white tabular-nums tracking-tight leading-none"
+              style={{ fontSize: `${Math.max(6, Math.round(9 * scale * powerOrbFontScale))}px` }}
             >
-              {displayPower}
+              {powerLabel}
             </span>
           </div>
 
@@ -1427,11 +1435,11 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
             <span
               className="font-display font-bold tabular-nums tracking-tight whitespace-nowrap leading-none"
               style={{
-                fontSize: `${Math.max(6.5, Math.round((isHero ? 10 : 9.5) * scale * attackSizeFactor))}px`,
+                fontSize: `${Math.max(5.5, Math.round((isHero ? 10 : 9.5) * scale * attackSizeFactor * atkTileFontScale))}px`,
                 color: card.attackColor || '#ffffff',
               }}
             >
-              {displayAtk}
+              {atkLabel}
             </span>
           </div>
 
@@ -1550,13 +1558,13 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
                   : ''
               }`}
               style={{
-                fontSize: `${Math.max(6.5, Math.round((isHero ? 10 : 9.5) * scale * healthSizeFactor))}px`,
+                fontSize: `${Math.max(5.5, Math.round((isHero ? 10 : 9.5) * scale * healthSizeFactor * hpTileFontScale))}px`,
                 ...(isCritical || isDamaged
                   ? {}
                   : { color: card.healthColor || '#ffffff' }),
               }}
             >
-              {displayHp}
+              {hpLabel}
             </span>
             {showTopRowHealthIcon && (
               <HealthStatIcon
@@ -1611,11 +1619,11 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
 
       {/* Top-Right 3D POWER Orb (Power) — isolated from Element Emblem */}
       <div
-        className="pointer-events-none absolute rounded-full flex items-center justify-center border z-40"
+        className="pointer-events-none absolute rounded-full flex items-center justify-center border z-40 px-0.5"
         style={{
           top: '8px',
           right: '10px',
-          width: `${topRowOrbPx}px`,
+          width: `${Math.round(topRowOrbPx * powerOrbWidthFactor)}px`,
           height: `${topRowOrbPx}px`,
           borderColor: powerSpec.borderColor,
           background: powerSpec.gradient,
@@ -1623,10 +1631,12 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
         }}
       >
         <span
-          className="font-display font-extrabold text-white tabular-nums leading-none"
-          style={{ fontSize: `${Math.max(7, Math.round((isHero ? 10 : 8.5) * scale))}px` }}
+          className="font-display font-extrabold text-white tabular-nums tracking-tight leading-none"
+          style={{
+            fontSize: `${Math.max(6, Math.round((isHero ? 10 : 8.5) * scale * powerOrbFontScale))}px`,
+          }}
         >
-          {displayPower}
+          {powerLabel}
         </span>
       </div>
 

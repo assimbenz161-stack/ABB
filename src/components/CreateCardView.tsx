@@ -278,8 +278,9 @@ export const CreateCardView: React.FC<CreateCardViewProps> = ({
                 type="number"
                 min={0}
                 max={100}
-                value={power}
-                onChange={(e) => setPower(Number(e.target.value))}
+                step={1}
+                value={Math.round(power)}
+                onChange={(e) => setPower(Math.round(Number(e.target.value) || 0))}
                 className="w-full fantasy-inset rounded-lg px-3.5 py-2.5 text-sm font-mono-nums text-[#f3ead8] focus:outline-none focus:ring-2 focus:ring-amber-400"
               />
             </div>
@@ -293,8 +294,9 @@ export const CreateCardView: React.FC<CreateCardViewProps> = ({
                 type="number"
                 min={0}
                 max={1000}
-                value={attack}
-                onChange={(e) => setAttack(Number(e.target.value))}
+                step={1}
+                value={Math.round(attack)}
+                onChange={(e) => setAttack(Math.round(Number(e.target.value) || 0))}
                 className="w-full fantasy-inset rounded-lg px-3.5 py-2.5 text-sm font-mono-nums text-[#f3ead8] focus:outline-none focus:ring-2 focus:ring-amber-400"
               />
             </div>
@@ -308,8 +310,9 @@ export const CreateCardView: React.FC<CreateCardViewProps> = ({
                 type="number"
                 min={1}
                 max={1000}
-                value={health}
-                onChange={(e) => setHealth(Number(e.target.value))}
+                step={1}
+                value={Math.round(health)}
+                onChange={(e) => setHealth(Math.round(Number(e.target.value) || 1))}
                 className="w-full fantasy-inset rounded-lg px-3.5 py-2.5 text-sm font-mono-nums text-[#f3ead8] focus:outline-none focus:ring-2 focus:ring-amber-400"
               />
             </div>

@@ -15,6 +15,7 @@ import {
 } from '../game/cardForgeStyles';
 
 import { soundEngine } from '../audio/soundEngine';
+import { formatStatDisplay } from '../game/cardLogic';
 
 interface PowerSocketIconProps {
   socketId: PowerSocketId;
@@ -650,6 +651,31 @@ export const ElementEmblem: React.FC<{
     );
   }
 
+  if (shape === 'storm-coil') {
+    return (
+      <div
+        className={`relative ${className} rounded-full flex items-center justify-center shrink-0 overflow-hidden`}
+        style={{
+          ...dimensionStyle,
+          background:
+            hasDual && p2
+              ? `linear-gradient(135deg, #1b2d4d 0%, #0e1729 48%, ${p2.bg} 52%, ${p2.topBg} 100%)`
+              : `radial-gradient(circle at 35% 30%, #26406b 0%, #101b30 72%, #070b14 100%)`,
+          border: '2px solid #7dd3fc',
+          boxShadow: 'inset 0 0 0 1.5px rgba(251,191,36,0.55), 0 0 11px rgba(56,189,248,0.55)',
+        }}
+      >
+        {hasDual && p2
+          ? renderDualInner()
+          : renderElementGlyph(
+              element,
+              p.glow,
+              'w-[64%] h-[64%] drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]'
+            )}
+      </div>
+    );
+  }
+
   return (
     <div
       className={`${className} ${radiusClass} flex items-center justify-center shrink-0`}
@@ -707,7 +733,11 @@ export const CrestButtonEmblem: React.FC<{
     crestButton === 'fv-l3-winged-prism' ||
     crestButton === 'fv-l4-frost-wings' ||
     crestButton === 'fv-l5-bastion-aegis' ||
-    crestButton === 'fv-l6-arctic-crown';
+    crestButton === 'fv-l6-arctic-crown' ||
+    crestButton === 'vr-l3-twin-blades' ||
+    crestButton === 'vr-l4-storm-wings' ||
+    crestButton === 'vr-l5-rune-ring' ||
+    crestButton === 'vr-l6-maelstrom-crown';
   const ratio = isWideWinged ? 1.45 : 1.1;
   const width = Math.round(sizePx * ratio);
   const height = sizePx;
@@ -1087,7 +1117,6 @@ export const CrestButtonEmblem: React.FC<{
           </svg>
         );
       case 'fv-l6-arctic-crown':
-      default:
         return (
           <svg viewBox="0 0 64 44" className="w-full h-full">
             <polygon
@@ -1100,6 +1129,79 @@ export const CrestButtonEmblem: React.FC<{
             <polygon points="32,7 37,17 47,16 40,25 32,36 24,25 17,16 27,17" fill="#2d4c6b" stroke="#bae6fd" strokeWidth="1.1" />
             <polygon points="32,12 37,22 32,32 27,22" fill="#38bdf8" stroke="#ffffff" strokeWidth="1.1" />
             <polygon points="32,15 34.5,22 32,29 29.5,22" fill="#e0f2fe" />
+          </svg>
+        );
+      case 'vr-l1-spark':
+        return (
+          <svg viewBox="0 0 44 40" className="w-full h-full">
+            <polygon
+              points="22,4 38,20 22,36 6,20"
+              fill="#1b2942"
+              stroke="#7dd3fc"
+              strokeWidth="2.1"
+              strokeLinejoin="round"
+            />
+            <polygon points="24,10 15,21 21,21 19,30 29,19 23,19" fill="#fbbf24" stroke="#ffffff" strokeWidth="0.9" />
+          </svg>
+        );
+      case 'vr-l2-chevron':
+        return (
+          <svg viewBox="0 0 44 40" className="w-full h-full">
+            <path
+              d="M9 6h26v13c0 8.5-5.8 14.5-13 17.5C14.8 33.5 9 27.5 9 19V6z"
+              fill="#1e2d48"
+              stroke="#bae6fd"
+              strokeWidth="2"
+              strokeLinejoin="round"
+            />
+            <polygon points="22,10 31,18 22,29 13,18" fill="#0d1729" stroke="#38bdf8" strokeWidth="1.2" />
+            <polygon points="22,13 26,18 22,25 18,18" fill="#fbbf24" />
+          </svg>
+        );
+      case 'vr-l3-twin-blades':
+        return (
+          <svg viewBox="0 0 60 40" className="w-full h-full">
+            <path d="M22 17L4 8l6 8-4 4 14 4.5z" fill="#233757" stroke="#7dd3fc" strokeWidth="1.3" strokeLinejoin="round" />
+            <path d="M38 17l18-9-6 8 4 4-14 4.5z" fill="#233757" stroke="#7dd3fc" strokeWidth="1.3" strokeLinejoin="round" />
+            <polygon points="30,4 41,20 30,36 19,20" fill="#16253e" stroke="#e0f2fe" strokeWidth="1.9" />
+            <polygon points="32,10 24,20 29,20 27,29 36,19 31,19" fill="#fbbf24" />
+          </svg>
+        );
+      case 'vr-l4-storm-wings':
+        return (
+          <svg viewBox="0 0 64 40" className="w-full h-full">
+            <path d="M25 18L3 6l5 8-3 4 11 4-2 4 12 1z" fill="#1e2f4d" stroke="#7dd3fc" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M39 18L61 6l-5 8 3 4-11 4 2 4-12 1z" fill="#1e2f4d" stroke="#7dd3fc" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M22 18L8 10l4 5-3 3.5 13 3.5z" fill="#fbbf24" opacity="0.72" />
+            <path d="M42 18l14-8-4 5 3 3.5-13 3.5z" fill="#fbbf24" opacity="0.72" />
+            <path d="M32 6l10 10-3 15-7 5-7-5-3-15z" fill="#132138" stroke="#e0f2fe" strokeWidth="1.7" strokeLinejoin="round" />
+            <polygon points="32,11 36,19 32,29 28,19" fill="#38bdf8" />
+          </svg>
+        );
+      case 'vr-l5-rune-ring':
+        return (
+          <svg viewBox="0 0 64 40" className="w-full h-full">
+            <path d="M22 14L4 7l4 8-4 4 10 3-2 5 13 3.5z" fill="#1c2c47" stroke="#bae6fd" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M42 14l18-7-4 8 4 4-10 3 2 5-13 3.5z" fill="#1c2c47" stroke="#bae6fd" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M20 7l12-3 12 3v14c0 7.5-5.2 12.6-12 15.5C25.2 33.6 20 28.5 20 21V7z" fill="#1b2b45" stroke="#e0f2fe" strokeWidth="2" strokeLinejoin="round" />
+            <circle cx="32" cy="19" r="7" fill="#0d1729" stroke="#fbbf24" strokeWidth="1.3" />
+            <polygon points="33,13 28,20 31.5,20 30,26 36,18.5 32.5,18.5" fill="#38bdf8" />
+          </svg>
+        );
+      case 'vr-l6-maelstrom-crown':
+      default:
+        return (
+          <svg viewBox="0 0 64 44" className="w-full h-full">
+            <polygon
+              points="32,2 37,12 49,5 45,17 61,15 47,25 53,35 38,32 32,42 26,32 11,35 17,25 3,15 19,17 15,5 27,12"
+              fill="#192842"
+              stroke="#f0f9ff"
+              strokeWidth="1.5"
+              strokeLinejoin="round"
+            />
+            <polygon points="32,7 37,17 47,16 40,25 32,36 24,25 17,16 27,17" fill="#274069" stroke="#7dd3fc" strokeWidth="1.1" />
+            <polygon points="32,12 37,22 32,32 27,22" fill="#38bdf8" stroke="#fde68a" strokeWidth="1.2" />
+            <polygon points="32,15 34.5,22 32,29 29.5,22" fill="#ffffff" />
           </svg>
         );
     }
@@ -1139,8 +1241,12 @@ export const PowerBadgeVisual: React.FC<{
   const powerSpec = getPowerStyleSpec(powerStyle);
   const shape = powerSpec.shapeVariant ?? 'circle';
 
+  const formattedValue = typeof value === 'number' ? formatStatDisplay(value) : value;
+  const valueLen = String(formattedValue).length;
+  const lenScale = valueLen >= 5 ? 0.68 : valueLen === 4 ? 0.8 : 1;
+
   const baseSize = sizePx ?? (compact ? 48 : 56);
-  const baseFont = valueSizePx ?? (compact ? 17 : 20);
+  const baseFont = Math.max(7, Math.round((valueSizePx ?? (compact ? 17 : 20)) * lenScale));
   const boxStyle: React.CSSProperties = useCssVars
     ? {
         width: `calc(${baseSize}px * var(--power-badge-scale, 1))`,
@@ -1165,10 +1271,10 @@ export const PowerBadgeVisual: React.FC<{
 
   const numEl = (
     <span
-      className="relative font-display font-extrabold text-white tabular-nums leading-none drop-shadow-[0_2px_3px_rgba(0,0,0,0.9)]"
+      className="relative font-display font-extrabold text-white tabular-nums leading-none tracking-tight drop-shadow-[0_2px_3px_rgba(0,0,0,0.9)]"
       style={textStyle}
     >
-      {value}
+      {formattedValue}
     </span>
   );
 
@@ -1386,6 +1492,155 @@ export const PowerBadgeVisual: React.FC<{
             strokeLinejoin="round"
           />
           <circle cx="34" cy="34" r="19" fill="#18171a" stroke="#d6c3b3" strokeWidth="1.8" />
+        </svg>
+        {labelEl}
+        {numEl}
+      </div>
+    );
+  }
+
+  if (shape === 'volt-capacitor') {
+    return (
+      <div
+        className="relative overflow-hidden rounded-full flex flex-col items-center justify-center border-2 shrink-0"
+        style={{
+          ...boxStyle,
+          borderColor: powerSpec.borderColor,
+          background: powerSpec.gradient,
+          boxShadow: '0 0 14px rgba(56,189,248,0.45), inset 0 0 0 2px rgba(251,191,36,0.42)',
+        }}
+      >
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-[3px] rounded-full border border-sky-200/45"
+        />
+        {labelEl}
+        {numEl}
+      </div>
+    );
+  }
+
+  if (shape === 'volt-hex') {
+    const hexClip = 'polygon(50% 0%, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%)';
+    return (
+      <div
+        className="relative flex items-center justify-center shrink-0"
+        style={{ ...boxStyle, filter: 'drop-shadow(0 3px 9px rgba(56,189,248,0.45))' }}
+      >
+        <div
+          className="absolute inset-0 p-[2.5px]"
+          style={{ clipPath: hexClip, background: 'linear-gradient(155deg, #bae6fd 0%, #fbbf24 100%)' }}
+        >
+          <div
+            className="w-full h-full flex flex-col items-center justify-center"
+            style={{ clipPath: hexClip, background: powerSpec.gradient }}
+          >
+            {labelEl}
+            {numEl}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (shape === 'volt-gear') {
+    return (
+      <div
+        className="relative flex flex-col items-center justify-center shrink-0"
+        style={{ ...boxStyle, filter: 'drop-shadow(0 3px 9px rgba(56,189,248,0.48))' }}
+      >
+        <svg viewBox="0 0 64 64" className="absolute inset-0 w-full h-full">
+          <path
+            d="M27 3h10l2 7.2a22 22 0 0 1 5.4 2.2l6.2-3.9 7.1 7.1-3.9 6.2a22 22 0 0 1 2.2 5.4L61 27v10l-7.2 2a22 22 0 0 1-2.2 5.4l3.9 6.2-7.1 7.1-6.2-3.9a22 22 0 0 1-5.4 2.2L37 61H27l-2-7.2a22 22 0 0 1-5.4-2.2l-6.2 3.9-7.1-7.1 3.9-6.2a22 22 0 0 1-2.2-5.4L3 37V27l7.2-2a22 22 0 0 1 2.2-5.4l-3.9-6.2 7.1-7.1 6.2 3.9a22 22 0 0 1 5.4-2.2Z"
+            fill="#203252"
+            stroke="#7dd3fc"
+            strokeWidth="1.8"
+            strokeLinejoin="round"
+          />
+          <circle cx="32" cy="32" r="20.5" fill="#0d1729" stroke="#fbbf24" strokeWidth="1.6" />
+        </svg>
+        {labelEl}
+        {numEl}
+      </div>
+    );
+  }
+
+  if (shape === 'volt-winged') {
+    return (
+      <div
+        className="relative flex flex-col items-center justify-center shrink-0"
+        style={{ ...boxStyle, filter: 'drop-shadow(0 3px 10px rgba(56,189,248,0.52))' }}
+      >
+        <svg viewBox="0 0 76 64" className="absolute -inset-x-[12%] inset-y-0 w-[124%] h-full overflow-visible">
+          <path
+            d="M22 28 C12 24, 3 16, 1 6 C11 10, 19 14, 26 20 Z"
+            fill="#213557"
+            stroke="#bae6fd"
+            strokeWidth="1.5"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M54 28 C64 24, 73 16, 75 6 C65 10, 57 14, 50 20 Z"
+            fill="#213557"
+            stroke="#bae6fd"
+            strokeWidth="1.5"
+            strokeLinejoin="round"
+          />
+          <circle cx="38" cy="34" r="22" fill="#101b30" stroke="#7dd3fc" strokeWidth="2.2" />
+          <circle cx="38" cy="34" r="18.5" fill="none" stroke="#fbbf24" strokeWidth="1.2" />
+        </svg>
+        <div className="relative flex flex-col items-center justify-center pt-0.5">
+          {labelEl}
+          {numEl}
+        </div>
+      </div>
+    );
+  }
+
+  if (shape === 'volt-aegis') {
+    return (
+      <div
+        className="relative flex flex-col items-center justify-center shrink-0"
+        style={{ ...boxStyle, filter: 'drop-shadow(0 3px 10px rgba(56,189,248,0.52))' }}
+      >
+        <svg viewBox="0 0 60 64" className="absolute inset-0 w-full h-full">
+          <path
+            d="M8 7h44v23c0 15.5-9.5 25-22 30C17.5 55 8 45.5 8 30V7z"
+            fill="#1c2d4a"
+            stroke="#bae6fd"
+            strokeWidth="2.4"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M12.5 11.5h35v18c0 12.2-7.3 19.8-17.5 24-10.2-4.2-17.5-11.8-17.5-24v-18z"
+            fill="#0b1322"
+            stroke="#fbbf24"
+            strokeWidth="1.2"
+          />
+        </svg>
+        <div className="relative flex flex-col items-center justify-center -mt-0.5">
+          {labelEl}
+          {numEl}
+        </div>
+      </div>
+    );
+  }
+
+  if (shape === 'volt-maelstrom') {
+    return (
+      <div
+        className="relative flex flex-col items-center justify-center shrink-0"
+        style={{ ...boxStyle, filter: 'drop-shadow(0 3px 12px rgba(56,189,248,0.62))' }}
+      >
+        <svg viewBox="0 0 68 68" className="absolute -inset-[8%] w-[116%] h-[116%]">
+          <polygon
+            points="34,1 40,16 56,8 49,25 67,34 49,43 56,60 40,52 34,67 28,52 12,60 19,43 1,34 19,25 12,8 28,16"
+            fill="#1d3257"
+            stroke="#f0f9ff"
+            strokeWidth="1.7"
+            strokeLinejoin="round"
+          />
+          <circle cx="34" cy="34" r="19" fill="#0b1426" stroke="#fbbf24" strokeWidth="2" />
         </svg>
         {labelEl}
         {numEl}

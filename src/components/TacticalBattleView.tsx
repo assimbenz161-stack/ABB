@@ -37,6 +37,7 @@ import {
 } from '../game/targetImpactVisuals';
 import {
   formatCombatAttackBanner,
+  formatStatDisplay,
   formatWheelAbilityBanner,
   getExplainBannerText,
 } from '../game/cardLogic';
@@ -2666,10 +2667,10 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
           <span
             data-testid="enemy-power"
             className="px-2 py-0.5 rounded bg-[#140e12]/90 border border-rose-500/55 text-[10px] font-mono-nums font-bold text-rose-200 whitespace-nowrap flex items-center gap-1 shadow"
-            title={`Enemy Power: ${grid.enemyPower}/${grid.enemyMaxPower}`}
+            title={`Enemy Power: ${formatStatDisplay(grid.enemyPower)}/${grid.enemyMaxPower}`}
           >
             <Zap className="w-2.5 h-2.5 text-rose-300" />
-            Enemy: {grid.enemyPower}/{grid.enemyMaxPower}
+            Enemy: {formatStatDisplay(grid.enemyPower)}/{grid.enemyMaxPower}
           </span>
         </div>
         <div className="md:hidden flex flex-col items-start gap-1 mt-1 shrink-0">
@@ -2677,7 +2678,7 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
             DK {grid.enemyDeck.length}
           </div>
           <div className="px-1.5 py-0.5 rounded bg-[#140e12]/90 border border-rose-500/55 text-[9.5px] font-mono-nums font-bold text-rose-200 whitespace-nowrap">
-            PWR {grid.enemyPower}/{grid.enemyMaxPower}
+            PWR {formatStatDisplay(grid.enemyPower)}/{grid.enemyMaxPower}
           </div>
         </div>
 
@@ -3294,10 +3295,10 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
             <span
               data-testid="player-power-mobile"
               className="px-2 py-0.5 rounded bg-[#0f172a]/90 border border-sky-400/75 text-[10px] font-mono-nums font-bold text-sky-200 whitespace-nowrap flex items-center gap-1"
-              title={`Power (${grid.playerPower}/${grid.playerMaxPower}) — +2 Max Power each turn`}
+              title={`Power (${formatStatDisplay(grid.playerPower)}/${grid.playerMaxPower}) — +2 Max Power each turn`}
             >
               <Zap className="w-2.5 h-2.5 text-sky-300" />
-              {grid.playerPower}/{grid.playerMaxPower}
+              {formatStatDisplay(grid.playerPower)}/{grid.playerMaxPower}
             </span>
             <button
               type="button"
@@ -3506,10 +3507,10 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
             <span
               data-testid="player-power"
               className="px-2.5 py-0.5 rounded bg-[#0f172a]/90 border border-sky-400/75 text-[10px] font-mono-nums font-bold text-sky-200 whitespace-nowrap flex items-center gap-1 shadow-[0_0_10px_rgba(56,189,248,0.22)]"
-              title={`Power: ${grid.playerPower}/${grid.playerMaxPower} (+2 Max Power every turn)`}
+              title={`Power: ${formatStatDisplay(grid.playerPower)}/${grid.playerMaxPower} (+2 Max Power every turn)`}
             >
               <Zap className="w-3 h-3 text-sky-300" />
-              Power: {grid.playerPower}/{grid.playerMaxPower}
+              Power: {formatStatDisplay(grid.playerPower)}/{grid.playerMaxPower}
               {settings.allCardsCostOnePower && (
                 <span className="ml-1 text-[9px] text-amber-300 font-display tracking-wider">
                   [1-PWR]

@@ -8,6 +8,7 @@ export const BUNDLED_ART_URLS = {
   deckPlayer: '/src/assets/images/deck_pile_player_1796811231491.jpg',
   graveyardPile: '/src/assets/images/graveyard_pile_skull_1796811231960.jpg',
   frostveilExtractSheet: '/src/assets/images/frostveil_extract_sheet_1797095637189.jpg',
+  voltreaverExtractSheet: '/src/assets/images/voltreaver_extract_sheet_1797098187740.jpg',
 } as const;
 
 export const BUNDLED_CARD_ART: Partial<Record<ArtPresetKey, string>> = {
@@ -23,6 +24,10 @@ export const BUNDLED_CARD_ART: Partial<Record<ArtPresetKey, string>> = {
   'frostveil-warden': '/src/assets/images/frostveil_warden_1797095638225.jpg',
   'frostveil-archon': '/src/assets/images/frostveil_archon_1797095640073.jpg',
   'frostveil-sovereign': '/src/assets/images/frostveil_sovereign_1797095640135.jpg',
+  'voltreaver-squire': '/src/assets/images/voltreaver_l1_2_portrait_1797098187379.jpg',
+  'voltreaver-striker': '/src/assets/images/voltreaver_l3_portrait_1797098185200.jpg',
+  'voltreaver-archon': '/src/assets/images/voltreaver_l4_5_portrait_1797098185687.jpg',
+  'voltreaver-sovereign': '/src/assets/images/voltreaver_l6_portrait_1797098185825.jpg',
 };
 
 export const AI_ART_PROMPTS: Record<string, { prompt: string; aspectRatio: '1:1' | '16:9' | '3:4' }> = {
@@ -155,5 +160,25 @@ export const AI_ART_PROMPTS: Record<string, { prompt: string; aspectRatio: '1:1'
     aspectRatio: '1:1',
     prompt:
       'Dark fantasy trading card portrait of Frostveil Sovereign, mythic ice-dragon champion with crystalline sapphire wings and twin frost-lightning greatswords',
+  },
+  'voltreaver-squire': {
+    aspectRatio: '1:1',
+    prompt:
+      'Dark fantasy trading card portrait of Voltreaver Squire, storm-forged initiate knight in gunmetal steel armor holding a crackling electric halberd',
+  },
+  'voltreaver-striker': {
+    aspectRatio: '1:1',
+    prompt:
+      'Dark fantasy trading card portrait of Voltreaver Striker, horned tempest vanguard knight wielding twin lightning war-blades in a stormy citadel',
+  },
+  'voltreaver-archon': {
+    aspectRatio: '1:1',
+    prompt:
+      'Dark fantasy trading card portrait of Voltreaver Archon, winged thunder paladin wreathed in electric cobalt plasma and gilded storm runes',
+  },
+  'voltreaver-sovereign': {
+    aspectRatio: '1:1',
+    prompt:
+      'Dark fantasy trading card portrait of Voltreaver Sovereign, mythic storm-dragon knight with crackling lightning wings and a maelstrom greatsword',
   },
 };

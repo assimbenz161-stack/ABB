@@ -18,6 +18,7 @@ import {
   getRarityButtonColors,
 } from '../game/cardForgeStyles';
 import { CardFrameOrnament } from './CardFrameOrnament';
+import { formatStatDisplay } from '../game/cardLogic';
 
 export type SocketLayoutMode = 'none' | 'bottom' | 'left' | 'right';
 
@@ -142,6 +143,9 @@ export const GameCard: React.FC<GameCardProps> = ({
 
   const displayHealth = currentHealth !== undefined ? currentHealth : card.health;
   const displayMaxHealth = maxHealth !== undefined ? maxHealth : card.health;
+  const displayAttack = attackOverride ?? card.attack;
+  const attackLabel = formatStatDisplay(displayAttack);
+  const healthLabel = formatStatDisplay(displayHealth);
   const isDamaged = displayHealth < displayMaxHealth;
   const isCritical = displayHealth > 0 && displayHealth <= displayMaxHealth * 0.3;
 
@@ -154,6 +158,7 @@ export const GameCard: React.FC<GameCardProps> = ({
   const isIroncladStyle = card.cardStyle === 'ironclad-steel';
   const isEmberfangStyle = card.cardStyle === 'emberfang-charcoal';
   const isFrostveilStyle = card.cardStyle === 'frostveil-glacial';
+  const isVoltreaverStyle = card.cardStyle === 'voltreaver-storm';
   const hasCustomCrestButton = Boolean(card.crestButton && card.crestButton !== 'default');
   const elementLine =
     card.secondaryElement && card.secondaryElement !== card.element
@@ -161,7 +166,7 @@ export const GameCard: React.FC<GameCardProps> = ({
       : card.element;
   const trimmedClass = card.classification?.trim();
   const subtitleLine =
-    (isIroncladStyle || isEmberfangStyle || isFrostveilStyle) && trimmedClass
+    (isIroncladStyle || isEmberfangStyle || isFrostveilStyle || isVoltreaverStyle) && trimmedClass
       ? trimmedClass.toUpperCase()
       : trimmedClass && trimmedClass.toUpperCase() !== elementLine.toUpperCase()
       ? `${trimmedClass.toUpperCase()} · ${elementLine}`
@@ -212,12 +217,14 @@ export const GameCard: React.FC<GameCardProps> = ({
   const healthSizeFactor = Math.max(0.6, Math.min(1.6, (card.healthSize ?? 100) / 100));
   const healthOffsetX = Math.max(-24, Math.min(24, card.healthOffsetX ?? 0));
   const healthOffsetY = Math.max(-24, Math.min(24, card.healthOffsetY ?? 0));
+  const atkLenScale = attackLabel.length >= 6 ? 0.8 : attackLabel.length >= 5 ? 0.88 : 1;
+  const hpLenScale = healthLabel.length >= 6 ? 0.8 : healthLabel.length >= 5 ? 0.88 : 1;
   const attackIconPx = Math.max(9, Math.round((compact ? 14 : 16) * attackSizeFactor));
   const healthIconPx = Math.max(9, Math.round((compact ? 14 : 16) * healthSizeFactor));
-  const attackTextPx = Math.max(9, Math.round((compact ? 13 : 16) * attackSizeFactor));
-  const healthTextPx = Math.max(9, Math.round((compact ? 13 : 16) * healthSizeFactor));
-  const classicAttackTextPx = Math.max(10, Math.round((compact ? 14 : 17) * attackSizeFactor));
-  const classicHealthTextPx = Math.max(10, Math.round((compact ? 14 : 17) * healthSizeFactor));
+  const attackTextPx = Math.max(9, Math.round((compact ? 13 : 16) * attackSizeFactor * atkLenScale));
+  const healthTextPx = Math.max(9, Math.round((compact ? 13 : 16) * healthSizeFactor * hpLenScale));
+  const classicAttackTextPx = Math.max(10, Math.round((compact ? 14 : 17) * attackSizeFactor * atkLenScale));
+  const classicHealthTextPx = Math.max(10, Math.round((compact ? 14 : 17) * healthSizeFactor * hpLenScale));
 
   const renderSockets = (orientation: 'vertical' | 'horizontal') => {
     const isVert = orientation === 'vertical';
@@ -615,7 +622,7 @@ export const GameCard: React.FC<GameCardProps> = ({
                         color: card.attackColor || '#ffffff',
                       }}
                     >
-                      {attackOverride ?? card.attack}
+                      {attackLabel}
                     </div>
                   </div>
 
@@ -738,7 +745,7 @@ export const GameCard: React.FC<GameCardProps> = ({
                           : { color: card.healthColor || '#ffffff' }),
                       }}
                     >
-                      {displayHealth}
+                      {healthLabel}
                     </div>
                     <HealthStatIcon
                       icon={card.healthIcon}
@@ -793,7 +800,7 @@ export const GameCard: React.FC<GameCardProps> = ({
                     <div className="min-w-0">
                       <div
                         className={`text-[8px] font-semibold tracking-normal leading-none ${
-                          isFrostveilStyle
+                          isFrostveilStyle || isVoltreaverStyle
                             ? 'text-sky-200/85'
                             : isIroncladStyle
                             ? 'text-slate-300/90'
@@ -809,7 +816,7 @@ export const GameCard: React.FC<GameCardProps> = ({
                           color: card.attackColor || '#ffffff',
                         }}
                       >
-                        {attackOverride ?? card.attack}
+                        {attackLabel}
                       </div>
                     </div>
                   </div>
@@ -879,7 +886,7 @@ export const GameCard: React.FC<GameCardProps> = ({
                     <div className="min-w-0">
                       <div
                         className={`text-[8px] font-semibold tracking-normal leading-none ${
-                          isFrostveilStyle
+                          isFrostveilStyle || isVoltreaverStyle
                             ? 'text-sky-200/85'
                             : isIroncladStyle
                             ? 'text-slate-300/90'
@@ -903,7 +910,7 @@ export const GameCard: React.FC<GameCardProps> = ({
                             : { color: card.healthColor || '#ffffff' }),
                         }}
                       >
-                        {displayHealth}
+                        {healthLabel}
                       </div>
                     </div>
                     <HealthStatIcon

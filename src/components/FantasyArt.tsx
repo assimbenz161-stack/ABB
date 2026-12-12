@@ -34,6 +34,10 @@ export const ART_PRESET_OPTIONS: { key: ArtPresetKey; label: string }[] = [
   { key: 'frostveil-warden', label: 'Frostveil — Glacial Warden' },
   { key: 'frostveil-archon', label: 'Frostveil — Tempest Archon' },
   { key: 'frostveil-sovereign', label: 'Frostveil — Apex Sovereign' },
+  { key: 'voltreaver-squire', label: 'Voltreaver — Storm Squire' },
+  { key: 'voltreaver-striker', label: 'Voltreaver — Tempest Striker' },
+  { key: 'voltreaver-archon', label: 'Voltreaver — Thunder Archon' },
+  { key: 'voltreaver-sovereign', label: 'Voltreaver — Maelstrom Sovereign' },
 ];
 
 const FALLBACK_PAINTED_VARIANT: Record<
@@ -99,6 +103,18 @@ const FALLBACK_PAINTED_VARIANT: Record<
   },
   'frostveil-sovereign': {
     src: BUNDLED_CARD_ART['frostveil-sovereign']!,
+  },
+  'voltreaver-squire': {
+    src: BUNDLED_CARD_ART['voltreaver-squire']!,
+  },
+  'voltreaver-striker': {
+    src: BUNDLED_CARD_ART['voltreaver-striker']!,
+  },
+  'voltreaver-archon': {
+    src: BUNDLED_CARD_ART['voltreaver-archon']!,
+  },
+  'voltreaver-sovereign': {
+    src: BUNDLED_CARD_ART['voltreaver-sovereign']!,
   },
 };
 

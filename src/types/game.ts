@@ -41,7 +41,11 @@ export type ArtPresetKey =
   | 'frostveil-initiate'
   | 'frostveil-warden'
   | 'frostveil-archon'
-  | 'frostveil-sovereign';
+  | 'frostveil-sovereign'
+  | 'voltreaver-squire'
+  | 'voltreaver-striker'
+  | 'voltreaver-archon'
+  | 'voltreaver-sovereign';
 
 export type SkillVfxType =
   | 'flame'
@@ -147,7 +151,13 @@ export type CardFrameId =
   | 'frost-l3-spire'
   | 'frost-l4-winged'
   | 'frost-l5-bastion'
-  | 'frost-l6-sovereign';
+  | 'frost-l6-sovereign'
+  | 'volt-l1-conduit'
+  | 'volt-l2-bevel'
+  | 'volt-l3-horned'
+  | 'volt-l4-thunder-wings'
+  | 'volt-l5-rune-archon'
+  | 'volt-l6-maelstrom';
 
 export type CardStyleId =
   | 'classic'
@@ -158,7 +168,8 @@ export type CardStyleId =
   | 'emerald-sylvan'
   | 'ironclad-steel'
   | 'emberfang-charcoal'
-  | 'frostveil-glacial';
+  | 'frostveil-glacial'
+  | 'voltreaver-storm';
 
 export type CrestButtonId =
   | 'default'
@@ -179,7 +190,13 @@ export type CrestButtonId =
   | 'fv-l3-winged-prism'
   | 'fv-l4-frost-wings'
   | 'fv-l5-bastion-aegis'
-  | 'fv-l6-arctic-crown';
+  | 'fv-l6-arctic-crown'
+  | 'vr-l1-spark'
+  | 'vr-l2-chevron'
+  | 'vr-l3-twin-blades'
+  | 'vr-l4-storm-wings'
+  | 'vr-l5-rune-ring'
+  | 'vr-l6-maelstrom-crown';
 
 export type PowerStyleId =
   | 'default'
@@ -201,13 +218,20 @@ export type PowerStyleId =
   | 'frost-l3-shard-gear'
   | 'frost-l4-wing-crest'
   | 'frost-l5-aegis-shield'
-  | 'frost-l6-sovereign';
+  | 'frost-l6-sovereign'
+  | 'volt-l1-capacitor'
+  | 'volt-l2-hex-coil'
+  | 'volt-l3-spark-gear'
+  | 'volt-l4-wing-dynamo'
+  | 'volt-l5-storm-aegis'
+  | 'volt-l6-maelstrom-seal';
 
 export type TypeShapeId =
   | 'default'
   | 'warrior-helm'
   | 'ember-medallion'
   | 'frost-crystal'
+  | 'storm-coil'
   | 'hexagon'
   | 'diamond'
   | 'shield'

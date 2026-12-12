@@ -2,17 +2,22 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DEFAULT_SETTINGS,
+  STORAGE_KEYS,
   applyTurnStartStatusTicks,
   chooseEnemyAction,
   clampNumber,
+  clampStatValue,
+  computeEvolutionStatProgression,
   createCombatant,
   formatCombatAttackBanner,
+  formatStatDisplay,
   formatWheelAbilityBanner,
   getExplainBannerText,
   loadPersistedCards,
   loadPersistedDeletedItems,
   resolveBasicStrike,
   resolveSocketAbility,
+  roundStat,
   sanitizeBattleDecksState,
   sanitizeSettings,
   savePersistedCards,
@@ -121,9 +126,30 @@ test('validateAndBuildCustomCard rejects invalid inputs and accepts valid custom
   assert.equal(duplicateType.sanitized?.secondaryElement, undefined);
 });
 
+const DUEL_HERO_FIXTURE = {
+  ...SEED_CARDS[0],
+  power: 85,
+  attack: 720,
+  health: 840,
+};
+
+const DUEL_ENEMY_FIXTURE = {
+  ...SEED_CARDS[1],
+  power: 90,
+  attack: 810,
+  health: 920,
+};
+
+const DUEL_WEAK_FIXTURE = {
+  ...SEED_CARDS[9],
+  power: 58,
+  attack: 640,
+  health: 660,
+};
+
 test('Flame Slash deals 150 + 25% ATK damage and applies 45 Burn for 2 turns', () => {
-  const hero = createCombatant(SEED_CARDS[0]); // Shadow Fiend: ATK 720, sockets[0] = burn
-  const enemy = createCombatant(SEED_CARDS[1]); // Abyssal Titan
+  const hero = createCombatant(DUEL_HERO_FIXTURE); // ATK 720, sockets[0] = burn
+  const enemy = createCombatant(DUEL_ENEMY_FIXTURE); // Abyssal Titan
 
   const res = resolveSocketAbility(hero, enemy, 0);
   assert.equal(res.abilityName, 'FLAME SLASH!');
@@ -143,8 +169,8 @@ test('Flame Slash deals 150 + 25% ATK damage and applies 45 Burn for 2 turns', (
 });
 
 test('Aegis Bastion grants 180 shield and reflects 30% of incoming damage', () => {
-  const hero = createCombatant(SEED_CARDS[0]); // sockets[1] = armor
-  const enemy = createCombatant(SEED_CARDS[1]);
+  const hero = createCombatant(DUEL_HERO_FIXTURE); // sockets[1] = armor
+  const enemy = createCombatant(DUEL_ENEMY_FIXTURE);
 
   const bastion = resolveSocketAbility(hero, enemy, 1);
   assert.equal(bastion.updatedAttacker.statuses.armor, 180);
@@ -157,9 +183,9 @@ test('Aegis Bastion grants 180 shield and reflects 30% of incoming damage', () =
 });
 
 test('Skull Curse reduces enemy ATK by 25% and steals 60 HP when cursed foe casts', () => {
-  const hero = createCombatant(SEED_CARDS[0]);
+  const hero = createCombatant(DUEL_HERO_FIXTURE);
   hero.currentHealth = 500;
-  const enemy = createCombatant(SEED_CARDS[1]); // Abyssal Titan: sockets[3] = curse
+  const enemy = createCombatant(DUEL_ENEMY_FIXTURE); // Abyssal Titan: sockets[3] = curse
 
   // Enemy casts Skull Curse on hero -> hero is cursed
   const hex = resolveSocketAbility(enemy, hero, 3);
@@ -177,9 +203,9 @@ test('Skull Curse reduces enemy ATK by 25% and steals 60 HP when cursed foe cast
 });
 
 test('Storm Surge Overcharges when enemy Power is lower, refreshing cooldowns + bonus strike', () => {
-  const hero = createCombatant(SEED_CARDS[0]); // Power 85, sockets[2] = haste
+  const hero = createCombatant(DUEL_HERO_FIXTURE); // Power 85, sockets[2] = haste
   hero.socketCooldowns = { 0: 2 };
-  const weakerEnemy = createCombatant(SEED_CARDS[9]); // Blood Knight: Power 58
+  const weakerEnemy = createCombatant(DUEL_WEAK_FIXTURE); // Blood Knight: Power 58
 
   const res = resolveSocketAbility(hero, weakerEnemy, 2);
   assert.equal(res.overcharged, true);
@@ -189,8 +215,8 @@ test('Storm Surge Overcharges when enemy Power is lower, refreshing cooldowns + 
 });
 
 test('Graveyard Echo scales with fallen/waiting roster allies and Executioner Rend 2x crits afflicted foes', () => {
-  const hero = createCombatant(SEED_CARDS[0]); // sockets[3] = drain, sockets[4] = crit
-  const enemy = createCombatant(SEED_CARDS[1]);
+  const hero = createCombatant(DUEL_HERO_FIXTURE); // sockets[3] = drain, sockets[4] = crit
+  const enemy = createCombatant(DUEL_ENEMY_FIXTURE);
 
   const echo = resolveSocketAbility(hero, enemy, 3, { allyEchoCount: 2 });
   assert.equal(echo.abilityName, 'GRAVEYARD ECHO!');
@@ -675,7 +701,7 @@ test('validateAndBuildCustomCard clamps and persists independent width/height an
 });
 
 test('validateAndBuildCustomCard persists element position offsets and expanded card styles', () => {
-  assert.equal(CARD_STYLE_OPTIONS.length, 9);
+  assert.equal(CARD_STYLE_OPTIONS.length, 10);
   for (const styleId of [
     'unclassic-basic',
     'classic',
@@ -686,6 +712,7 @@ test('validateAndBuildCustomCard persists element position offsets and expanded 
     'ironclad-steel',
     'emberfang-charcoal',
     'frostveil-glacial',
+    'voltreaver-storm',
   ] as const) {
     const spec = getCardStyleSpec(styleId);
     assert.equal(spec.id, styleId);
@@ -736,9 +763,9 @@ test('validateAndBuildCustomCard persists element position offsets and expanded 
 });
 
 test('card styles use distinct shapes, rarity buttons depend solely on rarity, and custom text colors sanitize cleanly', () => {
-  // All 9 card styles represent distinct structural shapes rather than frame colors
+  // All 10 card styles represent distinct structural shapes rather than frame colors
   const shapeVariants = new Set(CARD_STYLE_OPTIONS.map((s) => s.shapeVariant));
-  assert.equal(shapeVariants.size, 9);
+  assert.equal(shapeVariants.size, 10);
 
   // Non-classic crest styles share neutral metallic header/footer tones
   const crestStyles = CARD_STYLE_OPTIONS.filter((s) => s.layout === 'crest-bar');
@@ -1095,13 +1122,25 @@ test('Evolution Kit parts (6 frames, 6 crest buttons, ironclad-sapphire orb, war
   assert.equal(defaultCrest.valid, true);
   assert.equal(defaultCrest.sanitized?.crestButton, undefined);
 
+  const expectedIroncladStats = [
+    { id: 'card-ironclad-lvl1', power: 9, attack: 14, health: 68 },
+    { id: 'card-ironclad-lvl2', power: 12, attack: 19, health: 94 },
+    { id: 'card-ironclad-lvl3', power: 16, attack: 26, health: 128 },
+    { id: 'card-ironclad-lvl4', power: 21, attack: 35, health: 174 },
+    { id: 'card-ironclad-lvl5', power: 29, attack: 47, health: 236 },
+    { id: 'card-ironclad-lvl6', power: 38, attack: 64, health: 318 },
+  ];
+
   const ironcladSeeds = SEED_CARDS.filter((c) => c.id.startsWith('card-ironclad-lvl'));
   assert.equal(ironcladSeeds.length, 6);
-  for (const seed of ironcladSeeds) {
+  for (let i = 0; i < ironcladSeeds.length; i++) {
+    const seed = ironcladSeeds[i];
+    const expected = expectedIroncladStats[i];
+    assert.equal(seed.id, expected.id);
     assert.equal(seed.classification, 'WARRIOR');
-    assert.equal(seed.power, 9);
-    assert.equal(seed.attack, 14);
-    assert.equal(seed.health, 68);
+    assert.equal(seed.power, expected.power);
+    assert.equal(seed.attack, expected.attack);
+    assert.equal(seed.health, expected.health);
     assert.equal(seed.artKey, 'ironclad-warrior');
     assert.equal(seed.cardStyle, 'ironclad-steel');
     assert.equal(seed.powerStyle, 'ironclad-sapphire');
@@ -1148,14 +1187,26 @@ test('Emberfang Extract X parts (6 frames, 6 crest buttons, 6 power seals, ember
   assert.equal(customEmber.sanitized?.typeShape, 'ember-medallion');
   assert.equal(customEmber.sanitized?.artKey, 'emberfang-flameblade');
 
+  const expectedEmberStats = [
+    { id: 'card-emberfang-lvl1', attack: 13, health: 65, power: 8 },
+    { id: 'card-emberfang-lvl2', attack: 18, health: 90, power: 11 },
+    { id: 'card-emberfang-lvl3', attack: 25, health: 124, power: 15 },
+    { id: 'card-emberfang-lvl4', attack: 34, health: 169, power: 21 },
+    { id: 'card-emberfang-lvl5', attack: 46, health: 231, power: 28 },
+    { id: 'card-emberfang-lvl6', attack: 63, health: 314, power: 38 },
+  ];
+
   const emberSeeds = SEED_CARDS.filter((c) => c.id.startsWith('card-emberfang-lvl'));
   assert.equal(emberSeeds.length, 6);
-  for (const seed of emberSeeds) {
+  for (let i = 0; i < emberSeeds.length; i++) {
+    const seed = emberSeeds[i];
+    const expected = expectedEmberStats[i];
+    assert.equal(seed.id, expected.id);
     assert.equal(seed.classification, 'FIRE');
     assert.equal(seed.element, 'FIRE');
-    assert.equal(seed.power, 8);
-    assert.equal(seed.attack, 13);
-    assert.equal(seed.health, 65);
+    assert.equal(seed.power, expected.power);
+    assert.equal(seed.attack, expected.attack);
+    assert.equal(seed.health, expected.health);
     assert.equal(seed.cardStyle, 'emberfang-charcoal');
     assert.equal(seed.typeShape, 'ember-medallion');
   }
@@ -1179,9 +1230,9 @@ test('Frostveil Extract X parts (6 frames, 6 crest buttons, 6 power seals, frost
     classification: 'FROST KNIGHT',
     element: 'FROST',
     secondaryElement: 'LIGHTNING',
-    power: 95,
-    attack: 840,
-    health: 980,
+    power: 38,
+    attack: 61,
+    health: 320,
     rarity: 'LEGENDARY',
     effectText: '',
     allowEmptyEffect: true,
@@ -1215,5 +1266,159 @@ test('Frostveil Extract X parts (6 frames, 6 crest buttons, 6 power seals, frost
       assert.ok(seed.attack > frostSeeds[i - 1].attack);
       assert.ok(seed.health > frostSeeds[i - 1].health);
     }
+  }
+});
+
+test('Voltreaver Extract X parts (6 frames, 6 crest buttons, 6 power seals, storm-coil, voltreaver-storm) and 6 benchmark Voltreaver seed cards are valid', () => {
+  const voltFrameIds = CARD_FRAME_OPTIONS.filter((f) => f.id.startsWith('volt-l'));
+  assert.equal(voltFrameIds.length, 6);
+
+  const voltButtons = CREST_BUTTON_OPTIONS.filter((b) => b.id.startsWith('vr-l'));
+  assert.equal(voltButtons.length, 6);
+
+  const voltPowers = POWER_STYLE_OPTIONS.filter((p) => p.id.startsWith('volt-l'));
+  assert.equal(voltPowers.length, 6);
+  assert.equal(new Set(voltPowers.map((p) => p.shapeVariant)).size, 6);
+
+  assert.ok(TYPE_SHAPE_OPTIONS.some((o) => o.id === 'storm-coil'));
+  assert.ok(CARD_STYLE_OPTIONS.some((s) => s.id === 'voltreaver-storm'));
+
+  const customVolt = validateAndBuildCustomCard({
+    name: 'VOLTREAVER CUSTOM',
+    classification: 'STORM KNIGHT',
+    element: 'LIGHTNING',
+    secondaryElement: 'DARK',
+    power: 38,
+    attack: 63,
+    health: 314,
+    rarity: 'LEGENDARY',
+    effectText: '',
+    allowEmptyEffect: true,
+    cardFrame: 'volt-l6-maelstrom',
+    cardStyle: 'voltreaver-storm',
+    crestButton: 'vr-l6-maelstrom-crown',
+    powerStyle: 'volt-l6-maelstrom-seal',
+    typeShape: 'storm-coil',
+    artKey: 'voltreaver-sovereign',
+    sockets: ['haste', 'crit', 'armor'],
+  });
+  assert.equal(customVolt.valid, true);
+  assert.equal(customVolt.sanitized?.cardFrame, 'volt-l6-maelstrom');
+  assert.equal(customVolt.sanitized?.cardStyle, 'voltreaver-storm');
+  assert.equal(customVolt.sanitized?.crestButton, 'vr-l6-maelstrom-crown');
+  assert.equal(customVolt.sanitized?.powerStyle, 'volt-l6-maelstrom-seal');
+  assert.equal(customVolt.sanitized?.typeShape, 'storm-coil');
+  assert.equal(customVolt.sanitized?.artKey, 'voltreaver-sovereign');
+  assert.equal(customVolt.sanitized?.secondaryElement, 'DARK');
+
+  const expectedBenchmark = [
+    { id: 'card-voltreaver-lvl1', attack: 13, health: 65, power: 8, secondary: undefined },
+    { id: 'card-voltreaver-lvl2', attack: 18, health: 90, power: 11, secondary: undefined },
+    { id: 'card-voltreaver-lvl3', attack: 25, health: 124, power: 15, secondary: undefined },
+    { id: 'card-voltreaver-lvl4', attack: 34, health: 169, power: 21, secondary: undefined },
+    { id: 'card-voltreaver-lvl5', attack: 46, health: 231, power: 28, secondary: 'DARK' },
+    { id: 'card-voltreaver-lvl6', attack: 63, health: 314, power: 38, secondary: 'DARK' },
+  ];
+
+  const voltSeeds = SEED_CARDS.filter((c) => c.id.startsWith('card-voltreaver-lvl'));
+  assert.equal(voltSeeds.length, 6);
+  for (let i = 0; i < voltSeeds.length; i++) {
+    const seed = voltSeeds[i];
+    const exp = expectedBenchmark[i];
+    assert.equal(seed.id, exp.id);
+    assert.equal(seed.classification, 'STORM KNIGHT');
+    assert.equal(seed.element, 'LIGHTNING');
+    assert.equal(seed.secondaryElement, exp.secondary);
+    assert.equal(seed.attack, exp.attack);
+    assert.equal(seed.health, exp.health);
+    assert.equal(seed.power, exp.power);
+    assert.equal(seed.cardStyle, 'voltreaver-storm');
+    assert.equal(seed.typeShape, 'storm-coil');
+  }
+});
+
+test('computeEvolutionStatProgression uses whole-integer benchmark by default, hides UI decimals, and keeps dormant 2-decimal math', () => {
+  const rows = computeEvolutionStatProgression();
+  assert.deepEqual(rows, [
+    { level: 1, attack: 13, health: 65, power: 8, attackGain: 0, healthGain: 0, powerGain: 0 },
+    { level: 2, attack: 18, health: 90, power: 11, attackGain: 5, healthGain: 25, powerGain: 3 },
+    { level: 3, attack: 25, health: 124, power: 15, attackGain: 7, healthGain: 34, powerGain: 4 },
+    { level: 4, attack: 34, health: 169, power: 21, attackGain: 9, healthGain: 46, powerGain: 5 },
+    { level: 5, attack: 46, health: 231, power: 28, attackGain: 12, healthGain: 62, powerGain: 7 },
+    { level: 6, attack: 63, health: 314, power: 38, attackGain: 17, healthGain: 83, powerGain: 10 },
+  ]);
+
+  // Dormant decimal math remains preserved when opted in
+  const decimalRows = computeEvolutionStatProgression({ includeDecimals: true });
+  assert.deepEqual(decimalRows[2], {
+    level: 3,
+    attack: 24.75,
+    health: 123.75,
+    power: 15.05,
+    attackGain: 6.75,
+    healthGain: 33.75,
+    powerGain: 4.05,
+  });
+  assert.equal(roundStat(169.31 - 45, 2), 124.31);
+  assert.equal(clampStatValue(24.754, 0, 1000), 24.75);
+  assert.equal(formatStatDisplay(169.31 - 45), '124');
+
+  // Custom forged cards store whole integers cleanly
+  const integerCard = validateAndBuildCustomCard({
+    name: 'SCALED EMBER',
+    element: 'FIRE',
+    power: 15.05,
+    attack: 24.75,
+    health: 123.75,
+    rarity: 'RARE',
+    effectText: '',
+    allowEmptyEffect: true,
+    artKey: 'emberfang-warrior',
+    sockets: ['burn'],
+  });
+  assert.equal(integerCard.valid, true);
+  assert.equal(integerCard.sanitized?.power, 15);
+  assert.equal(integerCard.sanitized?.attack, 25);
+  assert.equal(integerCard.sanitized?.health, 124);
+
+  const combatant = createCombatant(integerCard.sanitized!);
+  assert.equal(combatant.currentHealth, 124);
+  assert.equal(combatant.maxHealth, 124);
+
+  // Verify localStorage migration rebalances legacy high/decimal seed cards to the average benchmark
+  const store = new Map<string, string>();
+  const mockLocalStorage = {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      store.set(k, v);
+    },
+    removeItem: (k: string) => {
+      store.delete(k);
+    },
+  };
+  const prevStorage = (globalThis as { localStorage?: unknown }).localStorage;
+  (globalThis as { localStorage?: unknown }).localStorage = mockLocalStorage;
+  try {
+    const legacySeeds = SEED_CARDS.map((c) => {
+      if (c.id === 'card-shadow-fiend') return { ...c, power: 85, attack: 720, health: 840 };
+      if (c.id === 'card-emberfang-lvl6') return { ...c, power: 37.86, attack: 62.77, health: 313.86 };
+      if (c.id.startsWith('card-emberfang-lvl')) return { ...c, power: 8, attack: 13, health: 65 };
+      return c;
+    });
+    store.set(STORAGE_KEYS.CARDS, JSON.stringify(legacySeeds));
+    store.set(STORAGE_KEYS.EFFECTS_RESET_V2, '1');
+
+    const migrated = loadPersistedCards();
+    const shadowFiend = migrated.find((c) => c.id === 'card-shadow-fiend');
+    assert.equal(shadowFiend?.power, 36);
+    assert.equal(shadowFiend?.attack, 60);
+    assert.equal(shadowFiend?.health, 292);
+
+    const lv6 = migrated.find((c) => c.id === 'card-emberfang-lvl6');
+    assert.equal(lv6?.attack, 63);
+    assert.equal(lv6?.health, 314);
+    assert.equal(lv6?.power, 38);
+  } finally {
+    (globalThis as { localStorage?: unknown }).localStorage = prevStorage;
   }
 });

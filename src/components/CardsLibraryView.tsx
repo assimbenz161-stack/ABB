@@ -61,6 +61,7 @@ import { AI_ART_PROMPTS, BUNDLED_ART_URLS } from '../data/artRegistry';
 import { ElementEmblem } from './PowerSocketIcon';
 import { soundEngine } from '../audio/soundEngine';
 import { getCardStyleSpec } from '../game/cardForgeStyles';
+import { computeEvolutionStatProgression, formatStatDisplay } from '../game/cardLogic';
 import {
   ALL_VISUAL_ART_OPTIONS,
   DEFAULT_SLOT_DURATION_MS,
@@ -1458,7 +1459,7 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
                         2. TOP-RIGHT · POWER (0–100)
                       </div>
                       <p className="text-[#d6c9b2]">
-                        Overall power rating from 0 to 100 (currently <strong className="tabular-nums">{tutorialCard.power}</strong>), scaling ability potency across all 9 battlefield slots.
+                        Overall power rating from 0 to 100 (currently <strong className="tabular-nums">{formatStatDisplay(tutorialCard.power)}</strong>), scaling ability potency across all 9 battlefield slots.
                       </p>
                     </div>
                     <div className="fantasy-inset rounded-lg p-3.5">
@@ -1466,7 +1467,7 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
                         3. BOTTOM · ATTACK &amp; HEALTH (0–1000)
                       </div>
                       <p className="text-[#d6c9b2]">
-                        Attack (<strong className="tabular-nums">{tutorialCard.attack}</strong>) and Health (<strong className="tabular-nums">{tutorialCard.health}</strong>) determine combat trades and commander damage in Battle Mode.
+                        Attack (<strong className="tabular-nums">{formatStatDisplay(tutorialCard.attack)}</strong>) and Health (<strong className="tabular-nums">{formatStatDisplay(tutorialCard.health)}</strong>) determine combat trades and commander damage in Battle Mode.
                       </p>
                     </div>
                     <div className="fantasy-inset rounded-lg p-3.5">
@@ -1556,9 +1557,9 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
                         When an image attachment is provided under the name <strong>"Extract X"</strong>, the AI model executes a rigorous multi-step extraction and generation workflow:
                       </p>
                       <ul className="text-xs text-[#c8b99f] space-y-1.5 list-disc list-inside">
-                        <li><strong>Portrait Extraction:</strong> Precisely crops portrait artwork from the reference image, scales and stores them in asset registries (e.g. Ironclad and Emberfang weapons/characters).</li>
+                        <li><strong>Portrait Extraction:</strong> Precisely crops portrait artwork from the reference image, scales and stores them in asset registries (e.g. Ironclad, Emberfang, Frostveil, and Voltreaver).</li>
                         <li><strong>Kit Parts Generation:</strong> Detects and vectorizes all 6 evolved frames (Level 1 to 6), crest buttons, sculpted power badge seals, and element medallions into the Card Forge component libraries.</li>
-                        <li><strong>Seed Cards &amp; Presets:</strong> Forges all 6 level progression cards with exact stats and exposes them as presets in Card Forge Panel 4 while keeping raw kit parts hidden until a preset is chosen.</li>
+                        <li><strong>Seed Cards &amp; Presets:</strong> Forges all 6 level progression cards with balanced stats and exposes them as presets in Card Forge Panel 4 while keeping raw kit parts hidden until a preset is chosen.</li>
                       </ul>
                     </div>
 
@@ -1601,9 +1602,69 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
                         Accidentally deleted a card or forge preset?
                       </p>
                       <ul className="text-xs text-[#c8b99f] space-y-1.5 list-disc list-inside">
-                        <li><strong>General Archive:</strong> Every deleted item across the app is safely archived in the "Deleted Stuff" tab under General Archives.</li>
+                        <li><strong>General Archive:</strong> Every deleted item across the app is safely archived in the &quot;Deleted Stuff&quot; tab under General Archives.</li>
                         <li><strong>One-Click Restore:</strong> Click the Restore button on any archived card or preset to instantly return it to your active library or preset selector.</li>
                       </ul>
+                    </div>
+                  </div>
+
+                  {/* Monster Leveling & Average Card Power Benchmark Table (Lv 1–6) */}
+                  <div className="fantasy-inset rounded-lg p-4 space-y-3 border border-[#5b472f]/60">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h4 className="font-display text-sm font-bold text-amber-200 tracking-wider">
+                          5. MONSTER LEVELING &amp; AVERAGE POWER BENCHMARK (LV 1–6)
+                        </h4>
+                        <p className="text-xs text-[#c8b99f] mt-0.5">
+                          Example of how a monster levels up from Lv 1 to Lv 6 and the average card Attack, Health, and Power curve across all monsters in Abyssal Legends.
+                        </p>
+                      </div>
+                      <span className="text-[10px] font-display font-bold tracking-wider px-2.5 py-1 rounded border border-amber-500/40 bg-[#1c1610] text-amber-200">
+                        AVERAGE MONSTER CURVE
+                      </span>
+                    </div>
+
+                    <div className="overflow-x-auto rounded-lg border border-[#3e3123] bg-[#0e0c0a]">
+                      <table className="w-full text-left border-collapse text-xs">
+                        <thead>
+                          <tr className="border-b border-[#34291d] text-[#a9987e] font-display tracking-wider text-[11px]">
+                            <th className="py-2.5 px-3">Level</th>
+                            <th className="py-2.5 px-3">Attack (Gain)</th>
+                            <th className="py-2.5 px-3">Health (Gain)</th>
+                            <th className="py-2.5 px-3">Power (Gain)</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#241c14] font-mono-nums">
+                          {computeEvolutionStatProgression().map((row) => (
+                            <tr
+                              key={`tutorial-benchmark-lv${row.level}`}
+                              className="hover:bg-[#19140f] transition-colors text-[#f3ead8]"
+                            >
+                              <td className="py-2 px-3 font-display font-bold text-amber-200">
+                                Lv {row.level}
+                              </td>
+                              <td className="py-2 px-3 whitespace-nowrap">
+                                <span className="font-bold">{formatStatDisplay(row.attack)}</span>{' '}
+                                <span className="italic text-[#a69882]">
+                                  ({row.level === 1 ? 'base' : `+${formatStatDisplay(row.attackGain)}`})
+                                </span>
+                              </td>
+                              <td className="py-2 px-3 whitespace-nowrap">
+                                <span className="font-bold">{formatStatDisplay(row.health)}</span>{' '}
+                                <span className="italic text-[#a69882]">
+                                  ({row.level === 1 ? 'base' : `+${formatStatDisplay(row.healthGain)}`})
+                                </span>
+                              </td>
+                              <td className="py-2 px-3 whitespace-nowrap">
+                                <span className="font-bold">{formatStatDisplay(row.power)}</span>{' '}
+                                <span className="italic text-[#a69882]">
+                                  ({row.level === 1 ? 'base' : `+${formatStatDisplay(row.powerGain)}`})
+                                </span>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
                     </div>
                   </div>
                 </div>

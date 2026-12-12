@@ -1213,6 +1213,244 @@ export const CardFrameOrnament: React.FC<CardFrameOrnamentProps> = ({
           ))}
         </>
       )}
+
+      {/* ================= VOLT L1: STORM CONDUIT ================= */}
+      {shape === 'volt-l1-conduit' && (
+        <>
+          {[
+            'top-[2px] left-[2px]',
+            'top-[2px] right-[2px]',
+            'bottom-[2px] left-[2px]',
+            'bottom-[2px] right-[2px]',
+          ].map((pos, idx) => (
+            <span
+              key={idx}
+              className={`absolute ${pos} w-2.5 h-2.5 rounded-[2px] rotate-45 bg-[#203047] border border-[#7dd3fc] shadow-sm`}
+            />
+          ))}
+          <span className="absolute top-[-2px] left-1/2 -translate-x-1/2 w-8 h-[3px] rounded-full bg-gradient-to-r from-[#38bdf8] via-[#fde68a] to-[#38bdf8]" />
+        </>
+      )}
+
+      {/* ================= VOLT L2: SURGE BEVEL ================= */}
+      {shape === 'volt-l2-bevel' && (
+        <>
+          {[
+            'top-[-2px] left-[-2px]',
+            'top-[-2px] right-[-2px] scale-x-[-1]',
+            'bottom-[-2px] left-[-2px] scale-y-[-1]',
+            'bottom-[-2px] right-[-2px] scale-[-1]',
+          ].map((pos, idx) => (
+            <svg key={idx} viewBox="0 0 32 32" className={`absolute ${pos} ${cornerSize}`}>
+              <polygon points="1,20 1,9 9,1 20,1 16,6 9,6 6,9 6,16" fill="#23324a" stroke="#bae6fd" strokeWidth="1.4" />
+              <line x1="6" y1="6" x2="11" y2="6" stroke="#fbbf24" strokeWidth="1.2" />
+            </svg>
+          ))}
+        </>
+      )}
+
+      {/* ================= VOLT L3: HORNED TEMPEST ================= */}
+      {shape === 'volt-l3-horned' && (
+        <>
+          <svg
+            viewBox="0 0 88 22"
+            className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[8px]' : '-top-[10px]'} ${crestW}`}
+          >
+            <polygon points="10,20 26,11 44,2 62,11 78,20 56,16 44,7 32,16" fill="#1e2d45" stroke="#7dd3fc" strokeWidth="1.3" />
+            <polygon points="44,3 48,11 44,18 40,11" fill="#fbbf24" stroke="#ffffff" strokeWidth="0.9" />
+          </svg>
+          {!hideSideMedallions && (
+            <>
+              <span className={`absolute ${compact ? '-left-[5px]' : '-left-[7px]'} top-1/2 -translate-y-1/2 w-3 h-7 bg-[#22344d] border border-[#7dd3fc] rounded-l-md`} />
+              <span className={`absolute ${compact ? '-right-[5px]' : '-right-[7px]'} top-1/2 -translate-y-1/2 w-3 h-7 bg-[#22344d] border border-[#7dd3fc] rounded-r-md`} />
+            </>
+          )}
+          {[
+            'top-[-4px] left-[-4px]',
+            'top-[-4px] right-[-4px] scale-x-[-1]',
+            'bottom-[-4px] left-[-4px] scale-y-[-1]',
+            'bottom-[-4px] right-[-4px] scale-[-1]',
+          ].map((pos, idx) => (
+            <svg key={idx} viewBox="0 0 34 34" className={`absolute ${pos} ${cornerSize}`}>
+              <polygon points="2,24 2,10 10,2 24,2 18,8 10,8 8,10 8,18" fill="#23324a" stroke="#e0f2fe" strokeWidth="1.3" />
+              <polygon points="4,4 12,4 4,12" fill="#38bdf8" />
+            </svg>
+          ))}
+        </>
+      )}
+
+      {/* ================= VOLT L4: THUNDER WINGS ================= */}
+      {shape === 'volt-l4-thunder-wings' && (
+        <>
+          <svg
+            viewBox="0 0 92 22"
+            className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[9px]' : '-top-[11px]'} ${crestW}`}
+          >
+            <polygon points="10,20 28,9 46,1 64,9 82,20 56,15 46,8 36,15" fill="#1b2942" stroke="#bae6fd" strokeWidth="1.3" />
+            <polygon points="46,3 52,11 46,19 40,11" fill="#38bdf8" stroke="#fde68a" strokeWidth="1" />
+          </svg>
+          {[
+            'top-[-7px] left-[-10px]',
+            'top-[-7px] right-[-10px] scale-x-[-1]',
+          ].map((pos, idx) => (
+            <svg key={`vw-top-${idx}`} viewBox="0 0 44 44" className={`absolute ${pos} ${compact ? 'w-7 h-7' : 'w-10 h-10'}`}>
+              <path
+                d="M15 40 L7 25 L2 9 L14 13 L23 3 L30 9 L40 4 L30 14 L18 16 L15 26 Z"
+                fill="#1f304a"
+                stroke="#7dd3fc"
+                strokeWidth="1.4"
+                strokeLinejoin="round"
+              />
+              <polygon points="12,14 22,8 18,17" fill="#fbbf24" opacity="0.85" />
+            </svg>
+          ))}
+          {[
+            'bottom-[-5px] left-[-6px]',
+            'bottom-[-5px] right-[-6px] scale-x-[-1]',
+          ].map((pos, idx) => (
+            <svg key={`vw-bot-${idx}`} viewBox="0 0 34 34" className={`absolute ${pos} ${cornerSize}`}>
+              <polygon points="3,10 6,24 1,32 18,30 27,25 13,23 9,14" fill="#1f304a" stroke="#bae6fd" strokeWidth="1.3" />
+            </svg>
+          ))}
+          {!hideSideMedallions && (
+            <>
+              <svg
+                viewBox="0 0 24 48"
+                className={`absolute ${compact ? '-left-[9px]' : '-left-[12px]'} top-1/2 -translate-y-1/2 ${sideW}`}
+              >
+                <polygon points="19,4 11,14 2,24 11,34 19,44 15,24" fill="#1f304a" stroke="#bae6fd" strokeWidth="1.3" />
+                <polygon points="14,16 7,24 14,32 17,24" fill="#fbbf24" />
+              </svg>
+              <svg
+                viewBox="0 0 24 48"
+                className={`absolute ${compact ? '-right-[9px]' : '-right-[12px]'} top-1/2 -translate-y-1/2 ${sideW}`}
+              >
+                <polygon points="5,4 13,14 22,24 13,34 5,44 9,24" fill="#1f304a" stroke="#bae6fd" strokeWidth="1.3" />
+                <polygon points="10,16 17,24 10,32 7,24" fill="#fbbf24" />
+              </svg>
+            </>
+          )}
+        </>
+      )}
+
+      {/* ================= VOLT L5: RUNE ARCHON ================= */}
+      {shape === 'volt-l5-rune-archon' && (
+        <>
+          <svg
+            viewBox="0 0 100 24"
+            className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[9px]' : '-top-[11px]'} ${crestW}`}
+          >
+            <polygon points="6,21 24,6 38,11 50,1 62,11 76,6 94,21 66,17 50,10 34,17" fill="#1a2740" stroke="#e0f2fe" strokeWidth="1.4" />
+            <polygon points="50,3 56,12 50,20 44,12" fill="#fbbf24" stroke="#ffffff" strokeWidth="1" />
+          </svg>
+          <svg
+            viewBox="0 0 96 24"
+            className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-bottom-[8px]' : '-bottom-[10px]'} ${crestW}`}
+          >
+            <polygon points="6,2 24,14 48,22 72,14 90,2 62,6 48,14 34,6" fill="#1a2740" stroke="#e0f2fe" strokeWidth="1.4" />
+            <polygon points="48,9 53,14 48,19 43,14" fill="#38bdf8" />
+          </svg>
+          {!hideSideMedallions && (
+            <>
+              <svg
+                viewBox="0 0 28 52"
+                className={`absolute ${compact ? '-left-[10px]' : '-left-[14px]'} top-1/2 -translate-y-1/2 ${sideW}`}
+              >
+                <polygon points="22,4 12,15 1,26 12,37 22,48 16,32 10,26 16,20" fill="#1e2d4a" stroke="#e0f2fe" strokeWidth="1.4" />
+                <polygon points="16,17 6,26 16,35 20,26" fill="#38bdf8" />
+              </svg>
+              <svg
+                viewBox="0 0 28 52"
+                className={`absolute ${compact ? '-right-[10px]' : '-right-[14px]'} top-1/2 -translate-y-1/2 ${sideW}`}
+              >
+                <polygon points="6,4 16,15 27,26 16,37 6,48 12,32 18,26 12,20" fill="#1e2d4a" stroke="#e0f2fe" strokeWidth="1.4" />
+                <polygon points="12,17 22,26 12,35 8,26" fill="#38bdf8" />
+              </svg>
+            </>
+          )}
+          {[
+            'top-[-5px] left-[-5px]',
+            'top-[-5px] right-[-5px] scale-x-[-1]',
+            'bottom-[-5px] left-[-5px] scale-y-[-1]',
+            'bottom-[-5px] right-[-5px] scale-[-1]',
+          ].map((pos, idx) => (
+            <svg key={idx} viewBox="0 0 38 38" className={`absolute ${pos} ${cornerSize}`}>
+              <polygon
+                points="2,28 2,11 11,2 28,2 22,9 12,9 9,12 9,22"
+                fill="#1a2740"
+                stroke="#bae6fd"
+                strokeWidth="1.4"
+              />
+              <polygon points="5,5 13,5 5,13" fill="#fbbf24" />
+            </svg>
+          ))}
+        </>
+      )}
+
+      {/* ================= VOLT L6: MAELSTROM APEX ================= */}
+      {shape === 'volt-l6-maelstrom' && (
+        <>
+          <svg
+            viewBox="0 0 108 26"
+            className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[10px]' : '-top-[14px]'} ${crestW}`}
+          >
+            <polygon
+              points="2,24 18,12 31,16 40,5 54,1 68,5 77,16 90,12 106,24 72,20 54,11 36,20"
+              fill="#152036"
+              stroke="#e0f2fe"
+              strokeWidth="1.4"
+            />
+            <polygon points="54,3 61,13 54,22 47,13" fill="#38bdf8" stroke="#fde68a" strokeWidth="1.2" />
+            <polygon points="54,7 57,13 54,18 51,13" fill="#ffffff" />
+          </svg>
+          <svg
+            viewBox="0 0 104 24"
+            className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-bottom-[10px]' : '-bottom-[13px]'} ${crestW}`}
+          >
+            <polygon
+              points="4,2 22,12 38,8 52,22 66,8 82,12 100,2 68,6 52,14 36,6"
+              fill="#152036"
+              stroke="#e0f2fe"
+              strokeWidth="1.4"
+            />
+            <polygon points="52,5 58,13 52,20 46,13" fill="#fbbf24" stroke="#ffffff" strokeWidth="1" />
+          </svg>
+          {!hideSideMedallions && (
+            <>
+              <svg
+                viewBox="0 0 30 56"
+                className={`absolute ${compact ? '-left-[12px]' : '-left-[15px]'} top-1/2 -translate-y-1/2 ${sideW}`}
+              >
+                <polygon points="24,3 14,14 1,28 14,42 24,53 18,35 10,28 18,21" fill="#17243d" stroke="#f0f9ff" strokeWidth="1.4" />
+                <polygon points="17,18 6,28 17,38 22,28" fill="#38bdf8" stroke="#fde68a" strokeWidth="0.9" />
+              </svg>
+              <svg
+                viewBox="0 0 30 56"
+                className={`absolute ${compact ? '-right-[12px]' : '-right-[15px]'} top-1/2 -translate-y-1/2 ${sideW}`}
+              >
+                <polygon points="6,3 16,14 29,28 16,42 6,53 12,35 20,28 12,21" fill="#17243d" stroke="#f0f9ff" strokeWidth="1.4" />
+                <polygon points="13,18 24,28 13,38 8,28" fill="#38bdf8" stroke="#fde68a" strokeWidth="0.9" />
+              </svg>
+            </>
+          )}
+          {[
+            'top-[-7px] left-[-7px]',
+            'top-[-7px] right-[-7px] scale-x-[-1]',
+            'bottom-[-7px] left-[-7px] scale-y-[-1]',
+            'bottom-[-7px] right-[-7px] scale-[-1]',
+          ].map((pos, idx) => (
+            <svg key={idx} viewBox="0 0 40 40" className={`absolute ${pos} ${cornerSize}`}>
+              <polygon
+                points="2,30 7,16 1,1 16,7 30,2 20,11 12,12 11,20"
+                fill="#152036"
+                stroke="#ffffff"
+                strokeWidth="1.4"
+              />
+              <polygon points="4,4 14,8 8,14" fill="#fbbf24" />
+            </svg>
+          ))}
+        </>
+      )}
     </div>
   );
 };
@@ -1406,6 +1644,55 @@ export const FrameShapeSwatch: React.FC<{ frameId: CardFrameId }> = ({ frameId }
         <>
           <span className="pointer-events-none absolute -top-[4px] left-1/2 -translate-x-1/2 w-2.5 h-3 rotate-45 bg-[#38bdf8] border border-white" />
           <span className="pointer-events-none absolute -bottom-[3px] left-1/2 -translate-x-1/2 w-2 h-2.5 rotate-45 bg-[#7dd3fc]" />
+          <span className="pointer-events-none absolute -top-[2px] -left-[2px] w-2.5 h-2.5 bg-[#38bdf8] rotate-45" />
+          <span className="pointer-events-none absolute -top-[2px] -right-[2px] w-2.5 h-2.5 bg-[#38bdf8] rotate-45" />
+          <span className="pointer-events-none absolute top-1/2 -left-[4px] -translate-y-1/2 w-2.5 h-2.5 bg-[#e0f2fe] rotate-45" />
+          <span className="pointer-events-none absolute top-1/2 -right-[4px] -translate-y-1/2 w-2.5 h-2.5 bg-[#e0f2fe] rotate-45" />
+        </>
+      )}
+      {frameId === 'volt-l1-conduit' && (
+        <>
+          <span className="pointer-events-none absolute top-[1px] left-[1px] w-1 h-1 rotate-45 bg-[#7dd3fc]" />
+          <span className="pointer-events-none absolute top-[1px] right-[1px] w-1 h-1 rotate-45 bg-[#7dd3fc]" />
+          <span className="pointer-events-none absolute bottom-[1px] left-[1px] w-1 h-1 rotate-45 bg-[#7dd3fc]" />
+          <span className="pointer-events-none absolute bottom-[1px] right-[1px] w-1 h-1 rotate-45 bg-[#7dd3fc]" />
+        </>
+      )}
+      {frameId === 'volt-l2-bevel' && (
+        <>
+          <span className="pointer-events-none absolute -top-[1px] -left-[1px] w-2 h-1 bg-[#7dd3fc] -rotate-45" />
+          <span className="pointer-events-none absolute -top-[1px] -right-[1px] w-2 h-1 bg-[#7dd3fc] rotate-45" />
+          <span className="pointer-events-none absolute -bottom-[1px] -left-[1px] w-2 h-1 bg-[#fbbf24] rotate-45" />
+          <span className="pointer-events-none absolute -bottom-[1px] -right-[1px] w-2 h-1 bg-[#fbbf24] -rotate-45" />
+        </>
+      )}
+      {frameId === 'volt-l3-horned' && (
+        <>
+          <span className="pointer-events-none absolute -top-[3px] left-1/2 -translate-x-1/2 w-2 h-2 rotate-45 bg-[#fbbf24] border border-[#e0f2fe]" />
+          <span className="pointer-events-none absolute top-1/2 -left-[2px] -translate-y-1/2 w-1.5 h-2.5 bg-[#7dd3fc]" />
+          <span className="pointer-events-none absolute top-1/2 -right-[2px] -translate-y-1/2 w-1.5 h-2.5 bg-[#7dd3fc]" />
+        </>
+      )}
+      {frameId === 'volt-l4-thunder-wings' && (
+        <>
+          <span className="pointer-events-none absolute -top-[3px] -left-[3px] w-2.5 h-2.5 bg-[#7dd3fc] -rotate-12" />
+          <span className="pointer-events-none absolute -top-[3px] -right-[3px] w-2.5 h-2.5 bg-[#7dd3fc] rotate-12" />
+          <span className="pointer-events-none absolute top-1/2 -left-[3px] -translate-y-1/2 w-2 h-2 bg-[#fbbf24] rotate-45" />
+          <span className="pointer-events-none absolute top-1/2 -right-[3px] -translate-y-1/2 w-2 h-2 bg-[#fbbf24] rotate-45" />
+        </>
+      )}
+      {frameId === 'volt-l5-rune-archon' && (
+        <>
+          <span className="pointer-events-none absolute -top-[3px] left-1/2 -translate-x-1/2 w-3 h-2 bg-[#fbbf24] border border-[#f0f9ff]" />
+          <span className="pointer-events-none absolute -bottom-[3px] left-1/2 -translate-x-1/2 w-2.5 h-2 rotate-45 bg-[#38bdf8]" />
+          <span className="pointer-events-none absolute top-1/2 -left-[3px] -translate-y-1/2 w-2 h-2.5 rotate-45 bg-[#bae6fd]" />
+          <span className="pointer-events-none absolute top-1/2 -right-[3px] -translate-y-1/2 w-2 h-2.5 rotate-45 bg-[#bae6fd]" />
+        </>
+      )}
+      {frameId === 'volt-l6-maelstrom' && (
+        <>
+          <span className="pointer-events-none absolute -top-[4px] left-1/2 -translate-x-1/2 w-2.5 h-3 rotate-45 bg-[#38bdf8] border border-[#fde68a]" />
+          <span className="pointer-events-none absolute -bottom-[3px] left-1/2 -translate-x-1/2 w-2 h-2.5 rotate-45 bg-[#fbbf24]" />
           <span className="pointer-events-none absolute -top-[2px] -left-[2px] w-2.5 h-2.5 bg-[#38bdf8] rotate-45" />
           <span className="pointer-events-none absolute -top-[2px] -right-[2px] w-2.5 h-2.5 bg-[#38bdf8] rotate-45" />
           <span className="pointer-events-none absolute top-1/2 -left-[4px] -translate-y-1/2 w-2.5 h-2.5 bg-[#e0f2fe] rotate-45" />

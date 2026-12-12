@@ -44,6 +44,9 @@ import { AttackStatIcon, HealthStatIcon } from './StatIcon';
 import {
   MAX_BATTLE_DECK_SIZE,
   clampNumber,
+  clampStatValue,
+  computeEvolutionStatProgression,
+  formatStatDisplay,
   loadPersistedForgePresets,
   savePersistedForgePresets,
   validateAndBuildCustomCard,
@@ -115,6 +118,10 @@ const GALLERY_PORTRAIT_META: Partial<Record<ArtPresetKey, string>> = {
   'frostveil-warden': 'Frostveil Warden #18',
   'frostveil-archon': 'Frostveil Archon #19',
   'frostveil-sovereign': 'Frostveil Sovereign #20',
+  'voltreaver-squire': 'Voltreaver Squire #21',
+  'voltreaver-striker': 'Voltreaver Striker #22',
+  'voltreaver-archon': 'Voltreaver Archon #23',
+  'voltreaver-sovereign': 'Voltreaver Sovereign #24',
 };
 
 const EVO_COLLECTION_FRAMES: { id: CardFrameId; shortLabel: string; title: string }[] = [
@@ -189,6 +196,33 @@ const FROSTVEIL_COLLECTION_POWERS: { id: PowerStyleId; shortLabel: string; title
   { id: 'frost-l6-sovereign', shortLabel: 'L6 CROWN', title: 'Frost L6: Sovereign Crown' },
 ];
 
+const VOLTREAVER_COLLECTION_FRAMES: { id: CardFrameId; shortLabel: string; title: string }[] = [
+  { id: 'volt-l1-conduit', shortLabel: 'L1 CONDUIT', title: 'Voltreaver L1: Storm Conduit' },
+  { id: 'volt-l2-bevel', shortLabel: 'L2 BEVEL', title: 'Voltreaver L2: Surge Bevel' },
+  { id: 'volt-l3-horned', shortLabel: 'L3 HORNED', title: 'Voltreaver L3: Horned Conduit' },
+  { id: 'volt-l4-thunder-wings', shortLabel: 'L4 WINGS', title: 'Voltreaver L4: Thunder Wings' },
+  { id: 'volt-l5-rune-archon', shortLabel: 'L5 ARCHON', title: 'Voltreaver L5: Rune Archon' },
+  { id: 'volt-l6-maelstrom', shortLabel: 'L6 APEX', title: 'Voltreaver L6: Maelstrom Apex' },
+];
+
+const VOLTREAVER_COLLECTION_BUTTONS: { id: CrestButtonId; shortLabel: string; title: string }[] = [
+  { id: 'vr-l1-spark', shortLabel: 'L1 SPARK', title: 'Voltreaver L1: Spark Plate' },
+  { id: 'vr-l2-chevron', shortLabel: 'L2 CHEVRN', title: 'Voltreaver L2: Surge Chevron' },
+  { id: 'vr-l3-twin-blades', shortLabel: 'L3 BLADES', title: 'Voltreaver L3: Twin Storm Blades' },
+  { id: 'vr-l4-storm-wings', shortLabel: 'L4 WINGS', title: 'Voltreaver L4: Tempest Wings' },
+  { id: 'vr-l5-rune-ring', shortLabel: 'L5 RUNE', title: 'Voltreaver L5: Rune Ring' },
+  { id: 'vr-l6-maelstrom-crown', shortLabel: 'L6 CROWN', title: 'Voltreaver L6: Maelstrom Crown' },
+];
+
+const VOLTREAVER_COLLECTION_POWERS: { id: PowerStyleId; shortLabel: string; title: string }[] = [
+  { id: 'volt-l1-capacitor', shortLabel: 'L1 CAP', title: 'Voltreaver L1: Storm Capacitor' },
+  { id: 'volt-l2-hex-coil', shortLabel: 'L2 COIL', title: 'Voltreaver L2: Hex Coil Seal' },
+  { id: 'volt-l3-spark-gear', shortLabel: 'L3 GEAR', title: 'Voltreaver L3: Spark Gear' },
+  { id: 'volt-l4-wing-dynamo', shortLabel: 'L4 WING', title: 'Voltreaver L4: Winged Dynamo' },
+  { id: 'volt-l5-storm-aegis', shortLabel: 'L5 AEGIS', title: 'Voltreaver L5: Storm Aegis' },
+  { id: 'volt-l6-maelstrom-seal', shortLabel: 'L6 CROWN', title: 'Voltreaver L6: Maelstrom Seal' },
+];
+
 const RARITY_CHIP_CLASSES: Record<RarityTier, { active: string; idle: string }> = {
   COMMON: {
     active: 'border-slate-300 bg-slate-800/90 text-slate-100 shadow-[0_0_10px_rgba(148,163,184,0.35)]',
@@ -260,10 +294,10 @@ const DEFAULT_FORGE_STATE = {
   classificationColor: undefined as string | undefined,
   effectText: 'Unleashes molten hellfire across enemy lines on arrival.',
   effectTextEnabled: false,
-  power: 85,
+  power: 38,
   attackRange: 'melee' as CardAttackRange,
-  attack: 740,
-  health: 860,
+  attack: 63,
+  health: 314,
   attackIcon: 'sword' as AttackIconId,
   attackColor: undefined as string | undefined,
   attackIconColor: undefined as string | undefined,
@@ -367,8 +401,13 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
   const [cardHeight, setCardHeight] = useState(DEFAULT_FORGE_STATE.cardHeight);
   const [presets, setPresets] = useState<ForgePreset[]>(() => loadPersistedForgePresets());
   const [selectedPresetId, setSelectedPresetId] = useState<string>('');
-  const [extractKitTab, setExtractKitTab] = useState<'frostveil' | 'ironclad' | 'emberfang' | 'all'>('all');
-  const [showExtractSheetRef, setShowExtractSheetRef] = useState(false);
+  const [extractKitTab, setExtractKitTab] = useState<
+    'voltreaver' | 'frostveil' | 'ironclad' | 'emberfang' | 'all'
+  >('all');
+  const [showExtractSheetRef, setShowExtractSheetRef] = useState<'frostveil' | 'voltreaver' | null>(
+    null
+  );
+  const [statScalingTableOpen, setStatScalingTableOpen] = useState(false);
   const [presetNameInput, setPresetNameInput] = useState('');
   const [presetNotice, setPresetNotice] = useState<string | null>(null);
   const [artKey, setArtKey] = useState<ArtPresetKey>(DEFAULT_FORGE_STATE.artKey);
@@ -518,9 +557,9 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
       cardHeight,
       element: primaryElement,
       secondaryElement,
-      power: clampNumber(power, 0, 100),
-      attack: clampNumber(attack, 0, 1000),
-      health: clampNumber(health, 1, 1000),
+      power: clampStatValue(power, 0, 100, 0),
+      attack: clampStatValue(attack, 0, 1000, 0),
+      health: clampStatValue(health, 1, 1000, 0),
       attackIcon,
       attackColor,
       attackIconColor,
@@ -712,6 +751,12 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
     return emberSeeds.map((seed) => pool.find((c) => c.id === seed.id) ?? seed);
   }, [allCards]);
 
+  const voltreaverCardPresets = useMemo(() => {
+    const pool = allCards && allCards.length > 0 ? allCards : SEED_CARDS;
+    const voltSeeds = SEED_CARDS.filter((c) => c.id.startsWith('card-voltreaver-lvl'));
+    return voltSeeds.map((seed) => pool.find((c) => c.id === seed.id) ?? seed);
+  }, [allCards]);
+
   const frostveilCardPresets = useMemo(() => {
     const pool = allCards && allCards.length > 0 ? allCards : SEED_CARDS;
     const frostSeeds = SEED_CARDS.filter((c) => c.id.startsWith('card-frostveil-lvl'));
@@ -724,7 +769,8 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
       (c) =>
         !c.id.startsWith('card-ironclad-lvl') &&
         !c.id.startsWith('card-emberfang-lvl') &&
-        !c.id.startsWith('card-frostveil-lvl')
+        !c.id.startsWith('card-frostveil-lvl') &&
+        !c.id.startsWith('card-voltreaver-lvl')
     );
     return [
       ...others.filter((c) => c.isCustom),
@@ -793,9 +839,9 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
     const newPreset: ForgePreset = {
       id: `preset-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       name: label,
-      power: clampNumber(power, 0, 100),
-      attack: clampNumber(attack, 0, 1000),
-      health: clampNumber(health, 1, 1000),
+      power: clampStatValue(power, 0, 100, 0),
+      attack: clampStatValue(attack, 0, 1000, 0),
+      health: clampStatValue(health, 1, 1000, 0),
       cardFrame,
       cardStyle,
       crestButton,
@@ -857,6 +903,7 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
     if (presetId.startsWith('card:')) {
       const targetCardId = presetId.slice('card:'.length);
       const cardPreset = [
+        ...voltreaverCardPresets,
         ...frostveilCardPresets,
         ...ironcladCardPresets,
         ...emberfangCardPresets,
@@ -864,7 +911,9 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
       ].find((c) => c.id === targetCardId);
       if (!cardPreset) return;
       soundEngine.playClick();
-      if (targetCardId.startsWith('card-frostveil-lvl')) {
+      if (targetCardId.startsWith('card-voltreaver-lvl')) {
+        setExtractKitTab('voltreaver');
+      } else if (targetCardId.startsWith('card-frostveil-lvl')) {
         setExtractKitTab('frostveil');
       } else if (targetCardId.startsWith('card-emberfang-lvl')) {
         setExtractKitTab('emberfang');
@@ -1002,6 +1051,7 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
       const targetId = selectedPresetId.slice('card:'.length);
       return (
         [
+          ...voltreaverCardPresets,
           ...frostveilCardPresets,
           ...ironcladCardPresets,
           ...emberfangCardPresets,
@@ -1012,6 +1062,7 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
     return presets.find((p) => p.id === selectedPresetId)?.name ?? null;
   }, [
     selectedPresetId,
+    voltreaverCardPresets,
     frostveilCardPresets,
     ironcladCardPresets,
     emberfangCardPresets,
@@ -1020,6 +1071,7 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
   ]);
 
   const totalPresetCount =
+    voltreaverCardPresets.length +
     frostveilCardPresets.length +
     ironcladCardPresets.length +
     emberfangCardPresets.length +
@@ -1084,6 +1136,7 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
             <div className="flex flex-wrap items-center gap-1.5">
               {(
                 [
+                  { id: 'voltreaver', label: 'VOLTREAVER KIT' },
                   { id: 'frostveil', label: 'FROSTVEIL KIT' },
                   { id: 'emberfang', label: 'EMBERFANG KIT' },
                   { id: 'ironclad', label: 'IRONCLAD KIT' },
@@ -1121,6 +1174,241 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
               </button>
             </div>
           </div>
+
+          {(extractKitTab === 'voltreaver' || extractKitTab === 'all') && (
+            <div className="space-y-2">
+              <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-4 gap-2.5">
+                {/* 6 Voltreaver Evolution Frames */}
+                <div className="rounded-lg border border-[#3a426e] bg-[#0f111c] p-2">
+                  <div className="text-[9.5px] font-display font-bold tracking-[0.12em] text-indigo-200/90 mb-1.5">
+                    VOLTREAVER FRAMES (LVL 1 – 6)
+                  </div>
+                  <div className="grid grid-cols-6 gap-1">
+                    {VOLTREAVER_COLLECTION_FRAMES.map((item) => {
+                      const active = cardFrame === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          title={item.title}
+                          aria-pressed={active}
+                          onClick={() => {
+                            soundEngine.playClick();
+                            setCardFrame(item.id);
+                            setSavedCard(null);
+                          }}
+                          className={`rounded border p-1 flex flex-col items-center gap-0.5 cursor-pointer transition-all ${
+                            active
+                              ? 'border-sky-400 bg-[#1a2240] shadow-[0_0_10px_rgba(99,102,241,0.38)]'
+                              : 'border-[#2c3256] bg-[#0b0d17] hover:border-sky-400/70'
+                          }`}
+                        >
+                          <FrameShapeSwatch frameId={item.id} />
+                          <span className="text-[8px] font-display font-bold tracking-wider text-indigo-100 truncate w-full text-center">
+                            {item.shortLabel}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* 6 Voltreaver Center Crest Buttons */}
+                <div className="rounded-lg border border-[#3a426e] bg-[#0f111c] p-2">
+                  <div className="text-[9.5px] font-display font-bold tracking-[0.12em] text-indigo-200/90 mb-1.5">
+                    VOLTREAVER CREST BUTTONS (LVL 1 – 6)
+                  </div>
+                  <div className="grid grid-cols-6 gap-1">
+                    {VOLTREAVER_COLLECTION_BUTTONS.map((btn) => {
+                      const active = crestButton === btn.id;
+                      return (
+                        <button
+                          key={btn.id}
+                          type="button"
+                          title={btn.title}
+                          aria-pressed={active}
+                          onClick={() => {
+                            soundEngine.playClick();
+                            setCrestButton(btn.id);
+                            setSavedCard(null);
+                          }}
+                          className={`rounded border p-1 flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all ${
+                            active
+                              ? 'border-sky-400 bg-[#1a2240] shadow-[0_0_10px_rgba(99,102,241,0.38)]'
+                              : 'border-[#2c3256] bg-[#0b0d17] hover:border-sky-400/70'
+                          }`}
+                        >
+                          <div className="h-[26px] flex items-center justify-center">
+                            <CrestButtonEmblem crestButton={btn.id} rarity={rarity} sizePx={22} />
+                          </div>
+                          <span className="text-[8px] font-display font-bold tracking-wider text-indigo-100 truncate w-full text-center">
+                            {btn.shortLabel}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* 6 Voltreaver Sculpted Power Badges */}
+                <div className="rounded-lg border border-[#3a426e] bg-[#0f111c] p-2">
+                  <div className="text-[9.5px] font-display font-bold tracking-[0.12em] text-indigo-200/90 mb-1.5">
+                    VOLTREAVER POWER SEALS (LVL 1 – 6)
+                  </div>
+                  <div className="grid grid-cols-6 gap-1">
+                    {VOLTREAVER_COLLECTION_POWERS.map((pw) => {
+                      const active = powerStyle === pw.id;
+                      return (
+                        <button
+                          key={pw.id}
+                          type="button"
+                          title={pw.title}
+                          aria-pressed={active}
+                          onClick={() => {
+                            soundEngine.playClick();
+                            setPowerStyle(pw.id);
+                            setSavedCard(null);
+                          }}
+                          className={`rounded border p-1 flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all ${
+                            active
+                              ? 'border-sky-400 bg-[#1a2240] shadow-[0_0_10px_rgba(99,102,241,0.38)]'
+                              : 'border-[#2c3256] bg-[#0b0d17] hover:border-sky-400/70'
+                          }`}
+                        >
+                          <div className="h-[26px] flex items-center justify-center">
+                            <PowerBadgeVisual
+                              powerStyle={pw.id}
+                              value={power}
+                              sizePx={22}
+                              valueSizePx={10}
+                            />
+                          </div>
+                          <span className="text-[8px] font-display font-bold tracking-wider text-indigo-100 truncate w-full text-center">
+                            {pw.shortLabel}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Voltreaver Style, Storm Coil & 4 Extracted Evolution Portraits */}
+                <div className="rounded-lg border border-[#3a426e] bg-[#0f111c] p-2">
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <span className="text-[9.5px] font-display font-bold tracking-[0.12em] text-indigo-200/90">
+                      STORM STYLE, COIL &amp; ART
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setShowExtractSheetRef((v) => (v === 'voltreaver' ? null : 'voltreaver'));
+                      }}
+                      className="text-[9px] font-display font-bold tracking-wider text-sky-300 hover:text-sky-100 underline cursor-pointer"
+                    >
+                      {showExtractSheetRef === 'voltreaver' ? 'HIDE SOURCE PIC' : 'VIEW SOURCE PIC'}
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-6 gap-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setCardStyle('voltreaver-storm');
+                        setSavedCard(null);
+                      }}
+                      className={`rounded border px-1 py-1.5 flex flex-col items-center justify-center gap-1 cursor-pointer transition-all ${
+                        cardStyle === 'voltreaver-storm'
+                          ? 'border-sky-400 bg-[#1a2240] text-indigo-100'
+                          : 'border-[#2c3256] bg-[#0b0d17] text-slate-300 hover:border-sky-400/70'
+                      }`}
+                    >
+                      <span className="w-5 h-5 rounded border border-sky-400 bg-gradient-to-b from-[#23253b] to-[#111320]" />
+                      <span className="text-[7px] font-display font-bold tracking-wider text-center leading-tight">
+                        STORM
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setTypeShape('storm-coil');
+                        setSelectedElements(['LIGHTNING', 'DARK']);
+                        setClassification('STORM KNIGHT');
+                        setSavedCard(null);
+                      }}
+                      className={`rounded border px-1 py-1.5 flex flex-col items-center justify-center gap-1 cursor-pointer transition-all ${
+                        typeShape === 'storm-coil'
+                          ? 'border-sky-400 bg-[#1a2240] text-indigo-100'
+                          : 'border-[#2c3256] bg-[#0b0d17] text-slate-300 hover:border-sky-400/70'
+                      }`}
+                    >
+                      <ElementEmblem element="LIGHTNING" shape="storm-coil" sizePx={20} />
+                      <span className="text-[7px] font-display font-bold tracking-wider text-center leading-tight">
+                        COIL
+                      </span>
+                    </button>
+
+                    {(
+                      [
+                        { key: 'voltreaver-squire', label: 'SQRE' },
+                        { key: 'voltreaver-striker', label: 'STRK' },
+                        { key: 'voltreaver-archon', label: 'ARCH' },
+                        { key: 'voltreaver-sovereign', label: 'SOVR' },
+                      ] as const
+                    ).map((artOpt) => (
+                      <button
+                        key={artOpt.key}
+                        type="button"
+                        onClick={() => {
+                          soundEngine.playClick();
+                          setCustomArtUrl('');
+                          setArtKey(artOpt.key);
+                          setSavedCard(null);
+                        }}
+                        className={`rounded border px-1 py-1.5 flex flex-col items-center justify-center gap-1 cursor-pointer transition-all ${
+                          !customArtUrl && artKey === artOpt.key
+                            ? 'border-sky-400 bg-[#1a2240] text-indigo-100'
+                            : 'border-[#2c3256] bg-[#0b0d17] text-slate-300 hover:border-sky-400/70'
+                        }`}
+                      >
+                        <div className="w-6 h-5 rounded overflow-hidden border border-sky-500/70 bg-[#0b0d12]">
+                          <FantasyArt
+                            artKey={artOpt.key}
+                            cachedArtMap={cachedArtMap}
+                            alt={artOpt.label}
+                          />
+                        </div>
+                        <span className="text-[7px] font-display font-bold tracking-wider text-center leading-tight">
+                          {artOpt.label}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {showExtractSheetRef === 'voltreaver' && (
+                <div className="rounded-lg border border-indigo-500/50 bg-[#0d101c] p-2.5 flex flex-col sm:flex-row items-center gap-3">
+                  <img
+                    src={BUNDLED_ART_URLS.voltreaverExtractSheet}
+                    alt="Voltreaver Extract X Evolution Reference Sheet"
+                    referrerPolicy="no-referrer"
+                    className="w-full sm:w-72 rounded border border-[#3a426e] object-cover shadow-lg"
+                  />
+                  <div className="space-y-1 text-[11px] text-slate-300">
+                    <div className="font-display font-bold text-indigo-200 tracking-wider">
+                      VOLTREAVER EXTRACT X · SOURCE EVOLUTION SHEET
+                    </div>
+                    <p className="text-[#b0b8d4] leading-relaxed">
+                      Generated storm-knight concept sheet used to extract 4 progressive portraits, 6 lightning-forged frames (LVL 1–6), 6 storm crest buttons, 6 sculpted capacitor/maelstrom power seals, and the Storm Slate card style aligned to the average monster progression.
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           {(extractKitTab === 'frostveil' || extractKitTab === 'all') && (
             <div className="space-y-2">
@@ -1249,11 +1537,11 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
                       type="button"
                       onClick={() => {
                         soundEngine.playClick();
-                        setShowExtractSheetRef((v) => !v);
+                        setShowExtractSheetRef((v) => (v === 'frostveil' ? null : 'frostveil'));
                       }}
                       className="text-[9px] font-display font-bold tracking-wider text-sky-300 hover:text-sky-100 underline cursor-pointer"
                     >
-                      {showExtractSheetRef ? 'HIDE SOURCE PIC' : 'VIEW SOURCE PIC'}
+                      {showExtractSheetRef === 'frostveil' ? 'HIDE SOURCE PIC' : 'VIEW SOURCE PIC'}
                     </button>
                   </div>
                   <div className="grid grid-cols-6 gap-1">
@@ -1336,7 +1624,7 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
                 </div>
               </div>
 
-              {showExtractSheetRef && (
+              {showExtractSheetRef === 'frostveil' && (
                 <div className="rounded-lg border border-sky-500/50 bg-[#0b1018] p-2.5 flex flex-col sm:flex-row items-center gap-3">
                   <img
                     src={BUNDLED_ART_URLS.frostveilExtractSheet}
@@ -2243,7 +2531,7 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
                   aria-label="Decrease power"
                   onClick={() => {
                     soundEngine.playClick();
-                    setPower((v) => clampNumber(v - 5, 0, 100));
+                    setPower((v) => clampStatValue(v - 1, 0, 100, 0));
                     setSavedCard(null);
                   }}
                   className="px-2.5 py-2 bg-[#1c1713] hover:bg-[#2a211b] text-amber-200 cursor-pointer border-r border-[#453523]"
@@ -2255,9 +2543,10 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
                   type="number"
                   min={0}
                   max={100}
-                  value={power}
+                  step={1}
+                  value={Math.round(power)}
                   onChange={(e) => {
-                    setPower(clampNumber(Number(e.target.value) || 0, 0, 100));
+                    setPower(clampStatValue(Number(e.target.value) || 0, 0, 100, 0));
                     setSavedCard(null);
                   }}
                   className="w-16 bg-transparent text-center font-display text-sm font-bold text-white tabular-nums focus:outline-none"
@@ -2267,7 +2556,7 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
                   aria-label="Increase power"
                   onClick={() => {
                     soundEngine.playClick();
-                    setPower((v) => clampNumber(v + 5, 0, 100));
+                    setPower((v) => clampStatValue(v + 1, 0, 100, 0));
                     setSavedCard(null);
                   }}
                   className="px-2.5 py-2 bg-[#1c1713] hover:bg-[#2a211b] text-amber-200 cursor-pointer border-l border-[#453523]"
@@ -2289,8 +2578,16 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
                   aria-hidden="true"
                   className="pointer-events-none absolute top-0.5 inset-x-2 h-1.5 rounded-full bg-gradient-to-b from-white/40 to-transparent"
                 />
-                <span className="relative font-display text-sm font-extrabold text-white tabular-nums drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
-                  {power}
+                <span
+                  className={`relative font-display font-extrabold text-white tabular-nums drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] ${
+                    formatStatDisplay(power).length >= 5
+                      ? 'text-[10px]'
+                      : formatStatDisplay(power).length === 4
+                      ? 'text-xs'
+                      : 'text-sm'
+                  }`}
+                >
+                  {formatStatDisplay(power)}
                 </span>
               </div>
             </div>
@@ -2308,7 +2605,7 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
                   aria-label="Decrease base attack"
                   onClick={() => {
                     soundEngine.playClick();
-                    setAttack((v) => clampNumber(v - 20, 0, 1000));
+                    setAttack((v) => clampStatValue(v - 5, 0, 1000, 0));
                     setSavedCard(null);
                   }}
                   className="px-2 py-2 bg-[#1c1713] hover:bg-[#2a211b] text-amber-200 cursor-pointer border-r border-[#453523]"
@@ -2320,12 +2617,13 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
                   type="number"
                   min={0}
                   max={1000}
-                  value={attack}
+                  step={1}
+                  value={Math.round(attack)}
                   onChange={(e) => {
-                    setAttack(clampNumber(Number(e.target.value) || 0, 0, 1000));
+                    setAttack(clampStatValue(Number(e.target.value) || 0, 0, 1000, 0));
                     setSavedCard(null);
                   }}
-                  className="w-14 bg-transparent text-center font-display text-sm font-bold tabular-nums focus:outline-none"
+                  className="w-16 bg-transparent text-center font-display text-sm font-bold tabular-nums focus:outline-none"
                   style={{ color: attackColor || '#ffffff' }}
                 />
                 <button
@@ -2333,7 +2631,7 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
                   aria-label="Increase base attack"
                   onClick={() => {
                     soundEngine.playClick();
-                    setAttack((v) => clampNumber(v + 20, 0, 1000));
+                    setAttack((v) => clampStatValue(v + 5, 0, 1000, 0));
                     setSavedCard(null);
                   }}
                   className="px-2 py-2 bg-[#1c1713] hover:bg-[#2a211b] text-amber-200 cursor-pointer border-l border-[#453523]"
@@ -2660,7 +2958,7 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
                   aria-label="Decrease base health"
                   onClick={() => {
                     soundEngine.playClick();
-                    setHealth((v) => clampNumber(v - 20, 1, 1000));
+                    setHealth((v) => clampStatValue(v - 5, 1, 1000, 0));
                     setSavedCard(null);
                   }}
                   className="px-2 py-2 bg-[#1c1713] hover:bg-[#2a211b] text-amber-200 cursor-pointer border-r border-[#453523]"
@@ -2672,12 +2970,13 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
                   type="number"
                   min={1}
                   max={1000}
-                  value={health}
+                  step={1}
+                  value={Math.round(health)}
                   onChange={(e) => {
-                    setHealth(clampNumber(Number(e.target.value) || 1, 1, 1000));
+                    setHealth(clampStatValue(Number(e.target.value) || 1, 1, 1000, 0));
                     setSavedCard(null);
                   }}
-                  className="w-14 bg-transparent text-center font-display text-sm font-bold tabular-nums focus:outline-none"
+                  className="w-16 bg-transparent text-center font-display text-sm font-bold tabular-nums focus:outline-none"
                   style={{ color: healthColor || '#ffffff' }}
                 />
                 <button
@@ -2685,7 +2984,7 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
                   aria-label="Increase base health"
                   onClick={() => {
                     soundEngine.playClick();
-                    setHealth((v) => clampNumber(v + 20, 1, 1000));
+                    setHealth((v) => clampStatValue(v + 5, 1, 1000, 0));
                     setSavedCard(null);
                   }}
                   className="px-2 py-2 bg-[#1c1713] hover:bg-[#2a211b] text-amber-200 cursor-pointer border-l border-[#453523]"
@@ -3006,6 +3305,110 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
               </div>
             )}
           </div>
+
+          {/* Evolution Level Stat Scaler (Lv 1–6 · +5/+25/+3 ×1.35 per level) */}
+          {(() => {
+            const progressionRows = computeEvolutionStatProgression();
+            return (
+              <div className="rounded-lg border border-[#4a3a27] bg-[#13100d] p-2.5 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-display text-[9.5px] font-bold tracking-[0.12em] text-amber-200">
+                    EVOLUTION STAT SCALING (LV 1–6)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setStatScalingTableOpen((v) => !v);
+                    }}
+                    className="text-[9px] font-display font-bold tracking-wider text-amber-300/90 hover:text-amber-200 underline cursor-pointer"
+                  >
+                    {statScalingTableOpen ? 'Hide Table' : 'Table'}
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-6 gap-1">
+                  {progressionRows.map((row) => {
+                    const isMatched =
+                      Math.round(attack) === row.attack &&
+                      Math.round(health) === row.health &&
+                      Math.round(power) === row.power;
+                    return (
+                      <button
+                        key={row.level}
+                        type="button"
+                        title={`Lv ${row.level}: ATK ${formatStatDisplay(row.attack)} / HP ${formatStatDisplay(row.health)} / PWR ${formatStatDisplay(row.power)}`}
+                        onClick={() => {
+                          soundEngine.playClick();
+                          setAttack(row.attack);
+                          setHealth(row.health);
+                          setPower(row.power);
+                          setSavedCard(null);
+                        }}
+                        className={`rounded border py-1 text-[9.5px] font-display font-bold tracking-wider cursor-pointer transition-all ${
+                          isMatched
+                            ? 'border-amber-400 bg-[#362613] text-amber-100 shadow-[0_0_8px_rgba(251,191,36,0.3)]'
+                            : 'border-[#3d3020] bg-[#0e0c0b] text-[#cbb89a] hover:border-amber-400/70'
+                        }`}
+                      >
+                        LV {row.level}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {statScalingTableOpen && (
+                  <div className="rounded border border-[#3a2d1e] bg-[#0b0a09] overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-[9.5px] font-mono-nums">
+                      <thead>
+                        <tr className="border-b border-[#2e2418] text-[#9b8c76]">
+                          <th className="py-1 px-1.5 font-display">LVL</th>
+                          <th className="py-1 px-1.5 font-display">ATK</th>
+                          <th className="py-1 px-1.5 font-display">HP</th>
+                          <th className="py-1 px-1.5 font-display">PWR</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {progressionRows.map((row) => (
+                          <tr
+                            key={`row-${row.level}`}
+                            onClick={() => {
+                              soundEngine.playClick();
+                              setAttack(row.attack);
+                              setHealth(row.health);
+                              setPower(row.power);
+                              setSavedCard(null);
+                            }}
+                            className="border-b border-[#211a11] last:border-b-0 hover:bg-[#1e1710] cursor-pointer text-[#e9dec8]"
+                          >
+                            <td className="py-1 px-1.5 font-bold text-amber-200">Lv {row.level}</td>
+                            <td className="py-1 px-1.5 whitespace-nowrap">
+                              {formatStatDisplay(row.attack)}{' '}
+                              <span className="text-[#8e7f68]">
+                                ({row.level === 1 ? 'base' : `+${formatStatDisplay(row.attackGain)}`})
+                              </span>
+                            </td>
+                            <td className="py-1 px-1.5 whitespace-nowrap">
+                              {formatStatDisplay(row.health)}{' '}
+                              <span className="text-[#8e7f68]">
+                                ({row.level === 1 ? 'base' : `+${formatStatDisplay(row.healthGain)}`})
+                              </span>
+                            </td>
+                            <td className="py-1 px-1.5 whitespace-nowrap">
+                              {formatStatDisplay(row.power)}{' '}
+                              <span className="text-[#8e7f68]">
+                                ({row.level === 1 ? 'base' : `+${formatStatDisplay(row.powerGain)}`})
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           {/* Select Frame */}
           <div>
@@ -3762,10 +4165,18 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
                 <option value="" className="bg-[#151210]">
                   — Choose a card or saved preset —
                 </option>
+                <optgroup label="THE EXTRACT X · VOLTREAVER (LVL 1 – 6)" className="bg-[#151210] text-indigo-300">
+                  {voltreaverCardPresets.map((c) => (
+                    <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">
+                      {c.name} · P{formatStatDisplay(c.power)} {formatStatDisplay(c.attack)}/{formatStatDisplay(c.health)}
+                      {c.subtitle ? ` (${c.subtitle.replace(/^Level \d+:\s*/i, '')})` : ''}
+                    </option>
+                  ))}
+                </optgroup>
                 <optgroup label="THE EXTRACT X · FROSTVEIL (LVL 1 – 6)" className="bg-[#151210] text-sky-300">
                   {frostveilCardPresets.map((c) => (
                     <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">
-                      {c.name} · P{c.power} {c.attack}/{c.health}
+                      {c.name} · P{formatStatDisplay(c.power)} {formatStatDisplay(c.attack)}/{formatStatDisplay(c.health)}
                       {c.subtitle ? ` (${c.subtitle.replace(/^Level \d+:\s*/i, '')})` : ''}
                     </option>
                   ))}
@@ -3773,7 +4184,7 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
                 <optgroup label="THE EXTRACT X · IRONCLAD (LVL 1 – 6)" className="bg-[#151210] text-sky-200">
                   {ironcladCardPresets.map((c) => (
                     <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">
-                      {c.name} · P{c.power} {c.attack}/{c.health}
+                      {c.name} · P{formatStatDisplay(c.power)} {formatStatDisplay(c.attack)}/{formatStatDisplay(c.health)}
                       {c.subtitle ? ` (${c.subtitle.replace(/^Level \d+:\s*/i, '')})` : ''}
                     </option>
                   ))}
@@ -3781,7 +4192,7 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
                 <optgroup label="THE EXTRACT X · EMBERFANG (LVL 1 – 6)" className="bg-[#151210] text-orange-300">
                   {emberfangCardPresets.map((c) => (
                     <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">
-                      {c.name} · P{c.power} {c.attack}/{c.health}
+                      {c.name} · P{formatStatDisplay(c.power)} {formatStatDisplay(c.attack)}/{formatStatDisplay(c.health)}
                       {c.subtitle ? ` (${c.subtitle.replace(/^Level \d+:\s*/i, '')})` : ''}
                     </option>
                   ))}
@@ -3791,7 +4202,7 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
                     {createdCardPresets.map((c) => (
                       <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">
                         {c.isCustom ? '★ ' : ''}
-                        {c.name} · P{c.power} {c.attack}/{c.health}
+                        {c.name} · P{formatStatDisplay(c.power)} {formatStatDisplay(c.attack)}/{formatStatDisplay(c.health)}
                       </option>
                     ))}
                   </optgroup>
@@ -3800,7 +4211,7 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
                   <optgroup label="MY SAVED PRESETS" className="bg-[#151210] text-emerald-200">
                     {presets.map((preset) => (
                       <option key={preset.id} value={preset.id} className="bg-[#151210] text-[#f5ebd6]">
-                        {preset.name} · P{preset.power} {preset.attack}/{preset.health} · {preset.cardWidth}×
+                        {preset.name} · P{formatStatDisplay(preset.power)} {formatStatDisplay(preset.attack)}/{formatStatDisplay(preset.health)} · {preset.cardWidth}×
                         {preset.cardHeight}%
                       </option>
                     ))}
@@ -4005,8 +4416,8 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
           </div>
 
           <div className="text-[10.5px] font-display font-bold tracking-wider text-[#d8c7ab] text-center">
-            {previewCard.name} · {rarity} {shortClassLabel.toUpperCase()} · {previewCard.power}{' '}
-            POWER
+            {previewCard.name} · {rarity} {shortClassLabel.toUpperCase()} ·{' '}
+            {formatStatDisplay(previewCard.power)} POWER
           </div>
 
           {errors.length > 0 && (

@@ -1,4 +1,9 @@
-import { clampNumber, getElementalMultiplier } from './cardLogic';
+import {
+  clampNumber,
+  clampStatValue,
+  getElementalMultiplier,
+  roundStat,
+} from './cardLogic';
 import { resolveBattleModeActionVisual } from './attackVisuals';
 import {
   WHEEL_EFFECT_META,
@@ -37,7 +42,7 @@ export function getCardSummonPowerCost(
   allCardsCostOnePower = false
 ): number {
   if (allCardsCostOnePower) return 1;
-  return clampNumber(card.power, 0, 100);
+  return clampStatValue(card.power, 0, 100);
 }
 
 export interface BattleGridState {
@@ -135,13 +140,13 @@ function buildDeckPool(seedCards: CardData[], targetSize: number, priorityIds: s
 }
 
 export function createBoardUnit(card: CardData, uid: string, isCommander = false): BattleBoardUnit {
-  const hp = clampNumber(card.health, 1, 1000);
+  const hp = clampStatValue(card.health, 1, 1000);
   return {
     uid,
     card: { ...card, sockets: [...card.sockets] },
     currentHealth: hp,
     maxHealth: hp,
-    attack: clampNumber(card.attack, 0, 1000),
+    attack: clampStatValue(card.attack, 0, 1000),
     isCommander,
     hasAttacked: false,
   };
@@ -352,9 +357,9 @@ export function summonCardToSlot(
     for (const adj of [slotIndex - 1, slotIndex + 1]) {
       const ally = adj >= 0 && adj < GRID_SLOT_COUNT ? board[adj] : null;
       if (ally && ally.currentHealth > 0) {
-        const healed = Math.min(blessAmount, ally.maxHealth - ally.currentHealth);
+        const healed = roundStat(Math.min(blessAmount, ally.maxHealth - ally.currentHealth));
         if (healed > 0) {
-          board[adj] = { ...ally, currentHealth: ally.currentHealth + healed };
+          board[adj] = { ...ally, currentHealth: roundStat(ally.currentHealth + healed) };
           events.push({
             side,
             fromSlot: slotIndex,
@@ -382,9 +387,9 @@ export function summonCardToSlot(
       const target = enemyBoard[targetSlot];
       if (!target || target.currentHealth <= 0) continue;
 
-      const nextHp = Math.max(0, target.currentHealth - onSummonDmg);
+      const nextHp = roundStat(Math.max(0, target.currentHealth - onSummonDmg));
       const ko = nextHp <= 0;
-      dmgAcc += onSummonDmg;
+      dmgAcc = roundStat(dmgAcc + onSummonDmg);
       if (ko) {
         enemyBoard[targetSlot] = null;
         enemyGraveyard.push(target.card);
@@ -408,9 +413,13 @@ export function summonCardToSlot(
   const nextState: BattleGridState = {
     ...state,
     playerPower:
-      side === 'player' ? Math.max(0, state.playerPower - summonCost) : state.playerPower,
+      side === 'player'
+        ? roundStat(Math.max(0, state.playerPower - summonCost))
+        : state.playerPower,
     enemyPower:
-      side === 'enemy' ? Math.max(0, state.enemyPower - summonCost) : state.enemyPower,
+      side === 'enemy'
+        ? roundStat(Math.max(0, state.enemyPower - summonCost))
+        : state.enemyPower,
     playerBoard: side === 'player' ? board : enemyBoard,
     enemyBoard: side === 'player' ? enemyBoard : board,
     playerHand: side === 'player' ? handAfterDraw : state.playerHand,
@@ -498,7 +507,7 @@ export function resolveBoardUnitAttack(
   const mode: EffectModeId =
     modeOverride ?? attacker.card.attackMode ?? attacker.card.effectTrigger?.mode ?? 'strike';
   const elemMult = getElementalMultiplier(attacker.card.element, defender.card.element);
-  const rawBase = Math.round(attacker.attack * 0.42 * elemMult);
+  const rawBase = Math.round(attacker.attack * 0.62 * elemMult);
   const modeFactor =
     mode === 'lightning'
       ? 1.15
@@ -507,19 +516,25 @@ export function resolveBoardUnitAttack(
       : mode === 'shield'
       ? 0.9
       : 1;
-  const damage = clampNumber(Math.round(rawBase * modeFactor), 45, 560);
-  const nextHp = Math.max(0, defender.currentHealth - damage);
+  const damage = clampNumber(Math.round(rawBase * modeFactor), 6, 560);
+  const nextHp = roundStat(Math.max(0, defender.currentHealth - damage), 0);
   const ko = nextHp <= 0;
 
   let selfHeal = 0;
   let shieldAmount = 0;
   let nextAttackerHp = attacker.currentHealth;
   if (mode === 'heal') {
-    selfHeal = Math.min(attacker.maxHealth - attacker.currentHealth, Math.max(45, Math.round(damage * 0.45)));
-    nextAttackerHp = attacker.currentHealth + selfHeal;
+    selfHeal = roundStat(
+      Math.min(attacker.maxHealth - attacker.currentHealth, Math.max(6, Math.round(damage * 0.45))),
+      0
+    );
+    nextAttackerHp = roundStat(attacker.currentHealth + selfHeal, 0);
   } else if (mode === 'shield') {
-    shieldAmount = Math.max(40, Math.round(attacker.card.power * 0.65));
-    nextAttackerHp = Math.min(attacker.maxHealth, attacker.currentHealth + Math.round(shieldAmount * 0.5));
+    shieldAmount = Math.max(8, Math.round(attacker.card.power * 0.65));
+    nextAttackerHp = roundStat(
+      Math.min(attacker.maxHealth, attacker.currentHealth + Math.round(shieldAmount * 0.5)),
+      0
+    );
   }
 
   let updatedAttacker: BattleBoardUnit = {
@@ -544,7 +559,7 @@ export function resolveBoardUnitAttack(
     defGraveyard.push(defender.card);
   } else {
     const nextDefAtk =
-      mode === 'curse' ? Math.max(50, Math.round(defender.attack * 0.9)) : defender.attack;
+      mode === 'curse' ? Math.max(5, Math.round(defender.attack * 0.9)) : defender.attack;
     let updatedDefender: BattleBoardUnit = { ...defender, currentHealth: nextHp, attack: nextDefAtk };
     if (impactId === 'burn' || impactId === 'poison' || impactId === 'curse' || impactId === 'drain') {
       updatedDefender = attachUnitTargetImpact(
@@ -615,19 +630,21 @@ export function resolveBoardUnitSupportAction(
   }
 
   const potency = clampNumber(
-    Math.round(caster.attack * 0.25 + caster.card.power * 1.4),
-    80,
+    Math.round(caster.attack * 0.35 + caster.card.power * 1.4),
+    16,
     260
   );
   const healGain = mode === 'heal' ? potency : Math.round(potency * 0.55);
-  const actualHeal = Math.max(0, Math.min(target.maxHealth - target.currentHealth, healGain));
+  const actualHeal = roundStat(
+    Math.max(0, Math.min(target.maxHealth - target.currentHealth, healGain))
+  );
   const shieldAmount = mode === 'shield' ? potency : 0;
 
   if (casterSlot === targetSlot) {
     board[casterSlot] = attachUnitTargetImpact(
       {
         ...caster,
-        currentHealth: caster.currentHealth + actualHeal,
+        currentHealth: roundStat(caster.currentHealth + actualHeal),
         hasAttacked: true,
       },
       mode,
@@ -639,7 +656,7 @@ export function resolveBoardUnitSupportAction(
     board[targetSlot] = attachUnitTargetImpact(
       {
         ...target,
-        currentHealth: target.currentHealth + actualHeal,
+        currentHealth: roundStat(target.currentHealth + actualHeal),
       },
       mode,
       caster.card.name,
@@ -764,13 +781,15 @@ export function resolveBoardWheelEffectTrigger(
       }
     }
     const target = board[bestTargetSlot] ?? caster;
-    const healGain = Math.min(amount, Math.max(0, target.maxHealth - target.currentHealth));
+    const healGain = roundStat(
+      Math.min(amount, Math.max(0, target.maxHealth - target.currentHealth))
+    );
 
     if (bestTargetSlot === unitSlot) {
       board[unitSlot] = attachUnitTargetImpact(
         {
           ...caster,
-          currentHealth: caster.currentHealth + healGain,
+          currentHealth: roundStat(caster.currentHealth + healGain),
           hasAttacked: true,
         },
         'heal',
@@ -782,7 +801,7 @@ export function resolveBoardWheelEffectTrigger(
       board[bestTargetSlot] = attachUnitTargetImpact(
         {
           ...target,
-          currentHealth: target.currentHealth + healGain,
+          currentHealth: roundStat(target.currentHealth + healGain),
         },
         'heal',
         caster.card.name,
@@ -815,11 +834,11 @@ export function resolveBoardWheelEffectTrigger(
 
   if (effectId === 'shield' || effectId === 'thorns') {
     const shieldGain = amount;
-    const nextMax = Math.max(caster.maxHealth, caster.currentHealth + shieldGain);
+    const nextMax = roundStat(Math.max(caster.maxHealth, caster.currentHealth + shieldGain));
     board[unitSlot] = attachUnitTargetImpact(
       {
         ...caster,
-        currentHealth: Math.min(1400, caster.currentHealth + shieldGain),
+        currentHealth: roundStat(Math.min(1400, caster.currentHealth + shieldGain)),
         maxHealth: Math.min(1400, nextMax),
         hasAttacked: true,
       },
@@ -869,8 +888,8 @@ export function resolveBoardWheelEffectTrigger(
   const elemMult = getElementalMultiplier(caster.card.element, target.card.element);
 
   if (effectId === 'burn' || effectId === 'poison') {
-    const damage = clampNumber(Math.round(caster.attack * 0.44 * elemMult) + amount, 65, 700);
-    const nextHp = Math.max(0, target.currentHealth - damage);
+    const damage = clampNumber(Math.round(caster.attack * 0.55 * elemMult) + amount, 10, 700);
+    const nextHp = roundStat(Math.max(0, target.currentHealth - damage), 0);
     const ko = nextHp <= 0;
     board[unitSlot] = { ...caster, hasAttacked: true };
     if (ko) {
@@ -912,8 +931,8 @@ export function resolveBoardWheelEffectTrigger(
   }
 
   if (effectId === 'curse') {
-    const damage = clampNumber(Math.round(caster.attack * 0.36 * elemMult), 55, 480);
-    const nextHp = Math.max(0, target.currentHealth - damage);
+    const damage = clampNumber(Math.round(caster.attack * 0.48 * elemMult), 8, 480);
+    const nextHp = roundStat(Math.max(0, target.currentHealth - damage), 0);
     const ko = nextHp <= 0;
     const atkFactor = Math.max(0.25, (100 - amount) / 100);
     board[unitSlot] = { ...caster, hasAttacked: true };
@@ -925,7 +944,7 @@ export function resolveBoardWheelEffectTrigger(
         {
           ...target,
           currentHealth: nextHp,
-          attack: Math.max(50, Math.round(target.attack * atkFactor)),
+          attack: Math.max(5, Math.round(target.attack * atkFactor)),
         },
         'curse',
         caster.card.name,
@@ -961,8 +980,8 @@ export function resolveBoardWheelEffectTrigger(
 
   if (effectId === 'overcharge' || effectId === 'fury') {
     const boostedAtk = Math.min(1000, Math.round(caster.attack * ((100 + amount) / 100)));
-    const damage = clampNumber(Math.round(boostedAtk * 0.44 * elemMult), 75, 720);
-    const nextHp = Math.max(0, target.currentHealth - damage);
+    const damage = clampNumber(Math.round(boostedAtk * 0.58 * elemMult), 10, 720);
+    const nextHp = roundStat(Math.max(0, target.currentHealth - damage), 0);
     const ko = nextHp <= 0;
     board[unitSlot] = attachUnitTargetImpact(
       { ...caster, attack: boostedAtk, hasAttacked: true },
@@ -1004,14 +1023,16 @@ export function resolveBoardWheelEffectTrigger(
   }
 
   if (effectId === 'drain' || effectId === 'blood') {
-    const damage = clampNumber(Math.round(caster.attack * 0.34 * elemMult) + amount, 65, 680);
-    const nextHp = Math.max(0, target.currentHealth - damage);
+    const damage = clampNumber(Math.round(caster.attack * 0.48 * elemMult) + amount, 10, 680);
+    const nextHp = roundStat(Math.max(0, target.currentHealth - damage), 0);
     const ko = nextHp <= 0;
     const siphonAmount = effectId === 'drain' ? 50 : amount;
-    const actualHeal = Math.min(caster.maxHealth - caster.currentHealth, siphonAmount);
+    const actualHeal = roundStat(
+      Math.min(caster.maxHealth - caster.currentHealth, siphonAmount)
+    );
     board[unitSlot] = {
       ...caster,
-      currentHealth: caster.currentHealth + actualHeal,
+      currentHealth: roundStat(caster.currentHealth + actualHeal),
       hasAttacked: true,
     };
     if (ko) {
@@ -1058,9 +1079,9 @@ export function resolveBoardWheelEffectTrigger(
   const baseDmg =
     effectId === 'summon-burst'
       ? amount
-      : Math.round(caster.attack * 0.38 * elemMult) + amount;
-  const damage = clampNumber(isExecuteCrit ? baseDmg * 2 : baseDmg, 70, 820);
-  const nextHp = Math.max(0, target.currentHealth - damage);
+      : Math.round(caster.attack * 0.52 * elemMult) + amount;
+  const damage = clampNumber(isExecuteCrit ? baseDmg * 2 : baseDmg, 10, 820);
+  const nextHp = roundStat(Math.max(0, target.currentHealth - damage), 0);
   const ko = nextHp <= 0;
   board[unitSlot] = { ...caster, hasAttacked: true };
   if (ko) {
@@ -1233,11 +1254,11 @@ export function processBoardTargetImpactTicks(
 
       if (!ko) {
         if (meta.beneficial) {
-          heal = Math.min(unit.maxHealth - hp, Math.max(0, impact.tickHeal));
-          hp += heal;
+          heal = roundStat(Math.min(unit.maxHealth - hp, Math.max(0, impact.tickHeal)));
+          hp = roundStat(hp + heal);
         } else if (impact.tickDamage > 0) {
           dmg = impact.tickDamage;
-          hp = Math.max(0, hp - dmg);
+          hp = roundStat(Math.max(0, hp - dmg));
           if (side === 'enemy') totalPlayerDmg += dmg;
           if (hp <= 0) ko = true;
         }
