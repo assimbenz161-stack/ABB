@@ -612,6 +612,44 @@ export const ElementEmblem: React.FC<{
     );
   }
 
+  if (shape === 'frost-crystal') {
+    const octClip =
+      'polygon(28% 0%, 72% 0%, 100% 28%, 100% 72%, 72% 100%, 28% 100%, 0% 72%, 0% 28%)';
+    return (
+      <div
+        className={`relative ${className} shrink-0`}
+        style={{
+          ...dimensionStyle,
+          filter: `drop-shadow(0 0 7px ${p.border}88)`,
+        }}
+      >
+        <div
+          className="absolute inset-0 p-[2px]"
+          style={{
+            clipPath: octClip,
+            background: 'linear-gradient(145deg, #e0f2fe 0%, #38bdf8 48%, #1e3a5f 100%)',
+          }}
+        >
+          <div
+            className="w-full h-full flex items-center justify-center overflow-hidden"
+            style={{
+              clipPath: octClip,
+              background: 'radial-gradient(circle at 35% 30%, #1e3a5f 0%, #0d1828 72%, #060b13 100%)',
+            }}
+          >
+            {hasDual && p2
+              ? renderDualInner()
+              : renderElementGlyph(
+                  element,
+                  p.glow,
+                  'w-[64%] h-[64%] drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]'
+                )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       className={`${className} ${radiusClass} flex items-center justify-center shrink-0`}
@@ -665,7 +703,11 @@ export const CrestButtonEmblem: React.FC<{
     crestButton === 'l3-winged-diamond' ||
     crestButton === 'ef-l4-demon-wings' ||
     crestButton === 'ef-l5-crossed-swords' ||
-    crestButton === 'ef-l6-flame-crown';
+    crestButton === 'ef-l6-flame-crown' ||
+    crestButton === 'fv-l3-winged-prism' ||
+    crestButton === 'fv-l4-frost-wings' ||
+    crestButton === 'fv-l5-bastion-aegis' ||
+    crestButton === 'fv-l6-arctic-crown';
   const ratio = isWideWinged ? 1.45 : 1.1;
   const width = Math.round(sizePx * ratio);
   const height = sizePx;
@@ -960,7 +1002,6 @@ export const CrestButtonEmblem: React.FC<{
           </svg>
         );
       case 'ef-l6-flame-crown':
-      default:
         return (
           <svg viewBox="0 0 64 44" className="w-full h-full">
             {/* Spiked dragon-wing crown rays */}
@@ -978,6 +1019,87 @@ export const CrestButtonEmblem: React.FC<{
               strokeWidth="1.1"
             />
             <polygon points="32,14 36,22 32,30 28,22" fill="#fed7aa" stroke="#ea580c" strokeWidth="1" />
+          </svg>
+        );
+      case 'fv-l1-shard':
+        return (
+          <svg viewBox="0 0 44 40" className="w-full h-full">
+            <polygon
+              points="10,6 34,6 38,16 22,36 6,16"
+              fill="#223348"
+              stroke="#93c5fd"
+              strokeWidth="2.1"
+              strokeLinejoin="round"
+            />
+            <polygon points="22,9 29,19 22,31 15,19" fill="#38bdf8" stroke="#e0f2fe" strokeWidth="1.2" />
+            <polygon points="22,9 22,31 15,19" fill="#bae6fd" opacity="0.65" />
+          </svg>
+        );
+      case 'fv-l2-rune-hex':
+        return (
+          <svg viewBox="0 0 44 40" className="w-full h-full">
+            <polygon
+              points="22,3 37,11.5 37,28.5 22,37 7,28.5 7,11.5"
+              fill="#1c2c40"
+              stroke="#bae6fd"
+              strokeWidth="2"
+              strokeLinejoin="round"
+            />
+            <polygon
+              points="22,8 32,14 32,26 22,32 12,26 12,14"
+              fill="#0f1b29"
+              stroke="#38bdf8"
+              strokeWidth="1.2"
+            />
+            <path d="M22 10v20M14 15l16 10M30 15L14 25" stroke="#bae6fd" strokeWidth="1.4" strokeLinecap="round" />
+            <circle cx="22" cy="20" r="3" fill="#38bdf8" />
+          </svg>
+        );
+      case 'fv-l3-winged-prism':
+        return (
+          <svg viewBox="0 0 60 40" className="w-full h-full">
+            <path d="M22 17L4 9l5.5 7L6 19.5l14 4.5z" fill="#2c445e" stroke="#bae6fd" strokeWidth="1.3" strokeLinejoin="round" />
+            <path d="M38 17l18-8-5.5 7L54 19.5l-14 4.5z" fill="#2c445e" stroke="#bae6fd" strokeWidth="1.3" strokeLinejoin="round" />
+            <polygon points="30,3 42,20 30,37 18,20" fill="#1b3048" stroke="#e0f2fe" strokeWidth="1.9" />
+            <polygon points="30,8 37,20 30,32 23,20" fill="#38bdf8" />
+            <polygon points="30,8 30,20 23,20" fill="#e0f2fe" opacity="0.72" />
+          </svg>
+        );
+      case 'fv-l4-frost-wings':
+        return (
+          <svg viewBox="0 0 64 40" className="w-full h-full">
+            <path d="M25 18L3 6l5 8-3 4 11 4-2 4 12 1z" fill="#24384f" stroke="#bae6fd" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M39 18L61 6l-5 8 3 4-11 4 2 4-12 1z" fill="#24384f" stroke="#bae6fd" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M22 18L8 10l4 5-3 3.5 13 3.5z" fill="#7dd3fc" opacity="0.65" />
+            <path d="M42 18l14-8-4 5 3 3.5-13 3.5z" fill="#7dd3fc" opacity="0.65" />
+            <path d="M32 6l10 10-3 15-7 5-7-5-3-15z" fill="#16273b" stroke="#e0f2fe" strokeWidth="1.7" strokeLinejoin="round" />
+            <polygon points="32,11 36,19 32,29 28,19" fill="#38bdf8" />
+          </svg>
+        );
+      case 'fv-l5-bastion-aegis':
+        return (
+          <svg viewBox="0 0 64 40" className="w-full h-full">
+            <path d="M22 14L4 7l4 8-4 4 10 3-2 5 13 3.5z" fill="#1d3047" stroke="#bae6fd" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M42 14l18-7-4 8 4 4-10 3 2 5-13 3.5z" fill="#1d3047" stroke="#bae6fd" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M20 7l12-3 12 3v14c0 7.5-5.2 12.6-12 15.5C25.2 33.6 20 28.5 20 21V7z" fill="#1e3148" stroke="#e0f2fe" strokeWidth="2" strokeLinejoin="round" />
+            <path d="M25 11l7-2 7 2v9c0 5-3.2 8.8-7 11-3.8-2.2-7-6-7-11v-9z" fill="#0d1826" stroke="#38bdf8" strokeWidth="1.2" />
+            <polygon points="32,12 36,19 32,27 28,19" fill="#7dd3fc" />
+          </svg>
+        );
+      case 'fv-l6-arctic-crown':
+      default:
+        return (
+          <svg viewBox="0 0 64 44" className="w-full h-full">
+            <polygon
+              points="32,2 37,12 49,5 45,17 61,15 47,25 53,35 38,32 32,42 26,32 11,35 17,25 3,15 19,17 15,5 27,12"
+              fill="#1b2d42"
+              stroke="#f0f9ff"
+              strokeWidth="1.5"
+              strokeLinejoin="round"
+            />
+            <polygon points="32,7 37,17 47,16 40,25 32,36 24,25 17,16 27,17" fill="#2d4c6b" stroke="#bae6fd" strokeWidth="1.1" />
+            <polygon points="32,12 37,22 32,32 27,22" fill="#38bdf8" stroke="#ffffff" strokeWidth="1.1" />
+            <polygon points="32,15 34.5,22 32,29 29.5,22" fill="#e0f2fe" />
           </svg>
         );
     }
@@ -1074,6 +1196,8 @@ export const PowerBadgeVisual: React.FC<{
     );
   }
 
+  const isFrostBadge = powerStyle?.startsWith('frost-');
+
   if (shape === 'cogwheel') {
     return (
       <div
@@ -1083,12 +1207,19 @@ export const PowerBadgeVisual: React.FC<{
         <svg viewBox="0 0 64 64" className="absolute inset-0 w-full h-full">
           <path
             d="M27 3h10l2 7.2a22 22 0 0 1 5.4 2.2l6.2-3.9 7.1 7.1-3.9 6.2a22 22 0 0 1 2.2 5.4L61 27v10l-7.2 2a22 22 0 0 1-2.2 5.4l3.9 6.2-7.1 7.1-6.2-3.9a22 22 0 0 1-5.4 2.2L37 61H27l-2-7.2a22 22 0 0 1-5.4-2.2l-6.2 3.9-7.1-7.1 3.9-6.2a22 22 0 0 1-2.2-5.4L3 37V27l7.2-2a22 22 0 0 1 2.2-5.4l-3.9-6.2 7.1-7.1 6.2 3.9a22 22 0 0 1 5.4-2.2Z"
-            fill="#474a52"
-            stroke="#cbd5e1"
+            fill={isFrostBadge ? '#27405c' : '#474a52'}
+            stroke={isFrostBadge ? '#bae6fd' : '#cbd5e1'}
             strokeWidth="1.8"
             strokeLinejoin="round"
           />
-          <circle cx="32" cy="32" r="20.5" fill="#18191e" stroke="#94a3b8" strokeWidth="1.8" />
+          <circle
+            cx="32"
+            cy="32"
+            r="20.5"
+            fill={isFrostBadge ? '#0f1c2e' : '#18191e'}
+            stroke={isFrostBadge ? '#38bdf8' : '#94a3b8'}
+            strokeWidth="1.8"
+          />
         </svg>
         {labelEl}
         {numEl}
@@ -1106,20 +1237,34 @@ export const PowerBadgeVisual: React.FC<{
           {/* Sweeping left & right steel crest wings */}
           <path
             d="M22 28 C12 24, 3 16, 1 6 C11 10, 19 14, 26 20 Z"
-            fill="#57534e"
-            stroke="#e7e5e4"
+            fill={isFrostBadge ? '#27405c' : '#57534e'}
+            stroke={isFrostBadge ? '#e0f2fe' : '#e7e5e4'}
             strokeWidth="1.5"
             strokeLinejoin="round"
           />
           <path
             d="M54 28 C64 24, 73 16, 75 6 C65 10, 57 14, 50 20 Z"
-            fill="#57534e"
-            stroke="#e7e5e4"
+            fill={isFrostBadge ? '#27405c' : '#57534e'}
+            stroke={isFrostBadge ? '#e0f2fe' : '#e7e5e4'}
             strokeWidth="1.5"
             strokeLinejoin="round"
           />
-          <circle cx="38" cy="34" r="22" fill="#24252a" stroke="#d6d3d1" strokeWidth="2.2" />
-          <circle cx="38" cy="34" r="18.5" fill="none" stroke="#78716c" strokeWidth="1.1" />
+          <circle
+            cx="38"
+            cy="34"
+            r="22"
+            fill={isFrostBadge ? '#122136' : '#24252a'}
+            stroke={isFrostBadge ? '#bae6fd' : '#d6d3d1'}
+            strokeWidth="2.2"
+          />
+          <circle
+            cx="38"
+            cy="34"
+            r="18.5"
+            fill="none"
+            stroke={isFrostBadge ? '#38bdf8' : '#78716c'}
+            strokeWidth="1.1"
+          />
         </svg>
         <div className="relative flex flex-col items-center justify-center pt-0.5">
           {labelEl}
@@ -1138,15 +1283,15 @@ export const PowerBadgeVisual: React.FC<{
         <svg viewBox="0 0 60 64" className="absolute inset-0 w-full h-full">
           <path
             d="M8 7h44v23c0 15.5-9.5 25-22 30C17.5 55 8 45.5 8 30V7z"
-            fill="#272930"
-            stroke="#e2e8f0"
+            fill={isFrostBadge ? '#1d324a' : '#272930'}
+            stroke={isFrostBadge ? '#e0f2fe' : '#e2e8f0'}
             strokeWidth="2.4"
             strokeLinejoin="round"
           />
           <path
             d="M12.5 11.5h35v18c0 12.2-7.3 19.8-17.5 24-10.2-4.2-17.5-11.8-17.5-24v-18z"
-            fill="#14151a"
-            stroke="#78716c"
+            fill={isFrostBadge ? '#0d1828' : '#14151a'}
+            stroke={isFrostBadge ? '#38bdf8' : '#78716c'}
             strokeWidth="1.2"
           />
         </svg>
@@ -1154,6 +1299,74 @@ export const PowerBadgeVisual: React.FC<{
           {labelEl}
           {numEl}
         </div>
+      </div>
+    );
+  }
+
+  if (shape === 'diamond') {
+    const diamondClip = 'polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)';
+    return (
+      <div
+        className="relative flex items-center justify-center shrink-0"
+        style={{ ...boxStyle, filter: 'drop-shadow(0 3px 8px rgba(0,0,0,0.92))' }}
+      >
+        <div
+          className="absolute inset-0 p-[2.5px]"
+          style={{ clipPath: diamondClip, background: powerSpec.borderColor }}
+        >
+          <div
+            className="w-full h-full flex flex-col items-center justify-center"
+            style={{ clipPath: diamondClip, background: powerSpec.gradient }}
+          >
+            {labelEl}
+            {numEl}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (shape === 'hex-crest') {
+    const hexClip = 'polygon(50% 0%, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%)';
+    return (
+      <div
+        className="relative flex items-center justify-center shrink-0"
+        style={{ ...boxStyle, filter: 'drop-shadow(0 3px 8px rgba(0,0,0,0.92))' }}
+      >
+        <div
+          className="absolute inset-0 p-[2.5px]"
+          style={{ clipPath: hexClip, background: powerSpec.borderColor }}
+        >
+          <div
+            className="w-full h-full flex flex-col items-center justify-center"
+            style={{ clipPath: hexClip, background: powerSpec.gradient }}
+          >
+            {labelEl}
+            {numEl}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (shape === 'frost-crown') {
+    return (
+      <div
+        className="relative flex flex-col items-center justify-center shrink-0"
+        style={{ ...boxStyle, filter: 'drop-shadow(0 3px 10px rgba(56,189,248,0.45))' }}
+      >
+        <svg viewBox="0 0 68 68" className="absolute -inset-[8%] w-[116%] h-[116%]">
+          <polygon
+            points="34,1 40,16 56,8 49,25 67,34 49,43 56,60 40,52 34,67 28,52 12,60 19,43 1,34 19,25 12,8 28,16"
+            fill="#1f3a56"
+            stroke="#e0f2fe"
+            strokeWidth="1.7"
+            strokeLinejoin="round"
+          />
+          <circle cx="34" cy="34" r="19" fill="#0d1b2d" stroke="#38bdf8" strokeWidth="2" />
+        </svg>
+        {labelEl}
+        {numEl}
       </div>
     );
   }

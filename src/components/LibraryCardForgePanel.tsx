@@ -31,6 +31,7 @@ import type {
   TypeShapeId,
 } from '../types/game';
 import { ART_PRESET_OPTIONS, FantasyArt } from './FantasyArt';
+import { BUNDLED_ART_URLS } from '../data/artRegistry';
 import { SEED_CARDS } from '../data/seedCards';
 import { GameCard } from './GameCard';
 import {
@@ -110,6 +111,10 @@ const GALLERY_PORTRAIT_META: Partial<Record<ArtPresetKey, string>> = {
   'emberfang-warrior': 'Emberfang Claws #14',
   'emberfang-blade': 'Emberfang Saber #15',
   'emberfang-flameblade': 'Emberfang Flameblade #16',
+  'frostveil-initiate': 'Frostveil Initiate #17',
+  'frostveil-warden': 'Frostveil Warden #18',
+  'frostveil-archon': 'Frostveil Archon #19',
+  'frostveil-sovereign': 'Frostveil Sovereign #20',
 };
 
 const EVO_COLLECTION_FRAMES: { id: CardFrameId; shortLabel: string; title: string }[] = [
@@ -155,6 +160,33 @@ const EMBER_COLLECTION_POWERS: { id: PowerStyleId; shortLabel: string; title: st
   { id: 'ember-winged-orb', shortLabel: 'L4 WING', title: 'Ember L4: Winged Steel Crest' },
   { id: 'ember-shield-seal', shortLabel: 'L5 SHIELD', title: 'Ember L5: Heater Shield Seal' },
   { id: 'ember-mythic-star', shortLabel: 'L6 STAR', title: 'Ember L6: Mythic Starburst' },
+];
+
+const FROSTVEIL_COLLECTION_FRAMES: { id: CardFrameId; shortLabel: string; title: string }[] = [
+  { id: 'frost-l1-crystal', shortLabel: 'L1 SLATE', title: 'Frost L1: Crystal Slate' },
+  { id: 'frost-l2-chamfer', shortLabel: 'L2 CHAMF', title: 'Frost L2: Glacial Chamfer' },
+  { id: 'frost-l3-spire', shortLabel: 'L3 SPIRE', title: 'Frost L3: Rune Spire' },
+  { id: 'frost-l4-winged', shortLabel: 'L4 WINGS', title: 'Frost L4: Frost Wings' },
+  { id: 'frost-l5-bastion', shortLabel: 'L5 BASTION', title: 'Frost L5: Arctic Bastion' },
+  { id: 'frost-l6-sovereign', shortLabel: 'L6 APEX', title: 'Frost L6: Sovereign Apex' },
+];
+
+const FROSTVEIL_COLLECTION_BUTTONS: { id: CrestButtonId; shortLabel: string; title: string }[] = [
+  { id: 'fv-l1-shard', shortLabel: 'L1 SHARD', title: 'Frost L1: Ice Shard Plate' },
+  { id: 'fv-l2-rune-hex', shortLabel: 'L2 HEX', title: 'Frost L2: Rune Hexagon' },
+  { id: 'fv-l3-winged-prism', shortLabel: 'L3 PRISM', title: 'Frost L3: Winged Prism' },
+  { id: 'fv-l4-frost-wings', shortLabel: 'L4 WINGS', title: 'Frost L4: Glacial Wings' },
+  { id: 'fv-l5-bastion-aegis', shortLabel: 'L5 AEGIS', title: 'Frost L5: Bastion Aegis' },
+  { id: 'fv-l6-arctic-crown', shortLabel: 'L6 CROWN', title: 'Frost L6: Arctic Star-Crown' },
+];
+
+const FROSTVEIL_COLLECTION_POWERS: { id: PowerStyleId; shortLabel: string; title: string }[] = [
+  { id: 'frost-l1-prism', shortLabel: 'L1 PRISM', title: 'Frost L1: Ice Prism' },
+  { id: 'frost-l2-hex-seal', shortLabel: 'L2 HEX', title: 'Frost L2: Hexagon Seal' },
+  { id: 'frost-l3-shard-gear', shortLabel: 'L3 GEAR', title: 'Frost L3: Rune Cogwheel' },
+  { id: 'frost-l4-wing-crest', shortLabel: 'L4 WING', title: 'Frost L4: Winged Seal' },
+  { id: 'frost-l5-aegis-shield', shortLabel: 'L5 SHIELD', title: 'Frost L5: Aegis Shield' },
+  { id: 'frost-l6-sovereign', shortLabel: 'L6 CROWN', title: 'Frost L6: Sovereign Crown' },
 ];
 
 const RARITY_CHIP_CLASSES: Record<RarityTier, { active: string; idle: string }> = {
@@ -335,7 +367,8 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
   const [cardHeight, setCardHeight] = useState(DEFAULT_FORGE_STATE.cardHeight);
   const [presets, setPresets] = useState<ForgePreset[]>(() => loadPersistedForgePresets());
   const [selectedPresetId, setSelectedPresetId] = useState<string>('');
-  const [extractKitTab, setExtractKitTab] = useState<'ironclad' | 'emberfang' | 'all'>('all');
+  const [extractKitTab, setExtractKitTab] = useState<'frostveil' | 'ironclad' | 'emberfang' | 'all'>('all');
+  const [showExtractSheetRef, setShowExtractSheetRef] = useState(false);
   const [presetNameInput, setPresetNameInput] = useState('');
   const [presetNotice, setPresetNotice] = useState<string | null>(null);
   const [artKey, setArtKey] = useState<ArtPresetKey>(DEFAULT_FORGE_STATE.artKey);
@@ -679,11 +712,19 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
     return emberSeeds.map((seed) => pool.find((c) => c.id === seed.id) ?? seed);
   }, [allCards]);
 
+  const frostveilCardPresets = useMemo(() => {
+    const pool = allCards && allCards.length > 0 ? allCards : SEED_CARDS;
+    const frostSeeds = SEED_CARDS.filter((c) => c.id.startsWith('card-frostveil-lvl'));
+    return frostSeeds.map((seed) => pool.find((c) => c.id === seed.id) ?? seed);
+  }, [allCards]);
+
   const createdCardPresets = useMemo(() => {
     const pool = allCards && allCards.length > 0 ? allCards : SEED_CARDS;
     const others = pool.filter(
       (c) =>
-        !c.id.startsWith('card-ironclad-lvl') && !c.id.startsWith('card-emberfang-lvl')
+        !c.id.startsWith('card-ironclad-lvl') &&
+        !c.id.startsWith('card-emberfang-lvl') &&
+        !c.id.startsWith('card-frostveil-lvl')
     );
     return [
       ...others.filter((c) => c.isCustom),
@@ -816,13 +857,16 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
     if (presetId.startsWith('card:')) {
       const targetCardId = presetId.slice('card:'.length);
       const cardPreset = [
+        ...frostveilCardPresets,
         ...ironcladCardPresets,
         ...emberfangCardPresets,
         ...createdCardPresets,
       ].find((c) => c.id === targetCardId);
       if (!cardPreset) return;
       soundEngine.playClick();
-      if (targetCardId.startsWith('card-emberfang-lvl')) {
+      if (targetCardId.startsWith('card-frostveil-lvl')) {
+        setExtractKitTab('frostveil');
+      } else if (targetCardId.startsWith('card-emberfang-lvl')) {
         setExtractKitTab('emberfang');
       } else if (targetCardId.startsWith('card-ironclad-lvl')) {
         setExtractKitTab('ironclad');
@@ -957,15 +1001,26 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
     if (selectedPresetId.startsWith('card:')) {
       const targetId = selectedPresetId.slice('card:'.length);
       return (
-        [...ironcladCardPresets, ...emberfangCardPresets, ...createdCardPresets].find(
-          (c) => c.id === targetId
-        )?.name ?? null
+        [
+          ...frostveilCardPresets,
+          ...ironcladCardPresets,
+          ...emberfangCardPresets,
+          ...createdCardPresets,
+        ].find((c) => c.id === targetId)?.name ?? null
       );
     }
     return presets.find((p) => p.id === selectedPresetId)?.name ?? null;
-  }, [selectedPresetId, ironcladCardPresets, emberfangCardPresets, createdCardPresets, presets]);
+  }, [
+    selectedPresetId,
+    frostveilCardPresets,
+    ironcladCardPresets,
+    emberfangCardPresets,
+    createdCardPresets,
+    presets,
+  ]);
 
   const totalPresetCount =
+    frostveilCardPresets.length +
     ironcladCardPresets.length +
     emberfangCardPresets.length +
     createdCardPresets.length +
@@ -1029,6 +1084,7 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
             <div className="flex flex-wrap items-center gap-1.5">
               {(
                 [
+                  { id: 'frostveil', label: 'FROSTVEIL KIT' },
                   { id: 'emberfang', label: 'EMBERFANG KIT' },
                   { id: 'ironclad', label: 'IRONCLAD KIT' },
                   { id: 'all', label: 'ALL KITS' },
@@ -1065,6 +1121,241 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
               </button>
             </div>
           </div>
+
+          {(extractKitTab === 'frostveil' || extractKitTab === 'all') && (
+            <div className="space-y-2">
+              <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-4 gap-2.5">
+                {/* 6 Frostveil Evolution Frames */}
+                <div className="rounded-lg border border-[#334b66] bg-[#0e131b] p-2">
+                  <div className="text-[9.5px] font-display font-bold tracking-[0.12em] text-sky-200/90 mb-1.5">
+                    FROSTVEIL FRAMES (LVL 1 – 6)
+                  </div>
+                  <div className="grid grid-cols-6 gap-1">
+                    {FROSTVEIL_COLLECTION_FRAMES.map((item) => {
+                      const active = cardFrame === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          title={item.title}
+                          aria-pressed={active}
+                          onClick={() => {
+                            soundEngine.playClick();
+                            setCardFrame(item.id);
+                            setSavedCard(null);
+                          }}
+                          className={`rounded border p-1 flex flex-col items-center gap-0.5 cursor-pointer transition-all ${
+                            active
+                              ? 'border-sky-400 bg-[#17283b] shadow-[0_0_10px_rgba(56,189,248,0.35)]'
+                              : 'border-[#293c52] bg-[#0a0f16] hover:border-sky-400/70'
+                          }`}
+                        >
+                          <FrameShapeSwatch frameId={item.id} />
+                          <span className="text-[8px] font-display font-bold tracking-wider text-sky-100 truncate w-full text-center">
+                            {item.shortLabel}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* 6 Frostveil Center Crest Buttons */}
+                <div className="rounded-lg border border-[#334b66] bg-[#0e131b] p-2">
+                  <div className="text-[9.5px] font-display font-bold tracking-[0.12em] text-sky-200/90 mb-1.5">
+                    FROSTVEIL CREST BUTTONS (LVL 1 – 6)
+                  </div>
+                  <div className="grid grid-cols-6 gap-1">
+                    {FROSTVEIL_COLLECTION_BUTTONS.map((btn) => {
+                      const active = crestButton === btn.id;
+                      return (
+                        <button
+                          key={btn.id}
+                          type="button"
+                          title={btn.title}
+                          aria-pressed={active}
+                          onClick={() => {
+                            soundEngine.playClick();
+                            setCrestButton(btn.id);
+                            setSavedCard(null);
+                          }}
+                          className={`rounded border p-1 flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all ${
+                            active
+                              ? 'border-sky-400 bg-[#17283b] shadow-[0_0_10px_rgba(56,189,248,0.35)]'
+                              : 'border-[#293c52] bg-[#0a0f16] hover:border-sky-400/70'
+                          }`}
+                        >
+                          <div className="h-[26px] flex items-center justify-center">
+                            <CrestButtonEmblem crestButton={btn.id} rarity={rarity} sizePx={22} />
+                          </div>
+                          <span className="text-[8px] font-display font-bold tracking-wider text-sky-100 truncate w-full text-center">
+                            {btn.shortLabel}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* 6 Frostveil Sculpted Power Badges */}
+                <div className="rounded-lg border border-[#334b66] bg-[#0e131b] p-2">
+                  <div className="text-[9.5px] font-display font-bold tracking-[0.12em] text-sky-200/90 mb-1.5">
+                    FROSTVEIL POWER SEALS (LVL 1 – 6)
+                  </div>
+                  <div className="grid grid-cols-6 gap-1">
+                    {FROSTVEIL_COLLECTION_POWERS.map((pw) => {
+                      const active = powerStyle === pw.id;
+                      return (
+                        <button
+                          key={pw.id}
+                          type="button"
+                          title={pw.title}
+                          aria-pressed={active}
+                          onClick={() => {
+                            soundEngine.playClick();
+                            setPowerStyle(pw.id);
+                            setSavedCard(null);
+                          }}
+                          className={`rounded border p-1 flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all ${
+                            active
+                              ? 'border-sky-400 bg-[#17283b] shadow-[0_0_10px_rgba(56,189,248,0.35)]'
+                              : 'border-[#293c52] bg-[#0a0f16] hover:border-sky-400/70'
+                          }`}
+                        >
+                          <div className="h-[26px] flex items-center justify-center">
+                            <PowerBadgeVisual
+                              powerStyle={pw.id}
+                              value={power}
+                              sizePx={22}
+                              valueSizePx={10}
+                            />
+                          </div>
+                          <span className="text-[8px] font-display font-bold tracking-wider text-sky-100 truncate w-full text-center">
+                            {pw.shortLabel}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Frostveil Style, Crystal Medallion & 4 Extracted Evolution Portraits */}
+                <div className="rounded-lg border border-[#334b66] bg-[#0e131b] p-2">
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <span className="text-[9.5px] font-display font-bold tracking-[0.12em] text-sky-200/90">
+                      FROST STYLE, CRYSTAL &amp; ART
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setShowExtractSheetRef((v) => !v);
+                      }}
+                      className="text-[9px] font-display font-bold tracking-wider text-sky-300 hover:text-sky-100 underline cursor-pointer"
+                    >
+                      {showExtractSheetRef ? 'HIDE SOURCE PIC' : 'VIEW SOURCE PIC'}
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-6 gap-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setCardStyle('frostveil-glacial');
+                        setSavedCard(null);
+                      }}
+                      className={`rounded border px-1 py-1.5 flex flex-col items-center justify-center gap-1 cursor-pointer transition-all ${
+                        cardStyle === 'frostveil-glacial'
+                          ? 'border-sky-400 bg-[#17283b] text-sky-100'
+                          : 'border-[#293c52] bg-[#0a0f16] text-slate-300 hover:border-sky-400/70'
+                      }`}
+                    >
+                      <span className="w-5 h-5 rounded border border-sky-400 bg-gradient-to-b from-[#1b2432] to-[#0d121b]" />
+                      <span className="text-[7px] font-display font-bold tracking-wider text-center leading-tight">
+                        GLACIAL
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setTypeShape('frost-crystal');
+                        setSelectedElements(['FROST', 'LIGHTNING']);
+                        setClassification('FROST KNIGHT');
+                        setSavedCard(null);
+                      }}
+                      className={`rounded border px-1 py-1.5 flex flex-col items-center justify-center gap-1 cursor-pointer transition-all ${
+                        typeShape === 'frost-crystal'
+                          ? 'border-sky-400 bg-[#17283b] text-sky-100'
+                          : 'border-[#293c52] bg-[#0a0f16] text-slate-300 hover:border-sky-400/70'
+                      }`}
+                    >
+                      <ElementEmblem element="FROST" shape="frost-crystal" sizePx={20} />
+                      <span className="text-[7px] font-display font-bold tracking-wider text-center leading-tight">
+                        CRYSTAL
+                      </span>
+                    </button>
+
+                    {(
+                      [
+                        { key: 'frostveil-initiate', label: 'INIT' },
+                        { key: 'frostveil-warden', label: 'WARD' },
+                        { key: 'frostveil-archon', label: 'ARCH' },
+                        { key: 'frostveil-sovereign', label: 'SOVR' },
+                      ] as const
+                    ).map((artOpt) => (
+                      <button
+                        key={artOpt.key}
+                        type="button"
+                        onClick={() => {
+                          soundEngine.playClick();
+                          setCustomArtUrl('');
+                          setArtKey(artOpt.key);
+                          setSavedCard(null);
+                        }}
+                        className={`rounded border px-1 py-1.5 flex flex-col items-center justify-center gap-1 cursor-pointer transition-all ${
+                          !customArtUrl && artKey === artOpt.key
+                            ? 'border-sky-400 bg-[#17283b] text-sky-100'
+                            : 'border-[#293c52] bg-[#0a0f16] text-slate-300 hover:border-sky-400/70'
+                        }`}
+                      >
+                        <div className="w-6 h-5 rounded overflow-hidden border border-sky-500/70 bg-[#0b0d12]">
+                          <FantasyArt
+                            artKey={artOpt.key}
+                            cachedArtMap={cachedArtMap}
+                            alt={artOpt.label}
+                          />
+                        </div>
+                        <span className="text-[7px] font-display font-bold tracking-wider text-center leading-tight">
+                          {artOpt.label}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {showExtractSheetRef && (
+                <div className="rounded-lg border border-sky-500/50 bg-[#0b1018] p-2.5 flex flex-col sm:flex-row items-center gap-3">
+                  <img
+                    src={BUNDLED_ART_URLS.frostveilExtractSheet}
+                    alt="Frostveil Extract X Evolution Reference Sheet"
+                    referrerPolicy="no-referrer"
+                    className="w-full sm:w-72 rounded border border-[#334b66] object-cover shadow-lg"
+                  />
+                  <div className="space-y-1 text-[11px] text-slate-300">
+                    <div className="font-display font-bold text-sky-200 tracking-wider">
+                      FROSTVEIL EXTRACT X · SOURCE EVOLUTION SHEET
+                    </div>
+                    <p className="text-[#a8b9cc] leading-relaxed">
+                      Generated concept artwork used to extract 4 progressive portraits, 6 crystalline frames (LVL 1–6), 6 winged crest buttons, 6 sculpted power seals, and the Glacial card style with escalating stats.
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           {(extractKitTab === 'ironclad' || extractKitTab === 'all') && (
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-2.5">
@@ -3471,6 +3762,14 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
                 <option value="" className="bg-[#151210]">
                   — Choose a card or saved preset —
                 </option>
+                <optgroup label="THE EXTRACT X · FROSTVEIL (LVL 1 – 6)" className="bg-[#151210] text-sky-300">
+                  {frostveilCardPresets.map((c) => (
+                    <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">
+                      {c.name} · P{c.power} {c.attack}/{c.health}
+                      {c.subtitle ? ` (${c.subtitle.replace(/^Level \d+:\s*/i, '')})` : ''}
+                    </option>
+                  ))}
+                </optgroup>
                 <optgroup label="THE EXTRACT X · IRONCLAD (LVL 1 – 6)" className="bg-[#151210] text-sky-200">
                   {ironcladCardPresets.map((c) => (
                     <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">

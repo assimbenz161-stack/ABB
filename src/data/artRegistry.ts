@@ -7,6 +7,7 @@ export const BUNDLED_ART_URLS = {
   deckEnemy: '/src/assets/images/deck_pile_enemy_1796811230999.jpg',
   deckPlayer: '/src/assets/images/deck_pile_player_1796811231491.jpg',
   graveyardPile: '/src/assets/images/graveyard_pile_skull_1796811231960.jpg',
+  frostveilExtractSheet: '/src/assets/images/frostveil_extract_sheet_1797095637189.jpg',
 } as const;
 
 export const BUNDLED_CARD_ART: Partial<Record<ArtPresetKey, string>> = {
@@ -18,6 +19,10 @@ export const BUNDLED_CARD_ART: Partial<Record<ArtPresetKey, string>> = {
   'emberfang-warrior': '/assets/emberfang_warrior.png',
   'emberfang-blade': '/assets/emberfang_blade.png',
   'emberfang-flameblade': '/assets/emberfang_flameblade.png',
+  'frostveil-initiate': '/src/assets/images/frostveil_initiate_1797095638133.jpg',
+  'frostveil-warden': '/src/assets/images/frostveil_warden_1797095638225.jpg',
+  'frostveil-archon': '/src/assets/images/frostveil_archon_1797095640073.jpg',
+  'frostveil-sovereign': '/src/assets/images/frostveil_sovereign_1797095640135.jpg',
 };
 
 export const AI_ART_PROMPTS: Record<string, { prompt: string; aspectRatio: '1:1' | '16:9' | '3:4' }> = {
@@ -130,5 +135,25 @@ export const AI_ART_PROMPTS: Record<string, { prompt: string; aspectRatio: '1:1'
     aspectRatio: '1:1',
     prompt:
       'Dark fantasy trading card portrait of Emberfang, horned magma demon champion wielding a blazing hellfire greatsword and glowing magma claws',
+  },
+  'frostveil-initiate': {
+    aspectRatio: '1:1',
+    prompt:
+      'Dark fantasy trading card portrait of Frostveil Initiate, hooded cryo-paladin knight in weathered slate-iron armor holding a chilled silver longsword in falling snow',
+  },
+  'frostveil-warden': {
+    aspectRatio: '1:1',
+    prompt:
+      'Dark fantasy trading card portrait of Frostveil Warden, armored glacial battlemage in dark steel and ice-crystal pauldrons wielding twin frost-runed broadswords',
+  },
+  'frostveil-archon': {
+    aspectRatio: '1:1',
+    prompt:
+      'Dark fantasy trading card portrait of Frostveil Archon, horned glacial vanguard knight in frost-crusted obsidian helm wielding a runic frostfire halberd amid glacier lightning',
+  },
+  'frostveil-sovereign': {
+    aspectRatio: '1:1',
+    prompt:
+      'Dark fantasy trading card portrait of Frostveil Sovereign, mythic ice-dragon champion with crystalline sapphire wings and twin frost-lightning greatswords',
   },
 };

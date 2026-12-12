@@ -153,6 +153,7 @@ export const GameCard: React.FC<GameCardProps> = ({
   const isCrestStyle = styleSpec.layout === 'crest-bar';
   const isIroncladStyle = card.cardStyle === 'ironclad-steel';
   const isEmberfangStyle = card.cardStyle === 'emberfang-charcoal';
+  const isFrostveilStyle = card.cardStyle === 'frostveil-glacial';
   const hasCustomCrestButton = Boolean(card.crestButton && card.crestButton !== 'default');
   const elementLine =
     card.secondaryElement && card.secondaryElement !== card.element
@@ -160,7 +161,7 @@ export const GameCard: React.FC<GameCardProps> = ({
       : card.element;
   const trimmedClass = card.classification?.trim();
   const subtitleLine =
-    (isIroncladStyle || isEmberfangStyle) && trimmedClass
+    (isIroncladStyle || isEmberfangStyle || isFrostveilStyle) && trimmedClass
       ? trimmedClass.toUpperCase()
       : trimmedClass && trimmedClass.toUpperCase() !== elementLine.toUpperCase()
       ? `${trimmedClass.toUpperCase()} · ${elementLine}`
@@ -792,7 +793,11 @@ export const GameCard: React.FC<GameCardProps> = ({
                     <div className="min-w-0">
                       <div
                         className={`text-[8px] font-semibold tracking-normal leading-none ${
-                          isIroncladStyle ? 'text-slate-300/90' : 'text-amber-200/80'
+                          isFrostveilStyle
+                            ? 'text-sky-200/85'
+                            : isIroncladStyle
+                            ? 'text-slate-300/90'
+                            : 'text-amber-200/80'
                         }`}
                       >
                         ATTACK:
@@ -874,7 +879,11 @@ export const GameCard: React.FC<GameCardProps> = ({
                     <div className="min-w-0">
                       <div
                         className={`text-[8px] font-semibold tracking-normal leading-none ${
-                          isIroncladStyle ? 'text-slate-300/90' : 'text-amber-200/80'
+                          isFrostveilStyle
+                            ? 'text-sky-200/85'
+                            : isIroncladStyle
+                            ? 'text-slate-300/90'
+                            : 'text-amber-200/80'
                         }`}
                       >
                         HEALTH:

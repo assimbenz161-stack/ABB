@@ -37,7 +37,11 @@ export type ArtPresetKey =
   | 'ironclad-warrior'
   | 'emberfang-warrior'
   | 'emberfang-blade'
-  | 'emberfang-flameblade';
+  | 'emberfang-flameblade'
+  | 'frostveil-initiate'
+  | 'frostveil-warden'
+  | 'frostveil-archon'
+  | 'frostveil-sovereign';
 
 export type SkillVfxType =
   | 'flame'
@@ -137,7 +141,13 @@ export type CardFrameId =
   | 'ember-l3-notched'
   | 'ember-l4-demon-wings'
   | 'ember-l5-battle-shield'
-  | 'ember-l6-mythic-apex';
+  | 'ember-l6-mythic-apex'
+  | 'frost-l1-crystal'
+  | 'frost-l2-chamfer'
+  | 'frost-l3-spire'
+  | 'frost-l4-winged'
+  | 'frost-l5-bastion'
+  | 'frost-l6-sovereign';
 
 export type CardStyleId =
   | 'classic'
@@ -147,7 +157,8 @@ export type CardStyleId =
   | 'arcane-runic'
   | 'emerald-sylvan'
   | 'ironclad-steel'
-  | 'emberfang-charcoal';
+  | 'emberfang-charcoal'
+  | 'frostveil-glacial';
 
 export type CrestButtonId =
   | 'default'
@@ -162,7 +173,13 @@ export type CrestButtonId =
   | 'ef-l3-inverted-delta'
   | 'ef-l4-demon-wings'
   | 'ef-l5-crossed-swords'
-  | 'ef-l6-flame-crown';
+  | 'ef-l6-flame-crown'
+  | 'fv-l1-shard'
+  | 'fv-l2-rune-hex'
+  | 'fv-l3-winged-prism'
+  | 'fv-l4-frost-wings'
+  | 'fv-l5-bastion-aegis'
+  | 'fv-l6-arctic-crown';
 
 export type PowerStyleId =
   | 'default'
@@ -178,12 +195,19 @@ export type PowerStyleId =
   | 'ember-cogwheel'
   | 'ember-winged-orb'
   | 'ember-shield-seal'
-  | 'ember-mythic-star';
+  | 'ember-mythic-star'
+  | 'frost-l1-prism'
+  | 'frost-l2-hex-seal'
+  | 'frost-l3-shard-gear'
+  | 'frost-l4-wing-crest'
+  | 'frost-l5-aegis-shield'
+  | 'frost-l6-sovereign';
 
 export type TypeShapeId =
   | 'default'
   | 'warrior-helm'
   | 'ember-medallion'
+  | 'frost-crystal'
   | 'hexagon'
   | 'diamond'
   | 'shield'

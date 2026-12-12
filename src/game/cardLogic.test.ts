@@ -675,7 +675,7 @@ test('validateAndBuildCustomCard clamps and persists independent width/height an
 });
 
 test('validateAndBuildCustomCard persists element position offsets and expanded card styles', () => {
-  assert.equal(CARD_STYLE_OPTIONS.length, 8);
+  assert.equal(CARD_STYLE_OPTIONS.length, 9);
   for (const styleId of [
     'unclassic-basic',
     'classic',
@@ -685,6 +685,7 @@ test('validateAndBuildCustomCard persists element position offsets and expanded 
     'emerald-sylvan',
     'ironclad-steel',
     'emberfang-charcoal',
+    'frostveil-glacial',
   ] as const) {
     const spec = getCardStyleSpec(styleId);
     assert.equal(spec.id, styleId);
@@ -735,9 +736,9 @@ test('validateAndBuildCustomCard persists element position offsets and expanded 
 });
 
 test('card styles use distinct shapes, rarity buttons depend solely on rarity, and custom text colors sanitize cleanly', () => {
-  // All 8 card styles represent distinct structural shapes rather than frame colors
+  // All 9 card styles represent distinct structural shapes rather than frame colors
   const shapeVariants = new Set(CARD_STYLE_OPTIONS.map((s) => s.shapeVariant));
-  assert.equal(shapeVariants.size, 8);
+  assert.equal(shapeVariants.size, 9);
 
   // Non-classic crest styles share neutral metallic header/footer tones
   const crestStyles = CARD_STYLE_OPTIONS.filter((s) => s.layout === 'crest-bar');
@@ -1157,5 +1158,62 @@ test('Emberfang Extract X parts (6 frames, 6 crest buttons, 6 power seals, ember
     assert.equal(seed.health, 65);
     assert.equal(seed.cardStyle, 'emberfang-charcoal');
     assert.equal(seed.typeShape, 'ember-medallion');
+  }
+});
+
+test('Frostveil Extract X parts (6 frames, 6 crest buttons, 6 power seals, frost-crystal, frostveil-glacial) and 6 progressive Frostveil seed cards are valid', () => {
+  const frostFrameIds = CARD_FRAME_OPTIONS.filter((f) => f.id.startsWith('frost-l'));
+  assert.equal(frostFrameIds.length, 6);
+
+  const frostButtons = CREST_BUTTON_OPTIONS.filter((b) => b.id.startsWith('fv-l'));
+  assert.equal(frostButtons.length, 6);
+
+  const frostPowers = POWER_STYLE_OPTIONS.filter((p) => p.id.startsWith('frost-l'));
+  assert.equal(frostPowers.length, 6);
+  assert.equal(new Set(frostPowers.map((p) => p.shapeVariant)).size, 6);
+
+  assert.ok(TYPE_SHAPE_OPTIONS.some((o) => o.id === 'frost-crystal'));
+
+  const customFrost = validateAndBuildCustomCard({
+    name: 'FROSTVEIL CUSTOM',
+    classification: 'FROST KNIGHT',
+    element: 'FROST',
+    secondaryElement: 'LIGHTNING',
+    power: 95,
+    attack: 840,
+    health: 980,
+    rarity: 'LEGENDARY',
+    effectText: '',
+    allowEmptyEffect: true,
+    cardFrame: 'frost-l6-sovereign',
+    cardStyle: 'frostveil-glacial',
+    crestButton: 'fv-l6-arctic-crown',
+    powerStyle: 'frost-l6-sovereign',
+    typeShape: 'frost-crystal',
+    artKey: 'frostveil-sovereign',
+    sockets: ['armor', 'haste', 'crit'],
+  });
+  assert.equal(customFrost.valid, true);
+  assert.equal(customFrost.sanitized?.cardFrame, 'frost-l6-sovereign');
+  assert.equal(customFrost.sanitized?.cardStyle, 'frostveil-glacial');
+  assert.equal(customFrost.sanitized?.crestButton, 'fv-l6-arctic-crown');
+  assert.equal(customFrost.sanitized?.powerStyle, 'frost-l6-sovereign');
+  assert.equal(customFrost.sanitized?.typeShape, 'frost-crystal');
+  assert.equal(customFrost.sanitized?.artKey, 'frostveil-sovereign');
+  assert.equal(customFrost.sanitized?.secondaryElement, 'LIGHTNING');
+
+  const frostSeeds = SEED_CARDS.filter((c) => c.id.startsWith('card-frostveil-lvl'));
+  assert.equal(frostSeeds.length, 6);
+  for (let i = 0; i < frostSeeds.length; i++) {
+    const seed = frostSeeds[i];
+    assert.equal(seed.classification, 'FROST KNIGHT');
+    assert.equal(seed.element, 'FROST');
+    assert.equal(seed.cardStyle, 'frostveil-glacial');
+    assert.equal(seed.typeShape, 'frost-crystal');
+    if (i > 0) {
+      assert.ok(seed.power > frostSeeds[i - 1].power);
+      assert.ok(seed.attack > frostSeeds[i - 1].attack);
+      assert.ok(seed.health > frostSeeds[i - 1].health);
+    }
   }
 });

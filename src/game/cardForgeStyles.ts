@@ -276,6 +276,84 @@ export const CARD_FRAME_OPTIONS: CardFrameSpec[] = [
     previewHalo: 'rgba(251, 191, 36, 0.46)',
     shapeVariant: 'ember-l6-mythic-apex',
   },
+  {
+    id: 'frost-l1-crystal',
+    label: 'FROST L1: CRYSTAL SLATE',
+    subtitle: 'Brushed cobalt-slate iron rectangle with frosted corner rivets',
+    outerBg: STEEL_OUTER_BG,
+    borderColor: '#7b93ab',
+    innerBorderColor: '#485a6e',
+    glowShadow: STEEL_SHADOW,
+    diamondBg: '#6c8299',
+    diamondBorder: '#bae6fd',
+    previewHalo: 'rgba(56, 189, 248, 0.25)',
+    shapeVariant: 'frost-l1-crystal',
+  },
+  {
+    id: 'frost-l2-chamfer',
+    label: 'FROST L2: GLACIAL CHAMFER',
+    subtitle: 'Beveled silver-cobalt corners with engraved frost facet inlays',
+    outerBg: STEEL_OUTER_BG,
+    borderColor: '#8ea8c4',
+    innerBorderColor: '#52687e',
+    glowShadow: STEEL_SHADOW,
+    diamondBg: '#7a94ad',
+    diamondBorder: '#e0f2fe',
+    previewHalo: 'rgba(56, 189, 248, 0.30)',
+    shapeVariant: 'frost-l2-chamfer',
+  },
+  {
+    id: 'frost-l3-spire',
+    label: 'FROST L3: RUNE SPIRE',
+    subtitle: 'Crowned ice-crystal apex spire, side prism clasps & stepped corners',
+    outerBg: STEEL_OUTER_BG,
+    borderColor: '#9db8d4',
+    innerBorderColor: '#5b748d',
+    glowShadow: STEEL_SHADOW,
+    diamondBg: '#86a2be',
+    diamondBorder: '#e0f2fe',
+    previewHalo: 'rgba(56, 189, 248, 0.36)',
+    shapeVariant: 'frost-l3-spire',
+  },
+  {
+    id: 'frost-l4-winged',
+    label: 'FROST L4: FROST WINGS',
+    subtitle: 'Sweeping glacial shoulder blades, faceted side crystals & flared base',
+    outerBg: STEEL_OUTER_BG,
+    borderColor: '#acc8e4',
+    innerBorderColor: '#64809b',
+    glowShadow: STEEL_SHADOW,
+    diamondBg: '#92b0cd',
+    diamondBorder: '#f0f9ff',
+    previewHalo: 'rgba(56, 189, 248, 0.42)',
+    shapeVariant: 'frost-l4-winged',
+  },
+  {
+    id: 'frost-l5-bastion',
+    label: 'FROST L5: ARCTIC BASTION',
+    subtitle: 'Armored frost-dragon pauldrons, dual ice spurs & pointed bastion keel',
+    outerBg: STEEL_OUTER_BG,
+    borderColor: '#bdd6ef',
+    innerBorderColor: '#6f8ca8',
+    glowShadow: STEEL_SHADOW,
+    diamondBg: '#a0bdd8',
+    diamondBorder: '#f8fafc',
+    previewHalo: 'rgba(34, 211, 238, 0.46)',
+    shapeVariant: 'frost-l5-bastion',
+  },
+  {
+    id: 'frost-l6-sovereign',
+    label: 'FROST L6: SOVEREIGN APEX',
+    subtitle: 'Radiant crystalline dragon-wings, storm-ice apex crown & razor spurs',
+    outerBg: STEEL_OUTER_BG,
+    borderColor: '#d4e8fa',
+    innerBorderColor: '#7f9cb8',
+    glowShadow: STEEL_SHADOW,
+    diamondBg: '#b3cee6',
+    diamondBorder: '#ffffff',
+    previewHalo: 'rgba(56, 189, 248, 0.56)',
+    shapeVariant: 'frost-l6-sovereign',
+  },
 ];
 
 export interface CrestButtonSpec {
@@ -349,6 +427,36 @@ export const CREST_BUTTON_OPTIONS: CrestButtonSpec[] = [
     id: 'ef-l6-flame-crown',
     label: 'EMBER L6: MYTHIC FLAME CROWN',
     description: 'Ornate silver-ash multi-spiked dragon crown medallion button',
+  },
+  {
+    id: 'fv-l1-shard',
+    label: 'FROST L1: ICE SHARD PLATE',
+    description: 'Beveled frost-cobalt tablet inset with a crisp crystal shard',
+  },
+  {
+    id: 'fv-l2-rune-hex',
+    label: 'FROST L2: RUNE HEXAGON',
+    description: 'Six-sided glacial steel medallion etched with an arctic star rune',
+  },
+  {
+    id: 'fv-l3-winged-prism',
+    label: 'FROST L3: WINGED PRISM',
+    description: 'Faceted sapphire crystal prism flanked by swept silver frost wings',
+  },
+  {
+    id: 'fv-l4-frost-wings',
+    label: 'FROST L4: GLACIAL WINGS',
+    description: 'Spread-wing storm-ice crest guarding a beveled arctic shield',
+  },
+  {
+    id: 'fv-l5-bastion-aegis',
+    label: 'FROST L5: BASTION AEGIS',
+    description: 'Armored frost-runed heater shield backed by razor ice pinions',
+  },
+  {
+    id: 'fv-l6-arctic-crown',
+    label: 'FROST L6: ARCTIC STAR-CROWN',
+    description: 'Mythic winged crystal crown cradling a luminous frost-lightning core',
   },
 ];
 
@@ -445,6 +553,7 @@ export interface CardStyleOption {
     | 'classic'
     | 'ironclad'
     | 'emberfang-charcoal'
+    | 'frostveil-glacial'
     | 'hexagon'
     | 'chamfered'
     | 'cathedral-arch'
@@ -668,6 +777,29 @@ export const CARD_STYLE_OPTIONS: CardStyleOption[] = [
     crestOuterHoverBg: 'linear-gradient(180deg, #fdba74 0%, #9a3412 100%)',
     tileButtonHoverBg: 'linear-gradient(180deg, #3b332c 0%, #1f1a16 100%)',
   },
+  {
+    id: 'frostveil-glacial',
+    label: 'FROSTVEIL GLACIAL',
+    description:
+      'Deep abyssal slate-cobalt header & footer, icy silver filigree & crystal-frost emblems',
+    layout: 'classic',
+    shapeVariant: 'frostveil-glacial',
+    headerBg: 'linear-gradient(180deg, #1b2432 0%, #0e141e 100%)',
+    titleColor: '#f0f7ff',
+    sublineColor: '#93c5fd',
+    footerBg: 'linear-gradient(180deg, #192230 0%, #0d121b 100%)',
+    footerBorder: '#47617d',
+    subtitleBg: '#0b1018',
+    subtitleBorder: '#2c3f55',
+    subtitleTextColor: '#cbd5e1',
+    crestClipPath: 'polygon(12% 0%, 88% 0%, 100% 50%, 50% 100%, 0% 50%)',
+    tileButtonRadius: '6px',
+    outerBorderRadius: '8px',
+    innerBorderRadius: '5px',
+    statWellStyle: 'flat',
+    crestOuterHoverBg: 'linear-gradient(180deg, #7dd3fc 0%, #0369a1 100%)',
+    tileButtonHoverBg: 'linear-gradient(180deg, #27384d 0%, #141d29 100%)',
+  },
 ];
 
 export function getCardStyleSpec(styleId?: CardStyleId | null): CardStyleOption {
@@ -683,7 +815,10 @@ export type PowerBadgeShapeVariant =
   | 'cogwheel'
   | 'winged'
   | 'shield'
-  | 'starburst';
+  | 'starburst'
+  | 'diamond'
+  | 'hex-crest'
+  | 'frost-crown';
 
 export interface PowerStyleSpec {
   id: PowerStyleId;
@@ -854,6 +989,66 @@ export const POWER_STYLE_OPTIONS: PowerStyleSpec[] = [
     labelColor: '#fef3c7',
     shapeVariant: 'starburst',
   },
+  {
+    id: 'frost-l1-prism',
+    label: 'FROST L1: ICE PRISM',
+    description: 'Faceted silver-cobalt diamond prism power seal',
+    gradient: 'linear-gradient(155deg, #38506e 0%, #1b283a 56%, #0c1420 100%)',
+    borderColor: '#93c5fd',
+    shadow: '0 4px 12px rgba(0, 0, 0, 0.9)',
+    labelColor: '#e0f2fe',
+    shapeVariant: 'diamond',
+  },
+  {
+    id: 'frost-l2-hex-seal',
+    label: 'FROST L2: HEXAGON SEAL',
+    description: 'Double-beveled glacial steel hexagon rune badge',
+    gradient: 'linear-gradient(165deg, #36506e 0%, #1a2738 56%, #0d1522 100%)',
+    borderColor: '#bae6fd',
+    shadow: '0 4px 14px rgba(0, 0, 0, 0.9)',
+    labelColor: '#e0f2fe',
+    shapeVariant: 'hex-crest',
+  },
+  {
+    id: 'frost-l3-shard-gear',
+    label: 'FROST L3: RUNE COGWHEEL',
+    description: 'Notched glacial silver gear framing an abyssal frost core',
+    gradient: 'radial-gradient(circle at 35% 30%, #3d5a7a 0%, #192738 58%, #0b131e 100%)',
+    borderColor: '#bae6fd',
+    shadow: '0 4px 14px rgba(0, 0, 0, 0.9)',
+    labelColor: '#e0f2fe',
+    shapeVariant: 'cogwheel',
+  },
+  {
+    id: 'frost-l4-wing-crest',
+    label: 'FROST L4: WINGED SEAL',
+    description: 'Sweeping frosted steel wings cradling a cobalt medallion',
+    gradient: 'radial-gradient(circle at 35% 30%, #3d5a7a 0%, #192738 58%, #0b131e 100%)',
+    borderColor: '#e0f2fe',
+    shadow: '0 4px 14px rgba(0, 0, 0, 0.9)',
+    labelColor: '#f0f9ff',
+    shapeVariant: 'winged',
+  },
+  {
+    id: 'frost-l5-aegis-shield',
+    label: 'FROST L5: AEGIS SHIELD',
+    description: 'Armored silver-ice heater shield power seal',
+    gradient: 'linear-gradient(165deg, #3a5473 0%, #182638 56%, #0c1420 100%)',
+    borderColor: '#e0f2fe',
+    shadow: '0 4px 14px rgba(0, 0, 0, 0.92)',
+    labelColor: '#f0f9ff',
+    shapeVariant: 'shield',
+  },
+  {
+    id: 'frost-l6-sovereign',
+    label: 'FROST L6: SOVEREIGN CROWN',
+    description: 'Crowned 8-point arctic crystal starburst power seal',
+    gradient: 'radial-gradient(circle at 35% 30%, #38bdf8 0%, #163252 55%, #091322 100%)',
+    borderColor: '#e0f2fe',
+    shadow: '0 4px 18px rgba(56, 189, 248, 0.48)',
+    labelColor: '#f0f9ff',
+    shapeVariant: 'frost-crown',
+  },
 ];
 
 export interface TypeShapeSpec {
@@ -881,6 +1076,12 @@ export const TYPE_SHAPE_OPTIONS: TypeShapeSpec[] = [
     id: 'ember-medallion',
     label: 'EMBER IRON MEDALLION',
     description: 'Recessed dark obsidian-iron ring with warm bronze bezel around element icon',
+    borderRadius: '9999px',
+  },
+  {
+    id: 'frost-crystal',
+    label: 'FROST CRYSTAL MEDALLION',
+    description: 'Faceted silver-cobalt octagonal crystal ring framing elemental sigils',
     borderRadius: '9999px',
   },
   {
@@ -918,6 +1119,7 @@ export const TYPE_SHAPE_OPTIONS: TypeShapeSpec[] = [
 
 export const CARD_CLASSIFICATIONS: string[] = [
   'WARRIOR',
+  'FROST KNIGHT',
   'FIRE',
   'DEMON / FIEND',
   'DEMON KNIGHT',

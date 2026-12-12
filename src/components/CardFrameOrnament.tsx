@@ -952,6 +952,267 @@ export const CardFrameOrnament: React.FC<CardFrameOrnamentProps> = ({
           ))}
         </>
       )}
+
+      {/* ================= FROST L1: CRYSTAL SLATE ================= */}
+      {shape === 'frost-l1-crystal' && (
+        <>
+          <div className="pointer-events-none absolute inset-[2px] border border-[#93c5fd]/40" />
+          {[
+            'top-[2px] left-[2px]',
+            'top-[2px] right-[2px]',
+            'bottom-[2px] left-[2px]',
+            'bottom-[2px] right-[2px]',
+          ].map((pos, idx) => (
+            <span
+              key={idx}
+              className={`absolute ${pos} ${compact ? 'w-1.5 h-1.5' : 'w-2 h-2'} rotate-45 bg-[#bae6fd] border border-[#1e3a5f]`}
+            />
+          ))}
+        </>
+      )}
+
+      {/* ================= FROST L2: GLACIAL CHAMFER ================= */}
+      {shape === 'frost-l2-chamfer' && (
+        <>
+          {[
+            'top-[-2px] left-[-2px]',
+            'top-[-2px] right-[-2px] scale-x-[-1]',
+            'bottom-[-2px] left-[-2px] scale-y-[-1]',
+            'bottom-[-2px] right-[-2px] scale-[-1]',
+          ].map((pos, idx) => (
+            <svg key={idx} viewBox="0 0 34 34" className={`absolute ${pos} ${cornerSize}`}>
+              <polygon
+                points="2,22 2,10 10,2 22,2 22,7 12,7 7,12 7,22"
+                fill="#223247"
+                stroke="#bae6fd"
+                strokeWidth="1.4"
+              />
+              <polygon points="4,12 12,4 15,6 6,15" fill="#7dd3fc" opacity="0.7" />
+            </svg>
+          ))}
+        </>
+      )}
+
+      {/* ================= FROST L3: RUNE SPIRE ================= */}
+      {shape === 'frost-l3-spire' && (
+        <>
+          <svg
+            viewBox="0 0 88 22"
+            className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[8px]' : '-top-[10px]'} ${crestW}`}
+          >
+            <polygon points="10,19 26,11 44,2 62,11 78,19 56,16 44,9 32,16" fill="#1e2d40" stroke="#bae6fd" strokeWidth="1.3" />
+            <polygon points="44,4 49,12 44,18 39,12" fill="#38bdf8" stroke="#e0f2fe" strokeWidth="0.9" />
+          </svg>
+          <svg
+            viewBox="0 0 88 20"
+            className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-bottom-[6px]' : '-bottom-[8px]'} ${crestW}`}
+          >
+            <polygon points="14,3 30,11 44,18 58,11 74,3 54,6 44,12 34,6" fill="#1e2d40" stroke="#bae6fd" strokeWidth="1.3" />
+          </svg>
+          {!hideSideMedallions && (
+            <>
+              <svg
+                viewBox="0 0 22 46"
+                className={`absolute ${compact ? '-left-[7px]' : '-left-[10px]'} top-1/2 -translate-y-1/2 ${sideW}`}
+              >
+                <polygon points="14,3 20,14 14,23 20,32 14,43 4,23" fill="#1e2d40" stroke="#bae6fd" strokeWidth="1.3" />
+                <polygon points="13,15 17,23 13,31 7,23" fill="#38bdf8" opacity="0.85" />
+              </svg>
+              <svg
+                viewBox="0 0 22 46"
+                className={`absolute ${compact ? '-right-[7px]' : '-right-[10px]'} top-1/2 -translate-y-1/2 ${sideW}`}
+              >
+                <polygon points="8,3 2,14 8,23 2,32 8,43 18,23" fill="#1e2d40" stroke="#bae6fd" strokeWidth="1.3" />
+                <polygon points="9,15 15,23 9,31 5,23" fill="#38bdf8" opacity="0.85" />
+              </svg>
+            </>
+          )}
+          {[
+            'top-[-3px] left-[-3px]',
+            'top-[-3px] right-[-3px] scale-x-[-1]',
+            'bottom-[-3px] left-[-3px] scale-y-[-1]',
+            'bottom-[-3px] right-[-3px] scale-[-1]',
+          ].map((pos, idx) => (
+            <svg key={idx} viewBox="0 0 34 34" className={`absolute ${pos} ${cornerSize}`}>
+              <polygon points="2,23 2,9 9,2 23,2 19,7 11,7 7,11 7,19" fill="#1e2d40" stroke="#bae6fd" strokeWidth="1.3" />
+              <polygon points="4,4 10,4 4,10" fill="#7dd3fc" />
+            </svg>
+          ))}
+        </>
+      )}
+
+      {/* ================= FROST L4: FROST WINGS ================= */}
+      {shape === 'frost-l4-winged' && (
+        <>
+          <svg
+            viewBox="0 0 92 22"
+            className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[8px]' : '-top-[11px]'} ${crestW}`}
+          >
+            <polygon points="12,19 28,10 46,2 64,10 80,19 56,15 46,8 36,15" fill="#1b2b3e" stroke="#e0f2fe" strokeWidth="1.3" />
+            <polygon points="46,4 52,12 46,19 40,12" fill="#38bdf8" stroke="#f0f9ff" strokeWidth="1" />
+          </svg>
+          {[
+            'top-[-7px] left-[-10px]',
+            'top-[-7px] right-[-10px] scale-x-[-1]',
+          ].map((pos, idx) => (
+            <svg key={`fw-top-${idx}`} viewBox="0 0 44 44" className={`absolute ${pos} ${compact ? 'w-7 h-7' : 'w-10 h-10'}`}>
+              <path
+                d="M15 40 L7 25 L3 10 L14 14 L22 4 L29 9 L39 4 L30 14 L18 16 L15 26 Z"
+                fill="#203247"
+                stroke="#bae6fd"
+                strokeWidth="1.4"
+                strokeLinejoin="round"
+              />
+              <polygon points="12,14 21,9 18,17" fill="#7dd3fc" opacity="0.75" />
+            </svg>
+          ))}
+          {[
+            'bottom-[-5px] left-[-6px]',
+            'bottom-[-5px] right-[-6px] scale-x-[-1]',
+          ].map((pos, idx) => (
+            <svg key={`fw-bot-${idx}`} viewBox="0 0 34 34" className={`absolute ${pos} ${cornerSize}`}>
+              <polygon points="3,10 6,24 1,32 18,30 27,25 13,23 9,14" fill="#203247" stroke="#bae6fd" strokeWidth="1.3" />
+            </svg>
+          ))}
+          {!hideSideMedallions && (
+            <>
+              <svg
+                viewBox="0 0 24 48"
+                className={`absolute ${compact ? '-left-[9px]' : '-left-[12px]'} top-1/2 -translate-y-1/2 ${sideW}`}
+              >
+                <polygon points="19,4 11,14 2,24 11,34 19,44 15,24" fill="#203247" stroke="#e0f2fe" strokeWidth="1.3" />
+                <polygon points="14,16 7,24 14,32 17,24" fill="#38bdf8" />
+              </svg>
+              <svg
+                viewBox="0 0 24 48"
+                className={`absolute ${compact ? '-right-[9px]' : '-right-[12px]'} top-1/2 -translate-y-1/2 ${sideW}`}
+              >
+                <polygon points="5,4 13,14 22,24 13,34 5,44 9,24" fill="#203247" stroke="#e0f2fe" strokeWidth="1.3" />
+                <polygon points="10,16 17,24 10,32 7,24" fill="#38bdf8" />
+              </svg>
+            </>
+          )}
+        </>
+      )}
+
+      {/* ================= FROST L5: ARCTIC BASTION ================= */}
+      {shape === 'frost-l5-bastion' && (
+        <>
+          <svg
+            viewBox="0 0 100 24"
+            className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[9px]' : '-top-[11px]'} ${crestW}`}
+          >
+            <polygon points="6,21 24,6 38,11 50,1 62,11 76,6 94,21 66,17 50,10 34,17" fill="#1a293b" stroke="#e0f2fe" strokeWidth="1.4" />
+            <polygon points="50,3 56,12 50,20 44,12" fill="#38bdf8" stroke="#ffffff" strokeWidth="1" />
+          </svg>
+          <svg
+            viewBox="0 0 96 24"
+            className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-bottom-[8px]' : '-bottom-[10px]'} ${crestW}`}
+          >
+            <polygon points="6,2 24,14 48,22 72,14 90,2 62,6 48,14 34,6" fill="#1a293b" stroke="#e0f2fe" strokeWidth="1.4" />
+            <polygon points="48,9 53,14 48,19 43,14" fill="#7dd3fc" />
+          </svg>
+          {!hideSideMedallions && (
+            <>
+              <svg
+                viewBox="0 0 28 52"
+                className={`absolute ${compact ? '-left-[10px]' : '-left-[14px]'} top-1/2 -translate-y-1/2 ${sideW}`}
+              >
+                <polygon points="22,4 12,15 1,26 12,37 22,48 16,32 10,26 16,20" fill="#203247" stroke="#e0f2fe" strokeWidth="1.4" />
+                <polygon points="16,17 6,26 16,35 20,26" fill="#38bdf8" />
+              </svg>
+              <svg
+                viewBox="0 0 28 52"
+                className={`absolute ${compact ? '-right-[10px]' : '-right-[14px]'} top-1/2 -translate-y-1/2 ${sideW}`}
+              >
+                <polygon points="6,4 16,15 27,26 16,37 6,48 12,32 18,26 12,20" fill="#203247" stroke="#e0f2fe" strokeWidth="1.4" />
+                <polygon points="12,17 22,26 12,35 8,26" fill="#38bdf8" />
+              </svg>
+            </>
+          )}
+          {[
+            'top-[-5px] left-[-5px]',
+            'top-[-5px] right-[-5px] scale-x-[-1]',
+            'bottom-[-5px] left-[-5px] scale-y-[-1]',
+            'bottom-[-5px] right-[-5px] scale-[-1]',
+          ].map((pos, idx) => (
+            <svg key={idx} viewBox="0 0 38 38" className={`absolute ${pos} ${cornerSize}`}>
+              <polygon
+                points="2,28 2,11 11,2 28,2 22,9 12,9 9,12 9,22"
+                fill="#1b2a3c"
+                stroke="#e0f2fe"
+                strokeWidth="1.4"
+              />
+              <polygon points="5,5 13,5 5,13" fill="#7dd3fc" />
+            </svg>
+          ))}
+        </>
+      )}
+
+      {/* ================= FROST L6: SOVEREIGN APEX ================= */}
+      {shape === 'frost-l6-sovereign' && (
+        <>
+          <svg
+            viewBox="0 0 108 26"
+            className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[10px]' : '-top-[14px]'} ${crestW}`}
+          >
+            <polygon
+              points="2,24 18,12 31,16 40,5 54,1 68,5 77,16 90,12 106,24 72,20 54,11 36,20"
+              fill="#162436"
+              stroke="#f0f9ff"
+              strokeWidth="1.4"
+            />
+            <polygon points="54,3 61,13 54,22 47,13" fill="#38bdf8" stroke="#ffffff" strokeWidth="1.1" />
+            <polygon points="54,7 57,13 54,18 51,13" fill="#e0f2fe" />
+          </svg>
+          <svg
+            viewBox="0 0 104 24"
+            className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-bottom-[10px]' : '-bottom-[13px]'} ${crestW}`}
+          >
+            <polygon
+              points="4,2 22,12 38,8 52,22 66,8 82,12 100,2 68,6 52,14 36,6"
+              fill="#162436"
+              stroke="#f0f9ff"
+              strokeWidth="1.4"
+            />
+            <polygon points="52,5 58,13 52,20 46,13" fill="#38bdf8" stroke="#ffffff" strokeWidth="1" />
+          </svg>
+          {!hideSideMedallions && (
+            <>
+              <svg
+                viewBox="0 0 30 56"
+                className={`absolute ${compact ? '-left-[12px]' : '-left-[15px]'} top-1/2 -translate-y-1/2 ${sideW}`}
+              >
+                <polygon points="24,3 14,14 1,28 14,42 24,53 18,35 10,28 18,21" fill="#18273a" stroke="#f0f9ff" strokeWidth="1.4" />
+                <polygon points="17,18 6,28 17,38 22,28" fill="#38bdf8" stroke="#e0f2fe" strokeWidth="0.8" />
+              </svg>
+              <svg
+                viewBox="0 0 30 56"
+                className={`absolute ${compact ? '-right-[12px]' : '-right-[15px]'} top-1/2 -translate-y-1/2 ${sideW}`}
+              >
+                <polygon points="6,3 16,14 29,28 16,42 6,53 12,35 20,28 12,21" fill="#18273a" stroke="#f0f9ff" strokeWidth="1.4" />
+                <polygon points="13,18 24,28 13,38 8,28" fill="#38bdf8" stroke="#e0f2fe" strokeWidth="0.8" />
+              </svg>
+            </>
+          )}
+          {[
+            'top-[-7px] left-[-7px]',
+            'top-[-7px] right-[-7px] scale-x-[-1]',
+            'bottom-[-7px] left-[-7px] scale-y-[-1]',
+            'bottom-[-7px] right-[-7px] scale-[-1]',
+          ].map((pos, idx) => (
+            <svg key={idx} viewBox="0 0 40 40" className={`absolute ${pos} ${cornerSize}`}>
+              <polygon
+                points="2,30 7,16 1,1 16,7 30,2 20,11 12,12 11,20"
+                fill="#162436"
+                stroke="#ffffff"
+                strokeWidth="1.4"
+              />
+              <polygon points="4,4 14,8 8,14" fill="#38bdf8" />
+            </svg>
+          ))}
+        </>
+      )}
     </div>
   );
 };
@@ -1100,6 +1361,55 @@ export const FrameShapeSwatch: React.FC<{ frameId: CardFrameId }> = ({ frameId }
           <span className="pointer-events-none absolute -top-[2px] -right-[2px] w-2.5 h-2.5 bg-[#f5f5f4] rotate-45" />
           <span className="pointer-events-none absolute top-1/2 -left-[4px] -translate-y-1/2 w-2.5 h-2.5 bg-[#fafaf9] rotate-45" />
           <span className="pointer-events-none absolute top-1/2 -right-[4px] -translate-y-1/2 w-2.5 h-2.5 bg-[#fafaf9] rotate-45" />
+        </>
+      )}
+      {frameId === 'frost-l1-crystal' && (
+        <>
+          <span className="pointer-events-none absolute top-[1px] left-[1px] w-1 h-1 rotate-45 bg-[#7dd3fc]" />
+          <span className="pointer-events-none absolute top-[1px] right-[1px] w-1 h-1 rotate-45 bg-[#7dd3fc]" />
+          <span className="pointer-events-none absolute bottom-[1px] left-[1px] w-1 h-1 rotate-45 bg-[#7dd3fc]" />
+          <span className="pointer-events-none absolute bottom-[1px] right-[1px] w-1 h-1 rotate-45 bg-[#7dd3fc]" />
+        </>
+      )}
+      {frameId === 'frost-l2-chamfer' && (
+        <>
+          <span className="pointer-events-none absolute -top-[1px] -left-[1px] w-2 h-1 bg-[#bae6fd] -rotate-45" />
+          <span className="pointer-events-none absolute -top-[1px] -right-[1px] w-2 h-1 bg-[#bae6fd] rotate-45" />
+          <span className="pointer-events-none absolute -bottom-[1px] -left-[1px] w-2 h-1 bg-[#bae6fd] rotate-45" />
+          <span className="pointer-events-none absolute -bottom-[1px] -right-[1px] w-2 h-1 bg-[#bae6fd] -rotate-45" />
+        </>
+      )}
+      {frameId === 'frost-l3-spire' && (
+        <>
+          <span className="pointer-events-none absolute -top-[3px] left-1/2 -translate-x-1/2 w-2 h-2 rotate-45 bg-[#38bdf8] border border-[#e0f2fe]" />
+          <span className="pointer-events-none absolute top-1/2 -left-[2px] -translate-y-1/2 w-1.5 h-2.5 bg-[#7dd3fc]" />
+          <span className="pointer-events-none absolute top-1/2 -right-[2px] -translate-y-1/2 w-1.5 h-2.5 bg-[#7dd3fc]" />
+        </>
+      )}
+      {frameId === 'frost-l4-winged' && (
+        <>
+          <span className="pointer-events-none absolute -top-[3px] -left-[3px] w-2.5 h-2.5 bg-[#bae6fd] -rotate-12" />
+          <span className="pointer-events-none absolute -top-[3px] -right-[3px] w-2.5 h-2.5 bg-[#bae6fd] rotate-12" />
+          <span className="pointer-events-none absolute top-1/2 -left-[3px] -translate-y-1/2 w-2 h-2 bg-[#38bdf8] rotate-45" />
+          <span className="pointer-events-none absolute top-1/2 -right-[3px] -translate-y-1/2 w-2 h-2 bg-[#38bdf8] rotate-45" />
+        </>
+      )}
+      {frameId === 'frost-l5-bastion' && (
+        <>
+          <span className="pointer-events-none absolute -top-[3px] left-1/2 -translate-x-1/2 w-3 h-2 bg-[#38bdf8] border border-[#f0f9ff]" />
+          <span className="pointer-events-none absolute -bottom-[3px] left-1/2 -translate-x-1/2 w-2.5 h-2 rotate-45 bg-[#7dd3fc]" />
+          <span className="pointer-events-none absolute top-1/2 -left-[3px] -translate-y-1/2 w-2 h-2.5 rotate-45 bg-[#bae6fd]" />
+          <span className="pointer-events-none absolute top-1/2 -right-[3px] -translate-y-1/2 w-2 h-2.5 rotate-45 bg-[#bae6fd]" />
+        </>
+      )}
+      {frameId === 'frost-l6-sovereign' && (
+        <>
+          <span className="pointer-events-none absolute -top-[4px] left-1/2 -translate-x-1/2 w-2.5 h-3 rotate-45 bg-[#38bdf8] border border-white" />
+          <span className="pointer-events-none absolute -bottom-[3px] left-1/2 -translate-x-1/2 w-2 h-2.5 rotate-45 bg-[#7dd3fc]" />
+          <span className="pointer-events-none absolute -top-[2px] -left-[2px] w-2.5 h-2.5 bg-[#38bdf8] rotate-45" />
+          <span className="pointer-events-none absolute -top-[2px] -right-[2px] w-2.5 h-2.5 bg-[#38bdf8] rotate-45" />
+          <span className="pointer-events-none absolute top-1/2 -left-[4px] -translate-y-1/2 w-2.5 h-2.5 bg-[#e0f2fe] rotate-45" />
+          <span className="pointer-events-none absolute top-1/2 -right-[4px] -translate-y-1/2 w-2.5 h-2.5 bg-[#e0f2fe] rotate-45" />
         </>
       )}
     </div>

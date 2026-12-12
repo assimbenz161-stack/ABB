@@ -30,6 +30,10 @@ export const ART_PRESET_OPTIONS: { key: ArtPresetKey; label: string }[] = [
   { key: 'emberfang-warrior', label: 'Emberfang — Blazing Claws' },
   { key: 'emberfang-blade', label: 'Emberfang — Steel Saber' },
   { key: 'emberfang-flameblade', label: 'Emberfang — Flameblade' },
+  { key: 'frostveil-initiate', label: 'Frostveil — Cryo Initiate' },
+  { key: 'frostveil-warden', label: 'Frostveil — Glacial Warden' },
+  { key: 'frostveil-archon', label: 'Frostveil — Tempest Archon' },
+  { key: 'frostveil-sovereign', label: 'Frostveil — Apex Sovereign' },
 ];
 
 const FALLBACK_PAINTED_VARIANT: Record<
@@ -83,6 +87,18 @@ const FALLBACK_PAINTED_VARIANT: Record<
   },
   'emberfang-flameblade': {
     src: BUNDLED_CARD_ART['emberfang-flameblade']!,
+  },
+  'frostveil-initiate': {
+    src: BUNDLED_CARD_ART['frostveil-initiate']!,
+  },
+  'frostveil-warden': {
+    src: BUNDLED_CARD_ART['frostveil-warden']!,
+  },
+  'frostveil-archon': {
+    src: BUNDLED_CARD_ART['frostveil-archon']!,
+  },
+  'frostveil-sovereign': {
+    src: BUNDLED_CARD_ART['frostveil-sovereign']!,
   },
 };
 
