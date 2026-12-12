@@ -122,6 +122,41 @@ const GALLERY_PORTRAIT_META: Partial<Record<ArtPresetKey, string>> = {
   'voltreaver-striker': 'Voltreaver Striker #22',
   'voltreaver-archon': 'Voltreaver Archon #23',
   'voltreaver-sovereign': 'Voltreaver Sovereign #24',
+  'terrabane-warden': 'Terrabane Warden #25',
+  'terrabane-lvl1': 'Terrabane Lv1 #26',
+  'terrabane-lvl2': 'Terrabane Lv2 #27',
+  'terrabane-lvl3': 'Terrabane Lv3 #28',
+  'terrabane-lvl4': 'Terrabane Lv4 #29',
+  'terrabane-lvl5': 'Terrabane Lv5 #30',
+  'terrabane-lvl6': 'Terrabane Lv6 #31',
+  'blightfang-reaper': 'Blightfang Reaper #32',
+  'blightfang-lvl1': 'Blightfang Lv1 #33',
+  'blightfang-lvl2': 'Blightfang Lv2 #34',
+  'blightfang-lvl3': 'Blightfang Lv3 #35',
+  'blightfang-lvl4': 'Blightfang Lv4 #36',
+  'blightfang-lvl5': 'Blightfang Lv5 #37',
+  'blightfang-lvl6': 'Blightfang Lv6 #38',
+  'dawnblade-paladin': 'Dawnblade Paladin #39',
+  'dawnblade-lvl1': 'Dawnblade Lv1 #40',
+  'dawnblade-lvl2': 'Dawnblade Lv2 #41',
+  'dawnblade-lvl3': 'Dawnblade Lv3 #42',
+  'dawnblade-lvl4': 'Dawnblade Lv4 #43',
+  'dawnblade-lvl5': 'Dawnblade Lv5 #44',
+  'dawnblade-lvl6': 'Dawnblade Lv6 #45',
+  'duskweaver-warlock': 'Duskweaver Warlock #46',
+  'duskweaver-lvl1': 'Duskweaver Lv1 #47',
+  'duskweaver-lvl2': 'Duskweaver Lv2 #48',
+  'duskweaver-lvl3': 'Duskweaver Lv3 #49',
+  'duskweaver-lvl4': 'Duskweaver Lv4 #50',
+  'duskweaver-lvl5': 'Duskweaver Lv5 #51',
+  'duskweaver-lvl6': 'Duskweaver Lv6 #52',
+  'crimsonhorn-vanguard': 'Crimsonhorn Vanguard #53',
+  'crimsonhorn-lvl1': 'Crimsonhorn Lv1 #54',
+  'crimsonhorn-lvl2': 'Crimsonhorn Lv2 #55',
+  'crimsonhorn-lvl3': 'Crimsonhorn Lv3 #56',
+  'crimsonhorn-lvl4': 'Crimsonhorn Lv4 #57',
+  'crimsonhorn-lvl5': 'Crimsonhorn Lv5 #58',
+  'crimsonhorn-lvl6': 'Crimsonhorn Lv6 #59',
 };
 
 const EVO_COLLECTION_FRAMES: { id: CardFrameId; shortLabel: string; title: string }[] = [
@@ -221,6 +256,312 @@ const VOLTREAVER_COLLECTION_POWERS: { id: PowerStyleId; shortLabel: string; titl
   { id: 'volt-l4-wing-dynamo', shortLabel: 'L4 WING', title: 'Voltreaver L4: Winged Dynamo' },
   { id: 'volt-l5-storm-aegis', shortLabel: 'L5 AEGIS', title: 'Voltreaver L5: Storm Aegis' },
   { id: 'volt-l6-maelstrom-seal', shortLabel: 'L6 CROWN', title: 'Voltreaver L6: Maelstrom Seal' },
+];
+
+const TERRABANE_COLLECTION_FRAMES: { id: CardFrameId; shortLabel: string; title: string }[] = [
+  { id: 'terra-l1-slate', shortLabel: 'L1 SLATE', title: 'Terrabane L1: Basalt Slate' },
+  { id: 'terra-l2-bevel', shortLabel: 'L2 BEVEL', title: 'Terrabane L2: Quarry Bevel' },
+  { id: 'terra-l3-runic', shortLabel: 'L3 RUNIC', title: 'Terrabane L3: Runic Monolith' },
+  { id: 'terra-l4-crag-wings', shortLabel: 'L4 CRAG', title: 'Terrabane L4: Crag Pauldrons' },
+  { id: 'terra-l5-titan-bastion', shortLabel: 'L5 TITAN', title: 'Terrabane L5: Titan Bastion' },
+  { id: 'terra-l6-obsidian-apex', shortLabel: 'L6 APEX', title: 'Terrabane L6: Obsidian Apex' },
+];
+
+const TERRABANE_COLLECTION_BUTTONS: { id: CrestButtonId; shortLabel: string; title: string }[] = [
+  { id: 'tb-l1-stone-tablet', shortLabel: 'L1 STONE', title: 'Terrabane L1: Stone Tablet' },
+  { id: 'tb-l2-magma-hex', shortLabel: 'L2 MAGMA', title: 'Terrabane L2: Magma Hexagon' },
+  { id: 'tb-l3-twin-pillars', shortLabel: 'L3 PILLR', title: 'Terrabane L3: Twin Monoliths' },
+  { id: 'tb-l4-crag-wings', shortLabel: 'L4 WINGS', title: 'Terrabane L4: Crag Wings' },
+  { id: 'tb-l5-monolith-aegis', shortLabel: 'L5 AEGIS', title: 'Terrabane L5: Monolith Aegis' },
+  { id: 'tb-l6-caldera-crown', shortLabel: 'L6 CROWN', title: 'Terrabane L6: Caldera Crown' },
+];
+
+const TERRABANE_COLLECTION_POWERS: { id: PowerStyleId; shortLabel: string; title: string }[] = [
+  { id: 'terra-l1-boulder', shortLabel: 'L1 ORB', title: 'Terrabane L1: Magma Boulder' },
+  { id: 'terra-l2-hex-granite', shortLabel: 'L2 HEX', title: 'Terrabane L2: Granite Hexagon' },
+  { id: 'terra-l3-rune-gear', shortLabel: 'L3 GEAR', title: 'Terrabane L3: Quarry Cogwheel' },
+  { id: 'terra-l4-crag-wings', shortLabel: 'L4 WING', title: 'Terrabane L4: Crag Wings' },
+  { id: 'terra-l5-bulwark', shortLabel: 'L5 SHIELD', title: 'Terrabane L5: Titan Bulwark' },
+  { id: 'terra-l6-caldera-star', shortLabel: 'L6 STAR', title: 'Terrabane L6: Caldera Star' },
+];
+
+const BLIGHTFANG_COLLECTION_FRAMES: { id: CardFrameId; shortLabel: string; title: string }[] = [
+  { id: 'blight-l1-scale', shortLabel: 'L1 SCALE', title: 'Blightfang L1: Serpent Scale' },
+  { id: 'blight-l2-fang', shortLabel: 'L2 FANG', title: 'Blightfang L2: Barbed Fang' },
+  { id: 'blight-l3-barbed', shortLabel: 'L3 THORN', title: 'Blightfang L3: Viper Thorns' },
+  { id: 'blight-l4-viper-wings', shortLabel: 'L4 VIPER', title: 'Blightfang L4: Viper Wings' },
+  { id: 'blight-l5-plague-aegis', shortLabel: 'L5 PLAGUE', title: 'Blightfang L5: Plague Aegis' },
+  { id: 'blight-l6-hydra-apex', shortLabel: 'L6 HYDRA', title: 'Blightfang L6: Hydra Apex' },
+];
+
+const BLIGHTFANG_COLLECTION_BUTTONS: { id: CrestButtonId; shortLabel: string; title: string }[] = [
+  { id: 'bf-l1-drop', shortLabel: 'L1 DROP', title: 'Blightfang L1: Venom Drop' },
+  { id: 'bf-l2-viper-hex', shortLabel: 'L2 HEX', title: 'Blightfang L2: Viper Hexagon' },
+  { id: 'bf-l3-twin-fangs', shortLabel: 'L3 FANGS', title: 'Blightfang L3: Twin Fangs' },
+  { id: 'bf-l4-serpent-wings', shortLabel: 'L4 WINGS', title: 'Blightfang L4: Serpent Wings' },
+  { id: 'bf-l5-plague-shield', shortLabel: 'L5 SHIELD', title: 'Blightfang L5: Plague Shield' },
+  { id: 'bf-l6-venom-crown', shortLabel: 'L6 CROWN', title: 'Blightfang L6: Hydra Crown' },
+];
+
+const BLIGHTFANG_COLLECTION_POWERS: { id: PowerStyleId; shortLabel: string; title: string }[] = [
+  { id: 'blight-l1-vial', shortLabel: 'L1 VIAL', title: 'Blightfang L1: Toxin Vial' },
+  { id: 'blight-l2-scale-hex', shortLabel: 'L2 HEX', title: 'Blightfang L2: Serpent Hexagon' },
+  { id: 'blight-l3-thorn-gear', shortLabel: 'L3 GEAR', title: 'Blightfang L3: Thorn Gear' },
+  { id: 'blight-l4-viper-wings', shortLabel: 'L4 WING', title: 'Blightfang L4: Viper Wings' },
+  { id: 'blight-l5-toxin-shield', shortLabel: 'L5 SHIELD', title: 'Blightfang L5: Plague Shield' },
+  { id: 'blight-l6-hydra-seal', shortLabel: 'L6 HYDRA', title: 'Blightfang L6: Hydra Seal' },
+];
+
+const DAWNBLADE_COLLECTION_FRAMES: { id: CardFrameId; shortLabel: string; title: string }[] = [
+  { id: 'dawn-l1-ivory', shortLabel: 'L1 IVORY', title: 'Dawnblade L1: Ivory Plate' },
+  { id: 'dawn-l2-gilded', shortLabel: 'L2 GOLD', title: 'Dawnblade L2: Gilded Chamfer' },
+  { id: 'dawn-l3-sanctum', shortLabel: 'L3 ARCH', title: 'Dawnblade L3: Sanctum Arch' },
+  { id: 'dawn-l4-seraph-wings', shortLabel: 'L4 SERAPH', title: 'Dawnblade L4: Seraph Wings' },
+  { id: 'dawn-l5-temple-aegis', shortLabel: 'L5 TEMPLE', title: 'Dawnblade L5: Temple Aegis' },
+  { id: 'dawn-l6-celestial-apex', shortLabel: 'L6 APEX', title: 'Dawnblade L6: Celestial Apex' },
+];
+
+const DAWNBLADE_COLLECTION_BUTTONS: { id: CrestButtonId; shortLabel: string; title: string }[] = [
+  { id: 'db-l1-sun-crest', shortLabel: 'L1 SUN', title: 'Dawnblade L1: Sunburst Seal' },
+  { id: 'db-l2-radiant-hex', shortLabel: 'L2 HEX', title: 'Dawnblade L2: Radiant Hexagon' },
+  { id: 'db-l3-winged-blade', shortLabel: 'L3 BLADE', title: 'Dawnblade L3: Winged Blade' },
+  { id: 'db-l4-seraph-wings', shortLabel: 'L4 WINGS', title: 'Dawnblade L4: Seraph Wings' },
+  { id: 'db-l5-templar-aegis', shortLabel: 'L5 AEGIS', title: 'Dawnblade L5: Templar Aegis' },
+  { id: 'db-l6-solar-crown', shortLabel: 'L6 CROWN', title: 'Dawnblade L6: Celestial Crown' },
+];
+
+const DAWNBLADE_COLLECTION_POWERS: { id: PowerStyleId; shortLabel: string; title: string }[] = [
+  { id: 'dawn-l1-sunorb', shortLabel: 'L1 ORB', title: 'Dawnblade L1: Solar Orb' },
+  { id: 'dawn-l2-prism-hex', shortLabel: 'L2 PRISM', title: 'Dawnblade L2: Sun Prism Hex' },
+  { id: 'dawn-l3-halo-gear', shortLabel: 'L3 HALO', title: 'Dawnblade L3: Halo Cog Seal' },
+  { id: 'dawn-l4-seraph-wings', shortLabel: 'L4 WING', title: 'Dawnblade L4: Seraph Wings' },
+  { id: 'dawn-l5-holy-aegis', shortLabel: 'L5 AEGIS', title: 'Dawnblade L5: Templar Aegis' },
+  { id: 'dawn-l6-celestial-star', shortLabel: 'L6 STAR', title: 'Dawnblade L6: Celestial Star' },
+];
+
+const DUSKWEAVER_COLLECTION_FRAMES: { id: CardFrameId; shortLabel: string; title: string }[] = [
+  { id: 'dusk-l1-sigil', shortLabel: 'L1 SIGIL', title: 'Duskweaver L1: Astral Sigil' },
+  { id: 'dusk-l2-eclipse', shortLabel: 'L2 ECLPS', title: 'Duskweaver L2: Eclipse Bevel' },
+  { id: 'dusk-l3-spire', shortLabel: 'L3 SPIRE', title: 'Duskweaver L3: Void Spire' },
+  { id: 'dusk-l4-astral-wings', shortLabel: 'L4 ASTRAL', title: 'Duskweaver L4: Astral Wings' },
+  { id: 'dusk-l5-rift-bastion', shortLabel: 'L5 RIFT', title: 'Duskweaver L5: Rift Bastion' },
+  { id: 'dusk-l6-abyssal-apex', shortLabel: 'L6 APEX', title: 'Duskweaver L6: Abyssal Apex' },
+];
+
+const DUSKWEAVER_COLLECTION_BUTTONS: { id: CrestButtonId; shortLabel: string; title: string }[] = [
+  { id: 'dw-l1-void-orb', shortLabel: 'L1 VOID', title: 'Duskweaver L1: Void Sigil' },
+  { id: 'dw-l2-astral-hex', shortLabel: 'L2 HEX', title: 'Duskweaver L2: Astral Hexagon' },
+  { id: 'dw-l3-twin-crescents', shortLabel: 'L3 MOONS', title: 'Duskweaver L3: Twin Crescents' },
+  { id: 'dw-l4-void-wings', shortLabel: 'L4 WINGS', title: 'Duskweaver L4: Void Wings' },
+  { id: 'dw-l5-nexus-aegis', shortLabel: 'L5 NEXUS', title: 'Duskweaver L5: Nexus Aegis' },
+  { id: 'dw-l6-eclipse-crown', shortLabel: 'L6 CROWN', title: 'Duskweaver L6: Eclipse Crown' },
+];
+
+const DUSKWEAVER_COLLECTION_POWERS: { id: PowerStyleId; shortLabel: string; title: string }[] = [
+  { id: 'dusk-l1-eclipse', shortLabel: 'L1 ORB', title: 'Duskweaver L1: Eclipse Orb' },
+  { id: 'dusk-l2-astral-hex', shortLabel: 'L2 HEX', title: 'Duskweaver L2: Astral Hex' },
+  { id: 'dusk-l3-astrolabe', shortLabel: 'L3 GEAR', title: 'Duskweaver L3: Astrolabe Gear' },
+  { id: 'dusk-l4-void-wings', shortLabel: 'L4 WING', title: 'Duskweaver L4: Void Wings' },
+  { id: 'dusk-l5-rift-shield', shortLabel: 'L5 SHIELD', title: 'Duskweaver L5: Rift Shield' },
+  { id: 'dusk-l6-astral-star', shortLabel: 'L6 STAR', title: 'Duskweaver L6: Astral Star' },
+];
+
+const CRIMSONHORN_COLLECTION_FRAMES: { id: CardFrameId; shortLabel: string; title: string }[] = [
+  { id: 'crimson-l1-plate', shortLabel: 'L1 PLATE', title: 'Crimsonhorn L1: Iron Plate' },
+  { id: 'crimson-l2-bevel', shortLabel: 'L2 BEVEL', title: 'Crimsonhorn L2: Blood Bevel' },
+  { id: 'crimson-l3-horned', shortLabel: 'L3 HORNS', title: 'Crimsonhorn L3: Horned Warlord' },
+  { id: 'crimson-l4-blood-wings', shortLabel: 'L4 BLOOD', title: 'Crimsonhorn L4: Blood Wings' },
+  { id: 'crimson-l5-warlord-aegis', shortLabel: 'L5 AEGIS', title: 'Crimsonhorn L5: Warlord Aegis' },
+  { id: 'crimson-l6-abyssal-apex', shortLabel: 'L6 APEX', title: 'Crimsonhorn L6: Abyssal Apex' },
+];
+
+const CRIMSONHORN_COLLECTION_BUTTONS: { id: CrestButtonId; shortLabel: string; title: string }[] = [
+  { id: 'ch-l1-blood-diamond', shortLabel: 'L1 RUBY', title: 'Crimsonhorn L1: Blood Diamond' },
+  { id: 'ch-l2-iron-hex', shortLabel: 'L2 HEX', title: 'Crimsonhorn L2: War Iron Hex' },
+  { id: 'ch-l3-twin-axes', shortLabel: 'L3 AXES', title: 'Crimsonhorn L3: Twin War Axes' },
+  { id: 'ch-l4-demon-wings', shortLabel: 'L4 WINGS', title: 'Crimsonhorn L4: Blood Wings' },
+  { id: 'ch-l5-blood-aegis', shortLabel: 'L5 AEGIS', title: 'Crimsonhorn L5: Blood Aegis' },
+  { id: 'ch-l6-crimson-crown', shortLabel: 'L6 CROWN', title: 'Crimsonhorn L6: Abyssal Crown' },
+];
+
+const CRIMSONHORN_COLLECTION_POWERS: { id: PowerStyleId; shortLabel: string; title: string }[] = [
+  { id: 'crimson-l1-ruby', shortLabel: 'L1 RUBY', title: 'Crimsonhorn L1: Blood Ruby' },
+  { id: 'crimson-l2-forged-hex', shortLabel: 'L2 HEX', title: 'Crimsonhorn L2: War Hexagon' },
+  { id: 'crimson-l3-war-gear', shortLabel: 'L3 GEAR', title: 'Crimsonhorn L3: Hellforge Gear' },
+  { id: 'crimson-l4-blood-wings', shortLabel: 'L4 WING', title: 'Crimsonhorn L4: Blood Wings' },
+  { id: 'crimson-l5-iron-aegis', shortLabel: 'L5 AEGIS', title: 'Crimsonhorn L5: Blood Aegis' },
+  { id: 'crimson-l6-infernal-star', shortLabel: 'L6 STAR', title: 'Crimsonhorn L6: Infernal Star' },
+];
+
+interface ExtractKitConfig {
+  tabId: 'terrabane' | 'blightfang' | 'dawnblade' | 'duskweaver' | 'crimsonhorn';
+  name: string;
+  classification: string;
+  primaryElement: ElementType;
+  elements: ElementType[];
+  cardStyle: CardStyleId;
+  styleShortLabel: string;
+  typeShape: TypeShapeId;
+  sealShortLabel: string;
+  portraits: { key: ArtPresetKey; shortLabel: string; title: string }[];
+  borderClass: string;
+  bgClass: string;
+  headingClass: string;
+  activeBtnClass: string;
+  idleBtnClass: string;
+  labelClass: string;
+  swatchGradientClass: string;
+  frames: { id: CardFrameId; shortLabel: string; title: string }[];
+  buttons: { id: CrestButtonId; shortLabel: string; title: string }[];
+  powers: { id: PowerStyleId; shortLabel: string; title: string }[];
+}
+
+const NEW_EXTRACT_KITS: ExtractKitConfig[] = [
+  {
+    tabId: 'terrabane',
+    name: 'TERRABANE',
+    classification: 'STONE WARDEN',
+    primaryElement: 'EARTH',
+    elements: ['EARTH', 'FIRE'],
+    cardStyle: 'terrabane-monolith',
+    styleShortLabel: 'MONOLITH',
+    typeShape: 'earth-monolith',
+    sealShortLabel: 'CRAG',
+    portraits: [
+      { key: 'terrabane-lvl1', shortLabel: 'L1', title: 'Lv 1: Basalt Initiate' },
+      { key: 'terrabane-lvl2', shortLabel: 'L2', title: 'Lv 2: Granite Sentinel' },
+      { key: 'terrabane-lvl3', shortLabel: 'L3', title: 'Lv 3: Runic Monolith' },
+      { key: 'terrabane-lvl4', shortLabel: 'L4', title: 'Lv 4: Crag Titan' },
+      { key: 'terrabane-lvl5', shortLabel: 'L5', title: 'Lv 5: Titan Bastion' },
+      { key: 'terrabane-lvl6', shortLabel: 'L6', title: 'Lv 6: Caldera Apex' },
+    ],
+    borderClass: 'border-[#614e38]',
+    bgClass: 'bg-[#120f0b]',
+    headingClass: 'text-amber-200/90',
+    activeBtnClass: 'border-amber-400 bg-[#2d2216] shadow-[0_0_10px_rgba(245,158,11,0.35)] text-amber-100',
+    idleBtnClass: 'border-[#3d3022] bg-[#0c0a08] hover:border-amber-400/70 text-[#d8c7ab]',
+    labelClass: 'text-amber-100',
+    swatchGradientClass: 'border-amber-400 bg-gradient-to-b from-[#33271a] to-[#16100a]',
+    frames: TERRABANE_COLLECTION_FRAMES,
+    buttons: TERRABANE_COLLECTION_BUTTONS,
+    powers: TERRABANE_COLLECTION_POWERS,
+  },
+  {
+    tabId: 'blightfang',
+    name: 'BLIGHTFANG',
+    classification: 'VENOM REAPER',
+    primaryElement: 'POISON / DARK',
+    elements: ['POISON / DARK', 'DARK'],
+    cardStyle: 'blightfang-venom',
+    styleShortLabel: 'VENOM',
+    typeShape: 'venom-chalice',
+    sealShortLabel: 'VIPER',
+    portraits: [
+      { key: 'blightfang-lvl1', shortLabel: 'L1', title: 'Lv 1: Swamp Scout' },
+      { key: 'blightfang-lvl2', shortLabel: 'L2', title: 'Lv 2: Viper Assassin' },
+      { key: 'blightfang-lvl3', shortLabel: 'L3', title: 'Lv 3: Plague Stalker' },
+      { key: 'blightfang-lvl4', shortLabel: 'L4', title: 'Lv 4: Cobra Knight' },
+      { key: 'blightfang-lvl5', shortLabel: 'L5', title: 'Lv 5: Blight Archon' },
+      { key: 'blightfang-lvl6', shortLabel: 'L6', title: 'Lv 6: Hydra Sovereign' },
+    ],
+    borderClass: 'border-[#275439]',
+    bgClass: 'bg-[#0b130e]',
+    headingClass: 'text-emerald-200/90',
+    activeBtnClass: 'border-emerald-400 bg-[#122b1c] shadow-[0_0_10px_rgba(34,197,94,0.35)] text-emerald-100',
+    idleBtnClass: 'border-[#1d3d29] bg-[#070d09] hover:border-emerald-400/70 text-emerald-200/80',
+    labelClass: 'text-emerald-100',
+    swatchGradientClass: 'border-emerald-400 bg-gradient-to-b from-[#173624] to-[#08140d]',
+    frames: BLIGHTFANG_COLLECTION_FRAMES,
+    buttons: BLIGHTFANG_COLLECTION_BUTTONS,
+    powers: BLIGHTFANG_COLLECTION_POWERS,
+  },
+  {
+    tabId: 'dawnblade',
+    name: 'DAWNBLADE',
+    classification: 'SOLAR PALADIN',
+    primaryElement: 'LIGHT',
+    elements: ['LIGHT', 'FIRE'],
+    cardStyle: 'dawnblade-radiant',
+    styleShortLabel: 'RADIANT',
+    typeShape: 'solar-halo',
+    sealShortLabel: 'HALO',
+    portraits: [
+      { key: 'dawnblade-lvl1', shortLabel: 'L1', title: 'Lv 1: Ivory Squire' },
+      { key: 'dawnblade-lvl2', shortLabel: 'L2', title: 'Lv 2: Sun Knight' },
+      { key: 'dawnblade-lvl3', shortLabel: 'L3', title: 'Lv 3: Sanctum Champion' },
+      { key: 'dawnblade-lvl4', shortLabel: 'L4', title: 'Lv 4: Seraph Paladin' },
+      { key: 'dawnblade-lvl5', shortLabel: 'L5', title: 'Lv 5: Solar Templar' },
+      { key: 'dawnblade-lvl6', shortLabel: 'L6', title: 'Lv 6: Celestial Sovereign' },
+    ],
+    borderClass: 'border-[#6e5a24]',
+    bgClass: 'bg-[#141008]',
+    headingClass: 'text-yellow-200/90',
+    activeBtnClass: 'border-yellow-300 bg-[#362b0e] shadow-[0_0_10px_rgba(250,204,21,0.38)] text-yellow-100',
+    idleBtnClass: 'border-[#473915] bg-[#0e0b05] hover:border-yellow-300/70 text-yellow-100/80',
+    labelClass: 'text-yellow-100',
+    swatchGradientClass: 'border-yellow-300 bg-gradient-to-b from-[#3d3012] to-[#171106]',
+    frames: DAWNBLADE_COLLECTION_FRAMES,
+    buttons: DAWNBLADE_COLLECTION_BUTTONS,
+    powers: DAWNBLADE_COLLECTION_POWERS,
+  },
+  {
+    tabId: 'duskweaver',
+    name: 'DUSKWEAVER',
+    classification: 'VOID WARLOCK',
+    primaryElement: 'DARK',
+    elements: ['DARK', 'LIGHTNING'],
+    cardStyle: 'duskweaver-astral',
+    styleShortLabel: 'ASTRAL',
+    typeShape: 'void-astrolabe',
+    sealShortLabel: 'RIFT',
+    portraits: [
+      { key: 'duskweaver-lvl1', shortLabel: 'L1', title: 'Lv 1: Void Apprentice' },
+      { key: 'duskweaver-lvl2', shortLabel: 'L2', title: 'Lv 2: Shadow Mystic' },
+      { key: 'duskweaver-lvl3', shortLabel: 'L3', title: 'Lv 3: Astral Warlock' },
+      { key: 'duskweaver-lvl4', shortLabel: 'L4', title: 'Lv 4: Void Archmage' },
+      { key: 'duskweaver-lvl5', shortLabel: 'L5', title: 'Lv 5: Storm Rift Mage' },
+      { key: 'duskweaver-lvl6', shortLabel: 'L6', title: 'Lv 6: Eclipse Sovereign' },
+    ],
+    borderClass: 'border-[#4a3878]',
+    bgClass: 'bg-[#100c1c]',
+    headingClass: 'text-violet-200/90',
+    activeBtnClass: 'border-violet-400 bg-[#251947] shadow-[0_0_10px_rgba(168,85,247,0.38)] text-violet-100',
+    idleBtnClass: 'border-[#332657] bg-[#0a0714] hover:border-violet-400/70 text-violet-200/80',
+    labelClass: 'text-violet-100',
+    swatchGradientClass: 'border-violet-400 bg-gradient-to-b from-[#2b1d4d] to-[#110a21]',
+    frames: DUSKWEAVER_COLLECTION_FRAMES,
+    buttons: DUSKWEAVER_COLLECTION_BUTTONS,
+    powers: DUSKWEAVER_COLLECTION_POWERS,
+  },
+  {
+    tabId: 'crimsonhorn',
+    name: 'CRIMSONHORN',
+    classification: 'BLOOD VANGUARD',
+    primaryElement: 'FIRE',
+    elements: ['FIRE', 'DARK'],
+    cardStyle: 'crimsonhorn-bloodiron',
+    styleShortLabel: 'BLOOD',
+    typeShape: 'blood-signet',
+    sealShortLabel: 'WAR',
+    portraits: [
+      { key: 'crimsonhorn-lvl1', shortLabel: 'L1', title: 'Lv 1: Iron Brawler' },
+      { key: 'crimsonhorn-lvl2', shortLabel: 'L2', title: 'Lv 2: Blood Knight' },
+      { key: 'crimsonhorn-lvl3', shortLabel: 'L3', title: 'Lv 3: Horned Warlord' },
+      { key: 'crimsonhorn-lvl4', shortLabel: 'L4', title: 'Lv 4: Demon Berserker' },
+      { key: 'crimsonhorn-lvl5', shortLabel: 'L5', title: 'Lv 5: Hellfire Lord' },
+      { key: 'crimsonhorn-lvl6', shortLabel: 'L6', title: 'Lv 6: Abyssal King' },
+    ],
+    borderClass: 'border-[#6b262c]',
+    bgClass: 'bg-[#140a0b]',
+    headingClass: 'text-rose-200/90',
+    activeBtnClass: 'border-rose-400 bg-[#361115] shadow-[0_0_10px_rgba(239,68,68,0.38)] text-rose-100',
+    idleBtnClass: 'border-[#47171b] bg-[#0e0607] hover:border-rose-400/70 text-rose-200/80',
+    labelClass: 'text-rose-100',
+    swatchGradientClass: 'border-rose-400 bg-gradient-to-b from-[#3d1318] to-[#170709]',
+    frames: CRIMSONHORN_COLLECTION_FRAMES,
+    buttons: CRIMSONHORN_COLLECTION_BUTTONS,
+    powers: CRIMSONHORN_COLLECTION_POWERS,
+  },
 ];
 
 const RARITY_CHIP_CLASSES: Record<RarityTier, { active: string; idle: string }> = {
@@ -402,7 +743,16 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
   const [presets, setPresets] = useState<ForgePreset[]>(() => loadPersistedForgePresets());
   const [selectedPresetId, setSelectedPresetId] = useState<string>('');
   const [extractKitTab, setExtractKitTab] = useState<
-    'voltreaver' | 'frostveil' | 'ironclad' | 'emberfang' | 'all'
+    | 'voltreaver'
+    | 'frostveil'
+    | 'ironclad'
+    | 'emberfang'
+    | 'terrabane'
+    | 'blightfang'
+    | 'dawnblade'
+    | 'duskweaver'
+    | 'crimsonhorn'
+    | 'all'
   >('all');
   const [showExtractSheetRef, setShowExtractSheetRef] = useState<'frostveil' | 'voltreaver' | null>(
     null
@@ -763,6 +1113,36 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
     return frostSeeds.map((seed) => pool.find((c) => c.id === seed.id) ?? seed);
   }, [allCards]);
 
+  const terrabaneCardPresets = useMemo(() => {
+    const pool = allCards && allCards.length > 0 ? allCards : SEED_CARDS;
+    const seeds = SEED_CARDS.filter((c) => c.id.startsWith('card-terrabane-lvl'));
+    return seeds.map((seed) => pool.find((c) => c.id === seed.id) ?? seed);
+  }, [allCards]);
+
+  const blightfangCardPresets = useMemo(() => {
+    const pool = allCards && allCards.length > 0 ? allCards : SEED_CARDS;
+    const seeds = SEED_CARDS.filter((c) => c.id.startsWith('card-blightfang-lvl'));
+    return seeds.map((seed) => pool.find((c) => c.id === seed.id) ?? seed);
+  }, [allCards]);
+
+  const dawnbladeCardPresets = useMemo(() => {
+    const pool = allCards && allCards.length > 0 ? allCards : SEED_CARDS;
+    const seeds = SEED_CARDS.filter((c) => c.id.startsWith('card-dawnblade-lvl'));
+    return seeds.map((seed) => pool.find((c) => c.id === seed.id) ?? seed);
+  }, [allCards]);
+
+  const duskweaverCardPresets = useMemo(() => {
+    const pool = allCards && allCards.length > 0 ? allCards : SEED_CARDS;
+    const seeds = SEED_CARDS.filter((c) => c.id.startsWith('card-duskweaver-lvl'));
+    return seeds.map((seed) => pool.find((c) => c.id === seed.id) ?? seed);
+  }, [allCards]);
+
+  const crimsonhornCardPresets = useMemo(() => {
+    const pool = allCards && allCards.length > 0 ? allCards : SEED_CARDS;
+    const seeds = SEED_CARDS.filter((c) => c.id.startsWith('card-crimsonhorn-lvl'));
+    return seeds.map((seed) => pool.find((c) => c.id === seed.id) ?? seed);
+  }, [allCards]);
+
   const createdCardPresets = useMemo(() => {
     const pool = allCards && allCards.length > 0 ? allCards : SEED_CARDS;
     const others = pool.filter(
@@ -770,7 +1150,12 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
         !c.id.startsWith('card-ironclad-lvl') &&
         !c.id.startsWith('card-emberfang-lvl') &&
         !c.id.startsWith('card-frostveil-lvl') &&
-        !c.id.startsWith('card-voltreaver-lvl')
+        !c.id.startsWith('card-voltreaver-lvl') &&
+        !c.id.startsWith('card-terrabane-lvl') &&
+        !c.id.startsWith('card-blightfang-lvl') &&
+        !c.id.startsWith('card-dawnblade-lvl') &&
+        !c.id.startsWith('card-duskweaver-lvl') &&
+        !c.id.startsWith('card-crimsonhorn-lvl')
     );
     return [
       ...others.filter((c) => c.isCustom),
@@ -907,6 +1292,11 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
         ...frostveilCardPresets,
         ...ironcladCardPresets,
         ...emberfangCardPresets,
+        ...terrabaneCardPresets,
+        ...blightfangCardPresets,
+        ...dawnbladeCardPresets,
+        ...duskweaverCardPresets,
+        ...crimsonhornCardPresets,
         ...createdCardPresets,
       ].find((c) => c.id === targetCardId);
       if (!cardPreset) return;
@@ -919,6 +1309,16 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
         setExtractKitTab('emberfang');
       } else if (targetCardId.startsWith('card-ironclad-lvl')) {
         setExtractKitTab('ironclad');
+      } else if (targetCardId.startsWith('card-terrabane-lvl')) {
+        setExtractKitTab('terrabane');
+      } else if (targetCardId.startsWith('card-blightfang-lvl')) {
+        setExtractKitTab('blightfang');
+      } else if (targetCardId.startsWith('card-dawnblade-lvl')) {
+        setExtractKitTab('dawnblade');
+      } else if (targetCardId.startsWith('card-duskweaver-lvl')) {
+        setExtractKitTab('duskweaver');
+      } else if (targetCardId.startsWith('card-crimsonhorn-lvl')) {
+        setExtractKitTab('crimsonhorn');
       } else {
         setExtractKitTab('all');
       }
@@ -1055,6 +1455,11 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
           ...frostveilCardPresets,
           ...ironcladCardPresets,
           ...emberfangCardPresets,
+          ...terrabaneCardPresets,
+          ...blightfangCardPresets,
+          ...dawnbladeCardPresets,
+          ...duskweaverCardPresets,
+          ...crimsonhornCardPresets,
           ...createdCardPresets,
         ].find((c) => c.id === targetId)?.name ?? null
       );
@@ -1066,6 +1471,11 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
     frostveilCardPresets,
     ironcladCardPresets,
     emberfangCardPresets,
+    terrabaneCardPresets,
+    blightfangCardPresets,
+    dawnbladeCardPresets,
+    duskweaverCardPresets,
+    crimsonhornCardPresets,
     createdCardPresets,
     presets,
   ]);
@@ -1075,6 +1485,11 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
     frostveilCardPresets.length +
     ironcladCardPresets.length +
     emberfangCardPresets.length +
+    terrabaneCardPresets.length +
+    blightfangCardPresets.length +
+    dawnbladeCardPresets.length +
+    duskweaverCardPresets.length +
+    crimsonhornCardPresets.length +
     createdCardPresets.length +
     presets.length;
 
@@ -1136,6 +1551,11 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
             <div className="flex flex-wrap items-center gap-1.5">
               {(
                 [
+                  { id: 'terrabane', label: 'TERRABANE KIT' },
+                  { id: 'blightfang', label: 'BLIGHTFANG KIT' },
+                  { id: 'dawnblade', label: 'DAWNBLADE KIT' },
+                  { id: 'duskweaver', label: 'DUSKWEAVER KIT' },
+                  { id: 'crimsonhorn', label: 'CRIMSONHORN KIT' },
                   { id: 'voltreaver', label: 'VOLTREAVER KIT' },
                   { id: 'frostveil', label: 'FROSTVEIL KIT' },
                   { id: 'emberfang', label: 'EMBERFANG KIT' },
@@ -2019,6 +2439,195 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
               </div>
             </div>
           )}
+
+          {NEW_EXTRACT_KITS.map((kit) => {
+            if (extractKitTab !== kit.tabId && extractKitTab !== 'all') return null;
+            return (
+              <div key={kit.tabId} className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-4 gap-2.5">
+                {/* 6 Evolution Frames */}
+                <div className={`rounded-lg border ${kit.borderClass} ${kit.bgClass} p-2`}>
+                  <div className={`text-[9.5px] font-display font-bold tracking-[0.12em] ${kit.headingClass} mb-1.5`}>
+                    {kit.name} FRAMES (LVL 1 – 6)
+                  </div>
+                  <div className="grid grid-cols-6 gap-1">
+                    {kit.frames.map((item) => {
+                      const active = cardFrame === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          title={item.title}
+                          aria-pressed={active}
+                          onClick={() => {
+                            soundEngine.playClick();
+                            setCardFrame(item.id);
+                            setSavedCard(null);
+                          }}
+                          className={`rounded border p-1 flex flex-col items-center gap-0.5 cursor-pointer transition-all ${
+                            active ? kit.activeBtnClass : kit.idleBtnClass
+                          }`}
+                        >
+                          <FrameShapeSwatch frameId={item.id} />
+                          <span className={`text-[8px] font-display font-bold tracking-wider ${kit.labelClass} truncate w-full text-center`}>
+                            {item.shortLabel}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* 6 Center Crest Buttons */}
+                <div className={`rounded-lg border ${kit.borderClass} ${kit.bgClass} p-2`}>
+                  <div className={`text-[9.5px] font-display font-bold tracking-[0.12em] ${kit.headingClass} mb-1.5`}>
+                    {kit.name} CREST BUTTONS (LVL 1 – 6)
+                  </div>
+                  <div className="grid grid-cols-6 gap-1">
+                    {kit.buttons.map((btn) => {
+                      const active = crestButton === btn.id;
+                      return (
+                        <button
+                          key={btn.id}
+                          type="button"
+                          title={btn.title}
+                          aria-pressed={active}
+                          onClick={() => {
+                            soundEngine.playClick();
+                            setCrestButton(btn.id);
+                            setSavedCard(null);
+                          }}
+                          className={`rounded border p-1 flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all ${
+                            active ? kit.activeBtnClass : kit.idleBtnClass
+                          }`}
+                        >
+                          <div className="h-[26px] flex items-center justify-center">
+                            <CrestButtonEmblem crestButton={btn.id} rarity={rarity} sizePx={22} />
+                          </div>
+                          <span className={`text-[8px] font-display font-bold tracking-wider ${kit.labelClass} truncate w-full text-center`}>
+                            {btn.shortLabel}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* 6 Power Seals */}
+                <div className={`rounded-lg border ${kit.borderClass} ${kit.bgClass} p-2`}>
+                  <div className={`text-[9.5px] font-display font-bold tracking-[0.12em] ${kit.headingClass} mb-1.5`}>
+                    {kit.name} POWER SEALS (LVL 1 – 6)
+                  </div>
+                  <div className="grid grid-cols-6 gap-1">
+                    {kit.powers.map((pw) => {
+                      const active = powerStyle === pw.id;
+                      return (
+                        <button
+                          key={pw.id}
+                          type="button"
+                          title={pw.title}
+                          aria-pressed={active}
+                          onClick={() => {
+                            soundEngine.playClick();
+                            setPowerStyle(pw.id);
+                            setSavedCard(null);
+                          }}
+                          className={`rounded border p-1 flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all ${
+                            active ? kit.activeBtnClass : kit.idleBtnClass
+                          }`}
+                        >
+                          <div className="h-[26px] flex items-center justify-center">
+                            <PowerBadgeVisual
+                              powerStyle={pw.id}
+                              value={power}
+                              sizePx={22}
+                              valueSizePx={10}
+                            />
+                          </div>
+                          <span className={`text-[8px] font-display font-bold tracking-wider ${kit.labelClass} truncate w-full text-center`}>
+                            {pw.shortLabel}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Character Style, Emblem & 6 Level Portraits */}
+                <div className={`rounded-lg border ${kit.borderClass} ${kit.bgClass} p-2`}>
+                  <div className={`text-[9.5px] font-display font-bold tracking-[0.12em] ${kit.headingClass} mb-1.5`}>
+                    {kit.name} STYLE, SEAL &amp; ARTWORKS (LVL 1 – 6)
+                  </div>
+                  <div className="grid grid-cols-2 gap-1 mb-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setCardStyle(kit.cardStyle);
+                        setSavedCard(null);
+                      }}
+                      className={`rounded border px-1.5 py-1 flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
+                        cardStyle === kit.cardStyle ? kit.activeBtnClass : kit.idleBtnClass
+                      }`}
+                    >
+                      <span className={`w-4 h-4 rounded border shrink-0 ${kit.swatchGradientClass}`} />
+                      <span className="text-[7.5px] font-display font-bold tracking-wider text-center leading-tight">
+                        {kit.styleShortLabel}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setTypeShape(kit.typeShape);
+                        setSelectedElements(kit.elements);
+                        setClassification(kit.classification);
+                        setSavedCard(null);
+                      }}
+                      className={`rounded border px-1.5 py-1 flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
+                        typeShape === kit.typeShape ? kit.activeBtnClass : kit.idleBtnClass
+                      }`}
+                    >
+                      <ElementEmblem element={kit.primaryElement} shape={kit.typeShape} sizePx={16} />
+                      <span className="text-[7.5px] font-display font-bold tracking-wider text-center leading-tight">
+                        {kit.sealShortLabel} SEAL
+                      </span>
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-6 gap-1">
+                    {kit.portraits.map((artOpt) => (
+                      <button
+                        key={artOpt.key}
+                        type="button"
+                        title={artOpt.title}
+                        onClick={() => {
+                          soundEngine.playClick();
+                          setCustomArtUrl('');
+                          setArtKey(artOpt.key);
+                          setSavedCard(null);
+                        }}
+                        className={`rounded border p-0.5 flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all ${
+                          !customArtUrl && artKey === artOpt.key ? kit.activeBtnClass : kit.idleBtnClass
+                        }`}
+                      >
+                        <div className="w-full aspect-square rounded overflow-hidden border border-white/20 bg-[#0b0d12]">
+                          <FantasyArt
+                            artKey={artOpt.key}
+                            cachedArtMap={cachedArtMap}
+                            alt={artOpt.title}
+                          />
+                        </div>
+                        <span className={`text-[7.5px] font-display font-bold tracking-wider ${kit.labelClass}`}>
+                          {artOpt.shortLabel}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
 
@@ -4165,6 +4774,46 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
                 <option value="" className="bg-[#151210]">
                   — Choose a card or saved preset —
                 </option>
+                <optgroup label="THE EXTRACT X · TERRABANE (LVL 1 – 6)" className="bg-[#151210] text-amber-300">
+                  {terrabaneCardPresets.map((c) => (
+                    <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">
+                      {c.name} · P{formatStatDisplay(c.power)} {formatStatDisplay(c.attack)}/{formatStatDisplay(c.health)}
+                      {c.subtitle ? ` (${c.subtitle.replace(/^Level \d+:\s*/i, '')})` : ''}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="THE EXTRACT X · BLIGHTFANG (LVL 1 – 6)" className="bg-[#151210] text-emerald-300">
+                  {blightfangCardPresets.map((c) => (
+                    <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">
+                      {c.name} · P{formatStatDisplay(c.power)} {formatStatDisplay(c.attack)}/{formatStatDisplay(c.health)}
+                      {c.subtitle ? ` (${c.subtitle.replace(/^Level \d+:\s*/i, '')})` : ''}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="THE EXTRACT X · DAWNBLADE (LVL 1 – 6)" className="bg-[#151210] text-yellow-200">
+                  {dawnbladeCardPresets.map((c) => (
+                    <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">
+                      {c.name} · P{formatStatDisplay(c.power)} {formatStatDisplay(c.attack)}/{formatStatDisplay(c.health)}
+                      {c.subtitle ? ` (${c.subtitle.replace(/^Level \d+:\s*/i, '')})` : ''}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="THE EXTRACT X · DUSKWEAVER (LVL 1 – 6)" className="bg-[#151210] text-violet-300">
+                  {duskweaverCardPresets.map((c) => (
+                    <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">
+                      {c.name} · P{formatStatDisplay(c.power)} {formatStatDisplay(c.attack)}/{formatStatDisplay(c.health)}
+                      {c.subtitle ? ` (${c.subtitle.replace(/^Level \d+:\s*/i, '')})` : ''}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="THE EXTRACT X · CRIMSONHORN (LVL 1 – 6)" className="bg-[#151210] text-rose-300">
+                  {crimsonhornCardPresets.map((c) => (
+                    <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">
+                      {c.name} · P{formatStatDisplay(c.power)} {formatStatDisplay(c.attack)}/{formatStatDisplay(c.health)}
+                      {c.subtitle ? ` (${c.subtitle.replace(/^Level \d+:\s*/i, '')})` : ''}
+                    </option>
+                  ))}
+                </optgroup>
                 <optgroup label="THE EXTRACT X · VOLTREAVER (LVL 1 – 6)" className="bg-[#151210] text-indigo-300">
                   {voltreaverCardPresets.map((c) => (
                     <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">

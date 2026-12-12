@@ -25,6 +25,7 @@ export const STORAGE_KEYS = {
   DELETED_SEED_IDS: 'abyssal_legends_deleted_seed_ids_v1',
   EMBERFANG_SCALING_V1: 'abyssal_legends_emberfang_scaling_v1',
   MONSTER_AVG_REBALANCE_V1: 'abyssal_legends_monster_avg_rebalance_v1',
+  NEW5_EVOLVE_REFRESH_V1: 'abyssal_legends_new5_evolve_refresh_v1',
 };
 
 /** Battle Deck Builder limits (see BattleDeckBuilderView). */
@@ -762,6 +763,7 @@ export function loadPersistedCards(): CardData[] {
       localStorage.setItem(STORAGE_KEYS.EFFECTS_RESET_V2, '1');
       localStorage.setItem(STORAGE_KEYS.EMBERFANG_SCALING_V1, '1');
       localStorage.setItem(STORAGE_KEYS.MONSTER_AVG_REBALANCE_V1, '1');
+      localStorage.setItem(STORAGE_KEYS.NEW5_EVOLVE_REFRESH_V1, '1');
       return SEED_CARDS;
     }
     const parsed = JSON.parse(raw) as CardData[];
@@ -849,6 +851,33 @@ export function loadPersistedCards(): CardData[] {
         return c;
       });
       localStorage.setItem(STORAGE_KEYS.MONSTER_AVG_REBALANCE_V1, '1');
+    }
+
+    // One-time migration: equip unique Lv 1-6 portraits and creative varied starting powers (4/5/6/9/12) on the 5 new Extract X characters.
+    if (!localStorage.getItem(STORAGE_KEYS.NEW5_EVOLVE_REFRESH_V1)) {
+      const new5Prefixes = [
+        'card-terrabane-lvl',
+        'card-blightfang-lvl',
+        'card-dawnblade-lvl',
+        'card-duskweaver-lvl',
+        'card-crimsonhorn-lvl',
+      ];
+      const seedById = new Map(SEED_CARDS.map((s) => [s.id, s]));
+      merged = merged.map((c) => {
+        if (c.isCustom || !new5Prefixes.some((p) => c.id.startsWith(p))) return c;
+        const updatedSeed = seedById.get(c.id);
+        if (!updatedSeed) return c;
+        changed = true;
+        return {
+          ...c,
+          artKey: updatedSeed.artKey,
+          subtitle: updatedSeed.subtitle,
+          power: updatedSeed.power,
+          attack: updatedSeed.attack,
+          health: updatedSeed.health,
+        };
+      });
+      localStorage.setItem(STORAGE_KEYS.NEW5_EVOLVE_REFRESH_V1, '1');
     }
 
     if (changed) {

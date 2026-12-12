@@ -54,6 +54,7 @@ import {
 } from './cardForgeStyles';
 import type { ForgePreset } from '../types/game';
 import { SEED_CARDS } from '../data/seedCards';
+import { BUNDLED_CARD_ART } from '../data/artRegistry';
 
 test('clampNumber clamps out-of-range stats cleanly', () => {
   assert.equal(clampNumber(150, 0, 100), 100);
@@ -701,7 +702,7 @@ test('validateAndBuildCustomCard clamps and persists independent width/height an
 });
 
 test('validateAndBuildCustomCard persists element position offsets and expanded card styles', () => {
-  assert.equal(CARD_STYLE_OPTIONS.length, 10);
+  assert.equal(CARD_STYLE_OPTIONS.length, 15);
   for (const styleId of [
     'unclassic-basic',
     'classic',
@@ -713,6 +714,11 @@ test('validateAndBuildCustomCard persists element position offsets and expanded 
     'emberfang-charcoal',
     'frostveil-glacial',
     'voltreaver-storm',
+    'terrabane-monolith',
+    'blightfang-venom',
+    'dawnblade-radiant',
+    'duskweaver-astral',
+    'crimsonhorn-bloodiron',
   ] as const) {
     const spec = getCardStyleSpec(styleId);
     assert.equal(spec.id, styleId);
@@ -763,9 +769,9 @@ test('validateAndBuildCustomCard persists element position offsets and expanded 
 });
 
 test('card styles use distinct shapes, rarity buttons depend solely on rarity, and custom text colors sanitize cleanly', () => {
-  // All 10 card styles represent distinct structural shapes rather than frame colors
+  // All 15 card styles represent distinct structural shapes rather than frame colors
   const shapeVariants = new Set(CARD_STYLE_OPTIONS.map((s) => s.shapeVariant));
-  assert.equal(shapeVariants.size, 10);
+  assert.equal(shapeVariants.size, 15);
 
   // Non-classic crest styles share neutral metallic header/footer tones
   const crestStyles = CARD_STYLE_OPTIONS.filter((s) => s.layout === 'crest-bar');
@@ -1420,5 +1426,183 @@ test('computeEvolutionStatProgression uses whole-integer benchmark by default, h
     assert.equal(lv6?.power, 38);
   } finally {
     (globalThis as { localStorage?: unknown }).localStorage = prevStorage;
+  }
+});
+
+test('5 new Extract X characters (Terrabane, Blightfang, Dawnblade, Duskweaver, Crimsonhorn) have unique Lv 1-6 portraits and varied starting powers (4, 5, 6, 9, 12)', () => {
+  const kits = [
+    {
+      prefix: 'card-terrabane-lvl',
+      artPrefix: 'terrabane-lvl',
+      framePrefix: 'terra-l',
+      buttonPrefix: 'tb-l',
+      powerPrefix: 'terra-l',
+      cardStyle: 'terrabane-monolith' as const,
+      typeShape: 'earth-monolith' as const,
+      classification: 'STONE WARDEN',
+      element: 'EARTH' as const,
+      secondaryLv56: 'FIRE' as const,
+      lvl1: { attack: 13, health: 86, power: 12 },
+      lvl6: { attack: 62, health: 425, power: 54 },
+      maxFrame: 'terra-l6-obsidian-apex' as const,
+      maxButton: 'tb-l6-caldera-crown' as const,
+      maxPower: 'terra-l6-caldera-star' as const,
+    },
+    {
+      prefix: 'card-blightfang-lvl',
+      artPrefix: 'blightfang-lvl',
+      framePrefix: 'blight-l',
+      buttonPrefix: 'bf-l',
+      powerPrefix: 'blight-l',
+      cardStyle: 'blightfang-venom' as const,
+      typeShape: 'venom-chalice' as const,
+      classification: 'VENOM REAPER',
+      element: 'POISON / DARK' as const,
+      secondaryLv56: 'DARK' as const,
+      lvl1: { attack: 14, health: 48, power: 4 },
+      lvl6: { attack: 74, health: 250, power: 25 },
+      maxFrame: 'blight-l6-hydra-apex' as const,
+      maxButton: 'bf-l6-venom-crown' as const,
+      maxPower: 'blight-l6-hydra-seal' as const,
+    },
+    {
+      prefix: 'card-dawnblade-lvl',
+      artPrefix: 'dawnblade-lvl',
+      framePrefix: 'dawn-l',
+      buttonPrefix: 'db-l',
+      powerPrefix: 'dawn-l',
+      cardStyle: 'dawnblade-radiant' as const,
+      typeShape: 'solar-halo' as const,
+      classification: 'SOLAR PALADIN',
+      element: 'LIGHT' as const,
+      secondaryLv56: 'FIRE' as const,
+      lvl1: { attack: 12, health: 64, power: 6 },
+      lvl6: { attack: 65, health: 324, power: 34 },
+      maxFrame: 'dawn-l6-celestial-apex' as const,
+      maxButton: 'db-l6-solar-crown' as const,
+      maxPower: 'dawn-l6-celestial-star' as const,
+    },
+    {
+      prefix: 'card-duskweaver-lvl',
+      artPrefix: 'duskweaver-lvl',
+      framePrefix: 'dusk-l',
+      buttonPrefix: 'dw-l',
+      powerPrefix: 'dusk-l',
+      cardStyle: 'duskweaver-astral' as const,
+      typeShape: 'void-astrolabe' as const,
+      classification: 'VOID WARLOCK',
+      element: 'DARK' as const,
+      secondaryLv56: 'LIGHTNING' as const,
+      lvl1: { attack: 15, health: 54, power: 9 },
+      lvl6: { attack: 85, health: 278, power: 46 },
+      maxFrame: 'dusk-l6-abyssal-apex' as const,
+      maxButton: 'dw-l6-eclipse-crown' as const,
+      maxPower: 'dusk-l6-astral-star' as const,
+    },
+    {
+      prefix: 'card-crimsonhorn-lvl',
+      artPrefix: 'crimsonhorn-lvl',
+      framePrefix: 'crimson-l',
+      buttonPrefix: 'ch-l',
+      powerPrefix: 'crimson-l',
+      cardStyle: 'crimsonhorn-bloodiron' as const,
+      typeShape: 'blood-signet' as const,
+      classification: 'BLOOD VANGUARD',
+      element: 'FIRE' as const,
+      secondaryLv56: 'DARK' as const,
+      lvl1: { attack: 16, health: 58, power: 5 },
+      lvl6: { attack: 84, health: 302, power: 33 },
+      maxFrame: 'crimson-l6-abyssal-apex' as const,
+      maxButton: 'ch-l6-crimson-crown' as const,
+      maxPower: 'crimson-l6-infernal-star' as const,
+    },
+  ];
+
+  assert.equal(SEED_CARDS.length, 66);
+
+  // All 5 new characters must have distinct Lv 1 starting power values (4, 5, 6, 9, 12)
+  const lv1Powers = new Set(kits.map((k) => k.lvl1.power));
+  assert.equal(lv1Powers.size, 5);
+
+  for (const kit of kits) {
+    const frames = CARD_FRAME_OPTIONS.filter((f) => f.id.startsWith(kit.framePrefix));
+    assert.equal(frames.length, 6);
+
+    const buttons = CREST_BUTTON_OPTIONS.filter((b) => b.id.startsWith(kit.buttonPrefix));
+    assert.equal(buttons.length, 6);
+
+    const powers = POWER_STYLE_OPTIONS.filter((p) => p.id.startsWith(kit.powerPrefix));
+    assert.equal(powers.length, 6);
+    assert.equal(new Set(powers.map((p) => p.shapeVariant)).size, 6);
+
+    assert.ok(CARD_STYLE_OPTIONS.some((s) => s.id === kit.cardStyle));
+    assert.ok(TYPE_SHAPE_OPTIONS.some((t) => t.id === kit.typeShape));
+
+    const maxArtKey = `${kit.artPrefix}6` as keyof typeof BUNDLED_CARD_ART;
+    const customBuilt = validateAndBuildCustomCard({
+      name: `${kit.classification} CUSTOM`,
+      classification: kit.classification,
+      element: kit.element,
+      secondaryElement: kit.secondaryLv56,
+      power: kit.lvl6.power,
+      attack: kit.lvl6.attack,
+      health: kit.lvl6.health,
+      rarity: 'LEGENDARY',
+      effectText: '',
+      allowEmptyEffect: true,
+      cardFrame: kit.maxFrame,
+      cardStyle: kit.cardStyle,
+      crestButton: kit.maxButton,
+      powerStyle: kit.maxPower,
+      typeShape: kit.typeShape,
+      artKey: maxArtKey,
+      sockets: ['armor', 'crit', 'haste'],
+    });
+    assert.equal(customBuilt.valid, true);
+    assert.equal(customBuilt.sanitized?.cardFrame, kit.maxFrame);
+    assert.equal(customBuilt.sanitized?.cardStyle, kit.cardStyle);
+    assert.equal(customBuilt.sanitized?.crestButton, kit.maxButton);
+    assert.equal(customBuilt.sanitized?.powerStyle, kit.maxPower);
+    assert.equal(customBuilt.sanitized?.typeShape, kit.typeShape);
+    assert.equal(customBuilt.sanitized?.artKey, maxArtKey);
+    assert.equal(customBuilt.sanitized?.secondaryElement, kit.secondaryLv56);
+
+    const seeds = SEED_CARDS.filter((c) => c.id.startsWith(kit.prefix));
+    assert.equal(seeds.length, 6);
+    assert.equal(seeds[0].attack, kit.lvl1.attack);
+    assert.equal(seeds[0].health, kit.lvl1.health);
+    assert.equal(seeds[0].power, kit.lvl1.power);
+    assert.equal(seeds[5].attack, kit.lvl6.attack);
+    assert.equal(seeds[5].health, kit.lvl6.health);
+    assert.equal(seeds[5].power, kit.lvl6.power);
+
+    // Every level 1..6 must have its own unique portrait key and bundled image path
+    const uniqueArts = new Set(seeds.map((s) => s.artKey));
+    assert.equal(uniqueArts.size, 6);
+
+    for (let i = 0; i < seeds.length; i++) {
+      const seed = seeds[i];
+      const expectedArt = `${kit.artPrefix}${i + 1}` as keyof typeof BUNDLED_CARD_ART;
+      assert.equal(seed.artKey, expectedArt);
+      assert.ok(BUNDLED_CARD_ART[expectedArt]);
+      assert.equal(seed.classification, kit.classification);
+      assert.equal(seed.element, kit.element);
+      assert.equal(seed.cardStyle, kit.cardStyle);
+      assert.equal(seed.typeShape, kit.typeShape);
+      assert.equal(seed.effectText, '');
+      assert.equal(Number.isInteger(seed.attack), true);
+      assert.equal(Number.isInteger(seed.health), true);
+      assert.equal(Number.isInteger(seed.power), true);
+      if (i < 4) {
+        assert.equal(seed.secondaryElement, undefined);
+      } else {
+        assert.equal(seed.secondaryElement, kit.secondaryLv56);
+      }
+      if (i > 0) {
+        assert.ok(seed.attack > seeds[i - 1].attack);
+        assert.ok(seed.health > seeds[i - 1].health);
+        assert.ok(seed.power > seeds[i - 1].power);
+      }
+    }
   }
 });

@@ -559,6 +559,121 @@ export const ElementEmblem: React.FC<{
     );
   }
 
+  if (shape === 'earth-monolith') {
+    const octClip =
+      'polygon(26% 0%, 74% 0%, 100% 26%, 100% 74%, 74% 100%, 26% 100%, 0% 74%, 0% 26%)';
+    return (
+      <div
+        className={`relative ${className} shrink-0`}
+        style={{ ...dimensionStyle, filter: 'drop-shadow(0 0 7px rgba(245,158,11,0.5))' }}
+      >
+        <div
+          className="absolute inset-0 p-[2px]"
+          style={{
+            clipPath: octClip,
+            background: 'linear-gradient(145deg, #fde68a 0%, #b45309 55%, #3b3026 100%)',
+          }}
+        >
+          <div
+            className="w-full h-full flex items-center justify-center overflow-hidden"
+            style={{
+              clipPath: octClip,
+              background: 'radial-gradient(circle at 35% 30%, #4d3c2b 0%, #211a12 72%, #0f0c08 100%)',
+            }}
+          >
+            {hasDual && p2
+              ? renderDualInner()
+              : renderElementGlyph(element, p.glow, 'w-[64%] h-[64%] drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]')}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (shape === 'venom-chalice') {
+    return (
+      <div
+        className={`relative ${className} rounded-full flex items-center justify-center shrink-0 overflow-hidden`}
+        style={{
+          ...dimensionStyle,
+          background:
+            hasDual && p2
+              ? `linear-gradient(135deg, #173624 0%, #0a1710 48%, ${p2.bg} 52%, ${p2.topBg} 100%)`
+              : 'radial-gradient(circle at 35% 30%, #225438 0%, #0d2115 72%, #050d08 100%)',
+          border: '2px solid #4ade80',
+          boxShadow: 'inset 0 0 0 1.5px rgba(187,247,208,0.45), 0 0 10px rgba(34,197,94,0.55)',
+        }}
+      >
+        {hasDual && p2
+          ? renderDualInner()
+          : renderElementGlyph(element, p.glow, 'w-[64%] h-[64%] drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]')}
+      </div>
+    );
+  }
+
+  if (shape === 'solar-halo') {
+    return (
+      <div
+        className={`relative ${className} rounded-full flex items-center justify-center shrink-0 overflow-hidden`}
+        style={{
+          ...dimensionStyle,
+          background:
+            hasDual && p2
+              ? `linear-gradient(135deg, #634d18 0%, #291e07 48%, ${p2.bg} 52%, ${p2.topBg} 100%)`
+              : 'radial-gradient(circle at 35% 30%, #7a6021 0%, #33270c 72%, #140f04 100%)',
+          border: '2px solid #fef08a',
+          boxShadow: 'inset 0 0 0 1.5px rgba(250,204,21,0.6), 0 0 11px rgba(250,204,21,0.55)',
+        }}
+      >
+        {hasDual && p2
+          ? renderDualInner()
+          : renderElementGlyph(element, p.glow, 'w-[64%] h-[64%] drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]')}
+      </div>
+    );
+  }
+
+  if (shape === 'void-astrolabe') {
+    return (
+      <div
+        className={`relative ${className} rounded-full flex items-center justify-center shrink-0 overflow-hidden`}
+        style={{
+          ...dimensionStyle,
+          background:
+            hasDual && p2
+              ? `linear-gradient(135deg, #2d1f52 0%, #140d26 48%, ${p2.bg} 52%, ${p2.topBg} 100%)`
+              : 'radial-gradient(circle at 35% 30%, #3a276b 0%, #191033 72%, #0a0617 100%)',
+          border: '2px solid #c084fc',
+          boxShadow: 'inset 0 0 0 1.5px rgba(233,213,255,0.45), 0 0 11px rgba(168,85,247,0.55)',
+        }}
+      >
+        {hasDual && p2
+          ? renderDualInner()
+          : renderElementGlyph(element, p.glow, 'w-[64%] h-[64%] drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]')}
+      </div>
+    );
+  }
+
+  if (shape === 'blood-signet') {
+    return (
+      <div
+        className={`relative ${className} rounded-full flex items-center justify-center shrink-0 overflow-hidden`}
+        style={{
+          ...dimensionStyle,
+          background:
+            hasDual && p2
+              ? `linear-gradient(135deg, #5c191e 0%, #24090c 48%, ${p2.bg} 52%, ${p2.topBg} 100%)`
+              : 'radial-gradient(circle at 35% 30%, #701d23 0%, #2e0b0e 72%, #120405 100%)',
+          border: '2px solid #f87171',
+          boxShadow: 'inset 0 0 0 1.5px rgba(254,202,202,0.48), 0 0 11px rgba(220,38,38,0.55)',
+        }}
+      >
+        {hasDual && p2
+          ? renderDualInner()
+          : renderElementGlyph(element, p.glow, 'w-[64%] h-[64%] drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]')}
+      </div>
+    );
+  }
+
   if (hasDual && p2) {
     return (
       <div
@@ -737,7 +852,27 @@ export const CrestButtonEmblem: React.FC<{
     crestButton === 'vr-l3-twin-blades' ||
     crestButton === 'vr-l4-storm-wings' ||
     crestButton === 'vr-l5-rune-ring' ||
-    crestButton === 'vr-l6-maelstrom-crown';
+    crestButton === 'vr-l6-maelstrom-crown' ||
+    crestButton === 'tb-l3-twin-pillars' ||
+    crestButton === 'tb-l4-crag-wings' ||
+    crestButton === 'tb-l5-monolith-aegis' ||
+    crestButton === 'tb-l6-caldera-crown' ||
+    crestButton === 'bf-l3-twin-fangs' ||
+    crestButton === 'bf-l4-serpent-wings' ||
+    crestButton === 'bf-l5-plague-shield' ||
+    crestButton === 'bf-l6-venom-crown' ||
+    crestButton === 'db-l3-winged-blade' ||
+    crestButton === 'db-l4-seraph-wings' ||
+    crestButton === 'db-l5-templar-aegis' ||
+    crestButton === 'db-l6-solar-crown' ||
+    crestButton === 'dw-l3-twin-crescents' ||
+    crestButton === 'dw-l4-void-wings' ||
+    crestButton === 'dw-l5-nexus-aegis' ||
+    crestButton === 'dw-l6-eclipse-crown' ||
+    crestButton === 'ch-l3-twin-axes' ||
+    crestButton === 'ch-l4-demon-wings' ||
+    crestButton === 'ch-l5-blood-aegis' ||
+    crestButton === 'ch-l6-crimson-crown';
   const ratio = isWideWinged ? 1.45 : 1.1;
   const width = Math.round(sizePx * ratio);
   const height = sizePx;
@@ -1186,6 +1321,263 @@ export const CrestButtonEmblem: React.FC<{
             <path d="M20 7l12-3 12 3v14c0 7.5-5.2 12.6-12 15.5C25.2 33.6 20 28.5 20 21V7z" fill="#1b2b45" stroke="#e0f2fe" strokeWidth="2" strokeLinejoin="round" />
             <circle cx="32" cy="19" r="7" fill="#0d1729" stroke="#fbbf24" strokeWidth="1.3" />
             <polygon points="33,13 28,20 31.5,20 30,26 36,18.5 32.5,18.5" fill="#38bdf8" />
+          </svg>
+        );
+      // Terrabane Crest Buttons
+      case 'tb-l1-stone-tablet':
+        return (
+          <svg viewBox="0 0 44 40" className="w-full h-full">
+            <rect x="8" y="5" width="28" height="30" rx="3" fill="#47382b" stroke="#fcd34d" strokeWidth="2" />
+            <polygon points="22,11 30,20 22,29 14,20" fill="#f59e0b" stroke="#fffbeb" strokeWidth="1.2" />
+          </svg>
+        );
+      case 'tb-l2-magma-hex':
+        return (
+          <svg viewBox="0 0 44 40" className="w-full h-full">
+            <polygon points="22,3 37,11.5 37,28.5 22,37 7,28.5 7,11.5" fill="#3d3024" stroke="#fde68a" strokeWidth="2" strokeLinejoin="round" />
+            <polygon points="22,9 31,14.5 31,25.5 22,31 13,25.5 13,14.5" fill="#1c150f" stroke="#f59e0b" strokeWidth="1.3" />
+            <polygon points="22,13 27,20 22,27 17,20" fill="#fbbf24" />
+          </svg>
+        );
+      case 'tb-l3-twin-pillars':
+        return (
+          <svg viewBox="0 0 60 40" className="w-full h-full">
+            <path d="M22 17L4 9l5.5 7L6 19.5l14 4.5z" fill="#4f3e2f" stroke="#fcd34d" strokeWidth="1.3" strokeLinejoin="round" />
+            <path d="M38 17l18-8-5.5 7L54 19.5l-14 4.5z" fill="#4f3e2f" stroke="#fcd34d" strokeWidth="1.3" strokeLinejoin="round" />
+            <polygon points="30,4 42,20 30,36 18,20" fill="#2e241b" stroke="#fef08a" strokeWidth="1.9" />
+            <polygon points="30,10 36,20 30,30 24,20" fill="#f59e0b" />
+          </svg>
+        );
+      case 'tb-l4-crag-wings':
+        return (
+          <svg viewBox="0 0 64 40" className="w-full h-full">
+            <path d="M25 18L3 6l5 8-3 4 11 4-2 4 12 1z" fill="#453628" stroke="#fde68a" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M39 18L61 6l-5 8 3 4-11 4 2 4-12 1z" fill="#453628" stroke="#fde68a" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M32 6l10 10-3 15-7 5-7-5-3-15z" fill="#291f17" stroke="#fef3c7" strokeWidth="1.7" strokeLinejoin="round" />
+            <polygon points="32,11 36,19 32,29 28,19" fill="#f59e0b" />
+          </svg>
+        );
+      case 'tb-l5-monolith-aegis':
+        return (
+          <svg viewBox="0 0 64 40" className="w-full h-full">
+            <path d="M22 14L4 7l4 8-4 4 10 3-2 5 13 3.5z" fill="#403224" stroke="#fde68a" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M42 14l18-7-4 8 4 4-10 3 2 5-13 3.5z" fill="#403224" stroke="#fde68a" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M20 7l12-3 12 3v14c0 7.5-5.2 12.6-12 15.5C25.2 33.6 20 28.5 20 21V7z" fill="#33271c" stroke="#fef3c7" strokeWidth="2" strokeLinejoin="round" />
+            <polygon points="32,12 37,20 32,28 27,20" fill="#f97316" stroke="#fde68a" strokeWidth="1" />
+          </svg>
+        );
+      case 'tb-l6-caldera-crown':
+        return (
+          <svg viewBox="0 0 64 44" className="w-full h-full">
+            <polygon points="32,2 37,12 49,5 45,17 61,15 47,25 53,35 38,32 32,42 26,32 11,35 17,25 3,15 19,17 15,5 27,12" fill="#382a1e" stroke="#fffbeb" strokeWidth="1.5" strokeLinejoin="round" />
+            <polygon points="32,10 38,22 32,34 26,22" fill="#f97316" stroke="#fef08a" strokeWidth="1.2" />
+            <polygon points="32,15 35,22 32,29 29,22" fill="#ffffff" />
+          </svg>
+        );
+      // Blightfang Crest Buttons
+      case 'bf-l1-drop':
+        return (
+          <svg viewBox="0 0 44 40" className="w-full h-full">
+            <circle cx="22" cy="20" r="15" fill="#13291d" stroke="#4ade80" strokeWidth="2.1" />
+            <path d="M22 9 C27 16, 30 20, 30 24 A8 8 0 0 1 14 24 C14 20, 17 16, 22 9 Z" fill="#22c55e" stroke="#dcfce7" strokeWidth="1.1" />
+          </svg>
+        );
+      case 'bf-l2-viper-hex':
+        return (
+          <svg viewBox="0 0 44 40" className="w-full h-full">
+            <polygon points="22,3 37,11.5 37,28.5 22,37 7,28.5 7,11.5" fill="#12261b" stroke="#86efac" strokeWidth="2" strokeLinejoin="round" />
+            <polygon points="22,9 31,14.5 31,25.5 22,31 13,25.5 13,14.5" fill="#09140e" stroke="#22c55e" strokeWidth="1.2" />
+            <polygon points="18,14 22,26 26,14 22,19" fill="#4ade80" />
+          </svg>
+        );
+      case 'bf-l3-twin-fangs':
+        return (
+          <svg viewBox="0 0 60 40" className="w-full h-full">
+            <path d="M22 17L4 8l6 8-4 4 14 4.5z" fill="#173323" stroke="#86efac" strokeWidth="1.3" strokeLinejoin="round" />
+            <path d="M38 17l18-9-6 8 4 4-14 4.5z" fill="#173323" stroke="#86efac" strokeWidth="1.3" strokeLinejoin="round" />
+            <polygon points="30,4 41,20 30,36 19,20" fill="#0e2116" stroke="#bbf7d0" strokeWidth="1.9" />
+            <polygon points="30,10 35,20 30,30 25,20" fill="#22c55e" />
+          </svg>
+        );
+      case 'bf-l4-serpent-wings':
+        return (
+          <svg viewBox="0 0 64 40" className="w-full h-full">
+            <path d="M25 18L3 6l5 8-3 4 11 4-2 4 12 1z" fill="#152c1f" stroke="#86efac" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M39 18L61 6l-5 8 3 4-11 4 2 4-12 1z" fill="#152c1f" stroke="#86efac" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M32 6l10 10-3 15-7 5-7-5-3-15z" fill="#0c1c13" stroke="#dcfce7" strokeWidth="1.7" strokeLinejoin="round" />
+            <polygon points="32,11 36,19 32,29 28,19" fill="#4ade80" />
+          </svg>
+        );
+      case 'bf-l5-plague-shield':
+        return (
+          <svg viewBox="0 0 64 40" className="w-full h-full">
+            <path d="M22 14L4 7l4 8-4 4 10 3-2 5 13 3.5z" fill="#14291d" stroke="#bbf7d0" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M42 14l18-7-4 8 4 4-10 3 2 5-13 3.5z" fill="#14291d" stroke="#bbf7d0" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M20 7l12-3 12 3v14c0 7.5-5.2 12.6-12 15.5C25.2 33.6 20 28.5 20 21V7z" fill="#0f2117" stroke="#dcfce7" strokeWidth="2" strokeLinejoin="round" />
+            <polygon points="32,12 37,20 32,28 27,20" fill="#22c55e" stroke="#bbf7d0" strokeWidth="1" />
+          </svg>
+        );
+      case 'bf-l6-venom-crown':
+        return (
+          <svg viewBox="0 0 64 44" className="w-full h-full">
+            <polygon points="32,2 37,12 49,5 45,17 61,15 47,25 53,35 38,32 32,42 26,32 11,35 17,25 3,15 19,17 15,5 27,12" fill="#112419" stroke="#ecfdf5" strokeWidth="1.5" strokeLinejoin="round" />
+            <polygon points="32,10 38,22 32,34 26,22" fill="#22c55e" stroke="#dcfce7" strokeWidth="1.2" />
+            <polygon points="32,15 35,22 32,29 29,22" fill="#ffffff" />
+          </svg>
+        );
+      // Dawnblade Crest Buttons
+      case 'db-l1-sun-crest':
+        return (
+          <svg viewBox="0 0 44 40" className="w-full h-full">
+            <circle cx="22" cy="20" r="15" fill="#423312" stroke="#fde047" strokeWidth="2.1" />
+            <polygon points="22,8 25,16 33,20 25,24 22,32 19,24 11,20 19,16" fill="#facc15" stroke="#ffffff" strokeWidth="1" />
+          </svg>
+        );
+      case 'db-l2-radiant-hex':
+        return (
+          <svg viewBox="0 0 44 40" className="w-full h-full">
+            <polygon points="22,3 37,11.5 37,28.5 22,37 7,28.5 7,11.5" fill="#4a3915" stroke="#fef08a" strokeWidth="2" strokeLinejoin="round" />
+            <polygon points="22,9 31,14.5 31,25.5 22,31 13,25.5 13,14.5" fill="#241b09" stroke="#facc15" strokeWidth="1.3" />
+            <polygon points="22,12 27,20 22,28 17,20" fill="#fef08a" />
+          </svg>
+        );
+      case 'db-l3-winged-blade':
+        return (
+          <svg viewBox="0 0 60 40" className="w-full h-full">
+            <path d="M22 17L4 8l6 8-4 4 14 4.5z" fill="#5c471b" stroke="#fef08a" strokeWidth="1.3" strokeLinejoin="round" />
+            <path d="M38 17l18-9-6 8 4 4-14 4.5z" fill="#5c471b" stroke="#fef08a" strokeWidth="1.3" strokeLinejoin="round" />
+            <polygon points="30,4 41,20 30,36 19,20" fill="#33270d" stroke="#ffffff" strokeWidth="1.9" />
+            <polygon points="30,10 35,20 30,30 25,20" fill="#facc15" />
+          </svg>
+        );
+      case 'db-l4-seraph-wings':
+        return (
+          <svg viewBox="0 0 64 40" className="w-full h-full">
+            <path d="M25 18L3 6l5 8-3 4 11 4-2 4 12 1z" fill="#574318" stroke="#fef08a" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M39 18L61 6l-5 8 3 4-11 4 2 4-12 1z" fill="#574318" stroke="#fef08a" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M32 6l10 10-3 15-7 5-7-5-3-15z" fill="#2e230b" stroke="#ffffff" strokeWidth="1.7" strokeLinejoin="round" />
+            <polygon points="32,11 36,19 32,29 28,19" fill="#fef08a" />
+          </svg>
+        );
+      case 'db-l5-templar-aegis':
+        return (
+          <svg viewBox="0 0 64 40" className="w-full h-full">
+            <path d="M22 14L4 7l4 8-4 4 10 3-2 5 13 3.5z" fill="#4f3d16" stroke="#fef9c3" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M42 14l18-7-4 8 4 4-10 3 2 5-13 3.5z" fill="#4f3d16" stroke="#fef9c3" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M20 7l12-3 12 3v14c0 7.5-5.2 12.6-12 15.5C25.2 33.6 20 28.5 20 21V7z" fill="#382b0f" stroke="#ffffff" strokeWidth="2" strokeLinejoin="round" />
+            <polygon points="32,12 37,20 32,28 27,20" fill="#facc15" stroke="#ffffff" strokeWidth="1" />
+          </svg>
+        );
+      case 'db-l6-solar-crown':
+        return (
+          <svg viewBox="0 0 64 44" className="w-full h-full">
+            <polygon points="32,2 37,12 49,5 45,17 61,15 47,25 53,35 38,32 32,42 26,32 11,35 17,25 3,15 19,17 15,5 27,12" fill="#4a3813" stroke="#ffffff" strokeWidth="1.5" strokeLinejoin="round" />
+            <polygon points="32,10 38,22 32,34 26,22" fill="#facc15" stroke="#ffffff" strokeWidth="1.2" />
+            <polygon points="32,15 35,22 32,29 29,22" fill="#ffffff" />
+          </svg>
+        );
+      // Duskweaver Crest Buttons
+      case 'dw-l1-void-orb':
+        return (
+          <svg viewBox="0 0 44 40" className="w-full h-full">
+            <circle cx="22" cy="20" r="15" fill="#231942" stroke="#c084fc" strokeWidth="2.1" />
+            <circle cx="20" cy="20" r="7.5" fill="#a855f7" stroke="#f3e8ff" strokeWidth="1" />
+            <circle cx="24" cy="18" r="5" fill="#170f2e" />
+          </svg>
+        );
+      case 'dw-l2-astral-hex':
+        return (
+          <svg viewBox="0 0 44 40" className="w-full h-full">
+            <polygon points="22,3 37,11.5 37,28.5 22,37 7,28.5 7,11.5" fill="#211740" stroke="#ddd6fe" strokeWidth="2" strokeLinejoin="round" />
+            <polygon points="22,9 31,14.5 31,25.5 22,31 13,25.5 13,14.5" fill="#120c24" stroke="#a855f7" strokeWidth="1.3" />
+            <circle cx="22" cy="20" r="4" fill="#c084fc" />
+          </svg>
+        );
+      case 'dw-l3-twin-crescents':
+        return (
+          <svg viewBox="0 0 60 40" className="w-full h-full">
+            <path d="M22 17L4 8l6 8-4 4 14 4.5z" fill="#2b1f52" stroke="#ddd6fe" strokeWidth="1.3" strokeLinejoin="round" />
+            <path d="M38 17l18-9-6 8 4 4-14 4.5z" fill="#2b1f52" stroke="#ddd6fe" strokeWidth="1.3" strokeLinejoin="round" />
+            <polygon points="30,4 41,20 30,36 19,20" fill="#181030" stroke="#f3e8ff" strokeWidth="1.9" />
+            <polygon points="30,10 35,20 30,30 25,20" fill="#c084fc" />
+          </svg>
+        );
+      case 'dw-l4-void-wings':
+        return (
+          <svg viewBox="0 0 64 40" className="w-full h-full">
+            <path d="M25 18L3 6l5 8-3 4 11 4-2 4 12 1z" fill="#261a4a" stroke="#ddd6fe" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M39 18L61 6l-5 8 3 4-11 4 2 4-12 1z" fill="#261a4a" stroke="#ddd6fe" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M32 6l10 10-3 15-7 5-7-5-3-15z" fill="#160e2e" stroke="#f3e8ff" strokeWidth="1.7" strokeLinejoin="round" />
+            <polygon points="32,11 36,19 32,29 28,19" fill="#c084fc" />
+          </svg>
+        );
+      case 'dw-l5-nexus-aegis':
+        return (
+          <svg viewBox="0 0 64 40" className="w-full h-full">
+            <path d="M22 14L4 7l4 8-4 4 10 3-2 5 13 3.5z" fill="#221742" stroke="#e9d5ff" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M42 14l18-7-4 8 4 4-10 3 2 5-13 3.5z" fill="#221742" stroke="#e9d5ff" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M20 7l12-3 12 3v14c0 7.5-5.2 12.6-12 15.5C25.2 33.6 20 28.5 20 21V7z" fill="#170f2e" stroke="#ffffff" strokeWidth="2" strokeLinejoin="round" />
+            <circle cx="32" cy="19" r="6" fill="#0d081c" stroke="#c084fc" strokeWidth="1.4" />
+            <circle cx="32" cy="19" r="2.5" fill="#f3e8ff" />
+          </svg>
+        );
+      case 'dw-l6-eclipse-crown':
+        return (
+          <svg viewBox="0 0 64 44" className="w-full h-full">
+            <polygon points="32,2 37,12 49,5 45,17 61,15 47,25 53,35 38,32 32,42 26,32 11,35 17,25 3,15 19,17 15,5 27,12" fill="#1e133b" stroke="#ffffff" strokeWidth="1.5" strokeLinejoin="round" />
+            <polygon points="32,10 38,22 32,34 26,22" fill="#a855f7" stroke="#f3e8ff" strokeWidth="1.2" />
+            <polygon points="32,15 35,22 32,29 29,22" fill="#ffffff" />
+          </svg>
+        );
+      // Crimsonhorn Crest Buttons
+      case 'ch-l1-blood-diamond':
+        return (
+          <svg viewBox="0 0 44 40" className="w-full h-full">
+            <polygon points="22,4 38,20 22,36 6,20" fill="#381216" stroke="#f87171" strokeWidth="2.1" strokeLinejoin="round" />
+            <polygon points="22,10 30,20 22,30 14,20" fill="#ef4444" stroke="#fee2e2" strokeWidth="1" />
+          </svg>
+        );
+      case 'ch-l2-iron-hex':
+        return (
+          <svg viewBox="0 0 44 40" className="w-full h-full">
+            <polygon points="22,3 37,11.5 37,28.5 22,37 7,28.5 7,11.5" fill="#3b1317" stroke="#fca5a5" strokeWidth="2" strokeLinejoin="round" />
+            <polygon points="22,9 31,14.5 31,25.5 22,31 13,25.5 13,14.5" fill="#1c080a" stroke="#ef4444" strokeWidth="1.3" />
+            <polygon points="22,12 27,20 22,28 17,20" fill="#f87171" />
+          </svg>
+        );
+      case 'ch-l3-twin-axes':
+        return (
+          <svg viewBox="0 0 60 40" className="w-full h-full">
+            <path d="M22 17L4 8l6 8-4 4 14 4.5z" fill="#47161b" stroke="#fca5a5" strokeWidth="1.3" strokeLinejoin="round" />
+            <path d="M38 17l18-9-6 8 4 4-14 4.5z" fill="#47161b" stroke="#fca5a5" strokeWidth="1.3" strokeLinejoin="round" />
+            <polygon points="30,4 41,20 30,36 19,20" fill="#290b0e" stroke="#fee2e2" strokeWidth="1.9" />
+            <polygon points="30,10 35,20 30,30 25,20" fill="#ef4444" />
+          </svg>
+        );
+      case 'ch-l4-demon-wings':
+        return (
+          <svg viewBox="0 0 64 40" className="w-full h-full">
+            <path d="M25 18L3 6l5 8-3 4 11 4-2 4 12 1z" fill="#401418" stroke="#fca5a5" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M39 18L61 6l-5 8 3 4-11 4 2 4-12 1z" fill="#401418" stroke="#fca5a5" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M32 6l10 10-3 15-7 5-7-5-3-15z" fill="#24090c" stroke="#fee2e2" strokeWidth="1.7" strokeLinejoin="round" />
+            <polygon points="32,11 36,19 32,29 28,19" fill="#ef4444" />
+          </svg>
+        );
+      case 'ch-l5-blood-aegis':
+        return (
+          <svg viewBox="0 0 64 40" className="w-full h-full">
+            <path d="M22 14L4 7l4 8-4 4 10 3-2 5 13 3.5z" fill="#3b1216" stroke="#fecaca" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M42 14l18-7-4 8 4 4-10 3 2 5-13 3.5z" fill="#3b1216" stroke="#fecaca" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M20 7l12-3 12 3v14c0 7.5-5.2 12.6-12 15.5C25.2 33.6 20 28.5 20 21V7z" fill="#290a0d" stroke="#ffffff" strokeWidth="2" strokeLinejoin="round" />
+            <polygon points="32,12 37,20 32,28 27,20" fill="#ef4444" stroke="#fee2e2" strokeWidth="1" />
+          </svg>
+        );
+      case 'ch-l6-crimson-crown':
+        return (
+          <svg viewBox="0 0 64 44" className="w-full h-full">
+            <polygon points="32,2 37,12 49,5 45,17 61,15 47,25 53,35 38,32 32,42 26,32 11,35 17,25 3,15 19,17 15,5 27,12" fill="#330e12" stroke="#ffffff" strokeWidth="1.5" strokeLinejoin="round" />
+            <polygon points="32,10 38,22 32,34 26,22" fill="#ef4444" stroke="#fecaca" strokeWidth="1.2" />
+            <polygon points="32,15 35,22 32,29 29,22" fill="#ffffff" />
           </svg>
         );
       case 'vr-l6-maelstrom-crown':
@@ -1641,6 +2033,214 @@ export const PowerBadgeVisual: React.FC<{
             strokeLinejoin="round"
           />
           <circle cx="34" cy="34" r="19" fill="#0b1426" stroke="#fbbf24" strokeWidth="2" />
+        </svg>
+        {labelEl}
+        {numEl}
+      </div>
+    );
+  }
+
+  // Circle orb power styles (Lv 1 variants)
+  if (
+    shape === 'terra-boulder' ||
+    shape === 'blight-vial' ||
+    shape === 'dawn-sunorb' ||
+    shape === 'dusk-eclipse' ||
+    shape === 'crimson-ruby'
+  ) {
+    return (
+      <div
+        className="relative overflow-hidden rounded-full flex flex-col items-center justify-center border-2 shrink-0"
+        style={{
+          ...boxStyle,
+          borderColor: powerSpec.borderColor,
+          background: powerSpec.gradient,
+          boxShadow: powerSpec.shadow,
+        }}
+      >
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-[3px] rounded-full border border-white/30"
+        />
+        {labelEl}
+        {numEl}
+      </div>
+    );
+  }
+
+  // Hexagonal power styles (Lv 2 variants)
+  if (
+    shape === 'terra-hex' ||
+    shape === 'blight-hex' ||
+    shape === 'dawn-hex' ||
+    shape === 'dusk-hex' ||
+    shape === 'crimson-hex'
+  ) {
+    const hexClip = 'polygon(50% 0%, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%)';
+    return (
+      <div
+        className="relative flex items-center justify-center shrink-0"
+        style={{ ...boxStyle, filter: `drop-shadow(0 3px 9px ${powerSpec.borderColor}66)` }}
+      >
+        <div
+          className="absolute inset-0 p-[2.5px]"
+          style={{ clipPath: hexClip, background: powerSpec.borderColor }}
+        >
+          <div
+            className="w-full h-full flex flex-col items-center justify-center"
+            style={{ clipPath: hexClip, background: powerSpec.gradient }}
+          >
+            {labelEl}
+            {numEl}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Gear / Cogwheel power styles (Lv 3 variants)
+  if (
+    shape === 'terra-gear' ||
+    shape === 'blight-gear' ||
+    shape === 'dawn-gear' ||
+    shape === 'dusk-gear' ||
+    shape === 'crimson-gear'
+  ) {
+    const gearTheme =
+      shape === 'terra-gear'
+        ? { outer: '#47382b', stroke: '#fde68a', inner: '#1f1811', ring: '#f59e0b' }
+        : shape === 'blight-gear'
+        ? { outer: '#14291d', stroke: '#bbf7d0', inner: '#08140d', ring: '#22c55e' }
+        : shape === 'dawn-gear'
+        ? { outer: '#4f3d16', stroke: '#fef9c3', inner: '#1c1507', ring: '#facc15' }
+        : shape === 'dusk-gear'
+        ? { outer: '#271b47', stroke: '#e9d5ff', inner: '#0f0a1f', ring: '#a855f7' }
+        : { outer: '#421418', stroke: '#fecaca', inner: '#170709', ring: '#ef4444' };
+    return (
+      <div
+        className="relative flex flex-col items-center justify-center shrink-0"
+        style={{ ...boxStyle, filter: `drop-shadow(0 3px 9px ${gearTheme.ring}66)` }}
+      >
+        <svg viewBox="0 0 64 64" className="absolute inset-0 w-full h-full">
+          <path
+            d="M27 3h10l2 7.2a22 22 0 0 1 5.4 2.2l6.2-3.9 7.1 7.1-3.9 6.2a22 22 0 0 1 2.2 5.4L61 27v10l-7.2 2a22 22 0 0 1-2.2 5.4l3.9 6.2-7.1 7.1-6.2-3.9a22 22 0 0 1-5.4 2.2L37 61H27l-2-7.2a22 22 0 0 1-5.4-2.2l-6.2 3.9-7.1-7.1 3.9-6.2a22 22 0 0 1-2.2-5.4L3 37V27l7.2-2a22 22 0 0 1 2.2-5.4l-3.9-6.2 7.1-7.1 6.2 3.9a22 22 0 0 1 5.4-2.2Z"
+            fill={gearTheme.outer}
+            stroke={gearTheme.stroke}
+            strokeWidth="1.8"
+            strokeLinejoin="round"
+          />
+          <circle cx="32" cy="32" r="20.5" fill={gearTheme.inner} stroke={gearTheme.ring} strokeWidth="1.6" />
+        </svg>
+        {labelEl}
+        {numEl}
+      </div>
+    );
+  }
+
+  // Winged power styles (Lv 4 variants)
+  if (
+    shape === 'terra-winged' ||
+    shape === 'blight-winged' ||
+    shape === 'dawn-winged' ||
+    shape === 'dusk-winged' ||
+    shape === 'crimson-winged'
+  ) {
+    const wingTheme =
+      shape === 'terra-winged'
+        ? { wing: '#47382b', stroke: '#fef08a', core: '#1f1811', ring: '#f59e0b' }
+        : shape === 'blight-winged'
+        ? { wing: '#152e20', stroke: '#dcfce7', core: '#08140d', ring: '#4ade80' }
+        : shape === 'dawn-winged'
+        ? { wing: '#574318', stroke: '#fefce8', core: '#241b09', ring: '#facc15' }
+        : shape === 'dusk-winged'
+        ? { wing: '#291c4d', stroke: '#f3e8ff', core: '#110b24', ring: '#c084fc' }
+        : { wing: '#451519', stroke: '#fee2e2', core: '#170709', ring: '#ef4444' };
+    return (
+      <div
+        className="relative flex flex-col items-center justify-center shrink-0"
+        style={{ ...boxStyle, filter: `drop-shadow(0 3px 10px ${wingTheme.ring}66)` }}
+      >
+        <svg viewBox="0 0 76 64" className="absolute -inset-x-[12%] inset-y-0 w-[124%] h-full overflow-visible">
+          <path d="M22 28 C12 24, 3 16, 1 6 C11 10, 19 14, 26 20 Z" fill={wingTheme.wing} stroke={wingTheme.stroke} strokeWidth="1.5" strokeLinejoin="round" />
+          <path d="M54 28 C64 24, 73 16, 75 6 C65 10, 57 14, 50 20 Z" fill={wingTheme.wing} stroke={wingTheme.stroke} strokeWidth="1.5" strokeLinejoin="round" />
+          <circle cx="38" cy="34" r="22" fill={wingTheme.core} stroke={wingTheme.stroke} strokeWidth="2.2" />
+          <circle cx="38" cy="34" r="18.5" fill="none" stroke={wingTheme.ring} strokeWidth="1.2" />
+        </svg>
+        <div className="relative flex flex-col items-center justify-center pt-0.5">
+          {labelEl}
+          {numEl}
+        </div>
+      </div>
+    );
+  }
+
+  // Heater shield power styles (Lv 5 variants)
+  if (
+    shape === 'terra-bulwark' ||
+    shape === 'blight-shield' ||
+    shape === 'dawn-aegis' ||
+    shape === 'dusk-shield' ||
+    shape === 'crimson-shield'
+  ) {
+    const shieldTheme =
+      shape === 'terra-bulwark'
+        ? { outer: '#3b2e22', stroke: '#fde68a', inner: '#17120c', trim: '#f97316' }
+        : shape === 'blight-shield'
+        ? { outer: '#14291d', stroke: '#86efac', inner: '#07120c', trim: '#22c55e' }
+        : shape === 'dawn-aegis'
+        ? { outer: '#4a3813', stroke: '#fef08a', inner: '#171207', trim: '#facc15' }
+        : shape === 'dusk-shield'
+        ? { outer: '#241842', stroke: '#ddd6fe', inner: '#0b0817', trim: '#c084fc' }
+        : { outer: '#3d1216', stroke: '#fca5a5', inner: '#120607', trim: '#ef4444' };
+    return (
+      <div
+        className="relative flex flex-col items-center justify-center shrink-0"
+        style={{ ...boxStyle, filter: `drop-shadow(0 3px 10px ${shieldTheme.trim}66)` }}
+      >
+        <svg viewBox="0 0 60 64" className="absolute inset-0 w-full h-full">
+          <path d="M8 7h44v23c0 15.5-9.5 25-22 30C17.5 55 8 45.5 8 30V7z" fill={shieldTheme.outer} stroke={shieldTheme.stroke} strokeWidth="2.4" strokeLinejoin="round" />
+          <path d="M12.5 11.5h35v18c0 12.2-7.3 19.8-17.5 24-10.2-4.2-17.5-11.8-17.5-24v-18z" fill={shieldTheme.inner} stroke={shieldTheme.trim} strokeWidth="1.2" />
+        </svg>
+        <div className="relative flex flex-col items-center justify-center -mt-0.5">
+          {labelEl}
+          {numEl}
+        </div>
+      </div>
+    );
+  }
+
+  // Starburst crown power styles (Lv 6 variants)
+  if (
+    shape === 'terra-caldera' ||
+    shape === 'blight-hydra' ||
+    shape === 'dawn-celestial' ||
+    shape === 'dusk-astral' ||
+    shape === 'crimson-infernal'
+  ) {
+    const starTheme =
+      shape === 'terra-caldera'
+        ? { rays: '#403020', stroke: '#fffbeb', core: '#170f08', ring: '#f97316' }
+        : shape === 'blight-hydra'
+        ? { rays: '#11291b', stroke: '#ecfdf5', core: '#06170d', ring: '#4ade80' }
+        : shape === 'dawn-celestial'
+        ? { rays: '#543f14', stroke: '#ffffff', core: '#211704', ring: '#facc15' }
+        : shape === 'dusk-astral'
+        ? { rays: '#251747', stroke: '#ffffff', core: '#0f0621', ring: '#c084fc' }
+        : { rays: '#3d0f14', stroke: '#ffffff', core: '#1c0507', ring: '#ef4444' };
+    return (
+      <div
+        className="relative flex flex-col items-center justify-center shrink-0"
+        style={{ ...boxStyle, filter: `drop-shadow(0 3px 12px ${starTheme.ring}88)` }}
+      >
+        <svg viewBox="0 0 68 68" className="absolute -inset-[8%] w-[116%] h-[116%]">
+          <polygon
+            points="34,1 40,16 56,8 49,25 67,34 49,43 56,60 40,52 34,67 28,52 12,60 19,43 1,34 19,25 12,8 28,16"
+            fill={starTheme.rays}
+            stroke={starTheme.stroke}
+            strokeWidth="1.7"
+            strokeLinejoin="round"
+          />
+          <circle cx="34" cy="34" r="19" fill={starTheme.core} stroke={starTheme.ring} strokeWidth="2" />
         </svg>
         {labelEl}
         {numEl}

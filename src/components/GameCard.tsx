@@ -159,6 +159,11 @@ export const GameCard: React.FC<GameCardProps> = ({
   const isEmberfangStyle = card.cardStyle === 'emberfang-charcoal';
   const isFrostveilStyle = card.cardStyle === 'frostveil-glacial';
   const isVoltreaverStyle = card.cardStyle === 'voltreaver-storm';
+  const isTerrabaneStyle = card.cardStyle === 'terrabane-monolith';
+  const isBlightfangStyle = card.cardStyle === 'blightfang-venom';
+  const isDawnbladeStyle = card.cardStyle === 'dawnblade-radiant';
+  const isDuskweaverStyle = card.cardStyle === 'duskweaver-astral';
+  const isCrimsonhornStyle = card.cardStyle === 'crimsonhorn-bloodiron';
   const hasCustomCrestButton = Boolean(card.crestButton && card.crestButton !== 'default');
   const elementLine =
     card.secondaryElement && card.secondaryElement !== card.element
@@ -166,7 +171,16 @@ export const GameCard: React.FC<GameCardProps> = ({
       : card.element;
   const trimmedClass = card.classification?.trim();
   const subtitleLine =
-    (isIroncladStyle || isEmberfangStyle || isFrostveilStyle || isVoltreaverStyle) && trimmedClass
+    (isIroncladStyle ||
+      isEmberfangStyle ||
+      isFrostveilStyle ||
+      isVoltreaverStyle ||
+      isTerrabaneStyle ||
+      isBlightfangStyle ||
+      isDawnbladeStyle ||
+      isDuskweaverStyle ||
+      isCrimsonhornStyle) &&
+    trimmedClass
       ? trimmedClass.toUpperCase()
       : trimmedClass && trimmedClass.toUpperCase() !== elementLine.toUpperCase()
       ? `${trimmedClass.toUpperCase()} · ${elementLine}`
@@ -802,6 +816,12 @@ export const GameCard: React.FC<GameCardProps> = ({
                         className={`text-[8px] font-semibold tracking-normal leading-none ${
                           isFrostveilStyle || isVoltreaverStyle
                             ? 'text-sky-200/85'
+                            : isBlightfangStyle
+                            ? 'text-emerald-200/85'
+                            : isDuskweaverStyle
+                            ? 'text-violet-200/85'
+                            : isCrimsonhornStyle
+                            ? 'text-rose-200/85'
                             : isIroncladStyle
                             ? 'text-slate-300/90'
                             : 'text-amber-200/80'
@@ -888,6 +908,12 @@ export const GameCard: React.FC<GameCardProps> = ({
                         className={`text-[8px] font-semibold tracking-normal leading-none ${
                           isFrostveilStyle || isVoltreaverStyle
                             ? 'text-sky-200/85'
+                            : isBlightfangStyle
+                            ? 'text-emerald-200/85'
+                            : isDuskweaverStyle
+                            ? 'text-violet-200/85'
+                            : isCrimsonhornStyle
+                            ? 'text-rose-200/85'
                             : isIroncladStyle
                             ? 'text-slate-300/90'
                             : 'text-amber-200/80'
