@@ -192,6 +192,8 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
   const [dragOverSelf, setDragOverSelf] = useState(false);
   const [hovered, setHovered] = useState(false);
   const smallHoverTimerRef = useRef<number | null>(null);
+  const tiltRafRef = useRef<number | null>(null);
+  const pendingTiltRef = useRef<{ rx: number; ry: number; sx: number; sy: number } | null>(null);
   // Hearthstone-style held-card rotation, accumulated from pointer velocity while grabbed.
   const [grab, setGrab] = useState<{ rx: number; ry: number } | null>(null);
   const pointerStartRef = useRef<{ x: number; y: number } | null>(null);
@@ -206,6 +208,10 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
       if (smallHoverTimerRef.current !== null) {
         window.clearTimeout(smallHoverTimerRef.current);
         smallHoverTimerRef.current = null;
+      }
+      if (tiltRafRef.current !== null) {
+        cancelAnimationFrame(tiltRafRef.current);
+        tiltRafRef.current = null;
       }
     };
   }, []);
@@ -298,13 +304,21 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
     if (rect.width <= 0 || rect.height <= 0) return;
     const px = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
     const py = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
-    setTilt({
+
+    pendingTiltRef.current = {
       rx: (0.5 - py) * 14,
       ry: (px - 0.5) * 15,
       sx: px * 100,
       sy: py * 100,
-      active: true,
-    });
+    };
+    if (tiltRafRef.current === null) {
+      tiltRafRef.current = requestAnimationFrame(() => {
+        tiltRafRef.current = null;
+        if (pendingTiltRef.current) {
+          setTilt({ ...pendingTiltRef.current, active: true });
+        }
+      });
+    }
 
     // Hearthstone-style hold: the card stays centered exactly under the cursor and
     // rotates continuously with pointer velocity (pull right yaws it, vertical rolls it).
@@ -325,6 +339,11 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
   };
 
   const resetTilt = () => {
+    if (tiltRafRef.current !== null) {
+      cancelAnimationFrame(tiltRafRef.current);
+      tiltRafRef.current = null;
+    }
+    pendingTiltRef.current = null;
     setTilt({ rx: 0, ry: 0, sx: 50, sy: 50, active: false });
     setGrab(null);
     pointerStartRef.current = null;
@@ -423,6 +442,11 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
     ? Math.max(tiltScale, enlargeScale)
     : tiltScale;
   const grabLift = grab !== null && canGrab && !isDragOrigin;
+  const animTransitionDuration = grabLift
+    ? '70ms'
+    : tilt.active
+    ? '0ms'
+    : `${smallHoverDurationMs}ms`;
   const clampTilt = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
   const card3DTransform = summonAnimationActive
     ? `perspective(920px) rotateX(0deg) rotateY(0deg) translateZ(${isOnField ? 8 : 0}px) scale(1)`
@@ -581,7 +605,7 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
         onMouseMove={handleMouseMove}
         onMouseEnter={handleTileMouseEnter}
         onMouseLeave={handleTileMouseLeave}
-        className={`group/field relative select-none transition-transform ease-out [transform-style:preserve-3d] cursor-pointer ${animClass} ${
+        className={`group/field relative select-none [transform-style:preserve-3d] cursor-pointer ${animClass} ${
           isDragOrigin ? 'opacity-45 scale-95' : ''
         } ${
           isSelected
@@ -591,7 +615,7 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
             : isValidTarget
             ? 'hover:-translate-y-2 z-30 ring-4 ring-rose-500 shadow-[0_0_24px_rgba(244,63,94,1)] animate-pulse'
             : fieldHoverZoom
-            ? '-translate-y-2 z-40'
+            ? 'z-40'
             : 'hover:z-40'
         } ${fieldHoverZoom || scrollWheelOpen ? 'z-50' : ''} ${isSpent ? 'opacity-80 saturate-[0.78]' : ''} ${
           draggable ? 'cursor-grab active:cursor-grabbing' : ''
@@ -599,7 +623,6 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
         style={{
           width: `${scaledWidth}px`,
           height: `${scaledHeight}px`,
-          transitionDuration: grabLift ? '70ms' : `${smallHoverDurationMs}ms`,
           ...(scrollWheelOpen ? { zIndex: 80 } : {}),
           ...(animDurationMs ? { '--card-slam-duration': `${animDurationMs}ms` } : {}),
         } as React.CSSProperties}
@@ -614,7 +637,8 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
           className="relative isolate w-full h-full rounded-t-[24px] sm:rounded-t-[26px] rounded-b-[11px] p-[3px] transition-transform ease-out"
           style={{
             transform: card3DTransform,
-            transitionDuration: grabLift ? '70ms' : `${smallHoverDurationMs}ms`,
+            transitionDuration: animTransitionDuration,
+            willChange: fieldHoverZoom || tilt.active ? 'transform' : 'auto',
             background: 'linear-gradient(165deg, #6b563c 0%, #241d17 50%, #443524 100%)',
             border: `2px solid ${borderCol}`,
             boxShadow: fieldHoverZoom
@@ -853,7 +877,8 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
       style={{
         width: `${scaledWidth}px`,
         height: `${scaledHeight}px`,
-        transitionDuration: grabLift ? '70ms' : `${smallHoverDurationMs}ms`,
+        transitionDuration: animTransitionDuration,
+        willChange: fieldHoverZoom || tilt.active ? 'transform' : 'auto',
         ...(scrollWheelOpen ? { zIndex: 80 } : {}),
         transform: card3DTransform,
         background: 'linear-gradient(165deg, #624e35 0%, #241d17 48%, #413322 100%)',

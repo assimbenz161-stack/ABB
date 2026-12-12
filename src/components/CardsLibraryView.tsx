@@ -92,8 +92,8 @@ type MainCategory = 'core-principles' | 'art-forge' | 'general';
 type GeneralSubTab = 'tutorial' | 'all' | 'arena-art';
 type ArtForgeSubTab =
   | 'effect-triggers'
-  | 'target-impacts'
-  | 'summon-arts';
+  | 'summon-arts'
+  | 'target-impacts';
 type CoreSubTab = 'trigger-abilities' | 'summoned-tokens' | 'combat-rules';
 
 const RARITY_OPTIONS: ('ALL' | RarityTier)[] = [
@@ -1088,21 +1088,6 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
               type="button"
               onClick={() => {
                 soundEngine.playClick();
-                setArtForgeSubTab('target-impacts');
-              }}
-              className={`px-4 py-1.5 rounded font-display text-xs font-bold tracking-wider flex items-center gap-2 cursor-pointer transition-all ${
-                artForgeSubTab === 'target-impacts'
-                  ? 'btn-bronze-gold text-amber-100 shadow'
-                  : 'btn-bronze-stone text-[#cfc2ab]'
-              }`}
-            >
-              <Crosshair className="w-3.5 h-3.5" />
-              TARGET IMPACTS
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.playClick();
                 setArtForgeSubTab('summon-arts');
               }}
               className={`px-4 py-1.5 rounded font-display text-xs font-bold tracking-wider flex items-center gap-2 cursor-pointer transition-all ${
@@ -1113,6 +1098,21 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
             >
               <Sparkles className="w-3.5 h-3.5" />
               SUMMONING ARTS
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                setArtForgeSubTab('target-impacts');
+              }}
+              className={`px-4 py-1.5 rounded font-display text-xs font-bold tracking-wider flex items-center gap-2 cursor-pointer transition-all ${
+                artForgeSubTab === 'target-impacts'
+                  ? 'btn-bronze-gold text-amber-100 shadow'
+                  : 'btn-bronze-stone text-[#cfc2ab]'
+              }`}
+            >
+              <Crosshair className="w-3.5 h-3.5" />
+              TARGET IMPACTS
             </button>
           </>
         )}

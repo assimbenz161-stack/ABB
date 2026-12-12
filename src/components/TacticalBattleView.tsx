@@ -4,6 +4,7 @@ import { Heart, Home, LogOut, Play, RotateCcw, Skull, Swords, Trophy, X, Setting
 import type {
   BattleGridSnapshot,
   CardData,
+  CardWheelSlot,
   EffectModeId,
   GameSettings,
   SkillVfxType,
@@ -212,6 +213,16 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
   const [summoningKeys, setSummoningKeys] = useState<Record<string, boolean>>({});
   const wheelHideTimerRef = useRef<number | null>(null);
   const wheelTriggerTimerRef = useRef<number | null>(null);
+  const pendingWheelTriggerRef = useRef<{
+    cardKey: string;
+    card: CardData;
+    side: 'player' | 'enemy';
+    boardSlot: number;
+    chosenEffect: WheelEffectId;
+    slotDurationMs: number;
+    chosenSlot?: CardWheelSlot;
+  } | null>(null);
+  const isAbilityTriggeringRef = useRef(false);
   const gridRef = useRef(grid);
   gridRef.current = grid;
   const phaseRef = useRef(phase);
@@ -920,7 +931,7 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
     anchorEl: HTMLElement
   ) => {
     if (phase !== 'player' || isPaused || resultSnapshot || inspectedCardPreview) return;
-    if (dragSource !== null) return;
+    if (dragSource !== null || fieldWheel !== null || isAbilityTriggeringRef.current || wheelHideTimerRef.current !== null) return;
     // Enlarge mode turns hand hover into an in-place zoom instead of the big preview.
     if (settings.handPreviewMode === 'enlarge' && target.source === 'hand') return;
 
@@ -1254,6 +1265,8 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
       return;
     }
 
+    closeHoverImmediately();
+    isAbilityTriggeringRef.current = true;
     activateFieldWheelEffect(unit.uid, libCard, effectId, durationMs);
     const syncedGrid =
       libCard === unit.card
@@ -1329,12 +1342,15 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
           } else {
             const id = window.setTimeout(() => {
               drawMultiSpeedRef.current = 1;
+              isAbilityTriggeringRef.current = false;
             }, gap);
             timeoutsRef.current.push(id);
           }
         };
         const id = window.setTimeout(drawOne, 140);
         timeoutsRef.current.push(id);
+      } else {
+        isAbilityTriggeringRef.current = false;
       }
       setCombatLog(
         intendedDraw > 0
@@ -1347,6 +1363,11 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
     if (res.event) {
       playHitVfx(res.event, libCard, wheelEffectToModeId(effectId), effectId);
     }
+
+    const resetAbilityActiveTimer = window.setTimeout(() => {
+      isAbilityTriggeringRef.current = false;
+    }, 750);
+    timeoutsRef.current.push(resetAbilityActiveTimer);
 
     const bannerText = meta.formatBannerText(resolvedAmount);
     const shortDetail = meta.formatShortDetail(resolvedAmount);
@@ -1401,14 +1422,6 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
   ) => {
     if (isPaused || resultSnapshot || inspectedCardPreview || introActive) return;
     closeHoverImmediately();
-    if (wheelHideTimerRef.current !== null) {
-      clearTimeout(wheelHideTimerRef.current);
-    }
-    const durationMs = Math.max(500, settings.scrollWheelDurationMs ?? 2000);
-    wheelHideTimerRef.current = window.setTimeout(() => {
-      setFieldWheel(null);
-      wheelHideTimerRef.current = null;
-    }, durationMs);
 
     const libCard = cardFromLibrary(card);
     const slots = getCardWheelSlots(libCard);
@@ -1433,7 +1446,6 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
     setFieldWheel({ key: cardKey, cardId: libCard.id, index: nextIndex });
     setUnitWheelEffects((prev) => ({ ...prev, [cardKey]: chosenEffect }));
     setUnitWheelModes((prev) => ({ ...prev, [cardKey]: chosenMode }));
-    activateFieldWheelEffect(cardKey, libCard, chosenEffect, slotDurationMs);
 
     const slotCenter = getSlotCenter(side, boardSlot);
     const customAura = cardWheelAura(libCard, chosenEffect);
@@ -1442,34 +1454,71 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
       : WHEEL_EFFECT_META[chosenEffect].color;
     vfxRef.current?.spawnShockwave(slotCenter.x, slotCenter.y, stepColor);
 
+    if (wheelHideTimerRef.current !== null) {
+      clearTimeout(wheelHideTimerRef.current);
+      wheelHideTimerRef.current = null;
+    }
     if (wheelTriggerTimerRef.current !== null) {
       clearTimeout(wheelTriggerTimerRef.current);
       wheelTriggerTimerRef.current = null;
     }
+
+    pendingWheelTriggerRef.current = {
+      cardKey,
+      card: libCard,
+      side,
+      boardSlot,
+      chosenEffect,
+      slotDurationMs,
+      chosenSlot,
+    };
 
     if (side === 'player' && phase === 'player') {
       const boardUnit = grid.playerBoard[boardSlot];
       if (boardUnit && !boardUnit.hasAttacked && boardUnit.currentHealth > 0) {
         if (chosenEffect !== 'strike') {
           setCombatLog(
-            `✦ ${WHEEL_EFFECT_META[chosenEffect].modeTitle}: Triggering on ${boardUnit.card.name}...`
+            `✦ ${WHEEL_EFFECT_META[chosenEffect].modeTitle} selected for ${boardUnit.card.name}...`
           );
         }
-        wheelTriggerTimerRef.current = window.setTimeout(() => {
-          wheelTriggerTimerRef.current = null;
-          executeWheelSlotTrigger(
-            boardSlot,
-            chosenEffect,
-            slotDurationMs,
-            resolveSlotValue(chosenSlot, chosenEffect)
-          );
-        }, 240);
       } else if (boardUnit?.hasAttacked) {
         setCombatLog(
           `${boardUnit.card.name} already acted this turn (selected ${WHEEL_EFFECT_META[chosenEffect].modeTitle}).`
         );
       }
     }
+
+    // When the wheel disappears after durationMs, TRIGGER the selected ability!
+    const durationMs = Math.max(500, settings.scrollWheelDurationMs ?? 2000);
+    wheelHideTimerRef.current = window.setTimeout(() => {
+      setFieldWheel(null);
+      wheelHideTimerRef.current = null;
+
+      const pending = pendingWheelTriggerRef.current;
+      pendingWheelTriggerRef.current = null;
+
+      if (pending && pending.side === 'player' && phaseRef.current === 'player') {
+        const boardUnit = gridRef.current.playerBoard[pending.boardSlot];
+        if (boardUnit && !boardUnit.hasAttacked && boardUnit.currentHealth > 0) {
+          if (pending.chosenEffect !== 'strike') {
+            executeWheelSlotTrigger(
+              pending.boardSlot,
+              pending.chosenEffect,
+              pending.slotDurationMs,
+              resolveSlotValue(pending.chosenSlot, pending.chosenEffect)
+            );
+          } else {
+            const unitSlots = getCardWheelSlots(pending.card);
+            if (unitSlots[0]?.enabled) {
+              setSelectedAttackerSlot(pending.boardSlot);
+              setCombatLog(
+                `⚔ STRIKE MODE: ${boardUnit.card.name} ready — click an Enemy card to strike!`
+              );
+            }
+          }
+        }
+      }
+    }, durationMs);
   };
 
   const resetMatch = () => {
@@ -1483,6 +1532,8 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
       clearTimeout(wheelTriggerTimerRef.current);
       wheelTriggerTimerRef.current = null;
     }
+    pendingWheelTriggerRef.current = null;
+    isAbilityTriggeringRef.current = false;
     setFieldWheel(null);
     fieldWheelIndexByKeyRef.current = {};
     Object.values(fieldEffectTimersRef.current).forEach((id) => clearTimeout(id));
@@ -1753,6 +1804,7 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
       clearTimeout(wheelTriggerTimerRef.current);
       wheelTriggerTimerRef.current = null;
     }
+    pendingWheelTriggerRef.current = null;
     const attacker = grid.playerBoard[attackerSlot];
     if (!attacker) return;
     const libCard = cardFromLibrary(attacker.card);
@@ -2067,6 +2119,13 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
       clearTimeout(wheelTriggerTimerRef.current);
       wheelTriggerTimerRef.current = null;
     }
+    if (wheelHideTimerRef.current !== null) {
+      clearTimeout(wheelHideTimerRef.current);
+      wheelHideTimerRef.current = null;
+    }
+    pendingWheelTriggerRef.current = null;
+    isAbilityTriggeringRef.current = false;
+    setFieldWheel(null);
     soundEngine.playClick();
     closeHoverImmediately();
     if (handSmallHoverTimerRef.current !== null) {
