@@ -10,14 +10,16 @@ dotenv.config();
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const ai = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY,
-  httpOptions: {
-    headers: {
-      'User-Agent': 'aistudio-build',
+function createAiClient(apiKey: string) {
+  return new GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
+      },
     },
-  },
-});
+  });
+}
 
 async function startServer() {
   const app = express();
@@ -47,6 +49,7 @@ async function startServer() {
       const allowedRatios = new Set(['1:1', '16:9', '3:4', '4:3', '9:16']);
       const safeRatio = allowedRatios.has(aspectRatio) ? aspectRatio : '1:1';
 
+      const ai = createAiClient(apiKey);
       const response = await ai.models.generateContent({
         model: 'gemini-2.5-flash-image',
         contents: {
@@ -116,6 +119,7 @@ async function startServer() {
       const safeSystem =
         typeof system === 'string' && system.trim().length > 0 ? system.trim() : undefined;
 
+      const ai = createAiClient(apiKey);
       const response = await ai.models.generateContent({
         model: 'gemini-2.5-flash',
         contents: prompt.trim(),
