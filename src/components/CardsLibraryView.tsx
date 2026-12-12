@@ -1531,6 +1531,82 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
                     })}
                   </div>
                 </div>
+
+                {/* ================= EXTRACT X & APP INSTRUCTIONS ================= */}
+                <div className="fantasy-panel rounded-xl p-6 space-y-6">
+                  <div className="flex items-center gap-3 border-b border-[#5b472f]/50 pb-4">
+                    <Sparkles className="w-6 h-6 text-amber-300 shrink-0" />
+                    <div>
+                      <h3 className="font-display text-lg font-bold tracking-wider text-[#f5d28c]">
+                        APP INSTRUCTIONS &amp; EXTRACT X PROTOCOL
+                      </h3>
+                      <p className="text-xs text-[#c8b99f]">
+                        Comprehensive operational guide for card forging, battle mechanics, and asset extraction patterns.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="fantasy-inset rounded-lg p-4 space-y-3">
+                      <h4 className="font-display text-sm font-bold text-amber-300 flex items-center gap-2">
+                        <Hammer className="w-4 h-4" />
+                        1. The Extract X Protocol
+                      </h4>
+                      <p className="text-xs text-[#d6c9b2] leading-relaxed">
+                        When an image attachment is provided under the name <strong>"Extract X"</strong>, the AI model executes a rigorous multi-step extraction and generation workflow:
+                      </p>
+                      <ul className="text-xs text-[#c8b99f] space-y-1.5 list-disc list-inside">
+                        <li><strong>Portrait Extraction:</strong> Precisely crops portrait artwork from the reference image, scales and stores them in asset registries (e.g. Ironclad and Emberfang weapons/characters).</li>
+                        <li><strong>Kit Parts Generation:</strong> Detects and vectorizes all 6 evolved frames (Level 1 to 6), crest buttons, sculpted power badge seals, and element medallions into the Card Forge component libraries.</li>
+                        <li><strong>Seed Cards &amp; Presets:</strong> Forges all 6 level progression cards with exact stats and exposes them as presets in Card Forge Panel 4 while keeping raw kit parts hidden until a preset is chosen.</li>
+                      </ul>
+                    </div>
+
+                    <div className="fantasy-inset rounded-lg p-4 space-y-3">
+                      <h4 className="font-display text-sm font-bold text-sky-300 flex items-center gap-2">
+                        <Layers className="w-4 h-4" />
+                        2. Card Forge &amp; 5-Socket Ability Wheel
+                      </h4>
+                      <p className="text-xs text-[#d6c9b2] leading-relaxed">
+                        Every custom card features a 5-slot ability wheel configured in the Card Forge:
+                      </p>
+                      <ul className="text-xs text-[#c8b99f] space-y-1.5 list-disc list-inside">
+                        <li><strong>Slot 1 (Strike Mode):</strong> Standard physical strike using unit attack rating. Can be toggled on or off.</li>
+                        <li><strong>Slots 2–5 (Triggers):</strong> Magical effects (Burn, Heal, Shield, Draw Cards, Curse, Overcharge) with custom potency values and duration timers.</li>
+                        <li><strong>Battle Mode Wheel:</strong> In Tactical Battle, hover or click cards on the battlefield and scroll the wheel to cycle through active ability slots instantly.</li>
+                      </ul>
+                    </div>
+
+                    <div className="fantasy-inset rounded-lg p-4 space-y-3">
+                      <h4 className="font-display text-sm font-bold text-emerald-300 flex items-center gap-2">
+                        <Shield className="w-4 h-4" />
+                        3. Tactical Battle &amp; Power Scaling
+                      </h4>
+                      <p className="text-xs text-[#d6c9b2] leading-relaxed">
+                        Turn-based combat rules for Abyssal Legends:
+                      </p>
+                      <ul className="text-xs text-[#c8b99f] space-y-1.5 list-disc list-inside">
+                        <li><strong>Power Economy:</strong> Player and enemy power increases by +2 each turn (Turn 1 = 2 Power, Turn 10 = 20 Power), gating card summons. Testing option available in Settings to set all card costs to 1 power.</li>
+                        <li><strong>Fullscreen Mode:</strong> Dedicated fullscreen toggle button right below restart battle for immersive arena immersion.</li>
+                        <li><strong>Admin Store / Backup:</strong> Export or import settings, decks, and forged cards in a single backup file.</li>
+                      </ul>
+                    </div>
+
+                    <div className="fantasy-inset rounded-lg p-4 space-y-3">
+                      <h4 className="font-display text-sm font-bold text-purple-300 flex items-center gap-2">
+                        <Trash2 className="w-4 h-4" />
+                        4. Deleted Stuff Archive &amp; Restore
+                      </h4>
+                      <p className="text-xs text-[#d6c9b2] leading-relaxed">
+                        Accidentally deleted a card or forge preset?
+                      </p>
+                      <ul className="text-xs text-[#c8b99f] space-y-1.5 list-disc list-inside">
+                        <li><strong>General Archive:</strong> Every deleted item across the app is safely archived in the "Deleted Stuff" tab under General Archives.</li>
+                        <li><strong>One-Click Restore:</strong> Click the Restore button on any archived card or preset to instantly return it to your active library or preset selector.</li>
+                      </ul>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
