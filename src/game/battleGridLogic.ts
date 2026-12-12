@@ -25,7 +25,6 @@ import type {
 export const GRID_SLOT_COUNT = 9;
 export const CENTER_SLOT_INDEX = 4; // Slot 5 of 1..9
 export const MAX_HAND_SIZE = 10;
-export const MAX_SUMMONS_PER_TURN = 2;
 export const INITIAL_TURN_POWER = 2;
 export const POWER_PER_TURN_STEP = 2;
 
@@ -43,7 +42,6 @@ export function getCardSummonPowerCost(
 
 export interface BattleGridState {
   turnNumber: number;
-  summonsRemaining: number;
   playerPower: number;
   playerMaxPower: number;
   enemyPower: number;
@@ -224,7 +222,6 @@ export function createInitialBattleGridState(
 
   return {
     turnNumber: 1,
-    summonsRemaining: MAX_SUMMONS_PER_TURN,
     playerPower: startingPower,
     playerMaxPower: startingPower,
     enemyPower: startingPower,
@@ -309,9 +306,6 @@ export function summonCardToSlot(
     side === 'player' ? [...state.enemyGraveyard] : [...state.playerGraveyard];
 
   if (handIndex < 0 || handIndex >= hand.length) {
-    return { nextState: state, summoned: false, events: [], drawn: 0, intendedDraw: 0 };
-  }
-  if (side === 'player' && state.summonsRemaining <= 0) {
     return { nextState: state, summoned: false, events: [], drawn: 0, intendedDraw: 0 };
   }
   if (board[slotIndex] !== null) {
@@ -413,8 +407,6 @@ export function summonCardToSlot(
 
   const nextState: BattleGridState = {
     ...state,
-    summonsRemaining:
-      side === 'player' ? Math.max(0, state.summonsRemaining - 1) : state.summonsRemaining,
     playerPower:
       side === 'player' ? Math.max(0, state.playerPower - summonCost) : state.playerPower,
     enemyPower:
@@ -1129,7 +1121,6 @@ export function beginNextPlayerTurn(state: BattleGridState): BattleGridState {
   return {
     ...drawn,
     turnNumber: nextTurnNumber,
-    summonsRemaining: MAX_SUMMONS_PER_TURN,
     playerPower: nextMaxPower,
     playerMaxPower: nextMaxPower,
     enemyPower: nextMaxPower,

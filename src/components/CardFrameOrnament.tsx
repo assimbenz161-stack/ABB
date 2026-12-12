@@ -445,6 +445,513 @@ export const CardFrameOrnament: React.FC<CardFrameOrnamentProps> = ({
           ))}
         </>
       )}
+
+      {/* ================= EVO L1: BASIC RECTANGLE (Riveted Dark Steel Corners) ================= */}
+      {shape === 'evo-l1-rectangle' && (
+        <>
+          <div className="pointer-events-none absolute inset-[2px] border border-[#94a3b8]/45" />
+          {[
+            'top-[2px] left-[2px]',
+            'top-[2px] right-[2px]',
+            'bottom-[2px] left-[2px]',
+            'bottom-[2px] right-[2px]',
+          ].map((pos, idx) => (
+            <span
+              key={idx}
+              className={`absolute ${pos} ${compact ? 'w-1.5 h-1.5' : 'w-2 h-2'} rounded-full bg-[#9aa3b2] border border-[#1e2430]`}
+            />
+          ))}
+        </>
+      )}
+
+      {/* ================= EVO L2: CHAMFERED ANGLES ================= */}
+      {shape === 'evo-l2-chamfered' && (
+        <>
+          {[
+            'top-[-2px] left-[-2px]',
+            'top-[-2px] right-[-2px] scale-x-[-1]',
+            'bottom-[-2px] left-[-2px] scale-y-[-1]',
+            'bottom-[-2px] right-[-2px] scale-[-1]',
+          ].map((pos, idx) => (
+            <svg key={idx} viewBox="0 0 32 32" className={`absolute ${pos} ${cornerSize}`}>
+              <polygon
+                points="1,18 1,9 9,1 18,1 18,6 11,6 6,11 6,18"
+                fill="#475161"
+                stroke="#cbd5e1"
+                strokeWidth="1.4"
+              />
+              <line x1="3" y1="11" x2="11" y2="3" stroke="#e2e8f0" strokeWidth="1.3" />
+            </svg>
+          ))}
+        </>
+      )}
+
+      {/* ================= EVO L3: NOTCHED GEOMETRY ================= */}
+      {shape === 'evo-l3-notched' && (
+        <>
+          <svg
+            viewBox="0 0 80 16"
+            className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[5px]' : '-top-[6px]'} ${crestW}`}
+          >
+            <polygon points="10,14 18,4 62,4 70,14" fill="#334155" stroke="#cbd5e1" strokeWidth="1.3" />
+            <rect x="30" y="6" width="20" height="4" fill="#64748b" />
+          </svg>
+          <svg
+            viewBox="0 0 80 16"
+            className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-bottom-[5px]' : '-bottom-[6px]'} ${crestW}`}
+          >
+            <polygon points="10,2 18,12 62,12 70,2" fill="#334155" stroke="#cbd5e1" strokeWidth="1.3" />
+            <rect x="30" y="6" width="20" height="4" fill="#64748b" />
+          </svg>
+          {!hideSideMedallions && (
+            <>
+              <svg
+                viewBox="0 0 20 44"
+                className={`absolute ${compact ? '-left-[6px]' : '-left-[8px]'} top-1/2 -translate-y-1/2 ${sideW}`}
+              >
+                <polygon points="4,4 16,10 11,22 16,34 4,40" fill="#334155" stroke="#cbd5e1" strokeWidth="1.3" />
+              </svg>
+              <svg
+                viewBox="0 0 20 44"
+                className={`absolute ${compact ? '-right-[6px]' : '-right-[8px]'} top-1/2 -translate-y-1/2 ${sideW}`}
+              >
+                <polygon points="16,4 4,10 9,22 4,34 16,40" fill="#334155" stroke="#cbd5e1" strokeWidth="1.3" />
+              </svg>
+            </>
+          )}
+          {[
+            'top-[-2px] left-[-2px]',
+            'top-[-2px] right-[-2px] scale-x-[-1]',
+            'bottom-[-2px] left-[-2px] scale-y-[-1]',
+            'bottom-[-2px] right-[-2px] scale-[-1]',
+          ].map((pos, idx) => (
+            <svg key={idx} viewBox="0 0 32 32" className={`absolute ${pos} ${cornerSize}`}>
+              <polygon
+                points="2,20 2,8 8,2 20,2 20,7 11,7 7,11 7,20"
+                fill="#334155"
+                stroke="#cbd5e1"
+                strokeWidth="1.3"
+              />
+              <polygon points="3,3 9,3 3,9" fill="#94a3b8" />
+            </svg>
+          ))}
+        </>
+      )}
+
+      {/* ================= EVO L4: WINGED SILHOUETTE ================= */}
+      {shape === 'evo-l4-winged' && (
+        <>
+          <svg
+            viewBox="0 0 88 18"
+            className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[6px]' : '-top-[8px]'} ${crestW}`}
+          >
+            <polygon points="6,16 20,4 68,4 82,16 58,14 44,7 30,14" fill="#3b4454" stroke="#cbd5e1" strokeWidth="1.3" />
+          </svg>
+          <svg
+            viewBox="0 0 88 18"
+            className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-bottom-[6px]' : '-bottom-[8px]'} ${crestW}`}
+          >
+            <polygon points="6,2 20,14 68,14 82,2 58,4 44,11 30,4" fill="#3b4454" stroke="#cbd5e1" strokeWidth="1.3" />
+          </svg>
+          {!hideSideMedallions && (
+            <>
+              <svg
+                viewBox="0 0 24 44"
+                className={`absolute ${compact ? '-left-[9px]' : '-left-[12px]'} top-1/2 -translate-y-1/2 ${sideW}`}
+              >
+                <polygon points="18,6 10,14 2,22 10,30 18,38 15,22" fill="#475569" stroke="#e2e8f0" strokeWidth="1.3" />
+              </svg>
+              <svg
+                viewBox="0 0 24 44"
+                className={`absolute ${compact ? '-right-[9px]' : '-right-[12px]'} top-1/2 -translate-y-1/2 ${sideW}`}
+              >
+                <polygon points="6,6 14,14 22,22 14,30 6,38 9,22" fill="#475569" stroke="#e2e8f0" strokeWidth="1.3" />
+              </svg>
+            </>
+          )}
+          {[
+            'top-[-4px] left-[-4px]',
+            'top-[-4px] right-[-4px] scale-x-[-1]',
+            'bottom-[-4px] left-[-4px] scale-y-[-1]',
+            'bottom-[-4px] right-[-4px] scale-[-1]',
+          ].map((pos, idx) => (
+            <svg key={idx} viewBox="0 0 34 34" className={`absolute ${pos} ${cornerSize}`}>
+              <polygon
+                points="1,24 1,10 6,1 22,1 16,6 8,8 6,17"
+                fill="#475569"
+                stroke="#e2e8f0"
+                strokeWidth="1.3"
+              />
+            </svg>
+          ))}
+        </>
+      )}
+
+      {/* ================= EVO L5: TIERED BATTLE-SHIELD ================= */}
+      {shape === 'evo-l5-battle-shield' && (
+        <>
+          <svg
+            viewBox="0 0 96 20"
+            className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[7px]' : '-top-[9px]'} ${crestW}`}
+          >
+            <polygon points="8,18 22,5 74,5 88,18 66,15 48,8 30,15" fill="#334155" stroke="#e2e8f0" strokeWidth="1.4" />
+            <polygon points="34,12 48,3 62,12 48,16" fill="#64748b" stroke="#f8fafc" strokeWidth="1" />
+          </svg>
+          <svg
+            viewBox="0 0 96 22"
+            className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-bottom-[7px]' : '-bottom-[9px]'} ${crestW}`}
+          >
+            <polygon points="6,2 24,14 48,20 72,14 90,2 62,6 48,14 34,6" fill="#334155" stroke="#e2e8f0" strokeWidth="1.4" />
+          </svg>
+          {!hideSideMedallions && (
+            <>
+              <svg
+                viewBox="0 0 26 48"
+                className={`absolute ${compact ? '-left-[9px]' : '-left-[13px]'} top-1/2 -translate-y-1/2 ${sideW}`}
+              >
+                <polygon points="20,4 12,14 2,24 12,34 20,44 15,24" fill="#3b4454" stroke="#e2e8f0" strokeWidth="1.4" />
+                <polygon points="15,16 8,24 15,32 19,24" fill="#94a3b8" />
+              </svg>
+              <svg
+                viewBox="0 0 26 48"
+                className={`absolute ${compact ? '-right-[9px]' : '-right-[13px]'} top-1/2 -translate-y-1/2 ${sideW}`}
+              >
+                <polygon points="6,4 14,14 24,24 14,34 6,44 11,24" fill="#3b4454" stroke="#e2e8f0" strokeWidth="1.4" />
+                <polygon points="11,16 18,24 11,32 7,24" fill="#94a3b8" />
+              </svg>
+            </>
+          )}
+          {[
+            'top-[-4px] left-[-4px]',
+            'top-[-4px] right-[-4px] scale-x-[-1]',
+            'bottom-[-4px] left-[-4px] scale-y-[-1]',
+            'bottom-[-4px] right-[-4px] scale-[-1]',
+          ].map((pos, idx) => (
+            <svg key={idx} viewBox="0 0 36 36" className={`absolute ${pos} ${cornerSize}`}>
+              <polygon
+                points="2,26 2,11 10,2 26,2 22,8 12,8 8,13 8,22"
+                fill="#334155"
+                stroke="#e2e8f0"
+                strokeWidth="1.4"
+              />
+              <polygon points="5,5 12,5 5,12" fill="#cbd5e1" />
+            </svg>
+          ))}
+        </>
+      )}
+
+      {/* ================= EVO L6: MYTHIC APEX SHAPE ================= */}
+      {shape === 'evo-l6-mythic-apex' && (
+        <>
+          <svg
+            viewBox="0 0 96 24"
+            className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[9px]' : '-top-[12px]'} ${crestW}`}
+          >
+            <polygon points="4,22 22,12 36,16 48,2 60,16 74,12 92,22 64,19 48,11 32,19" fill="#2b3342" stroke="#e2e8f0" strokeWidth="1.4" />
+            <polygon points="48,4 54,12 48,19 42,12" fill="#94a3b8" stroke="#ffffff" strokeWidth="1" />
+          </svg>
+          <svg
+            viewBox="0 0 96 24"
+            className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-bottom-[9px]' : '-bottom-[12px]'} ${crestW}`}
+          >
+            <polygon points="4,2 22,12 36,8 48,22 60,8 74,12 92,2 64,5 48,13 32,5" fill="#2b3342" stroke="#e2e8f0" strokeWidth="1.4" />
+            <polygon points="48,5 54,12 48,20 42,12" fill="#94a3b8" stroke="#ffffff" strokeWidth="1" />
+          </svg>
+          {!hideSideMedallions && (
+            <>
+              <svg
+                viewBox="0 0 28 52"
+                className={`absolute ${compact ? '-left-[11px]' : '-left-[14px]'} top-1/2 -translate-y-1/2 ${sideW}`}
+              >
+                <polygon points="22,4 12,15 1,26 12,37 22,48 16,32 10,26 16,20" fill="#2b3342" stroke="#f1f5f9" strokeWidth="1.4" />
+                <polygon points="16,18 6,26 16,34 20,26" fill="#cbd5e1" />
+              </svg>
+              <svg
+                viewBox="0 0 28 52"
+                className={`absolute ${compact ? '-right-[11px]' : '-right-[14px]'} top-1/2 -translate-y-1/2 ${sideW}`}
+              >
+                <polygon points="6,4 16,15 27,26 16,37 6,48 12,32 18,26 12,20" fill="#2b3342" stroke="#f1f5f9" strokeWidth="1.4" />
+                <polygon points="12,18 22,26 12,34 8,26" fill="#cbd5e1" />
+              </svg>
+            </>
+          )}
+          {[
+            'top-[-6px] left-[-6px]',
+            'top-[-6px] right-[-6px] scale-x-[-1]',
+            'bottom-[-6px] left-[-6px] scale-y-[-1]',
+            'bottom-[-6px] right-[-6px] scale-[-1]',
+          ].map((pos, idx) => (
+            <svg key={idx} viewBox="0 0 38 38" className={`absolute ${pos} ${cornerSize}`}>
+              <polygon
+                points="2,28 7,15 1,2 15,7 28,2 19,10 11,11 10,19"
+                fill="#2b3342"
+                stroke="#f8fafc"
+                strokeWidth="1.4"
+              />
+              <polygon points="5,5 12,8 8,12" fill="#e2e8f0" />
+            </svg>
+          ))}
+        </>
+      )}
+
+      {/* ================= EMBER L1: BASIC RECTANGLE (Charcoal Riveted Iron Frame) ================= */}
+      {shape === 'ember-l1-rectangle' && (
+        <>
+          <div className="pointer-events-none absolute inset-[2px] border border-[#a8a29e]/45" />
+          {[
+            'top-[2px] left-[2px]',
+            'top-[2px] right-[2px]',
+            'bottom-[2px] left-[2px]',
+            'bottom-[2px] right-[2px]',
+          ].map((pos, idx) => (
+            <span
+              key={idx}
+              className={`absolute ${pos} ${compact ? 'w-1.5 h-1.5' : 'w-2 h-2'} rounded-full bg-[#a8a29e] border border-[#1c1917]`}
+            />
+          ))}
+        </>
+      )}
+
+      {/* ================= EMBER L2: CHAMFERED ANGLES ================= */}
+      {shape === 'ember-l2-chamfered' && (
+        <>
+          {[
+            'top-[-2px] left-[-2px]',
+            'top-[-2px] right-[-2px] scale-x-[-1]',
+            'bottom-[-2px] left-[-2px] scale-y-[-1]',
+            'bottom-[-2px] right-[-2px] scale-[-1]',
+          ].map((pos, idx) => (
+            <svg key={idx} viewBox="0 0 32 32" className={`absolute ${pos} ${cornerSize}`}>
+              <polygon
+                points="1,19 1,9 9,1 19,1 19,6 11,6 6,11 6,19"
+                fill="#44403c"
+                stroke="#d6d3d1"
+                strokeWidth="1.4"
+              />
+              <line x1="3" y1="11" x2="11" y2="3" stroke="#f5f5f4" strokeWidth="1.3" />
+            </svg>
+          ))}
+        </>
+      )}
+
+      {/* ================= EMBER L3: NOTCHED GEOMETRY ================= */}
+      {shape === 'ember-l3-notched' && (
+        <>
+          <svg
+            viewBox="0 0 84 16"
+            className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[5px]' : '-top-[6px]'} ${crestW}`}
+          >
+            <polygon points="8,14 17,4 67,4 76,14" fill="#292524" stroke="#d6d3d1" strokeWidth="1.3" />
+            <rect x="29" y="6" width="26" height="4" fill="#78716c" />
+          </svg>
+          <svg
+            viewBox="0 0 84 16"
+            className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-bottom-[5px]' : '-bottom-[6px]'} ${crestW}`}
+          >
+            <polygon points="8,2 17,12 67,12 76,2" fill="#292524" stroke="#d6d3d1" strokeWidth="1.3" />
+            <rect x="29" y="6" width="26" height="4" fill="#78716c" />
+          </svg>
+          {!hideSideMedallions && (
+            <>
+              <svg
+                viewBox="0 0 20 44"
+                className={`absolute ${compact ? '-left-[6px]' : '-left-[8px]'} top-1/2 -translate-y-1/2 ${sideW}`}
+              >
+                <polygon points="4,4 16,10 11,22 16,34 4,40" fill="#292524" stroke="#d6d3d1" strokeWidth="1.3" />
+              </svg>
+              <svg
+                viewBox="0 0 20 44"
+                className={`absolute ${compact ? '-right-[6px]' : '-right-[8px]'} top-1/2 -translate-y-1/2 ${sideW}`}
+              >
+                <polygon points="16,4 4,10 9,22 4,34 16,40" fill="#292524" stroke="#d6d3d1" strokeWidth="1.3" />
+              </svg>
+            </>
+          )}
+          {[
+            'top-[-2px] left-[-2px]',
+            'top-[-2px] right-[-2px] scale-x-[-1]',
+            'bottom-[-2px] left-[-2px] scale-y-[-1]',
+            'bottom-[-2px] right-[-2px] scale-[-1]',
+          ].map((pos, idx) => (
+            <svg key={idx} viewBox="0 0 32 32" className={`absolute ${pos} ${cornerSize}`}>
+              <polygon
+                points="2,21 2,8 8,2 21,2 21,7 11,7 7,11 7,21"
+                fill="#292524"
+                stroke="#d6d3d1"
+                strokeWidth="1.3"
+              />
+              <polygon points="3,3 9,3 3,9" fill="#a8a29e" />
+            </svg>
+          ))}
+        </>
+      )}
+
+      {/* ================= EMBER L4: DEMON WINGED SILHOUETTE ================= */}
+      {shape === 'ember-l4-demon-wings' && (
+        <>
+          {/* Curved bat-wing shoulder arches at top-left & top-right */}
+          {[
+            'top-[-7px] left-[-10px]',
+            'top-[-7px] right-[-10px] scale-x-[-1]',
+          ].map((pos, idx) => (
+            <svg
+              key={`top-${idx}`}
+              viewBox="0 0 42 44"
+              className={`absolute ${pos} ${compact ? 'w-7 h-7' : 'w-10 h-10'}`}
+            >
+              <path
+                d="M14 40 C6 30, 3 18, 9 6 C18 9, 28 7, 38 3 L32 10 L21 12 L15 22 L17 34 Z"
+                fill="#332e2a"
+                stroke="#d6d3d1"
+                strokeWidth="1.4"
+                strokeLinejoin="round"
+              />
+              <path d="M12 10 C10 18, 11 26, 15 32" fill="none" stroke="#a8a29e" strokeWidth="1" />
+            </svg>
+          ))}
+
+          {/* Flared wing bottom corners */}
+          {[
+            'bottom-[-5px] left-[-6px]',
+            'bottom-[-5px] right-[-6px] scale-x-[-1]',
+          ].map((pos, idx) => (
+            <svg key={`bot-${idx}`} viewBox="0 0 34 34" className={`absolute ${pos} ${cornerSize}`}>
+              <path
+                d="M3 10 L6 24 L1 32 L18 30 L26 26 L12 24 L9 15 Z"
+                fill="#332e2a"
+                stroke="#d6d3d1"
+                strokeWidth="1.3"
+                strokeLinejoin="round"
+              />
+            </svg>
+          ))}
+
+          {/* Side iron diamond spurs */}
+          {!hideSideMedallions && (
+            <>
+              <svg
+                viewBox="0 0 24 44"
+                className={`absolute ${compact ? '-left-[9px]' : '-left-[12px]'} top-1/2 -translate-y-1/2 ${sideW}`}
+              >
+                <polygon points="18,6 10,14 2,22 10,30 18,38 15,22" fill="#44403c" stroke="#e7e5e4" strokeWidth="1.3" />
+              </svg>
+              <svg
+                viewBox="0 0 24 44"
+                className={`absolute ${compact ? '-right-[9px]' : '-right-[12px]'} top-1/2 -translate-y-1/2 ${sideW}`}
+              >
+                <polygon points="6,6 14,14 22,22 14,30 6,38 9,22" fill="#44403c" stroke="#e7e5e4" strokeWidth="1.3" />
+              </svg>
+            </>
+          )}
+        </>
+      )}
+
+      {/* ================= EMBER L5: TIERED BATTLE-SHIELD ================= */}
+      {shape === 'ember-l5-battle-shield' && (
+        <>
+          <svg
+            viewBox="0 0 96 20"
+            className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[7px]' : '-top-[9px]'} ${crestW}`}
+          >
+            <polygon points="8,18 22,5 74,5 88,18 66,15 48,8 30,15" fill="#292524" stroke="#e7e5e4" strokeWidth="1.4" />
+            <polygon points="34,12 48,3 62,12 48,16" fill="#78716c" stroke="#fafaf9" strokeWidth="1" />
+          </svg>
+          <svg
+            viewBox="0 0 96 22"
+            className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-bottom-[7px]' : '-bottom-[9px]'} ${crestW}`}
+          >
+            <polygon points="6,2 24,14 48,20 72,14 90,2 62,6 48,14 34,6" fill="#292524" stroke="#e7e5e4" strokeWidth="1.4" />
+          </svg>
+          {!hideSideMedallions && (
+            <>
+              <svg
+                viewBox="0 0 26 48"
+                className={`absolute ${compact ? '-left-[9px]' : '-left-[13px]'} top-1/2 -translate-y-1/2 ${sideW}`}
+              >
+                <polygon points="20,4 12,14 2,24 12,34 20,44 15,24" fill="#3b3530" stroke="#e7e5e4" strokeWidth="1.4" />
+                <polygon points="15,16 8,24 15,32 19,24" fill="#a8a29e" />
+              </svg>
+              <svg
+                viewBox="0 0 26 48"
+                className={`absolute ${compact ? '-right-[9px]' : '-right-[13px]'} top-1/2 -translate-y-1/2 ${sideW}`}
+              >
+                <polygon points="6,4 14,14 24,24 14,34 6,44 11,24" fill="#3b3530" stroke="#e7e5e4" strokeWidth="1.4" />
+                <polygon points="11,16 18,24 11,32 7,24" fill="#a8a29e" />
+              </svg>
+            </>
+          )}
+          {[
+            'top-[-4px] left-[-4px]',
+            'top-[-4px] right-[-4px] scale-x-[-1]',
+            'bottom-[-4px] left-[-4px] scale-y-[-1]',
+            'bottom-[-4px] right-[-4px] scale-[-1]',
+          ].map((pos, idx) => (
+            <svg key={idx} viewBox="0 0 36 36" className={`absolute ${pos} ${cornerSize}`}>
+              <polygon
+                points="2,26 2,11 10,2 26,2 22,8 12,8 8,13 8,22"
+                fill="#292524"
+                stroke="#e7e5e4"
+                strokeWidth="1.4"
+              />
+              <polygon points="5,5 12,5 5,12" fill="#d6d3d1" />
+            </svg>
+          ))}
+        </>
+      )}
+
+      {/* ================= EMBER L6: MYTHIC APEX SHAPE ================= */}
+      {shape === 'ember-l6-mythic-apex' && (
+        <>
+          <svg
+            viewBox="0 0 96 24"
+            className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[9px]' : '-top-[12px]'} ${crestW}`}
+          >
+            <polygon points="4,22 22,12 36,16 48,2 60,16 74,12 92,22 64,19 48,11 32,19" fill="#292524" stroke="#f5f5f4" strokeWidth="1.4" />
+            <polygon points="48,4 54,12 48,19 42,12" fill="#a8a29e" stroke="#ffffff" strokeWidth="1" />
+          </svg>
+          <svg
+            viewBox="0 0 96 24"
+            className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-bottom-[9px]' : '-bottom-[12px]'} ${crestW}`}
+          >
+            <polygon points="4,2 22,12 36,8 48,22 60,8 74,12 92,2 64,5 48,13 32,5" fill="#292524" stroke="#f5f5f4" strokeWidth="1.4" />
+            <polygon points="48,5 54,12 48,20 42,12" fill="#a8a29e" stroke="#ffffff" strokeWidth="1" />
+          </svg>
+          {!hideSideMedallions && (
+            <>
+              <svg
+                viewBox="0 0 28 52"
+                className={`absolute ${compact ? '-left-[11px]' : '-left-[14px]'} top-1/2 -translate-y-1/2 ${sideW}`}
+              >
+                <polygon points="22,4 12,15 1,26 12,37 22,48 16,32 10,26 16,20" fill="#292524" stroke="#fafaf9" strokeWidth="1.4" />
+                <polygon points="16,18 6,26 16,34 20,26" fill="#d6d3d1" />
+              </svg>
+              <svg
+                viewBox="0 0 28 52"
+                className={`absolute ${compact ? '-right-[11px]' : '-right-[14px]'} top-1/2 -translate-y-1/2 ${sideW}`}
+              >
+                <polygon points="6,4 16,15 27,26 16,37 6,48 12,32 18,26 12,20" fill="#292524" stroke="#fafaf9" strokeWidth="1.4" />
+                <polygon points="12,18 22,26 12,34 8,26" fill="#d6d3d1" />
+              </svg>
+            </>
+          )}
+          {[
+            'top-[-6px] left-[-6px]',
+            'top-[-6px] right-[-6px] scale-x-[-1]',
+            'bottom-[-6px] left-[-6px] scale-y-[-1]',
+            'bottom-[-6px] right-[-6px] scale-[-1]',
+          ].map((pos, idx) => (
+            <svg key={idx} viewBox="0 0 38 38" className={`absolute ${pos} ${cornerSize}`}>
+              <polygon
+                points="2,28 7,15 1,2 15,7 28,2 19,10 11,11 10,19"
+                fill="#292524"
+                stroke="#ffffff"
+                strokeWidth="1.4"
+              />
+              <polygon points="5,5 12,8 8,12" fill="#e7e5e4" />
+            </svg>
+          ))}
+        </>
+      )}
     </div>
   );
 };
@@ -495,6 +1002,104 @@ export const FrameShapeSwatch: React.FC<{ frameId: CardFrameId }> = ({ frameId }
         <>
           <span className="pointer-events-none absolute top-1/2 -left-[3px] -translate-y-1/2 w-1.5 h-3 bg-[#d1d5db] rotate-12" />
           <span className="pointer-events-none absolute top-1/2 -right-[3px] -translate-y-1/2 w-1.5 h-3 bg-[#d1d5db] -rotate-12" />
+        </>
+      )}
+      {frameId === 'evo-l1-rectangle' && (
+        <>
+          <span className="pointer-events-none absolute top-[1px] left-[1px] w-1 h-1 rounded-full bg-[#cbd5e1]" />
+          <span className="pointer-events-none absolute top-[1px] right-[1px] w-1 h-1 rounded-full bg-[#cbd5e1]" />
+          <span className="pointer-events-none absolute bottom-[1px] left-[1px] w-1 h-1 rounded-full bg-[#cbd5e1]" />
+          <span className="pointer-events-none absolute bottom-[1px] right-[1px] w-1 h-1 rounded-full bg-[#cbd5e1]" />
+        </>
+      )}
+      {frameId === 'evo-l2-chamfered' && (
+        <>
+          <span className="pointer-events-none absolute -top-[1px] -left-[1px] w-2 h-1 bg-[#cbd5e1] -rotate-45" />
+          <span className="pointer-events-none absolute -top-[1px] -right-[1px] w-2 h-1 bg-[#cbd5e1] rotate-45" />
+          <span className="pointer-events-none absolute -bottom-[1px] -left-[1px] w-2 h-1 bg-[#cbd5e1] rotate-45" />
+          <span className="pointer-events-none absolute -bottom-[1px] -right-[1px] w-2 h-1 bg-[#cbd5e1] -rotate-45" />
+        </>
+      )}
+      {frameId === 'evo-l3-notched' && (
+        <>
+          <span className="pointer-events-none absolute -top-[2px] left-2 right-2 h-1 bg-[#cbd5e1]" />
+          <span className="pointer-events-none absolute top-1/2 -left-[2px] -translate-y-1/2 w-1 h-3 bg-[#cbd5e1]" />
+          <span className="pointer-events-none absolute top-1/2 -right-[2px] -translate-y-1/2 w-1 h-3 bg-[#cbd5e1]" />
+        </>
+      )}
+      {frameId === 'evo-l4-winged' && (
+        <>
+          <span className="pointer-events-none absolute -top-[2px] -left-[2px] w-2 h-2 bg-[#e2e8f0] rotate-45" />
+          <span className="pointer-events-none absolute -top-[2px] -right-[2px] w-2 h-2 bg-[#e2e8f0] rotate-45" />
+          <span className="pointer-events-none absolute top-1/2 -left-[3px] -translate-y-1/2 w-2 h-2 bg-[#cbd5e1] rotate-45" />
+          <span className="pointer-events-none absolute top-1/2 -right-[3px] -translate-y-1/2 w-2 h-2 bg-[#cbd5e1] rotate-45" />
+        </>
+      )}
+      {frameId === 'evo-l5-battle-shield' && (
+        <>
+          <span className="pointer-events-none absolute -top-[2px] left-1/2 -translate-x-1/2 w-3 h-1.5 bg-[#e2e8f0]" />
+          <span className="pointer-events-none absolute -bottom-[3px] left-1/2 -translate-x-1/2 w-2.5 h-2 rotate-45 bg-[#cbd5e1]" />
+          <span className="pointer-events-none absolute top-1/2 -left-[3px] -translate-y-1/2 w-2 h-2.5 rotate-45 bg-[#e2e8f0]" />
+          <span className="pointer-events-none absolute top-1/2 -right-[3px] -translate-y-1/2 w-2 h-2.5 rotate-45 bg-[#e2e8f0]" />
+        </>
+      )}
+      {frameId === 'evo-l6-mythic-apex' && (
+        <>
+          <span className="pointer-events-none absolute -top-[3px] left-1/2 -translate-x-1/2 w-2 h-2.5 rotate-45 bg-[#ffffff]" />
+          <span className="pointer-events-none absolute -bottom-[3px] left-1/2 -translate-x-1/2 w-2 h-2.5 rotate-45 bg-[#ffffff]" />
+          <span className="pointer-events-none absolute -top-[2px] -left-[2px] w-2.5 h-2.5 bg-[#e2e8f0] rotate-45" />
+          <span className="pointer-events-none absolute -top-[2px] -right-[2px] w-2.5 h-2.5 bg-[#e2e8f0] rotate-45" />
+          <span className="pointer-events-none absolute top-1/2 -left-[4px] -translate-y-1/2 w-2.5 h-2.5 bg-[#f8fafc] rotate-45" />
+          <span className="pointer-events-none absolute top-1/2 -right-[4px] -translate-y-1/2 w-2.5 h-2.5 bg-[#f8fafc] rotate-45" />
+        </>
+      )}
+      {frameId === 'ember-l1-rectangle' && (
+        <>
+          <span className="pointer-events-none absolute top-[1px] left-[1px] w-1 h-1 rounded-full bg-[#d6d3d1]" />
+          <span className="pointer-events-none absolute top-[1px] right-[1px] w-1 h-1 rounded-full bg-[#d6d3d1]" />
+          <span className="pointer-events-none absolute bottom-[1px] left-[1px] w-1 h-1 rounded-full bg-[#d6d3d1]" />
+          <span className="pointer-events-none absolute bottom-[1px] right-[1px] w-1 h-1 rounded-full bg-[#d6d3d1]" />
+        </>
+      )}
+      {frameId === 'ember-l2-chamfered' && (
+        <>
+          <span className="pointer-events-none absolute -top-[1px] -left-[1px] w-2 h-1 bg-[#d6d3d1] -rotate-45" />
+          <span className="pointer-events-none absolute -top-[1px] -right-[1px] w-2 h-1 bg-[#d6d3d1] rotate-45" />
+          <span className="pointer-events-none absolute -bottom-[1px] -left-[1px] w-2 h-1 bg-[#d6d3d1] rotate-45" />
+          <span className="pointer-events-none absolute -bottom-[1px] -right-[1px] w-2 h-1 bg-[#d6d3d1] -rotate-45" />
+        </>
+      )}
+      {frameId === 'ember-l3-notched' && (
+        <>
+          <span className="pointer-events-none absolute -top-[2px] left-2 right-2 h-1 bg-[#d6d3d1]" />
+          <span className="pointer-events-none absolute top-1/2 -left-[2px] -translate-y-1/2 w-1 h-3 bg-[#d6d3d1]" />
+          <span className="pointer-events-none absolute top-1/2 -right-[2px] -translate-y-1/2 w-1 h-3 bg-[#d6d3d1]" />
+        </>
+      )}
+      {frameId === 'ember-l4-demon-wings' && (
+        <>
+          <span className="pointer-events-none absolute -top-[3px] -left-[3px] w-2.5 h-3 bg-[#e7e5e4] -rotate-12 rounded-tl-full" />
+          <span className="pointer-events-none absolute -top-[3px] -right-[3px] w-2.5 h-3 bg-[#e7e5e4] rotate-12 rounded-tr-full" />
+          <span className="pointer-events-none absolute top-1/2 -left-[3px] -translate-y-1/2 w-2 h-2 bg-[#d6d3d1] rotate-45" />
+          <span className="pointer-events-none absolute top-1/2 -right-[3px] -translate-y-1/2 w-2 h-2 bg-[#d6d3d1] rotate-45" />
+        </>
+      )}
+      {frameId === 'ember-l5-battle-shield' && (
+        <>
+          <span className="pointer-events-none absolute -top-[2px] left-1/2 -translate-x-1/2 w-3 h-1.5 bg-[#f5f5f4]" />
+          <span className="pointer-events-none absolute -bottom-[3px] left-1/2 -translate-x-1/2 w-2.5 h-2 rotate-45 bg-[#d6d3d1]" />
+          <span className="pointer-events-none absolute top-1/2 -left-[3px] -translate-y-1/2 w-2 h-2.5 rotate-45 bg-[#e7e5e4]" />
+          <span className="pointer-events-none absolute top-1/2 -right-[3px] -translate-y-1/2 w-2 h-2.5 rotate-45 bg-[#e7e5e4]" />
+        </>
+      )}
+      {frameId === 'ember-l6-mythic-apex' && (
+        <>
+          <span className="pointer-events-none absolute -top-[3px] left-1/2 -translate-x-1/2 w-2 h-2.5 rotate-45 bg-[#ffffff]" />
+          <span className="pointer-events-none absolute -bottom-[3px] left-1/2 -translate-x-1/2 w-2 h-2.5 rotate-45 bg-[#ffffff]" />
+          <span className="pointer-events-none absolute -top-[2px] -left-[2px] w-2.5 h-2.5 bg-[#f5f5f4] rotate-45" />
+          <span className="pointer-events-none absolute -top-[2px] -right-[2px] w-2.5 h-2.5 bg-[#f5f5f4] rotate-45" />
+          <span className="pointer-events-none absolute top-1/2 -left-[4px] -translate-y-1/2 w-2.5 h-2.5 bg-[#fafaf9] rotate-45" />
+          <span className="pointer-events-none absolute top-1/2 -right-[4px] -translate-y-1/2 w-2.5 h-2.5 bg-[#fafaf9] rotate-45" />
         </>
       )}
     </div>

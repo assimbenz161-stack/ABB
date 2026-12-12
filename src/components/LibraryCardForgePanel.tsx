@@ -22,6 +22,7 @@ import type {
   CardData,
   CardFrameId,
   CardStyleId,
+  CrestButtonId,
   ElementType,
   ForgePreset,
   HealthIconId,
@@ -30,8 +31,14 @@ import type {
   TypeShapeId,
 } from '../types/game';
 import { ART_PRESET_OPTIONS, FantasyArt } from './FantasyArt';
+import { SEED_CARDS } from '../data/seedCards';
 import { GameCard } from './GameCard';
-import { ElementEmblem } from './PowerSocketIcon';
+import {
+  CrestButtonEmblem,
+  ElementEmblem,
+  PowerBadgeVisual,
+  RarityGemIcon,
+} from './PowerSocketIcon';
 import { AttackStatIcon, HealthStatIcon } from './StatIcon';
 import {
   MAX_BATTLE_DECK_SIZE,
@@ -46,11 +53,13 @@ import {
   CARD_CLASSIFICATIONS,
   CARD_FRAME_OPTIONS,
   CARD_STYLE_OPTIONS,
+  CREST_BUTTON_OPTIONS,
   HEALTH_ICON_OPTIONS,
   POWER_STYLE_OPTIONS,
   TYPE_SHAPE_OPTIONS,
   getCardFrameSpec,
   getCardStyleSpec,
+  getCrestButtonSpec,
   getPowerStyleSpec,
   getTypeShapeSpec,
 } from '../game/cardForgeStyles';
@@ -58,6 +67,7 @@ import { soundEngine } from '../audio/soundEngine';
 import { FrameShapeSwatch } from './CardFrameOrnament';
 
 interface LibraryCardForgePanelProps {
+  allCards?: CardData[];
   cachedArtMap: Record<string, string>;
   editingCard?: CardData | null;
   onSaveCard?: (card: CardData) => void;
@@ -96,7 +106,56 @@ const GALLERY_PORTRAIT_META: Partial<Record<ArtPresetKey, string>> = {
   'frost-wraith': 'Frost Wraith #11',
   'oracle-wyrm': 'Oracle Wyrm #06',
   'abyssal-oracle': 'Abyssal Oracle #10',
+  'ironclad-warrior': 'Ironclad Warrior #13',
+  'emberfang-warrior': 'Emberfang Claws #14',
+  'emberfang-blade': 'Emberfang Saber #15',
+  'emberfang-flameblade': 'Emberfang Flameblade #16',
 };
+
+const EVO_COLLECTION_FRAMES: { id: CardFrameId; shortLabel: string; title: string }[] = [
+  { id: 'evo-l1-rectangle', shortLabel: 'L1 RECT', title: 'Level 1: Basic Rectangle' },
+  { id: 'evo-l2-chamfered', shortLabel: 'L2 CHAMF', title: 'Level 2: Chamfered Angles' },
+  { id: 'evo-l3-notched', shortLabel: 'L3 NOTCH', title: 'Level 3: Notched Geometry' },
+  { id: 'evo-l4-winged', shortLabel: 'L4 WING', title: 'Level 4: Winged Silhouette' },
+  { id: 'evo-l5-battle-shield', shortLabel: 'L5 SHIELD', title: 'Level 5: Tiered Battle-Shield' },
+  { id: 'evo-l6-mythic-apex', shortLabel: 'L6 MYTHIC', title: 'Level 6: Mythic Apex Shape' },
+];
+
+const EVO_COLLECTION_BUTTONS: { id: CrestButtonId; shortLabel: string; title: string }[] = [
+  { id: 'l1-iron-shield', shortLabel: 'L1 SHIELD', title: 'Level 1: Iron Shield Button' },
+  { id: 'l2-hex-plate', shortLabel: 'L2 HEX', title: 'Level 2: Hexagon Plate Button' },
+  { id: 'l3-winged-diamond', shortLabel: 'L3 WING-D', title: 'Level 3: Winged Diamond Button' },
+  { id: 'l4-golden-wings', shortLabel: 'L4 GOLD-W', title: 'Level 4: Golden Wings Button' },
+  { id: 'l5-battle-crest', shortLabel: 'L5 CREST', title: 'Level 5: Battle Crest Button' },
+  { id: 'l6-mythic-starburst', shortLabel: 'L6 STAR', title: 'Level 6: Mythic Starburst Button' },
+];
+
+const EMBER_COLLECTION_FRAMES: { id: CardFrameId; shortLabel: string; title: string }[] = [
+  { id: 'ember-l1-rectangle', shortLabel: 'L1 RECT', title: 'Ember L1: Basic Rectangle' },
+  { id: 'ember-l2-chamfered', shortLabel: 'L2 CHAMF', title: 'Ember L2: Chamfered Angles' },
+  { id: 'ember-l3-notched', shortLabel: 'L3 NOTCH', title: 'Ember L3: Notched Geometry' },
+  { id: 'ember-l4-demon-wings', shortLabel: 'L4 DEMON', title: 'Ember L4: Demon Winged Silhouette' },
+  { id: 'ember-l5-battle-shield', shortLabel: 'L5 SHIELD', title: 'Ember L5: Tiered Battle-Shield' },
+  { id: 'ember-l6-mythic-apex', shortLabel: 'L6 MYTHIC', title: 'Ember L6: Mythic Apex Shape' },
+];
+
+const EMBER_COLLECTION_BUTTONS: { id: CrestButtonId; shortLabel: string; title: string }[] = [
+  { id: 'ef-l1-riveted-square', shortLabel: 'L1 RIVET', title: 'Ember L1: Riveted Iron Square' },
+  { id: 'ef-l2-faceted-shield', shortLabel: 'L2 SHIELD', title: 'Ember L2: Faceted Steel Shield' },
+  { id: 'ef-l3-inverted-delta', shortLabel: 'L3 DELTA', title: 'Ember L3: Inverted Notched Delta' },
+  { id: 'ef-l4-demon-wings', shortLabel: 'L4 WINGS', title: 'Ember L4: Demon Bat-Wing Crest' },
+  { id: 'ef-l5-crossed-swords', shortLabel: 'L5 SWORDS', title: 'Ember L5: Crossed-Swords Shield' },
+  { id: 'ef-l6-flame-crown', shortLabel: 'L6 CROWN', title: 'Ember L6: Mythic Flame Crown' },
+];
+
+const EMBER_COLLECTION_POWERS: { id: PowerStyleId; shortLabel: string; title: string }[] = [
+  { id: 'ember-steel-disc', shortLabel: 'L1 DISC', title: 'Ember L1: Gunmetal Steel Disc' },
+  { id: 'ember-octagon', shortLabel: 'L2 OCT', title: 'Ember L2: Octagonal Seal' },
+  { id: 'ember-cogwheel', shortLabel: 'L3 GEAR', title: 'Ember L3: Iron Cogwheel' },
+  { id: 'ember-winged-orb', shortLabel: 'L4 WING', title: 'Ember L4: Winged Steel Crest' },
+  { id: 'ember-shield-seal', shortLabel: 'L5 SHIELD', title: 'Ember L5: Heater Shield Seal' },
+  { id: 'ember-mythic-star', shortLabel: 'L6 STAR', title: 'Ember L6: Mythic Starburst' },
+];
 
 const RARITY_CHIP_CLASSES: Record<RarityTier, { active: string; idle: string }> = {
   COMMON: {
@@ -187,6 +246,7 @@ const DEFAULT_FORGE_STATE = {
   healthOffsetY: 0,
   cardFrame: 'flame-x' as CardFrameId,
   cardStyle: 'unclassic-basic' as CardStyleId,
+  crestButton: 'default' as CrestButtonId,
   powerStyle: 'default' as PowerStyleId,
   typeShape: 'default' as TypeShapeId,
   typeWidth: 100,
@@ -203,6 +263,7 @@ const DEFAULT_FORGE_STATE = {
 };
 
 export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
+  allCards,
   cachedArtMap,
   editingCard = null,
   onSaveCard,
@@ -262,6 +323,7 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
 
   const [cardFrame, setCardFrame] = useState<CardFrameId>(DEFAULT_FORGE_STATE.cardFrame);
   const [cardStyle, setCardStyle] = useState<CardStyleId>(DEFAULT_FORGE_STATE.cardStyle);
+  const [crestButton, setCrestButton] = useState<CrestButtonId>(DEFAULT_FORGE_STATE.crestButton);
   const [powerStyle, setPowerStyle] = useState<PowerStyleId>(DEFAULT_FORGE_STATE.powerStyle);
   const [typeShape, setTypeShape] = useState<TypeShapeId>(DEFAULT_FORGE_STATE.typeShape);
   const [typeWidth, setTypeWidth] = useState(DEFAULT_FORGE_STATE.typeWidth);
@@ -273,6 +335,7 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
   const [cardHeight, setCardHeight] = useState(DEFAULT_FORGE_STATE.cardHeight);
   const [presets, setPresets] = useState<ForgePreset[]>(() => loadPersistedForgePresets());
   const [selectedPresetId, setSelectedPresetId] = useState<string>('');
+  const [extractKitTab, setExtractKitTab] = useState<'ironclad' | 'emberfang' | 'all'>('all');
   const [presetNameInput, setPresetNameInput] = useState('');
   const [presetNotice, setPresetNotice] = useState<string | null>(null);
   const [artKey, setArtKey] = useState<ArtPresetKey>(DEFAULT_FORGE_STATE.artKey);
@@ -356,6 +419,7 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
     setHealthStyleOpen(false);
     setCardFrame(editingCard.cardFrame ?? 'default');
     setCardStyle(editingCard.cardStyle ?? 'classic');
+    setCrestButton(editingCard.crestButton ?? 'default');
     setPowerStyle(editingCard.powerStyle ?? 'default');
     setTypeShape(editingCard.typeShape ?? 'default');
     setTypeWidth(editingCard.typeWidth ?? editingCard.typeScale ?? 100);
@@ -377,6 +441,7 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
 
   const activeFrameSpec = useMemo(() => getCardFrameSpec(cardFrame), [cardFrame]);
   const activeStyleSpec = useMemo(() => getCardStyleSpec(cardStyle), [cardStyle]);
+  const activeCrestButtonSpec = useMemo(() => getCrestButtonSpec(crestButton), [crestButton]);
   const activePowerSpec = useMemo(() => getPowerStyleSpec(powerStyle), [powerStyle]);
   const activeTypeShapeSpec = useMemo(() => getTypeShapeSpec(typeShape), [typeShape]);
 
@@ -409,6 +474,7 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
       attackRange,
       cardFrame,
       cardStyle,
+      crestButton,
       powerStyle,
       typeShape,
       typeWidth,
@@ -453,6 +519,7 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
       attackRange,
       cardFrame,
       cardStyle,
+      crestButton,
       powerStyle,
       typeShape,
       typeWidth,
@@ -517,6 +584,7 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
       attackRange,
       cardFrame,
       cardStyle,
+      crestButton,
       powerStyle,
       typeShape,
       typeWidth,
@@ -599,11 +667,88 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
     soundEngine.playCardOverlay();
   };
 
+  const ironcladCardPresets = useMemo(() => {
+    const pool = allCards && allCards.length > 0 ? allCards : SEED_CARDS;
+    const ironcladSeeds = SEED_CARDS.filter((c) => c.id.startsWith('card-ironclad-lvl'));
+    return ironcladSeeds.map((seed) => pool.find((c) => c.id === seed.id) ?? seed);
+  }, [allCards]);
+
+  const emberfangCardPresets = useMemo(() => {
+    const pool = allCards && allCards.length > 0 ? allCards : SEED_CARDS;
+    const emberSeeds = SEED_CARDS.filter((c) => c.id.startsWith('card-emberfang-lvl'));
+    return emberSeeds.map((seed) => pool.find((c) => c.id === seed.id) ?? seed);
+  }, [allCards]);
+
+  const createdCardPresets = useMemo(() => {
+    const pool = allCards && allCards.length > 0 ? allCards : SEED_CARDS;
+    const others = pool.filter(
+      (c) =>
+        !c.id.startsWith('card-ironclad-lvl') && !c.id.startsWith('card-emberfang-lvl')
+    );
+    return [
+      ...others.filter((c) => c.isCustom),
+      ...others.filter((c) => !c.isCustom),
+    ];
+  }, [allCards]);
+
+  const applyCardToForge = (card: CardData, noticeLabel?: string) => {
+    setName(card.name);
+    setSubtitle(card.subtitle ?? DEFAULT_FORGE_STATE.subtitle);
+    setSubtitleEnabled(Boolean(card.subtitle?.trim()));
+    setRarity(card.rarity);
+    setSelectedElements(
+      card.secondaryElement && card.secondaryElement !== card.element
+        ? [card.element, card.secondaryElement]
+        : [card.element]
+    );
+    setClassification(card.classification ?? DEFAULT_FORGE_STATE.classification);
+    setNameColor(card.nameColor);
+    setClassificationColor(card.classificationColor);
+    setEffectText(card.effectText || DEFAULT_FORGE_STATE.effectText);
+    setEffectTextEnabled(Boolean(card.effectText?.trim()));
+    setPower(card.power);
+    setAttackRange(card.attackRange ?? 'melee');
+    setAttack(card.attack);
+    setHealth(card.health);
+    setAttackIcon(card.attackIcon ?? 'sword');
+    setAttackColor(card.attackColor);
+    setAttackIconColor(card.attackIconColor);
+    setAttackSize(card.attackSize ?? 100);
+    setAttackOffsetX(card.attackOffsetX ?? 0);
+    setAttackOffsetY(card.attackOffsetY ?? 0);
+    setHealthIcon(card.healthIcon ?? 'heart');
+    setHealthColor(card.healthColor);
+    setHealthIconColor(card.healthIconColor);
+    setHealthSize(card.healthSize ?? 100);
+    setHealthOffsetX(card.healthOffsetX ?? 0);
+    setHealthOffsetY(card.healthOffsetY ?? 0);
+    setCardFrame(card.cardFrame ?? 'default');
+    setCardStyle(card.cardStyle ?? 'classic');
+    setCrestButton(card.crestButton ?? 'default');
+    setPowerStyle(card.powerStyle ?? 'default');
+    setTypeShape(card.typeShape ?? 'default');
+    setTypeWidth(card.typeWidth ?? card.typeScale ?? 100);
+    setTypeHeight(card.typeHeight ?? card.typeScale ?? 100);
+    setTypeOffsetX(card.typeOffsetX ?? 0);
+    setTypeOffsetY(card.typeOffsetY ?? 0);
+    setCardWidth(card.cardWidth ?? card.cardScale ?? 100);
+    setCardHeight(card.cardHeight ?? card.cardScale ?? 100);
+    setArtKey(card.artKey);
+    setCustomArtUrl(card.customArtUrl ?? '');
+    setArtScale(card.artScale ?? 100);
+    setArtPanX(card.artPanX ?? 0);
+    setArtPanY(card.artPanY ?? 0);
+    setSavedCard(null);
+    if (noticeLabel) {
+      setPresetNotice(`Loaded "${noticeLabel}"`);
+    }
+  };
+
   const handleSavePreset = () => {
     soundEngine.playClick();
     const label =
       presetNameInput.trim() ||
-      `Preset #${presets.length + 1} (${activeStyleSpec.label.split(' ')[0]})`;
+      (name.trim() ? name.trim().toUpperCase() : `Preset #${presets.length + 1}`);
     const newPreset: ForgePreset = {
       id: `preset-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       name: label,
@@ -612,6 +757,7 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
       health: clampNumber(health, 1, 1000),
       cardFrame,
       cardStyle,
+      crestButton,
       powerStyle,
       typeShape,
       typeWidth,
@@ -634,6 +780,20 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
       healthSize,
       healthOffsetX,
       healthOffsetY,
+      cardName: name,
+      subtitle,
+      subtitleEnabled,
+      rarity,
+      elements: selectedElements,
+      classification,
+      attackRange,
+      effectText,
+      effectTextEnabled,
+      artKey,
+      customArtUrl: customArtUrl || undefined,
+      artScale,
+      artPanX,
+      artPanY,
       createdAt: Date.now(),
     };
     const next = [newPreset, ...presets];
@@ -646,15 +806,57 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
   };
 
   const handleApplyPreset = (presetId: string) => {
+    if (!presetId) {
+      setSelectedPresetId('');
+      setPresetNotice(null);
+      return;
+    }
     setSelectedPresetId(presetId);
+
+    if (presetId.startsWith('card:')) {
+      const targetCardId = presetId.slice('card:'.length);
+      const cardPreset = [
+        ...ironcladCardPresets,
+        ...emberfangCardPresets,
+        ...createdCardPresets,
+      ].find((c) => c.id === targetCardId);
+      if (!cardPreset) return;
+      soundEngine.playClick();
+      if (targetCardId.startsWith('card-emberfang-lvl')) {
+        setExtractKitTab('emberfang');
+      } else if (targetCardId.startsWith('card-ironclad-lvl')) {
+        setExtractKitTab('ironclad');
+      } else {
+        setExtractKitTab('all');
+      }
+      applyCardToForge(cardPreset, cardPreset.name);
+      return;
+    }
+
     const found = presets.find((p) => p.id === presetId);
     if (!found) return;
     soundEngine.playClick();
+    if (found.cardName !== undefined) setName(found.cardName);
+    if (found.subtitle !== undefined) setSubtitle(found.subtitle);
+    if (found.subtitleEnabled !== undefined) setSubtitleEnabled(found.subtitleEnabled);
+    if (found.rarity !== undefined) setRarity(found.rarity);
+    if (found.elements && found.elements.length > 0) setSelectedElements(found.elements);
+    if (found.classification !== undefined) setClassification(found.classification);
+    if (found.attackRange !== undefined) setAttackRange(found.attackRange);
+    if (found.effectText !== undefined) setEffectText(found.effectText);
+    if (found.effectTextEnabled !== undefined) setEffectTextEnabled(found.effectTextEnabled);
+    if (found.artKey !== undefined) setArtKey(found.artKey);
+    if (found.customArtUrl !== undefined) setCustomArtUrl(found.customArtUrl);
+    if (found.artScale !== undefined) setArtScale(found.artScale);
+    if (found.artPanX !== undefined) setArtPanX(found.artPanX);
+    if (found.artPanY !== undefined) setArtPanY(found.artPanY);
+
     setPower(found.power);
     setAttack(found.attack);
     setHealth(found.health);
     setCardFrame(found.cardFrame);
     setCardStyle(found.cardStyle);
+    setCrestButton(found.crestButton ?? 'default');
     setPowerStyle(found.powerStyle);
     setTypeShape(found.typeShape);
     setTypeWidth(found.typeWidth);
@@ -698,6 +900,8 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
 
   const handleResetForge = () => {
     soundEngine.playClick();
+    setSelectedPresetId('');
+    setPresetNotice(null);
     setName(DEFAULT_FORGE_STATE.name);
     setSubtitle(DEFAULT_FORGE_STATE.subtitle);
     setSubtitleEnabled(DEFAULT_FORGE_STATE.subtitleEnabled);
@@ -728,6 +932,7 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
     setHealthStyleOpen(false);
     setCardFrame(DEFAULT_FORGE_STATE.cardFrame);
     setCardStyle(DEFAULT_FORGE_STATE.cardStyle);
+    setCrestButton(DEFAULT_FORGE_STATE.crestButton);
     setPowerStyle(DEFAULT_FORGE_STATE.powerStyle);
     setTypeShape(DEFAULT_FORGE_STATE.typeShape);
     setTypeWidth(DEFAULT_FORGE_STATE.typeWidth);
@@ -746,6 +951,25 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
     setSavedCard(null);
     setDeckNotice(null);
   };
+
+  const activePresetLabel = useMemo(() => {
+    if (!selectedPresetId) return null;
+    if (selectedPresetId.startsWith('card:')) {
+      const targetId = selectedPresetId.slice('card:'.length);
+      return (
+        [...ironcladCardPresets, ...emberfangCardPresets, ...createdCardPresets].find(
+          (c) => c.id === targetId
+        )?.name ?? null
+      );
+    }
+    return presets.find((p) => p.id === selectedPresetId)?.name ?? null;
+  }, [selectedPresetId, ironcladCardPresets, emberfangCardPresets, createdCardPresets, presets]);
+
+  const totalPresetCount =
+    ironcladCardPresets.length +
+    emberfangCardPresets.length +
+    createdCardPresets.length +
+    presets.length;
 
   const shortClassLabel = classification.split('/')[0]?.trim() || classification;
 
@@ -787,6 +1011,437 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
           )}
         </div>
       </div>
+
+      {/* Revealed Kit Parts Strip (hidden until a preset is selected in Panel 4) */}
+      {Boolean(selectedPresetId) && (
+        <div className="rounded-xl border border-[#5b472f] bg-gradient-to-b from-[#171411] to-[#0f0e0c] px-4 py-3 shadow-[0_8px_24px_rgba(0,0,0,0.55)] space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-display text-xs font-bold tracking-wider text-sky-200">
+                THE EXTRACT X · KIT PARTS
+                {activePresetLabel ? ` (${activePresetLabel})` : ''}
+              </span>
+              <span className="text-[11px] text-[#a89a82]">
+                Mix &amp; match any extracted frame, button, power seal, style, emblem, or art
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { id: 'emberfang', label: 'EMBERFANG KIT' },
+                  { id: 'ironclad', label: 'IRONCLAD KIT' },
+                  { id: 'all', label: 'ALL KITS' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setExtractKitTab(tab.id);
+                  }}
+                  className={`px-2.5 py-1 rounded border font-display text-[10px] font-bold tracking-wider cursor-pointer transition-colors ${
+                    extractKitTab === tab.id
+                      ? 'border-amber-400 bg-[#3a2a16] text-amber-100'
+                      : 'border-[#4a3a27] bg-[#12100e] text-[#b9a88e] hover:border-amber-400/70'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  setSelectedPresetId('');
+                  setPresetNotice(null);
+                }}
+                className="btn-bronze-stone px-2.5 py-1 rounded font-display text-[10px] font-bold tracking-wider text-amber-100 cursor-pointer inline-flex items-center gap-1"
+              >
+                <X className="w-3 h-3" />
+                HIDE KIT PARTS
+              </button>
+            </div>
+          </div>
+
+          {(extractKitTab === 'ironclad' || extractKitTab === 'all') && (
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-2.5">
+              {/* 6 Ironclad Evolution Frames */}
+              <div className="rounded-lg border border-[#3e3224] bg-[#12100e] p-2">
+                <div className="text-[9.5px] font-display font-bold tracking-[0.12em] text-[#b9a88e] mb-1.5">
+                  IRONCLAD FRAMES (LVL 1 – 6)
+                </div>
+                <div className="grid grid-cols-6 gap-1">
+                  {EVO_COLLECTION_FRAMES.map((item) => {
+                    const active = cardFrame === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        title={item.title}
+                        aria-pressed={active}
+                        onClick={() => {
+                          soundEngine.playClick();
+                          setCardFrame(item.id);
+                          setSavedCard(null);
+                        }}
+                        className={`rounded border p-1 flex flex-col items-center gap-0.5 cursor-pointer transition-all ${
+                          active
+                            ? 'border-amber-400 bg-[#2c2115] shadow-[0_0_10px_rgba(251,191,36,0.3)]'
+                            : 'border-[#382d20] bg-[#0e0c0b] hover:border-amber-400/70'
+                        }`}
+                      >
+                        <FrameShapeSwatch frameId={item.id} />
+                        <span className="text-[8px] font-display font-bold tracking-wider text-[#e5d6bd] truncate w-full text-center">
+                          {item.shortLabel}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 6 Ironclad Sculpted Crest Buttons */}
+              <div className="rounded-lg border border-[#3e3224] bg-[#12100e] p-2">
+                <div className="text-[9.5px] font-display font-bold tracking-[0.12em] text-[#b9a88e] mb-1.5">
+                  IRONCLAD CREST BUTTONS (LVL 1 – 6)
+                </div>
+                <div className="grid grid-cols-6 gap-1">
+                  {EVO_COLLECTION_BUTTONS.map((btn) => {
+                    const active = crestButton === btn.id;
+                    return (
+                      <button
+                        key={btn.id}
+                        type="button"
+                        title={btn.title}
+                        aria-pressed={active}
+                        onClick={() => {
+                          soundEngine.playClick();
+                          setCrestButton(btn.id);
+                          setSavedCard(null);
+                        }}
+                        className={`rounded border p-1 flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all ${
+                          active
+                            ? 'border-amber-400 bg-[#2c2115] shadow-[0_0_10px_rgba(251,191,36,0.3)]'
+                            : 'border-[#382d20] bg-[#0e0c0b] hover:border-amber-400/70'
+                        }`}
+                      >
+                        <div className="h-[26px] flex items-center justify-center">
+                          <CrestButtonEmblem crestButton={btn.id} rarity={rarity} sizePx={22} />
+                        </div>
+                        <span className="text-[8px] font-display font-bold tracking-wider text-[#e5d6bd] truncate w-full text-center">
+                          {btn.shortLabel}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Ironclad Style, Orb, Emblem & Warrior Portrait Parts */}
+              <div className="rounded-lg border border-[#3e3224] bg-[#12100e] p-2">
+                <div className="text-[9.5px] font-display font-bold tracking-[0.12em] text-[#b9a88e] mb-1.5">
+                  IRONCLAD STYLE, ORB, HELM &amp; ART
+                </div>
+                <div className="grid grid-cols-4 gap-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setCardStyle('ironclad-steel');
+                      setSavedCard(null);
+                    }}
+                    className={`rounded border px-1.5 py-2 flex flex-col items-center justify-center gap-1 cursor-pointer transition-all ${
+                      cardStyle === 'ironclad-steel'
+                        ? 'border-amber-400 bg-[#2c2115] text-amber-100'
+                        : 'border-[#382d20] bg-[#0e0c0b] text-[#cbb89a] hover:border-amber-400/70'
+                    }`}
+                  >
+                    <span className="w-5 h-5 rounded border border-slate-400 bg-gradient-to-b from-[#232b38] to-[#0f131b]" />
+                    <span className="text-[8px] font-display font-bold tracking-wider text-center leading-tight">
+                      STEEL STYLE
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setPowerStyle('ironclad-sapphire');
+                      setSavedCard(null);
+                    }}
+                    className={`rounded border px-1.5 py-2 flex flex-col items-center justify-center gap-1 cursor-pointer transition-all ${
+                      powerStyle === 'ironclad-sapphire'
+                        ? 'border-amber-400 bg-[#2c2115] text-amber-100'
+                        : 'border-[#382d20] bg-[#0e0c0b] text-[#cbb89a] hover:border-amber-400/70'
+                    }`}
+                  >
+                    <span
+                      className="w-5 h-5 rounded-full border border-sky-200"
+                      style={{
+                        background:
+                          'radial-gradient(circle at 35% 28%, #60a5fa 0%, #1d4ed8 42%, #0a1438 100%)',
+                      }}
+                    />
+                    <span className="text-[8px] font-display font-bold tracking-wider text-center leading-tight">
+                      SAPPHIRE ORB
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setTypeShape('warrior-helm');
+                      setClassification('WARRIOR');
+                      setSavedCard(null);
+                    }}
+                    className={`rounded border px-1.5 py-2 flex flex-col items-center justify-center gap-1 cursor-pointer transition-all ${
+                      typeShape === 'warrior-helm'
+                        ? 'border-amber-400 bg-[#2c2115] text-amber-100'
+                        : 'border-[#382d20] bg-[#0e0c0b] text-[#cbb89a] hover:border-amber-400/70'
+                    }`}
+                  >
+                    <ElementEmblem element="DARK" shape="warrior-helm" sizePx={20} />
+                    <span className="text-[8px] font-display font-bold tracking-wider text-center leading-tight">
+                      WARRIOR HELM
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setCustomArtUrl('');
+                      setArtKey('ironclad-warrior');
+                      setSavedCard(null);
+                    }}
+                    className={`rounded border px-1.5 py-2 flex flex-col items-center justify-center gap-1 cursor-pointer transition-all ${
+                      !customArtUrl && artKey === 'ironclad-warrior'
+                        ? 'border-amber-400 bg-[#2c2115] text-amber-100'
+                        : 'border-[#382d20] bg-[#0e0c0b] text-[#cbb89a] hover:border-amber-400/70'
+                    }`}
+                  >
+                    <div className="w-6 h-5 rounded overflow-hidden border border-slate-500 bg-[#0b0d12]">
+                      <FantasyArt
+                        artKey="ironclad-warrior"
+                        cachedArtMap={cachedArtMap}
+                        alt="Ironclad portrait swatch"
+                      />
+                    </div>
+                    <span className="text-[8px] font-display font-bold tracking-wider text-center leading-tight">
+                      IRONCLAD ART
+                    </span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {(extractKitTab === 'emberfang' || extractKitTab === 'all') && (
+            <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-4 gap-2.5">
+              {/* 6 Emberfang Evolution Frames */}
+              <div className="rounded-lg border border-[#4a3525] bg-[#12100e] p-2">
+                <div className="text-[9.5px] font-display font-bold tracking-[0.12em] text-amber-200/90 mb-1.5">
+                  EMBERFANG FRAMES (LVL 1 – 6)
+                </div>
+                <div className="grid grid-cols-6 gap-1">
+                  {EMBER_COLLECTION_FRAMES.map((item) => {
+                    const active = cardFrame === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        title={item.title}
+                        aria-pressed={active}
+                        onClick={() => {
+                          soundEngine.playClick();
+                          setCardFrame(item.id);
+                          setSavedCard(null);
+                        }}
+                        className={`rounded border p-1 flex flex-col items-center gap-0.5 cursor-pointer transition-all ${
+                          active
+                            ? 'border-amber-400 bg-[#2c2115] shadow-[0_0_10px_rgba(251,191,36,0.3)]'
+                            : 'border-[#382d20] bg-[#0e0c0b] hover:border-amber-400/70'
+                        }`}
+                      >
+                        <FrameShapeSwatch frameId={item.id} />
+                        <span className="text-[8px] font-display font-bold tracking-wider text-[#e5d6bd] truncate w-full text-center">
+                          {item.shortLabel}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 6 Emberfang Center Crest Buttons */}
+              <div className="rounded-lg border border-[#4a3525] bg-[#12100e] p-2">
+                <div className="text-[9.5px] font-display font-bold tracking-[0.12em] text-amber-200/90 mb-1.5">
+                  EMBERFANG CREST BUTTONS (LVL 1 – 6)
+                </div>
+                <div className="grid grid-cols-6 gap-1">
+                  {EMBER_COLLECTION_BUTTONS.map((btn) => {
+                    const active = crestButton === btn.id;
+                    return (
+                      <button
+                        key={btn.id}
+                        type="button"
+                        title={btn.title}
+                        aria-pressed={active}
+                        onClick={() => {
+                          soundEngine.playClick();
+                          setCrestButton(btn.id);
+                          setSavedCard(null);
+                        }}
+                        className={`rounded border p-1 flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all ${
+                          active
+                            ? 'border-amber-400 bg-[#2c2115] shadow-[0_0_10px_rgba(251,191,36,0.3)]'
+                            : 'border-[#382d20] bg-[#0e0c0b] hover:border-amber-400/70'
+                        }`}
+                      >
+                        <div className="h-[26px] flex items-center justify-center">
+                          <CrestButtonEmblem crestButton={btn.id} rarity={rarity} sizePx={22} />
+                        </div>
+                        <span className="text-[8px] font-display font-bold tracking-wider text-[#e5d6bd] truncate w-full text-center">
+                          {btn.shortLabel}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 6 Emberfang Sculpted Power Badges */}
+              <div className="rounded-lg border border-[#4a3525] bg-[#12100e] p-2">
+                <div className="text-[9.5px] font-display font-bold tracking-[0.12em] text-amber-200/90 mb-1.5">
+                  EMBERFANG POWER SEALS (LVL 1 – 6)
+                </div>
+                <div className="grid grid-cols-6 gap-1">
+                  {EMBER_COLLECTION_POWERS.map((pw) => {
+                    const active = powerStyle === pw.id;
+                    return (
+                      <button
+                        key={pw.id}
+                        type="button"
+                        title={pw.title}
+                        aria-pressed={active}
+                        onClick={() => {
+                          soundEngine.playClick();
+                          setPowerStyle(pw.id);
+                          setSavedCard(null);
+                        }}
+                        className={`rounded border p-1 flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all ${
+                          active
+                            ? 'border-amber-400 bg-[#2c2115] shadow-[0_0_10px_rgba(251,191,36,0.3)]'
+                            : 'border-[#382d20] bg-[#0e0c0b] hover:border-amber-400/70'
+                        }`}
+                      >
+                        <div className="h-[26px] flex items-center justify-center">
+                          <PowerBadgeVisual
+                            powerStyle={pw.id}
+                            value={power}
+                            sizePx={22}
+                            valueSizePx={10}
+                          />
+                        </div>
+                        <span className="text-[8px] font-display font-bold tracking-wider text-[#e5d6bd] truncate w-full text-center">
+                          {pw.shortLabel}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Emberfang Style, Fire Medallion & 3 Extracted Portraits */}
+              <div className="rounded-lg border border-[#4a3525] bg-[#12100e] p-2">
+                <div className="text-[9.5px] font-display font-bold tracking-[0.12em] text-amber-200/90 mb-1.5">
+                  EMBER STYLE, SEAL &amp; ARTWORKS
+                </div>
+                <div className="grid grid-cols-5 gap-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setCardStyle('emberfang-charcoal');
+                      setSavedCard(null);
+                    }}
+                    className={`rounded border px-1 py-1.5 flex flex-col items-center justify-center gap-1 cursor-pointer transition-all ${
+                      cardStyle === 'emberfang-charcoal'
+                        ? 'border-amber-400 bg-[#2c2115] text-amber-100'
+                        : 'border-[#382d20] bg-[#0e0c0b] text-[#cbb89a] hover:border-amber-400/70'
+                    }`}
+                  >
+                    <span className="w-5 h-5 rounded border border-stone-400 bg-gradient-to-b from-[#2c2621] to-[#12100e]" />
+                    <span className="text-[7.5px] font-display font-bold tracking-wider text-center leading-tight">
+                      EMBER STYLE
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setTypeShape('ember-medallion');
+                      setSelectedElements(['FIRE']);
+                      setClassification('FIRE');
+                      setSavedCard(null);
+                    }}
+                    className={`rounded border px-1 py-1.5 flex flex-col items-center justify-center gap-1 cursor-pointer transition-all ${
+                      typeShape === 'ember-medallion'
+                        ? 'border-amber-400 bg-[#2c2115] text-amber-100'
+                        : 'border-[#382d20] bg-[#0e0c0b] text-[#cbb89a] hover:border-amber-400/70'
+                    }`}
+                  >
+                    <ElementEmblem element="FIRE" shape="ember-medallion" sizePx={20} />
+                    <span className="text-[7.5px] font-display font-bold tracking-wider text-center leading-tight">
+                      FIRE SEAL
+                    </span>
+                  </button>
+
+                  {(
+                    [
+                      { key: 'emberfang-warrior', label: 'CLAWS' },
+                      { key: 'emberfang-blade', label: 'SABER' },
+                      { key: 'emberfang-flameblade', label: 'FLAME' },
+                    ] as const
+                  ).map((artOpt) => (
+                    <button
+                      key={artOpt.key}
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setCustomArtUrl('');
+                        setArtKey(artOpt.key);
+                        setSavedCard(null);
+                      }}
+                      className={`rounded border px-1 py-1.5 flex flex-col items-center justify-center gap-1 cursor-pointer transition-all ${
+                        !customArtUrl && artKey === artOpt.key
+                          ? 'border-amber-400 bg-[#2c2115] text-amber-100'
+                          : 'border-[#382d20] bg-[#0e0c0b] text-[#cbb89a] hover:border-amber-400/70'
+                      }`}
+                    >
+                      <div className="w-6 h-5 rounded overflow-hidden border border-stone-500 bg-[#0b0d12]">
+                        <FantasyArt
+                          artKey={artOpt.key}
+                          cachedArtMap={cachedArtMap}
+                          alt={artOpt.label}
+                        />
+                      </div>
+                      <span className="text-[7.5px] font-display font-bold tracking-wider text-center leading-tight">
+                        {artOpt.label}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* 4-Panel Studio Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-stretch">
@@ -2136,6 +2791,60 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
             </p>
           </div>
 
+          {/* Center Crest Button */}
+          <div>
+            <label
+              htmlFor="forge-crest-button"
+              className="block font-display text-[10px] font-bold tracking-[0.14em] text-[#cbb89a] mb-1"
+            >
+              CENTER CREST BUTTON
+            </label>
+            <div className="flex items-center gap-2">
+              <select
+                id="forge-crest-button"
+                value={crestButton}
+                onChange={(e) => {
+                  soundEngine.playClick();
+                  setCrestButton(e.target.value as CrestButtonId);
+                  setSavedCard(null);
+                }}
+                className="flex-1 min-w-0 rounded-md border border-[#5b472f] bg-[#0e0c0b] px-3 py-2 text-xs font-semibold text-[#f5ebd6] focus:outline-none focus:border-amber-400 cursor-pointer"
+              >
+                {CREST_BUTTON_OPTIONS.map((opt) => (
+                  <option key={opt.id} value={opt.id} className="bg-[#151210]">
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  setCrestButton('default');
+                  setSavedCard(null);
+                }}
+                title="Reset to - DEFAULT - rarity button"
+                className="px-2.5 py-2 rounded-md border border-[#5b472f] bg-[#171310] hover:border-amber-400 text-[10px] font-display font-bold tracking-wider text-[#d8c7ab] cursor-pointer whitespace-nowrap"
+              >
+                - DEFAULT -
+              </button>
+
+              <div className="w-11 h-9 rounded-md border border-[#3e3020] bg-[#0e0c0b] flex items-center justify-center shrink-0">
+                {crestButton === 'default' ? (
+                  <div className="scale-[0.75] origin-center">
+                    <RarityGemIcon rarity={rarity} />
+                  </div>
+                ) : (
+                  <CrestButtonEmblem crestButton={crestButton} rarity={rarity} sizePx={24} />
+                )}
+              </div>
+            </div>
+            <p className="text-[10px] text-[#9b8c76] mt-1 truncate">
+              {activeCrestButtonSpec.description}
+            </p>
+          </div>
+
           {/* Power Style */}
           <div>
             <label
@@ -2144,22 +2853,32 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
             >
               POWER STYLE
             </label>
-            <select
-              id="forge-power-style"
-              value={powerStyle}
-              onChange={(e) => {
-                soundEngine.playClick();
-                setPowerStyle(e.target.value as PowerStyleId);
-                setSavedCard(null);
-              }}
-              className="w-full rounded-md border border-[#5b472f] bg-[#0e0c0b] px-3 py-2 text-xs font-semibold text-[#f5ebd6] focus:outline-none focus:border-amber-400 cursor-pointer"
-            >
-              {POWER_STYLE_OPTIONS.map((opt) => (
-                <option key={opt.id} value={opt.id} className="bg-[#151210]">
-                  {opt.label}
-                </option>
-              ))}
-            </select>
+            <div className="flex items-center gap-2">
+              <select
+                id="forge-power-style"
+                value={powerStyle}
+                onChange={(e) => {
+                  soundEngine.playClick();
+                  setPowerStyle(e.target.value as PowerStyleId);
+                  setSavedCard(null);
+                }}
+                className="flex-1 min-w-0 rounded-md border border-[#5b472f] bg-[#0e0c0b] px-3 py-2 text-xs font-semibold text-[#f5ebd6] focus:outline-none focus:border-amber-400 cursor-pointer"
+              >
+                {POWER_STYLE_OPTIONS.map((opt) => (
+                  <option key={opt.id} value={opt.id} className="bg-[#151210]">
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+              <div className="w-11 h-11 rounded-md border border-[#3e3020] bg-[#0e0c0b] flex items-center justify-center overflow-hidden shrink-0">
+                <PowerBadgeVisual
+                  powerStyle={powerStyle}
+                  value={power}
+                  sizePx={30}
+                  valueSizePx={12}
+                />
+              </div>
+            </div>
             <p className="text-[10px] text-[#9b8c76] mt-1 truncate">
               {activePowerSpec.description}
             </p>
@@ -2706,12 +3425,12 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
             4. LIVE CARD FORGE PREVIEW
           </h3>
 
-          {/* Saved Forge Presets (Panel 2 & 4 Configuration) */}
+          {/* Card & Saved Forge Presets */}
           <div className="w-full rounded-lg border border-[#5b472f] bg-[#13100d]/95 px-3 py-2.5 space-y-2">
             <div className="flex items-center justify-between gap-2 text-[10px] font-display font-bold tracking-wider text-[#cbb89a]">
-              <span>FORGE PRESETS (PANEL 2 &amp; 4)</span>
+              <span>FORGE PRESETS</span>
               <span className="font-mono-nums text-[9.5px] text-amber-300/90">
-                {presets.length} SAVED
+                {totalPresetCount} READY
               </span>
             </div>
 
@@ -2728,13 +3447,13 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
                     handleSavePreset();
                   }
                 }}
-                placeholder="Preset name (e.g. Boss Tank)"
+                placeholder="Save preset name (e.g. Boss Tank)"
                 className="flex-1 min-w-0 rounded border border-[#4a3a27] bg-[#0e0c0b] px-2 py-1 text-[11px] text-[#f5ebd6] placeholder:text-[#6e614e] focus:outline-none focus:border-amber-400"
               />
               <button
                 type="button"
                 onClick={handleSavePreset}
-                title="Save Panel 2 & Panel 4 config as reusable preset"
+                title="Save current card configuration as reusable preset"
                 className="px-2.5 py-1 rounded border border-amber-500/70 bg-gradient-to-b from-[#453118] to-[#261a0c] hover:border-amber-300 text-[10px] font-display font-bold tracking-wider text-amber-100 inline-flex items-center gap-1 cursor-pointer shrink-0"
               >
                 <BookmarkPlus className="w-3 h-3 text-amber-300" />
@@ -2747,23 +3466,50 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
                 aria-label="Load Forge Preset"
                 value={selectedPresetId}
                 onChange={(e) => handleApplyPreset(e.target.value)}
-                disabled={presets.length === 0}
-                className={`flex-1 min-w-0 rounded border border-[#4a3a27] bg-[#0e0c0b] px-2 py-1 text-[11px] text-[#f5ebd6] focus:outline-none focus:border-amber-400 ${
-                  presets.length === 0 ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
-                }`}
+                className="flex-1 min-w-0 rounded border border-[#4a3a27] bg-[#0e0c0b] px-2 py-1 text-[11px] text-[#f5ebd6] focus:outline-none focus:border-amber-400 cursor-pointer"
               >
                 <option value="" className="bg-[#151210]">
-                  {presets.length === 0 ? 'No presets saved yet' : '— Apply saved preset —'}
+                  — Choose a card or saved preset —
                 </option>
-                {presets.map((preset) => (
-                  <option key={preset.id} value={preset.id} className="bg-[#151210]">
-                    {preset.name} · P{preset.power} {preset.attack}/{preset.health} · {preset.cardWidth}×
-                    {preset.cardHeight}%
-                  </option>
-                ))}
+                <optgroup label="THE EXTRACT X · IRONCLAD (LVL 1 – 6)" className="bg-[#151210] text-sky-200">
+                  {ironcladCardPresets.map((c) => (
+                    <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">
+                      {c.name} · P{c.power} {c.attack}/{c.health}
+                      {c.subtitle ? ` (${c.subtitle.replace(/^Level \d+:\s*/i, '')})` : ''}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="THE EXTRACT X · EMBERFANG (LVL 1 – 6)" className="bg-[#151210] text-orange-300">
+                  {emberfangCardPresets.map((c) => (
+                    <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">
+                      {c.name} · P{c.power} {c.attack}/{c.health}
+                      {c.subtitle ? ` (${c.subtitle.replace(/^Level \d+:\s*/i, '')})` : ''}
+                    </option>
+                  ))}
+                </optgroup>
+                {createdCardPresets.length > 0 && (
+                  <optgroup label="CREATED & LIBRARY CARDS" className="bg-[#151210] text-amber-200">
+                    {createdCardPresets.map((c) => (
+                      <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">
+                        {c.isCustom ? '★ ' : ''}
+                        {c.name} · P{c.power} {c.attack}/{c.health}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+                {presets.length > 0 && (
+                  <optgroup label="MY SAVED PRESETS" className="bg-[#151210] text-emerald-200">
+                    {presets.map((preset) => (
+                      <option key={preset.id} value={preset.id} className="bg-[#151210] text-[#f5ebd6]">
+                        {preset.name} · P{preset.power} {preset.attack}/{preset.health} · {preset.cardWidth}×
+                        {preset.cardHeight}%
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
               </select>
 
-              {selectedPresetId && (
+              {selectedPresetId && !selectedPresetId.startsWith('card:') && (
                 <button
                   type="button"
                   onClick={() => handleDeletePreset(selectedPresetId)}
@@ -2772,6 +3518,22 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
                   className="p-1.5 rounded border border-rose-500/60 bg-rose-950/60 hover:bg-rose-900/80 text-rose-200 cursor-pointer shrink-0"
                 >
                   <Trash2 className="w-3 h-3" />
+                </button>
+              )}
+
+              {selectedPresetId && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setSelectedPresetId('');
+                    setPresetNotice(null);
+                  }}
+                  aria-label="Clear selected preset"
+                  title="Clear preset selection & hide Kit Parts"
+                  className="p-1.5 rounded border border-[#4a3a27] bg-[#1a1511] hover:border-amber-400 text-[#d8c7ab] cursor-pointer shrink-0"
+                >
+                  <X className="w-3 h-3" />
                 </button>
               )}
             </div>

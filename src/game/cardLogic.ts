@@ -62,6 +62,7 @@ export function validateAndBuildCustomCard(input: {
   attackRange?: CardData['attackRange'];
   cardFrame?: CardData['cardFrame'];
   cardStyle?: CardData['cardStyle'];
+  crestButton?: CardData['crestButton'];
   powerStyle?: CardData['powerStyle'];
   typeShape?: CardData['typeShape'];
   typeScale?: number;
@@ -174,6 +175,9 @@ export function validateAndBuildCustomCard(input: {
     ...(input.attackRange ? { attackRange: input.attackRange } : {}),
     ...(input.cardFrame && input.cardFrame !== 'default' ? { cardFrame: input.cardFrame } : {}),
     ...(input.cardStyle && input.cardStyle !== 'classic' ? { cardStyle: input.cardStyle } : {}),
+    ...(input.crestButton && input.crestButton !== 'default'
+      ? { crestButton: input.crestButton }
+      : {}),
     ...(input.powerStyle && input.powerStyle !== 'default' ? { powerStyle: input.powerStyle } : {}),
     ...(input.typeShape && input.typeShape !== 'default' ? { typeShape: input.typeShape } : {}),
     ...(clampedTypeWidth !== 100 ? { typeWidth: clampedTypeWidth } : {}),

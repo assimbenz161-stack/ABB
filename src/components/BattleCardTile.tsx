@@ -11,6 +11,7 @@ import type {
 } from '../types/game';
 import { FantasyArt } from './FantasyArt';
 import {
+  CrestButtonEmblem,
   ElementEmblem,
   RarityGemIcon,
 } from './PowerSocketIcon';
@@ -926,73 +927,94 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
                 </span>
               </div>
 
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  soundEngine.playCardOverlay();
-                  onToggleEffect?.();
-                }}
-                aria-expanded={effectOpen}
-                aria-label={`Toggle ${card.name} ${card.rarity} effect overlay`}
-                title="Click to toggle Card Effect Overlay"
-                className={
-                  isCrestStyle
-                    ? 'group relative z-10 overflow-hidden justify-self-center shrink-0 px-1.5 py-0.5 border cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 shadow transition-all duration-150 hover:scale-[1.06]'
-                    : 'group relative z-10 justify-self-center shrink-0 overflow-hidden w-3.5 sm:w-4 xl:w-5 h-3.5 sm:h-4 flex items-center justify-center rounded border hover:scale-[1.06] transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 shadow'
-                }
-                style={
-                  isCrestStyle
-                    ? {
-                        background: rarityTheme.tileBg,
-                        borderColor: rarityTheme.border,
-                        borderRadius: styleSpec.tileButtonRadius,
-                        ...(styleSpec.crestClipPath
-                          ? { clipPath: styleSpec.crestClipPath }
-                          : {}),
-                      }
-                    : {
-                        background: rarityTheme.tileBg,
-                        borderColor: rarityTheme.border,
-                      }
-                }
-              >
-                {isCrestStyle ? (
-                  <>
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-150 border"
-                      style={{
-                        background: rarityTheme.tileHoverBg,
-                        borderColor: rarityTheme.hoverBorder,
-                        borderRadius: styleSpec.tileButtonRadius,
-                        boxShadow: rarityTheme.hoverGlow,
-                      }}
-                    />
-                    <span
-                      className="relative block font-display font-bold text-[5.5px] sm:text-[6.5px] tracking-wider leading-none transition-all duration-150 group-hover:brightness-125"
-                      style={{ color: rarityTheme.textColor }}
-                    >
-                      {card.rarity.slice(0, 4)}
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 rounded opacity-0 group-hover:opacity-100 transition-opacity duration-150 border"
-                      style={{
-                        background: rarityTheme.tileHoverBg,
-                        borderColor: rarityTheme.hoverBorder,
-                        boxShadow: rarityTheme.hoverGlow,
-                      }}
-                    />
-                    <div className="relative scale-[0.34] sm:scale-[0.38] xl:scale-[0.46] origin-center transition-transform duration-150 group-hover:scale-[0.38] sm:group-hover:scale-[0.42] xl:group-hover:scale-[0.5]">
-                      <RarityGemIcon rarity={card.rarity} />
-                    </div>
-                  </>
-                )}
-              </button>
+              {card.crestButton && card.crestButton !== 'default' ? (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    soundEngine.playCardOverlay();
+                    onToggleEffect?.();
+                  }}
+                  aria-expanded={effectOpen}
+                  aria-label={`Toggle ${card.name} ${card.rarity} effect overlay`}
+                  title="Click to toggle Card Effect Overlay"
+                  className="group relative z-10 justify-self-center shrink-0 inline-flex items-center justify-center hover:scale-110 transition-transform duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+                >
+                  <CrestButtonEmblem
+                    crestButton={card.crestButton}
+                    rarity={card.rarity}
+                    sizePx={16}
+                  />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    soundEngine.playCardOverlay();
+                    onToggleEffect?.();
+                  }}
+                  aria-expanded={effectOpen}
+                  aria-label={`Toggle ${card.name} ${card.rarity} effect overlay`}
+                  title="Click to toggle Card Effect Overlay"
+                  className={
+                    isCrestStyle
+                      ? 'group relative z-10 overflow-hidden justify-self-center shrink-0 px-1.5 py-0.5 border cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 shadow transition-all duration-150 hover:scale-[1.06]'
+                      : 'group relative z-10 justify-self-center shrink-0 overflow-hidden w-3.5 sm:w-4 xl:w-5 h-3.5 sm:h-4 flex items-center justify-center rounded border hover:scale-[1.06] transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 shadow'
+                  }
+                  style={
+                    isCrestStyle
+                      ? {
+                          background: rarityTheme.tileBg,
+                          borderColor: rarityTheme.border,
+                          borderRadius: styleSpec.tileButtonRadius,
+                          ...(styleSpec.crestClipPath
+                            ? { clipPath: styleSpec.crestClipPath }
+                            : {}),
+                        }
+                      : {
+                          background: rarityTheme.tileBg,
+                          borderColor: rarityTheme.border,
+                        }
+                  }
+                >
+                  {isCrestStyle ? (
+                    <>
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-150 border"
+                        style={{
+                          background: rarityTheme.tileHoverBg,
+                          borderColor: rarityTheme.hoverBorder,
+                          borderRadius: styleSpec.tileButtonRadius,
+                          boxShadow: rarityTheme.hoverGlow,
+                        }}
+                      />
+                      <span
+                        className="relative block font-display font-bold text-[5.5px] sm:text-[6.5px] tracking-wider leading-none transition-all duration-150 group-hover:brightness-125"
+                        style={{ color: rarityTheme.textColor }}
+                      >
+                        {card.rarity.slice(0, 4)}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 rounded opacity-0 group-hover:opacity-100 transition-opacity duration-150 border"
+                        style={{
+                          background: rarityTheme.tileHoverBg,
+                          borderColor: rarityTheme.hoverBorder,
+                          boxShadow: rarityTheme.hoverGlow,
+                        }}
+                      />
+                      <div className="relative scale-[0.34] sm:scale-[0.38] xl:scale-[0.46] origin-center transition-transform duration-150 group-hover:scale-[0.38] sm:group-hover:scale-[0.42] xl:group-hover:scale-[0.5]">
+                        <RarityGemIcon rarity={card.rarity} />
+                      </div>
+                    </>
+                  )}
+                </button>
+              )}
 
               <div
                 className="relative flex items-center gap-0.5 justify-self-end min-w-0"
@@ -1413,79 +1435,100 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
             </span>
           </div>
 
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              soundEngine.playCardOverlay();
-              onToggleEffect?.();
-            }}
-            aria-expanded={effectOpen}
-            aria-label={`Toggle ${card.name} ${card.rarity} effect overlay`}
-            title="Click to toggle Card Effect Overlay"
-            className={
-              isCrestStyle
-                ? 'group relative z-10 overflow-hidden justify-self-center shrink-0 px-1.5 py-0.5 border cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 shadow-[0_2px_6px_rgba(0,0,0,0.85)] transition-all duration-150 hover:scale-[1.06]'
-                : `group relative z-10 justify-self-center shrink-0 overflow-hidden flex items-center justify-center rounded border hover:scale-[1.06] transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 shadow-[0_2px_6px_rgba(0,0,0,0.85)] ${
-                    isHero ? 'w-4 h-3.5 sm:w-5 sm:h-4 xl:w-6 xl:h-5' : 'w-3.5 h-3.5 sm:w-4 sm:h-3.5 xl:w-5 xl:h-4.5'
-                  }`
-            }
-            style={
-              isCrestStyle
-                ? {
-                    background: rarityTheme.tileBg,
-                    borderColor: rarityTheme.border,
-                    borderRadius: styleSpec.tileButtonRadius,
-                    ...(styleSpec.crestClipPath ? { clipPath: styleSpec.crestClipPath } : {}),
-                  }
-                : {
-                    background: rarityTheme.tileBg,
-                    borderColor: rarityTheme.border,
-                  }
-            }
-          >
-            {isCrestStyle ? (
-              <>
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-150 border"
-                  style={{
-                    background: rarityTheme.tileHoverBg,
-                    borderColor: rarityTheme.hoverBorder,
-                    borderRadius: styleSpec.tileButtonRadius,
-                    boxShadow: rarityTheme.hoverGlow,
-                  }}
-                />
-                <span
-                  className="relative block font-display font-bold text-[6px] sm:text-[7px] tracking-wider leading-none transition-all duration-150 group-hover:brightness-125"
-                  style={{ color: rarityTheme.textColor }}
-                >
-                  {card.rarity.slice(0, 4)}
-                </span>
-              </>
-            ) : (
-              <>
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 rounded opacity-0 group-hover:opacity-100 transition-opacity duration-150 border"
-                  style={{
-                    background: rarityTheme.tileHoverBg,
-                    borderColor: rarityTheme.hoverBorder,
-                    boxShadow: rarityTheme.hoverGlow,
-                  }}
-                />
-                <div
-                  className={`relative ${
-                    isHero
-                      ? 'scale-[0.38] sm:scale-[0.46] xl:scale-[0.58] origin-center transition-transform duration-150 group-hover:scale-[0.42] sm:group-hover:scale-[0.5] xl:group-hover:scale-[0.62]'
-                      : 'scale-[0.34] sm:scale-[0.38] xl:scale-[0.48] origin-center transition-transform duration-150 group-hover:scale-[0.38] sm:group-hover:scale-[0.42] xl:group-hover:scale-[0.52]'
-                  }`}
-                >
-                  <RarityGemIcon rarity={card.rarity} />
-                </div>
-              </>
-            )}
-          </button>
+          {card.crestButton && card.crestButton !== 'default' ? (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                soundEngine.playCardOverlay();
+                onToggleEffect?.();
+              }}
+              aria-expanded={effectOpen}
+              aria-label={`Toggle ${card.name} ${card.rarity} effect overlay`}
+              title="Click to toggle Card Effect Overlay"
+              className="group relative z-10 justify-self-center shrink-0 inline-flex items-center justify-center hover:scale-110 transition-transform duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+            >
+              <CrestButtonEmblem
+                crestButton={card.crestButton}
+                rarity={card.rarity}
+                sizePx={isHero ? 20 : 17}
+              />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                soundEngine.playCardOverlay();
+                onToggleEffect?.();
+              }}
+              aria-expanded={effectOpen}
+              aria-label={`Toggle ${card.name} ${card.rarity} effect overlay`}
+              title="Click to toggle Card Effect Overlay"
+              className={
+                isCrestStyle
+                  ? 'group relative z-10 overflow-hidden justify-self-center shrink-0 px-1.5 py-0.5 border cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 shadow-[0_2px_6px_rgba(0,0,0,0.85)] transition-all duration-150 hover:scale-[1.06]'
+                  : `group relative z-10 justify-self-center shrink-0 overflow-hidden flex items-center justify-center rounded border hover:scale-[1.06] transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 shadow-[0_2px_6px_rgba(0,0,0,0.85)] ${
+                      isHero ? 'w-4 h-3.5 sm:w-5 sm:h-4 xl:w-6 xl:h-5' : 'w-3.5 h-3.5 sm:w-4 sm:h-3.5 xl:w-5 xl:h-4.5'
+                    }`
+              }
+              style={
+                isCrestStyle
+                  ? {
+                      background: rarityTheme.tileBg,
+                      borderColor: rarityTheme.border,
+                      borderRadius: styleSpec.tileButtonRadius,
+                      ...(styleSpec.crestClipPath ? { clipPath: styleSpec.crestClipPath } : {}),
+                    }
+                  : {
+                      background: rarityTheme.tileBg,
+                      borderColor: rarityTheme.border,
+                    }
+              }
+            >
+              {isCrestStyle ? (
+                <>
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-150 border"
+                    style={{
+                      background: rarityTheme.tileHoverBg,
+                      borderColor: rarityTheme.hoverBorder,
+                      borderRadius: styleSpec.tileButtonRadius,
+                      boxShadow: rarityTheme.hoverGlow,
+                    }}
+                  />
+                  <span
+                    className="relative block font-display font-bold text-[6px] sm:text-[7px] tracking-wider leading-none transition-all duration-150 group-hover:brightness-125"
+                    style={{ color: rarityTheme.textColor }}
+                  >
+                    {card.rarity.slice(0, 4)}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 rounded opacity-0 group-hover:opacity-100 transition-opacity duration-150 border"
+                    style={{
+                      background: rarityTheme.tileHoverBg,
+                      borderColor: rarityTheme.hoverBorder,
+                      boxShadow: rarityTheme.hoverGlow,
+                    }}
+                  />
+                  <div
+                    className={`relative ${
+                      isHero
+                        ? 'scale-[0.38] sm:scale-[0.46] xl:scale-[0.58] origin-center transition-transform duration-150 group-hover:scale-[0.42] sm:group-hover:scale-[0.5] xl:group-hover:scale-[0.62]'
+                        : 'scale-[0.34] sm:scale-[0.38] xl:scale-[0.48] origin-center transition-transform duration-150 group-hover:scale-[0.38] sm:group-hover:scale-[0.42] xl:group-hover:scale-[0.52]'
+                    }`}
+                  >
+                    <RarityGemIcon rarity={card.rarity} />
+                  </div>
+                </>
+              )}
+            </button>
+          )}
 
           <div
             className="relative flex items-center gap-0.5 justify-self-end min-w-0"

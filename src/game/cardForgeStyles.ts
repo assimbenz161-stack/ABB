@@ -3,6 +3,7 @@ import type {
   CardAttackRange,
   CardFrameId,
   CardStyleId,
+  CrestButtonId,
   HealthIconId,
   PowerStyleId,
   RarityTier,
@@ -119,7 +120,241 @@ export const CARD_FRAME_OPTIONS: CardFrameSpec[] = [
     previewHalo: 'rgba(34, 197, 94, 0.28)',
     shapeVariant: 'venom-thorns',
   },
+  {
+    id: 'evo-l1-rectangle',
+    label: 'EVO L1: BASIC RECTANGLE',
+    subtitle: 'Clean riveted dark iron rectangular frame with crisp steel bevels',
+    outerBg: STEEL_OUTER_BG,
+    borderColor: '#7b8490',
+    innerBorderColor: '#48505c',
+    glowShadow: STEEL_SHADOW,
+    diamondBg: STEEL_DIAMOND_BG,
+    diamondBorder: STEEL_DIAMOND_BORDER,
+    previewHalo: 'rgba(96, 165, 250, 0.24)',
+    shapeVariant: 'evo-l1-rectangle',
+  },
+  {
+    id: 'evo-l2-chamfered',
+    label: 'EVO L2: CHAMFERED ANGLES',
+    subtitle: 'Angled octagon-chamfered corners with raised armored corner bevels',
+    outerBg: STEEL_OUTER_BG,
+    borderColor: '#8d96a4',
+    innerBorderColor: '#525b68',
+    glowShadow: STEEL_SHADOW,
+    diamondBg: STEEL_DIAMOND_BG,
+    diamondBorder: '#e2e8f0',
+    previewHalo: 'rgba(56, 189, 248, 0.28)',
+    shapeVariant: 'evo-l2-chamfered',
+  },
+  {
+    id: 'evo-l3-notched',
+    label: 'EVO L3: NOTCHED GEOMETRY',
+    subtitle: 'Chamfered armor brackets with recessed side notches and steel tabs',
+    outerBg: STEEL_OUTER_BG,
+    borderColor: '#98a1af',
+    innerBorderColor: '#586270',
+    glowShadow: STEEL_SHADOW,
+    diamondBg: '#7b8390',
+    diamondBorder: '#e2e8f0',
+    previewHalo: 'rgba(129, 140, 248, 0.30)',
+    shapeVariant: 'evo-l3-notched',
+  },
+  {
+    id: 'evo-l4-winged',
+    label: 'EVO L4: WINGED SILHOUETTE',
+    subtitle: 'Flared winged top corners, side iron spurs and armored lower wings',
+    outerBg: STEEL_OUTER_BG,
+    borderColor: '#a3acb9',
+    innerBorderColor: '#5e6876',
+    glowShadow: STEEL_SHADOW,
+    diamondBg: '#838b98',
+    diamondBorder: '#f1f5f9',
+    previewHalo: 'rgba(167, 139, 250, 0.34)',
+    shapeVariant: 'evo-l4-winged',
+  },
+  {
+    id: 'evo-l5-battle-shield',
+    label: 'EVO L5: BATTLE-SHIELD',
+    subtitle: 'Tiered shoulder armor plates, side shield spikes and pointed lower keel',
+    outerBg: STEEL_OUTER_BG,
+    borderColor: '#adb6c4',
+    innerBorderColor: '#667180',
+    glowShadow: STEEL_SHADOW,
+    diamondBg: '#8d96a3',
+    diamondBorder: '#f8fafc',
+    previewHalo: 'rgba(192, 132, 252, 0.38)',
+    shapeVariant: 'evo-l5-battle-shield',
+  },
+  {
+    id: 'evo-l6-mythic-apex',
+    label: 'EVO L6: MYTHIC APEX',
+    subtitle: 'Razor-spiked apex fangs, flared corner talons and double-beveled iron thorns',
+    outerBg: STEEL_OUTER_BG,
+    borderColor: '#cbd5e1',
+    innerBorderColor: '#758090',
+    glowShadow: STEEL_SHADOW,
+    diamondBg: '#9ca3af',
+    diamondBorder: '#ffffff',
+    previewHalo: 'rgba(56, 189, 248, 0.44)',
+    shapeVariant: 'evo-l6-mythic-apex',
+  },
+  {
+    id: 'ember-l1-rectangle',
+    label: 'EMBER L1: BASIC RECTANGLE',
+    subtitle: 'Weathered charcoal-iron rectangle with forged corner rivets',
+    outerBg: STEEL_OUTER_BG,
+    borderColor: '#7e766e',
+    innerBorderColor: '#4a443e',
+    glowShadow: STEEL_SHADOW,
+    diamondBg: '#6d665f',
+    diamondBorder: '#cbd5e1',
+    previewHalo: 'rgba(234, 88, 12, 0.25)',
+    shapeVariant: 'ember-l1-rectangle',
+  },
+  {
+    id: 'ember-l2-chamfered',
+    label: 'EMBER L2: CHAMFERED ANGLES',
+    subtitle: 'Ash-iron octagonal chamfered corners with raised bevel brackets',
+    outerBg: STEEL_OUTER_BG,
+    borderColor: '#8d837a',
+    innerBorderColor: '#544d46',
+    glowShadow: STEEL_SHADOW,
+    diamondBg: '#7a7269',
+    diamondBorder: '#e2e8f0',
+    previewHalo: 'rgba(234, 88, 12, 0.28)',
+    shapeVariant: 'ember-l2-chamfered',
+  },
+  {
+    id: 'ember-l3-notched',
+    label: 'EMBER L3: NOTCHED GEOMETRY',
+    subtitle: 'Stepped notched corner brackets with recessed mid-rail iron clasps',
+    outerBg: STEEL_OUTER_BG,
+    borderColor: '#988e84',
+    innerBorderColor: '#5c544d',
+    glowShadow: STEEL_SHADOW,
+    diamondBg: '#857d73',
+    diamondBorder: '#e2e8f0',
+    previewHalo: 'rgba(249, 115, 22, 0.32)',
+    shapeVariant: 'ember-l3-notched',
+  },
+  {
+    id: 'ember-l4-demon-wings',
+    label: 'EMBER L4: DEMON WINGED',
+    subtitle: 'Sweeping demon bat-wing shoulder horns, flared base wings & side spikes',
+    outerBg: STEEL_OUTER_BG,
+    borderColor: '#a69b90',
+    innerBorderColor: '#665d55',
+    glowShadow: STEEL_SHADOW,
+    diamondBg: '#91887d',
+    diamondBorder: '#f1f5f9',
+    previewHalo: 'rgba(249, 115, 22, 0.38)',
+    shapeVariant: 'ember-l4-demon-wings',
+  },
+  {
+    id: 'ember-l5-battle-shield',
+    label: 'EMBER L5: BATTLE-SHIELD',
+    subtitle: 'Tiered shoulder pauldrons, armored side spurs & pointed lower shield keel',
+    outerBg: STEEL_OUTER_BG,
+    borderColor: '#b3a79c',
+    innerBorderColor: '#70665d',
+    glowShadow: STEEL_SHADOW,
+    diamondBg: '#9c9286',
+    diamondBorder: '#f8fafc',
+    previewHalo: 'rgba(251, 146, 60, 0.42)',
+    shapeVariant: 'ember-l5-battle-shield',
+  },
+  {
+    id: 'ember-l6-mythic-apex',
+    label: 'EMBER L6: MYTHIC APEX',
+    subtitle: 'Flared diagonal talon blades, spiked side spurs & ember-forged apex crown',
+    outerBg: STEEL_OUTER_BG,
+    borderColor: '#d1c7bd',
+    innerBorderColor: '#80766c',
+    glowShadow: STEEL_SHADOW,
+    diamondBg: '#aba095',
+    diamondBorder: '#ffffff',
+    previewHalo: 'rgba(251, 191, 36, 0.46)',
+    shapeVariant: 'ember-l6-mythic-apex',
+  },
 ];
+
+export interface CrestButtonSpec {
+  id: CrestButtonId;
+  label: string;
+  description: string;
+}
+
+export const CREST_BUTTON_OPTIONS: CrestButtonSpec[] = [
+  {
+    id: 'default',
+    label: '- DEFAULT -',
+    description: 'Uses card style default rarity gem or pill crest button',
+  },
+  {
+    id: 'l1-iron-shield',
+    label: 'LVL 1: IRON SHIELD',
+    description: 'Beveled gunmetal heater shield center crest button',
+  },
+  {
+    id: 'l2-hex-plate',
+    label: 'LVL 2: HEXAGON PLATE',
+    description: 'Faceted silver-slate hexagon medallion button',
+  },
+  {
+    id: 'l3-winged-diamond',
+    label: 'LVL 3: WINGED DIAMOND',
+    description: 'Silver faceted diamond crest flanked by gilded wings',
+  },
+  {
+    id: 'l4-golden-wings',
+    label: 'LVL 4: GOLDEN WINGS',
+    description: 'Spread-wing gilded steel crest emblem button',
+  },
+  {
+    id: 'l5-battle-crest',
+    label: 'LVL 5: BATTLE CREST',
+    description: 'Tiered armored winged battle-shield crest button',
+  },
+  {
+    id: 'l6-mythic-starburst',
+    label: 'LVL 6: MYTHIC STARBURST',
+    description: 'Radiant ice-crystal core set inside an 8-point starburst medallion',
+  },
+  {
+    id: 'ef-l1-riveted-square',
+    label: 'EMBER L1: RIVETED SQUARE',
+    description: 'Brushed gunmetal square iron plate pinned with 4 corner rivets',
+  },
+  {
+    id: 'ef-l2-faceted-shield',
+    label: 'EMBER L2: FACETED SHIELD',
+    description: 'Beveled steel heater shield with central vertical ridge',
+  },
+  {
+    id: 'ef-l3-inverted-delta',
+    label: 'EMBER L3: INVERTED DELTA',
+    description: 'Notched inverted steel triangle crest with recessed delta core',
+  },
+  {
+    id: 'ef-l4-demon-wings',
+    label: 'EMBER L4: DEMON BAT WINGS',
+    description: 'Sculpted dark-iron demon bat-wing crest emblem button',
+  },
+  {
+    id: 'ef-l5-crossed-swords',
+    label: 'EMBER L5: CROSSED SWORDS',
+    description: 'Armored steel shield backed by twin crossed longswords',
+  },
+  {
+    id: 'ef-l6-flame-crown',
+    label: 'EMBER L6: MYTHIC FLAME CROWN',
+    description: 'Ornate silver-ash multi-spiked dragon crown medallion button',
+  },
+];
+
+export function getCrestButtonSpec(buttonId?: CrestButtonId | null): CrestButtonSpec {
+  return CREST_BUTTON_OPTIONS.find((b) => b.id === buttonId) ?? CREST_BUTTON_OPTIONS[0];
+}
 
 export interface RarityButtonTheme {
   border: string;
@@ -208,6 +443,8 @@ export interface CardStyleOption {
   layout: 'classic' | 'crest-bar';
   shapeVariant:
     | 'classic'
+    | 'ironclad'
+    | 'emberfang-charcoal'
     | 'hexagon'
     | 'chamfered'
     | 'cathedral-arch'
@@ -385,6 +622,52 @@ export const CARD_STYLE_OPTIONS: CardStyleOption[] = [
     crestOuterHoverBg: 'linear-gradient(180deg, #fde68a 0%, #b45309 100%)',
     tileButtonHoverBg: 'linear-gradient(180deg, #443528 0%, #241b14 100%)',
   },
+  {
+    id: 'ironclad-steel',
+    label: 'IRONCLAD STEEL',
+    description:
+      'Dark forged steel plates, left-aligned warrior header, glowing sapphire orb & bottom stat crest',
+    layout: 'classic',
+    shapeVariant: 'ironclad',
+    headerBg: 'linear-gradient(180deg, #1b222e 0%, #10141c 100%)',
+    titleColor: '#f1f5f9',
+    sublineColor: '#94a3b8',
+    footerBg: 'linear-gradient(180deg, #1a202c 0%, #0f131b 100%)',
+    footerBorder: '#475569',
+    subtitleBg: '#0c1017',
+    subtitleBorder: '#334155',
+    subtitleTextColor: '#cbd5e1',
+    crestClipPath: 'polygon(12% 0%, 88% 0%, 100% 50%, 50% 100%, 0% 50%)',
+    tileButtonRadius: '6px',
+    outerBorderRadius: '6px',
+    innerBorderRadius: '4px',
+    statWellStyle: 'flat',
+    crestOuterHoverBg: 'linear-gradient(180deg, #e2e8f0 0%, #64748b 100%)',
+    tileButtonHoverBg: 'linear-gradient(180deg, #334155 0%, #1e293b 100%)',
+  },
+  {
+    id: 'emberfang-charcoal',
+    label: 'EMBERFANG OBSIDIAN',
+    description:
+      'Charred ash-obsidian iron header & footer, glowing flame seal & sculpted gunmetal power badge',
+    layout: 'classic',
+    shapeVariant: 'emberfang-charcoal',
+    headerBg: 'linear-gradient(180deg, #27221e 0%, #141210 100%)',
+    titleColor: '#f5efe6',
+    sublineColor: '#b5ada3',
+    footerBg: 'linear-gradient(180deg, #24201c 0%, #131110 100%)',
+    footerBorder: '#595048',
+    subtitleBg: '#100e0c',
+    subtitleBorder: '#3b342d',
+    subtitleTextColor: '#d6cbc0',
+    crestClipPath: 'polygon(12% 0%, 88% 0%, 100% 50%, 50% 100%, 0% 50%)',
+    tileButtonRadius: '6px',
+    outerBorderRadius: '6px',
+    innerBorderRadius: '4px',
+    statWellStyle: 'flat',
+    crestOuterHoverBg: 'linear-gradient(180deg, #fdba74 0%, #9a3412 100%)',
+    tileButtonHoverBg: 'linear-gradient(180deg, #3b332c 0%, #1f1a16 100%)',
+  },
 ];
 
 export function getCardStyleSpec(styleId?: CardStyleId | null): CardStyleOption {
@@ -394,6 +677,14 @@ export function getCardStyleSpec(styleId?: CardStyleId | null): CardStyleOption 
   );
 }
 
+export type PowerBadgeShapeVariant =
+  | 'circle'
+  | 'octagon'
+  | 'cogwheel'
+  | 'winged'
+  | 'shield'
+  | 'starburst';
+
 export interface PowerStyleSpec {
   id: PowerStyleId;
   label: string;
@@ -402,6 +693,7 @@ export interface PowerStyleSpec {
   borderColor: string;
   shadow: string;
   labelColor: string;
+  shapeVariant?: PowerBadgeShapeVariant;
 }
 
 export const POWER_STYLE_OPTIONS: PowerStyleSpec[] = [
@@ -415,6 +707,7 @@ export const POWER_STYLE_OPTIONS: PowerStyleSpec[] = [
     shadow:
       '0 0 16px rgba(37, 99, 235, 0.85), 0 0 5px rgba(147, 197, 253, 0.72), inset 0 2px 4px rgba(191, 219, 254, 0.55), inset 0 -7px 12px rgba(5, 11, 34, 0.92)',
     labelColor: '#e0f2fe',
+    shapeVariant: 'circle',
   },
   {
     id: 'sapphire-crest',
@@ -426,6 +719,19 @@ export const POWER_STYLE_OPTIONS: PowerStyleSpec[] = [
     shadow:
       '0 0 18px rgba(56, 189, 248, 0.88), inset 0 0 0 2px rgba(224, 242, 254, 0.45), inset 0 -7px 12px rgba(4, 29, 46, 0.9)',
     labelColor: '#e0f2fe',
+    shapeVariant: 'circle',
+  },
+  {
+    id: 'ironclad-sapphire',
+    label: 'IRONCLAD SAPPHIRE',
+    description: 'Steel-rimmed royal cobalt orb with bright silver-blue halo',
+    gradient:
+      'radial-gradient(circle at 35% 28%, #60a5fa 0%, #1d4ed8 38%, #1e3a8a 72%, #0a1438 100%)',
+    borderColor: '#bfdbfe',
+    shadow:
+      '0 0 18px rgba(59, 130, 246, 0.92), 0 0 6px rgba(191, 219, 254, 0.8), inset 0 0 0 2px rgba(147, 197, 253, 0.55), inset 0 -6px 12px rgba(6, 12, 38, 0.92)',
+    labelColor: '#eff6ff',
+    shapeVariant: 'circle',
   },
   {
     id: 'crimson-core',
@@ -437,6 +743,7 @@ export const POWER_STYLE_OPTIONS: PowerStyleSpec[] = [
     shadow:
       '0 0 16px rgba(220, 38, 38, 0.85), 0 0 5px rgba(252, 165, 165, 0.7), inset 0 2px 4px rgba(254, 202, 202, 0.55), inset 0 -7px 12px rgba(42, 6, 6, 0.92)',
     labelColor: '#fee2e2',
+    shapeVariant: 'circle',
   },
   {
     id: 'solar-gold',
@@ -448,6 +755,7 @@ export const POWER_STYLE_OPTIONS: PowerStyleSpec[] = [
     shadow:
       '0 0 16px rgba(245, 158, 11, 0.85), 0 0 5px rgba(253, 224, 71, 0.7), inset 0 2px 4px rgba(254, 240, 138, 0.55), inset 0 -7px 12px rgba(39, 18, 3, 0.92)',
     labelColor: '#fef3c7',
+    shapeVariant: 'circle',
   },
   {
     id: 'void-amethyst',
@@ -459,6 +767,7 @@ export const POWER_STYLE_OPTIONS: PowerStyleSpec[] = [
     shadow:
       '0 0 16px rgba(147, 51, 234, 0.85), 0 0 5px rgba(216, 180, 254, 0.7), inset 0 2px 4px rgba(233, 213, 255, 0.55), inset 0 -7px 12px rgba(26, 7, 54, 0.92)',
     labelColor: '#f3e8ff',
+    shapeVariant: 'circle',
   },
   {
     id: 'emerald-jade',
@@ -470,6 +779,7 @@ export const POWER_STYLE_OPTIONS: PowerStyleSpec[] = [
     shadow:
       '0 0 16px rgba(22, 163, 74, 0.85), 0 0 5px rgba(134, 239, 172, 0.7), inset 0 2px 4px rgba(187, 247, 208, 0.55), inset 0 -7px 12px rgba(4, 33, 16, 0.92)',
     labelColor: '#dcfce7',
+    shapeVariant: 'circle',
   },
   {
     id: 'gunmetal-steel',
@@ -481,6 +791,68 @@ export const POWER_STYLE_OPTIONS: PowerStyleSpec[] = [
     shadow:
       '0 0 14px rgba(148, 163, 184, 0.45), inset 0 1px 3px rgba(255, 255, 255, 0.35), inset 0 -6px 10px rgba(0, 0, 0, 0.88)',
     labelColor: '#e2e8f0',
+    shapeVariant: 'circle',
+  },
+  {
+    id: 'ember-steel-disc',
+    label: 'EMBER L1: STEEL DISC',
+    description: 'Clean beveled charcoal-iron disc with brushed pewter rim',
+    gradient: 'radial-gradient(circle at 35% 28%, #52555c 0%, #2b2d33 52%, #141519 100%)',
+    borderColor: '#a8a29e',
+    shadow:
+      '0 4px 12px rgba(0, 0, 0, 0.88), inset 0 1px 3px rgba(255, 255, 255, 0.25), inset 0 -5px 9px rgba(0, 0, 0, 0.9)',
+    labelColor: '#e7e5e4',
+    shapeVariant: 'circle',
+  },
+  {
+    id: 'ember-octagon',
+    label: 'EMBER L2: OCTAGON SEAL',
+    description: 'Chamfered eight-sided dark iron seal badge',
+    gradient: 'linear-gradient(165deg, #52545c 0%, #2a2c32 54%, #15161a 100%)',
+    borderColor: '#cbd5e1',
+    shadow: '0 4px 14px rgba(0, 0, 0, 0.9)',
+    labelColor: '#e7e5e4',
+    shapeVariant: 'octagon',
+  },
+  {
+    id: 'ember-cogwheel',
+    label: 'EMBER L3: IRON COGWHEEL',
+    description: 'Eight-tooth notched iron gear bezel framing dark forge core',
+    gradient: 'radial-gradient(circle at 35% 30%, #4e5057 0%, #24262b 58%, #121317 100%)',
+    borderColor: '#cbd5e1',
+    shadow: '0 4px 14px rgba(0, 0, 0, 0.9)',
+    labelColor: '#e7e5e4',
+    shapeVariant: 'cogwheel',
+  },
+  {
+    id: 'ember-winged-orb',
+    label: 'EMBER L4: WINGED CREST',
+    description: 'Sweeping demon steel wings cradling a gunmetal power medallion',
+    gradient: 'radial-gradient(circle at 35% 30%, #4e5057 0%, #24262b 58%, #121317 100%)',
+    borderColor: '#d6d3d1',
+    shadow: '0 4px 14px rgba(0, 0, 0, 0.9)',
+    labelColor: '#f5f5f4',
+    shapeVariant: 'winged',
+  },
+  {
+    id: 'ember-shield-seal',
+    label: 'EMBER L5: HEATER SHIELD',
+    description: 'Armored dark gunmetal heater shield badge',
+    gradient: 'linear-gradient(165deg, #4b4e57 0%, #23252b 56%, #121318 100%)',
+    borderColor: '#e2e8f0',
+    shadow: '0 4px 14px rgba(0, 0, 0, 0.92)',
+    labelColor: '#f5f5f4',
+    shapeVariant: 'shield',
+  },
+  {
+    id: 'ember-mythic-star',
+    label: 'EMBER L6: MYTHIC STARBURST',
+    description: 'Spiked 8-point bronze-steel sunburst medallion framing dark core',
+    gradient: 'radial-gradient(circle at 35% 30%, #4b4744 0%, #22201e 60%, #121110 100%)',
+    borderColor: '#d6c3b3',
+    shadow: '0 4px 16px rgba(0, 0, 0, 0.94)',
+    labelColor: '#fef3c7',
+    shapeVariant: 'starburst',
   },
 ];
 
@@ -497,6 +869,18 @@ export const TYPE_SHAPE_OPTIONS: TypeShapeSpec[] = [
     id: 'default',
     label: '- DEFAULT - (CIRCLE)',
     description: 'Classic circular element medallion',
+    borderRadius: '9999px',
+  },
+  {
+    id: 'warrior-helm',
+    label: 'WARRIOR HELM MEDALLION',
+    description: 'Circular dark medallion stamped with a horned steel warrior helm',
+    borderRadius: '9999px',
+  },
+  {
+    id: 'ember-medallion',
+    label: 'EMBER IRON MEDALLION',
+    description: 'Recessed dark obsidian-iron ring with warm bronze bezel around element icon',
     borderRadius: '9999px',
   },
   {
@@ -533,7 +917,10 @@ export const TYPE_SHAPE_OPTIONS: TypeShapeSpec[] = [
 ];
 
 export const CARD_CLASSIFICATIONS: string[] = [
+  'WARRIOR',
+  'FIRE',
   'DEMON / FIEND',
+  'DEMON KNIGHT',
   'Beast',
   'Undead',
   'Demon',

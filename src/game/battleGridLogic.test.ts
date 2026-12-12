@@ -399,4 +399,30 @@ test('Power scales by +2 each turn (Turn 1 = 2 Power, Turn 10 = 20 Power) and ga
   assert.equal(pickEnemySummonHandIndex(enemyWithOneCheap, false), 1);
 });
 
+test('summoning is no longer capped at 2 per turn when Power and empty board slots allow', () => {
+  let state = createInitialBattleGridState(SEED_CARDS, ['card-shadow-fiend']);
+  const cheapCards = [0, 1, 2].map((i) => ({
+    ...SEED_CARDS[0],
+    id: `cheap-unit-${i}`,
+    power: 1,
+  }));
+  state = {
+    ...state,
+    playerPower: 6,
+    playerMaxPower: 6,
+    playerHand: cheapCards,
+  };
+
+  const s1 = summonCardToSlot(state, 'player', 0, 0, 'u-1');
+  assert.equal(s1.summoned, true);
+  const s2 = summonCardToSlot(s1.nextState, 'player', 0, 1, 'u-2');
+  assert.equal(s2.summoned, true);
+  const s3 = summonCardToSlot(s2.nextState, 'player', 0, 2, 'u-3');
+  assert.equal(s3.summoned, true);
+  assert.equal(s3.nextState.playerPower, 3);
+  assert.ok(s3.nextState.playerBoard[0]);
+  assert.ok(s3.nextState.playerBoard[1]);
+  assert.ok(s3.nextState.playerBoard[2]);
+});
+
 

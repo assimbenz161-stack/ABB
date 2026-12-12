@@ -33,7 +33,11 @@ export type ArtPresetKey =
   | 'frost-wraith'
   | 'blood-knight'
   | 'oracle-wyrm'
-  | 'abyssal-oracle';
+  | 'abyssal-oracle'
+  | 'ironclad-warrior'
+  | 'emberfang-warrior'
+  | 'emberfang-blade'
+  | 'emberfang-flameblade';
 
 export type SkillVfxType =
   | 'flame'
@@ -121,7 +125,19 @@ export type CardFrameId =
   | 'void-abyss'
   | 'runic-gold'
   | 'frost-iron'
-  | 'venom-thorns';
+  | 'venom-thorns'
+  | 'evo-l1-rectangle'
+  | 'evo-l2-chamfered'
+  | 'evo-l3-notched'
+  | 'evo-l4-winged'
+  | 'evo-l5-battle-shield'
+  | 'evo-l6-mythic-apex'
+  | 'ember-l1-rectangle'
+  | 'ember-l2-chamfered'
+  | 'ember-l3-notched'
+  | 'ember-l4-demon-wings'
+  | 'ember-l5-battle-shield'
+  | 'ember-l6-mythic-apex';
 
 export type CardStyleId =
   | 'classic'
@@ -129,19 +145,45 @@ export type CardStyleId =
   | 'obsidian-royal'
   | 'crimson-gothic'
   | 'arcane-runic'
-  | 'emerald-sylvan';
+  | 'emerald-sylvan'
+  | 'ironclad-steel'
+  | 'emberfang-charcoal';
+
+export type CrestButtonId =
+  | 'default'
+  | 'l1-iron-shield'
+  | 'l2-hex-plate'
+  | 'l3-winged-diamond'
+  | 'l4-golden-wings'
+  | 'l5-battle-crest'
+  | 'l6-mythic-starburst'
+  | 'ef-l1-riveted-square'
+  | 'ef-l2-faceted-shield'
+  | 'ef-l3-inverted-delta'
+  | 'ef-l4-demon-wings'
+  | 'ef-l5-crossed-swords'
+  | 'ef-l6-flame-crown';
 
 export type PowerStyleId =
   | 'default'
   | 'sapphire-crest'
+  | 'ironclad-sapphire'
   | 'crimson-core'
   | 'solar-gold'
   | 'void-amethyst'
   | 'emerald-jade'
-  | 'gunmetal-steel';
+  | 'gunmetal-steel'
+  | 'ember-steel-disc'
+  | 'ember-octagon'
+  | 'ember-cogwheel'
+  | 'ember-winged-orb'
+  | 'ember-shield-seal'
+  | 'ember-mythic-star';
 
 export type TypeShapeId =
   | 'default'
+  | 'warrior-helm'
+  | 'ember-medallion'
   | 'hexagon'
   | 'diamond'
   | 'shield'
@@ -198,6 +240,8 @@ export interface CardData {
   cardFrame?: CardFrameId;
   /** Card layout/badge presentation style (classic or unclassic-basic). */
   cardStyle?: CardStyleId;
+  /** Optional bottom-center crest button emblem preset. */
+  crestButton?: CrestButtonId;
   /** Power orb / badge visual style preset. */
   powerStyle?: PowerStyleId;
   /** Element / Type emblem silhouette shape (default circle or custom shapes). */
@@ -284,6 +328,7 @@ export interface ForgePreset {
   health: number;
   cardFrame: CardFrameId;
   cardStyle: CardStyleId;
+  crestButton?: CrestButtonId;
   powerStyle: PowerStyleId;
   typeShape: TypeShapeId;
   typeWidth: number;
@@ -306,6 +351,20 @@ export interface ForgePreset {
   healthSize?: number;
   healthOffsetX?: number;
   healthOffsetY?: number;
+  cardName?: string;
+  subtitle?: string;
+  subtitleEnabled?: boolean;
+  rarity?: RarityTier;
+  elements?: ElementType[];
+  classification?: string;
+  attackRange?: CardAttackRange;
+  effectText?: string;
+  effectTextEnabled?: boolean;
+  artKey?: ArtPresetKey;
+  customArtUrl?: string;
+  artScale?: number;
+  artPanX?: number;
+  artPanY?: number;
   createdAt: number;
 }
 

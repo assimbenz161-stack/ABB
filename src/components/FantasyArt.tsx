@@ -26,6 +26,10 @@ export const ART_PRESET_OPTIONS: { key: ArtPresetKey; label: string }[] = [
   { key: 'blood-knight', label: 'Blood Knight (AI Portrait)' },
   { key: 'oracle-wyrm', label: 'Oracle Wyrm (AI Portrait)' },
   { key: 'abyssal-oracle', label: 'Abyssal Oracle (AI Portrait)' },
+  { key: 'ironclad-warrior', label: 'Ironclad Warrior (Evolution)' },
+  { key: 'emberfang-warrior', label: 'Emberfang — Blazing Claws' },
+  { key: 'emberfang-blade', label: 'Emberfang — Steel Saber' },
+  { key: 'emberfang-flameblade', label: 'Emberfang — Flameblade' },
 ];
 
 const FALLBACK_PAINTED_VARIANT: Record<
@@ -67,6 +71,18 @@ const FALLBACK_PAINTED_VARIANT: Record<
   'abyssal-oracle': {
     src: BUNDLED_CARD_ART['solar-valkyrie']!,
     filter: 'hue-rotate(118deg) saturate(1.15) brightness(0.95) contrast(1.08)',
+  },
+  'ironclad-warrior': {
+    src: BUNDLED_CARD_ART['ironclad-warrior']!,
+  },
+  'emberfang-warrior': {
+    src: BUNDLED_CARD_ART['emberfang-warrior']!,
+  },
+  'emberfang-blade': {
+    src: BUNDLED_CARD_ART['emberfang-blade']!,
+  },
+  'emberfang-flameblade': {
+    src: BUNDLED_CARD_ART['emberfang-flameblade']!,
   },
 };
 

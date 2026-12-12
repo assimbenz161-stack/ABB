@@ -1870,11 +1870,6 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
     const card = rawCard ? cardFromLibrary(rawCard) : null;
     if (card) {
       const cost = getCardSummonPowerCost(card, Boolean(settings.allCardsCostOnePower));
-      if (grid.summonsRemaining <= 0) {
-        setSelectedHandIdx((prev) => (prev === handIndex ? null : handIndex));
-        setCombatLog('Summon limit (2/turn) reached — strike with board units or End Turn.');
-        return;
-      }
       if (cost > grid.playerPower) {
         setSelectedHandIdx(null);
         setCombatLog(
@@ -1891,7 +1886,6 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
 
   const handleHandCardDoubleClick = (handIndex: number) => {
     if (phase !== 'player' || isPaused || resultSnapshot) return;
-    if (grid.summonsRemaining <= 0) return;
     const rawCard = grid.playerHand[handIndex];
     if (rawCard) {
       const card = cardFromLibrary(rawCard);
@@ -2119,7 +2113,6 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
   ) => {
     if (e.button !== 0) return;
     if (phase !== 'player' || isPaused || resultSnapshot) return;
-    if (grid.summonsRemaining <= 0) return;
     const resolvedCard = cardFromLibrary(card);
     const summonCost = getCardSummonPowerCost(resolvedCard, Boolean(settings.allCardsCostOnePower));
     if (summonCost > grid.playerPower) {
@@ -2512,7 +2505,6 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
       activeHandCardForSummon!,
       Boolean(settings.allCardsCostOnePower)
     ) <= grid.playerPower &&
-    grid.summonsRemaining > 0 &&
     !isPaused;
   const canMoveBoard = phase === 'player' && isDraggingBoard && !isPaused;
   const heroSummonDurationMs = Math.max(300, settings.heroSummonTransitionMs ?? 1200);
@@ -3307,9 +3299,6 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
               <Zap className="w-2.5 h-2.5 text-sky-300" />
               {grid.playerPower}/{grid.playerMaxPower}
             </span>
-            <span className="px-2 py-0.5 rounded bg-[#171210]/90 border border-[#6e5638]/85 text-[10px] font-mono-nums font-bold text-amber-300 whitespace-nowrap">
-              Summons: {grid.summonsRemaining}/2
-            </span>
             <button
               type="button"
               disabled={phase !== 'player' || isPaused || Boolean(resultSnapshot)}
@@ -3363,7 +3352,6 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
             );
             const canDragCard =
               phase === 'player' &&
-              grid.summonsRemaining > 0 &&
               handCardCost <= grid.playerPower &&
               !isPaused &&
               !resultSnapshot;
@@ -3528,9 +3516,6 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
                 </span>
               )}
             </span>
-            <span className="px-2 py-0.5 rounded bg-[#171210]/90 border border-[#6e5638]/85 text-[10px] font-mono-nums font-bold text-amber-300 whitespace-nowrap">
-              Summons: {grid.summonsRemaining}/2
-            </span>
             <button
               type="button"
               disabled={phase !== 'player' || isPaused || Boolean(resultSnapshot)}
@@ -3621,7 +3606,6 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
             // Start drag from preview for hand cards
             if (hoverPreview.source === 'hand' && e.button === 0) {
               if (phase !== 'player' || isPaused || resultSnapshot) return;
-              if (grid.summonsRemaining <= 0) return;
               const card = grid.playerHand[hoverPreview.index];
               if (!card) return;
               beginHandDrag(e, hoverPreview.index, card);
@@ -3630,7 +3614,6 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
           draggable={
             hoverPreview.source === 'hand' &&
             phase === 'player' &&
-            grid.summonsRemaining > 0 &&
             getCardSummonPowerCost(
               cardFromLibrary(hoverPreview.card),
               Boolean(settings.allCardsCostOnePower)

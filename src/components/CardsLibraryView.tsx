@@ -3129,6 +3129,7 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
 
         {mainCategory === 'art-forge' && artForgeSubTab === 'card-forge' && (
           <LibraryCardForgePanel
+            allCards={cards}
             cachedArtMap={cachedArtMap}
             editingCard={editingForgeCard}
             onSaveCard={onSaveCard}
@@ -3850,9 +3851,9 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                 <div className="fantasy-inset rounded-lg p-4 space-y-2">
-                  <div className="font-display text-sm font-bold text-amber-300">SUMMON LIMIT (2 PER TURN)</div>
+                  <div className="font-display text-sm font-bold text-amber-300">POWER-GATED SUMMONING</div>
                   <p className="text-xs text-[#d6c9b2]">
-                    You may summon up to two cards from your hand into open board slots per turn before striking with your active roster.
+                    Summon any number of cards into open board slots each turn as long as you have enough Power. Max Power rises by +2 every turn.
                   </p>
                 </div>
                 <div className="fantasy-inset rounded-lg p-4 space-y-2">
@@ -3878,7 +3879,7 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
               <div className="fantasy-inset rounded-lg p-5 space-y-3">
                 <ol className="list-decimal list-inside text-xs text-[#d6c9b2] space-y-2">
                   <li><strong>Turn Start &amp; Draw:</strong> Draw cards from your deck and refresh status ticks (Burn damage, cooldown decrements).</li>
-                  <li><strong>Summon Phase:</strong> Deploy up to 2 cards from your hand into open slots on your 9-slot board.</li>
+                  <li><strong>Summon Phase:</strong> Deploy cards from your hand into open slots on your 9-slot board using your turn Power.</li>
                   <li><strong>Combat Phase:</strong> Select ready units and strike enemy combatants or opposing commanders.</li>
                   <li><strong>End Turn:</strong> Pass the turn to the AI opponent, who executes automated tactical summons and strikes.</li>
                 </ol>

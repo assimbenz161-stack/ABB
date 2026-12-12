@@ -3,9 +3,9 @@ import { Shield, Flame, Skull, Biohazard, Zap } from 'lucide-react';
 import type { CardData, RarityTier, StatusState } from '../types/game';
 import { FantasyArt } from './FantasyArt';
 import {
+  CrestButtonEmblem,
   ElementEmblem,
-  POWER_ORB_GRADIENT,
-  POWER_ORB_SHADOW,
+  PowerBadgeVisual,
   PowerSocketIcon,
   RarityGemIcon,
 } from './PowerSocketIcon';
@@ -15,7 +15,6 @@ import { renderEffectText } from '../utils/effectTextRenderer';
 import {
   getCardFrameSpec,
   getCardStyleSpec,
-  getPowerStyleSpec,
   getRarityButtonColors,
 } from '../game/cardForgeStyles';
 import { CardFrameOrnament } from './CardFrameOrnament';
@@ -149,17 +148,23 @@ export const GameCard: React.FC<GameCardProps> = ({
   const rStyle = RARITY_STYLES[card.rarity];
   const frameSpec = getCardFrameSpec(card.cardFrame);
   const styleSpec = getCardStyleSpec(card.cardStyle);
-  const powerSpec = getPowerStyleSpec(card.powerStyle);
   const rarityTheme = getRarityButtonColors(card.rarity);
   const hasCustomFrame = Boolean(card.cardFrame && card.cardFrame !== 'default');
   const isCrestStyle = styleSpec.layout === 'crest-bar';
+  const isIroncladStyle = card.cardStyle === 'ironclad-steel';
+  const isEmberfangStyle = card.cardStyle === 'emberfang-charcoal';
+  const hasCustomCrestButton = Boolean(card.crestButton && card.crestButton !== 'default');
   const elementLine =
     card.secondaryElement && card.secondaryElement !== card.element
       ? `${card.element} / ${card.secondaryElement}`
       : card.element;
-  const subtitleLine = card.classification
-    ? `${card.classification.toUpperCase()} · ${elementLine}`
-    : elementLine;
+  const trimmedClass = card.classification?.trim();
+  const subtitleLine =
+    (isIroncladStyle || isEmberfangStyle) && trimmedClass
+      ? trimmedClass.toUpperCase()
+      : trimmedClass && trimmedClass.toUpperCase() !== elementLine.toUpperCase()
+      ? `${trimmedClass.toUpperCase()} · ${elementLine}`
+      : elementLine;
 
   const animClass =
     animState === 'hit'
@@ -613,67 +618,84 @@ export const GameCard: React.FC<GameCardProps> = ({
                     </div>
                   </div>
 
-                  {/* Beveled Rarity Crest: color depends strictly on card.rarity, shape on Card Style */}
-                  <button
-                    type="button"
-                    onClick={handleToggleEffect}
-                    aria-expanded={isEffectOpen}
-                    aria-label={`Toggle ${card.name} ${card.rarity} effect overlay`}
-                    title="Click to toggle Card Effect Overlay"
-                    className="justify-self-center group relative z-10 inline-flex items-center justify-center transition-all duration-150 cursor-pointer hover:scale-[1.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 shrink-0"
-                    style={{
-                      clipPath: styleSpec.crestClipPath,
-                      borderRadius: styleSpec.crestBorderRadius,
-                      background: rarityTheme.outerBg,
-                      padding: '1.5px',
-                    }}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute -inset-1 opacity-0 group-hover:opacity-100 transition-opacity duration-150 -z-10"
-                      style={{
-                        boxShadow: rarityTheme.hoverGlow,
-                        borderRadius: styleSpec.crestBorderRadius ?? '8px',
-                      }}
-                    />
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-150"
-                      style={{
-                        background: rarityTheme.outerHoverBg,
-                        borderRadius: styleSpec.crestBorderRadius,
-                      }}
-                    />
-                    <span
-                      className={`relative inline-flex items-center justify-center py-0.5 overflow-hidden ${
-                        compact ? 'px-2' : 'px-2.5'
-                      }`}
+                  {/* Beveled Rarity Crest or Custom Sculpted Crest Button */}
+                  {hasCustomCrestButton && card.crestButton ? (
+                    <button
+                      type="button"
+                      onClick={handleToggleEffect}
+                      aria-expanded={isEffectOpen}
+                      aria-label={`Toggle ${card.name} ${card.rarity} effect overlay`}
+                      title="Click to toggle Card Effect Overlay"
+                      className="justify-self-center group relative z-10 inline-flex items-center justify-center p-0.5 cursor-pointer transition-transform duration-150 hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 shrink-0"
+                    >
+                      <CrestButtonEmblem
+                        crestButton={card.crestButton}
+                        rarity={card.rarity}
+                        sizePx={compact ? 26 : 32}
+                      />
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleToggleEffect}
+                      aria-expanded={isEffectOpen}
+                      aria-label={`Toggle ${card.name} ${card.rarity} effect overlay`}
+                      title="Click to toggle Card Effect Overlay"
+                      className="justify-self-center group relative z-10 inline-flex items-center justify-center transition-all duration-150 cursor-pointer hover:scale-[1.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 shrink-0"
                       style={{
                         clipPath: styleSpec.crestClipPath,
                         borderRadius: styleSpec.crestBorderRadius,
-                        background: rarityTheme.innerBg,
+                        background: rarityTheme.outerBg,
+                        padding: '1.5px',
                       }}
                     >
                       <span
                         aria-hidden="true"
+                        className="pointer-events-none absolute -inset-1 opacity-0 group-hover:opacity-100 transition-opacity duration-150 -z-10"
+                        style={{
+                          boxShadow: rarityTheme.hoverGlow,
+                          borderRadius: styleSpec.crestBorderRadius ?? '8px',
+                        }}
+                      />
+                      <span
+                        aria-hidden="true"
                         className="pointer-events-none absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-150"
                         style={{
-                          background: rarityTheme.innerHoverBg,
+                          background: rarityTheme.outerHoverBg,
                           borderRadius: styleSpec.crestBorderRadius,
                         }}
                       />
                       <span
-                        className={`relative font-display font-bold leading-none whitespace-nowrap transition-all duration-150 group-hover:brightness-125 ${
-                          compact
-                            ? 'text-[7.5px] tracking-[0.06em]'
-                            : 'text-[8px] sm:text-[8.5px] tracking-[0.09em]'
+                        className={`relative inline-flex items-center justify-center py-0.5 overflow-hidden ${
+                          compact ? 'px-2' : 'px-2.5'
                         }`}
-                        style={{ color: rarityTheme.textColor }}
+                        style={{
+                          clipPath: styleSpec.crestClipPath,
+                          borderRadius: styleSpec.crestBorderRadius,
+                          background: rarityTheme.innerBg,
+                        }}
                       >
-                        {card.rarity}
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-150"
+                          style={{
+                            background: rarityTheme.innerHoverBg,
+                            borderRadius: styleSpec.crestBorderRadius,
+                          }}
+                        />
+                        <span
+                          className={`relative font-display font-bold leading-none whitespace-nowrap transition-all duration-150 group-hover:brightness-125 ${
+                            compact
+                              ? 'text-[7.5px] tracking-[0.06em]'
+                              : 'text-[8px] sm:text-[8.5px] tracking-[0.09em]'
+                          }`}
+                          style={{ color: rarityTheme.textColor }}
+                        >
+                          {card.rarity}
+                        </span>
                       </span>
-                    </span>
-                  </button>
+                    </button>
+                  )}
 
                   <div
                     className={`relative flex items-center justify-self-end text-right min-w-0 ${
@@ -768,7 +790,11 @@ export const GameCard: React.FC<GameCardProps> = ({
                       sizePx={attackIconPx}
                     />
                     <div className="min-w-0">
-                      <div className="text-[8px] font-semibold tracking-normal text-amber-200/80 leading-none">
+                      <div
+                        className={`text-[8px] font-semibold tracking-normal leading-none ${
+                          isIroncladStyle ? 'text-slate-300/90' : 'text-amber-200/80'
+                        }`}
+                      >
                         ATTACK:
                       </div>
                       <div
@@ -783,38 +809,55 @@ export const GameCard: React.FC<GameCardProps> = ({
                     </div>
                   </div>
 
-                  {/* Bottom-Center: Clickable Small Rarity Icon colored by card.rarity */}
-                  <button
-                    type="button"
-                    onClick={handleToggleEffect}
-                    aria-expanded={isEffectOpen}
-                    aria-label={`Toggle ${card.name} ${card.rarity} effect overlay`}
-                    title="Click to toggle Card Effect Overlay"
-                    className="justify-self-center group relative z-10 flex flex-col items-center justify-center px-1.5 sm:px-2 py-0.5 rounded-md border hover:scale-[1.05] transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 shrink-0"
-                    style={{
-                      borderColor: rarityTheme.border,
-                      background: rarityTheme.tileBg,
-                    }}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 rounded-md opacity-0 group-hover:opacity-100 transition-opacity duration-150 border"
-                      style={{
-                        borderColor: rarityTheme.hoverBorder,
-                        background: rarityTheme.tileHoverBg,
-                        boxShadow: rarityTheme.hoverGlow,
-                      }}
-                    />
-                    <div className="relative">
-                      <RarityGemIcon rarity={card.rarity} />
-                    </div>
-                    <span
-                      className="relative text-[7px] sm:text-[7.5px] font-display font-bold tracking-wider leading-none mt-0.5 whitespace-nowrap group-hover:brightness-125 transition-all"
-                      style={{ color: rarityTheme.textColor }}
+                  {/* Bottom-Center: Custom Crest Button or Clickable Small Rarity Gem */}
+                  {hasCustomCrestButton && card.crestButton ? (
+                    <button
+                      type="button"
+                      onClick={handleToggleEffect}
+                      aria-expanded={isEffectOpen}
+                      aria-label={`Toggle ${card.name} ${card.rarity} effect overlay`}
+                      title="Click to toggle Card Effect Overlay"
+                      className="justify-self-center group relative z-10 inline-flex items-center justify-center p-0.5 cursor-pointer transition-transform duration-150 hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 shrink-0"
                     >
-                      {card.rarity}
-                    </span>
-                  </button>
+                      <CrestButtonEmblem
+                        crestButton={card.crestButton}
+                        rarity={card.rarity}
+                        sizePx={compact ? 30 : 38}
+                      />
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleToggleEffect}
+                      aria-expanded={isEffectOpen}
+                      aria-label={`Toggle ${card.name} ${card.rarity} effect overlay`}
+                      title="Click to toggle Card Effect Overlay"
+                      className="justify-self-center group relative z-10 flex flex-col items-center justify-center px-1.5 sm:px-2 py-0.5 rounded-md border hover:scale-[1.05] transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 shrink-0"
+                      style={{
+                        borderColor: rarityTheme.border,
+                        background: rarityTheme.tileBg,
+                      }}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 rounded-md opacity-0 group-hover:opacity-100 transition-opacity duration-150 border"
+                        style={{
+                          borderColor: rarityTheme.hoverBorder,
+                          background: rarityTheme.tileHoverBg,
+                          boxShadow: rarityTheme.hoverGlow,
+                        }}
+                      />
+                      <div className="relative">
+                        <RarityGemIcon rarity={card.rarity} />
+                      </div>
+                      <span
+                        className="relative text-[7px] sm:text-[7.5px] font-display font-bold tracking-wider leading-none mt-0.5 whitespace-nowrap group-hover:brightness-125 transition-all"
+                        style={{ color: rarityTheme.textColor }}
+                      >
+                        {card.rarity}
+                      </span>
+                    </button>
+                  )}
 
                   {/* Bottom-Right: HEALTH (0-1000) */}
                   <div
@@ -829,7 +872,11 @@ export const GameCard: React.FC<GameCardProps> = ({
                     }
                   >
                     <div className="min-w-0">
-                      <div className="text-[8px] font-semibold tracking-normal text-amber-200/80 leading-none">
+                      <div
+                        className={`text-[8px] font-semibold tracking-normal leading-none ${
+                          isIroncladStyle ? 'text-slate-300/90' : 'text-amber-200/80'
+                        }`}
+                      >
                         HEALTH:
                       </div>
                       <div
@@ -894,7 +941,7 @@ export const GameCard: React.FC<GameCardProps> = ({
             />
           </div>
 
-          {/* Top-Right POWER Badge (0-100) — outside the inner frame so the circle is never clipped */}
+          {/* Top-Right POWER Badge (0-100) — outside the inner frame so sculpted shapes are never clipped */}
           <div
             className="pointer-events-none absolute z-40 flex flex-col items-center"
             style={{
@@ -902,37 +949,13 @@ export const GameCard: React.FC<GameCardProps> = ({
               right: 'calc(7px + var(--power-badge-offset-x, 0px))',
             }}
           >
-            <div
-              className="relative overflow-hidden rounded-full flex flex-col items-center justify-center border-2"
-              style={{
-                width: `calc(${compact ? 48 : 56}px * var(--power-badge-scale, 1))`,
-                height: `calc(${compact ? 48 : 56}px * var(--power-badge-scale, 1))`,
-                borderColor: powerSpec.borderColor,
-                background: powerSpec.gradient,
-                boxShadow: powerSpec.shadow,
-              }}
-            >
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute top-0.5 inset-x-2 h-2 rounded-full bg-gradient-to-b from-white/40 to-transparent"
-              />
-              {(showPowerLabel || isCrestStyle) && (
-                <span
-                  className="relative text-[7px] font-bold tracking-wider leading-none mb-0.5 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]"
-                  style={{ color: powerSpec.labelColor }}
-                >
-                  POWER:
-                </span>
-              )}
-              <span
-                className="relative font-display font-extrabold text-white tabular-nums leading-none drop-shadow-[0_2px_3px_rgba(0,0,0,0.9)]"
-                style={{
-                  fontSize: `calc(${compact ? 17 : 20}px * var(--power-badge-scale, 1))`,
-                }}
-              >
-                {powerOverride ?? card.power}
-              </span>
-            </div>
+            <PowerBadgeVisual
+              powerStyle={card.powerStyle}
+              value={powerOverride ?? card.power}
+              showLabel={showPowerLabel || isCrestStyle}
+              useCssVars
+              compact={compact}
+            />
           </div>
         </div>
 

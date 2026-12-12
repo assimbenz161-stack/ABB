@@ -39,6 +39,7 @@ import {
   ATTACK_ICON_OPTIONS,
   CARD_FRAME_OPTIONS,
   CARD_STYLE_OPTIONS,
+  CREST_BUTTON_OPTIONS,
   HEALTH_ICON_OPTIONS,
   POWER_STYLE_OPTIONS,
   RARITY_BUTTON_COLORS,
@@ -674,7 +675,7 @@ test('validateAndBuildCustomCard clamps and persists independent width/height an
 });
 
 test('validateAndBuildCustomCard persists element position offsets and expanded card styles', () => {
-  assert.equal(CARD_STYLE_OPTIONS.length, 6);
+  assert.equal(CARD_STYLE_OPTIONS.length, 8);
   for (const styleId of [
     'unclassic-basic',
     'classic',
@@ -682,6 +683,8 @@ test('validateAndBuildCustomCard persists element position offsets and expanded 
     'crimson-gothic',
     'arcane-runic',
     'emerald-sylvan',
+    'ironclad-steel',
+    'emberfang-charcoal',
   ] as const) {
     const spec = getCardStyleSpec(styleId);
     assert.equal(spec.id, styleId);
@@ -732,9 +735,9 @@ test('validateAndBuildCustomCard persists element position offsets and expanded 
 });
 
 test('card styles use distinct shapes, rarity buttons depend solely on rarity, and custom text colors sanitize cleanly', () => {
-  // All 6 card styles represent distinct structural shapes rather than frame colors
+  // All 8 card styles represent distinct structural shapes rather than frame colors
   const shapeVariants = new Set(CARD_STYLE_OPTIONS.map((s) => s.shapeVariant));
-  assert.equal(shapeVariants.size, 6);
+  assert.equal(shapeVariants.size, 8);
 
   // Non-classic crest styles share neutral metallic header/footer tones
   const crestStyles = CARD_STYLE_OPTIONS.filter((s) => s.layout === 'crest-bar');
@@ -1037,4 +1040,122 @@ test('loadPersistedCards respects DELETED_SEED_IDS and sanitize helpers validate
   assert.equal(sanitizedImpacts.burn.timing, 'end-of-turn');
   assert.equal(sanitizedImpacts.burn.speed, 2);
   assert.equal(sanitizedImpacts.burn.transparency, 20);
+});
+
+test('Evolution Kit parts (6 frames, 6 crest buttons, ironclad-sapphire orb, warrior-helm emblem) and 6 Ironclad seed cards are valid', () => {
+  const evoFrameIds = CARD_FRAME_OPTIONS.filter((f) => f.id.startsWith('evo-l'));
+  assert.equal(evoFrameIds.length, 6);
+  const evoCrestButtons = CREST_BUTTON_OPTIONS.filter(
+    (b) => b.id === 'default' || /^l[1-6]-/.test(b.id)
+  );
+  assert.equal(evoCrestButtons.length, 7);
+  assert.ok(POWER_STYLE_OPTIONS.some((o) => o.id === 'ironclad-sapphire'));
+  assert.ok(TYPE_SHAPE_OPTIONS.some((o) => o.id === 'warrior-helm'));
+
+  const customKitCard = validateAndBuildCustomCard({
+    name: 'IRONCLAD CUSTOM',
+    classification: 'WARRIOR',
+    element: 'DARK',
+    power: 9,
+    attack: 14,
+    health: 68,
+    rarity: 'LEGENDARY',
+    effectText: '',
+    allowEmptyEffect: true,
+    cardFrame: 'evo-l6-mythic-apex',
+    cardStyle: 'ironclad-steel',
+    crestButton: 'l6-mythic-starburst',
+    powerStyle: 'ironclad-sapphire',
+    typeShape: 'warrior-helm',
+    artKey: 'ironclad-warrior',
+    sockets: ['armor', 'crit'],
+  });
+  assert.equal(customKitCard.valid, true);
+  assert.equal(customKitCard.sanitized?.cardFrame, 'evo-l6-mythic-apex');
+  assert.equal(customKitCard.sanitized?.cardStyle, 'ironclad-steel');
+  assert.equal(customKitCard.sanitized?.crestButton, 'l6-mythic-starburst');
+  assert.equal(customKitCard.sanitized?.powerStyle, 'ironclad-sapphire');
+  assert.equal(customKitCard.sanitized?.typeShape, 'warrior-helm');
+  assert.equal(customKitCard.sanitized?.artKey, 'ironclad-warrior');
+
+  const defaultCrest = validateAndBuildCustomCard({
+    name: 'PLAIN KNIGHT',
+    element: 'FIRE',
+    power: 10,
+    attack: 20,
+    health: 50,
+    rarity: 'COMMON',
+    effectText: '',
+    allowEmptyEffect: true,
+    crestButton: 'default',
+    artKey: 'ember-drake',
+    sockets: ['burn'],
+  });
+  assert.equal(defaultCrest.valid, true);
+  assert.equal(defaultCrest.sanitized?.crestButton, undefined);
+
+  const ironcladSeeds = SEED_CARDS.filter((c) => c.id.startsWith('card-ironclad-lvl'));
+  assert.equal(ironcladSeeds.length, 6);
+  for (const seed of ironcladSeeds) {
+    assert.equal(seed.classification, 'WARRIOR');
+    assert.equal(seed.power, 9);
+    assert.equal(seed.attack, 14);
+    assert.equal(seed.health, 68);
+    assert.equal(seed.artKey, 'ironclad-warrior');
+    assert.equal(seed.cardStyle, 'ironclad-steel');
+    assert.equal(seed.powerStyle, 'ironclad-sapphire');
+    assert.equal(seed.typeShape, 'warrior-helm');
+  }
+});
+
+test('Emberfang Extract X parts (6 frames, 6 crest buttons, 6 power seals, ember-medallion, emberfang-charcoal) and 6 Emberfang seed cards are valid', () => {
+  const emberFrameIds = CARD_FRAME_OPTIONS.filter((f) => f.id.startsWith('ember-l'));
+  assert.equal(emberFrameIds.length, 6);
+
+  const emberButtons = CREST_BUTTON_OPTIONS.filter((b) => b.id.startsWith('ef-l'));
+  assert.equal(emberButtons.length, 6);
+
+  const emberPowers = POWER_STYLE_OPTIONS.filter((p) => p.id.startsWith('ember-'));
+  assert.equal(emberPowers.length, 6);
+  assert.equal(new Set(emberPowers.map((p) => p.shapeVariant)).size, 6);
+
+  assert.ok(TYPE_SHAPE_OPTIONS.some((o) => o.id === 'ember-medallion'));
+
+  const customEmber = validateAndBuildCustomCard({
+    name: 'EMBERFANG CUSTOM',
+    classification: 'FIRE',
+    element: 'FIRE',
+    power: 8,
+    attack: 13,
+    health: 65,
+    rarity: 'LEGENDARY',
+    effectText: '',
+    allowEmptyEffect: true,
+    cardFrame: 'ember-l6-mythic-apex',
+    cardStyle: 'emberfang-charcoal',
+    crestButton: 'ef-l6-flame-crown',
+    powerStyle: 'ember-mythic-star',
+    typeShape: 'ember-medallion',
+    artKey: 'emberfang-flameblade',
+    sockets: ['burn', 'fury'],
+  });
+  assert.equal(customEmber.valid, true);
+  assert.equal(customEmber.sanitized?.cardFrame, 'ember-l6-mythic-apex');
+  assert.equal(customEmber.sanitized?.cardStyle, 'emberfang-charcoal');
+  assert.equal(customEmber.sanitized?.crestButton, 'ef-l6-flame-crown');
+  assert.equal(customEmber.sanitized?.powerStyle, 'ember-mythic-star');
+  assert.equal(customEmber.sanitized?.typeShape, 'ember-medallion');
+  assert.equal(customEmber.sanitized?.artKey, 'emberfang-flameblade');
+
+  const emberSeeds = SEED_CARDS.filter((c) => c.id.startsWith('card-emberfang-lvl'));
+  assert.equal(emberSeeds.length, 6);
+  for (const seed of emberSeeds) {
+    assert.equal(seed.classification, 'FIRE');
+    assert.equal(seed.element, 'FIRE');
+    assert.equal(seed.power, 8);
+    assert.equal(seed.attack, 13);
+    assert.equal(seed.health, 65);
+    assert.equal(seed.cardStyle, 'emberfang-charcoal');
+    assert.equal(seed.typeShape, 'ember-medallion');
+  }
 });

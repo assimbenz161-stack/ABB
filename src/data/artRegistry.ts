@@ -14,6 +14,10 @@ export const BUNDLED_CARD_ART: Partial<Record<ArtPresetKey, string>> = {
   'abyssal-titan': '/src/assets/images/art_abyssal_titan_1796799136909.jpg',
   'ember-drake': '/src/assets/images/art_ember_drake_1796799137265.jpg',
   'solar-valkyrie': '/src/assets/images/art_solar_valkyrie_1796799138209.jpg',
+  'ironclad-warrior': '/assets/ironclad_warrior.png',
+  'emberfang-warrior': '/assets/emberfang_warrior.png',
+  'emberfang-blade': '/assets/emberfang_blade.png',
+  'emberfang-flameblade': '/assets/emberfang_flameblade.png',
 };
 
 export const AI_ART_PROMPTS: Record<string, { prompt: string; aspectRatio: '1:1' | '16:9' | '3:4' }> = {
@@ -106,5 +110,25 @@ export const AI_ART_PROMPTS: Record<string, { prompt: string; aspectRatio: '1:1'
     aspectRatio: '1:1',
     prompt:
       'Dark fantasy trading card portrait of Abyssal Oracle, hooded seer in tattered teal robes surrounded by floating glowing rune tablets and icy abyssal mist',
+  },
+  'ironclad-warrior': {
+    aspectRatio: '1:1',
+    prompt:
+      'Dark fantasy trading card portrait of Ironclad Warrior in spiked dark steel armor and horned helm wielding a battleaxe amid burning ruins',
+  },
+  'emberfang-warrior': {
+    aspectRatio: '1:1',
+    prompt:
+      'Dark fantasy trading card portrait of Emberfang, horned obsidian magma demon knight with blazing fire claws and glowing molten chest core amid burning ruins',
+  },
+  'emberfang-blade': {
+    aspectRatio: '1:1',
+    prompt:
+      'Dark fantasy trading card portrait of Emberfang, horned magma demon knight wielding a curved steel saber and blazing fire claw in ruined citadel',
+  },
+  'emberfang-flameblade': {
+    aspectRatio: '1:1',
+    prompt:
+      'Dark fantasy trading card portrait of Emberfang, horned magma demon champion wielding a blazing hellfire greatsword and glowing magma claws',
   },
 };
