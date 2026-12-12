@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import type {
   AppScreen,
+  BackupCategoryId,
   BattleDecksState,
   CardData,
+  DeletedArchiveItem,
+  ForgePreset,
+  FullGameBackupFile,
   GameSettings,
   TargetImpactsMap,
 } from './types/game';
@@ -12,14 +16,24 @@ import {
   loadPersistedBattleDecks,
   loadPersistedCards,
   loadPersistedDeck,
+  loadPersistedDeletedItems,
+  loadPersistedDeletedSeedIds,
+  loadPersistedForgePresets,
   loadPersistedSettings,
+  sanitizeBattleDecksState,
+  sanitizeDeletedItems,
+  sanitizeSettings,
   savePersistedBattleDecks,
   savePersistedCards,
   savePersistedDeck,
+  savePersistedDeletedItems,
+  savePersistedDeletedSeedIds,
+  savePersistedForgePresets,
   savePersistedSettings,
 } from './game/cardLogic';
 import {
   loadPersistedTargetImpacts,
+  sanitizeTargetImpacts,
   savePersistedTargetImpacts,
 } from './game/targetImpactVisuals';
 import { AI_ART_PROMPTS } from './data/artRegistry';
@@ -56,6 +70,13 @@ export default function App() {
   const [targetImpacts, setTargetImpacts] = useState<TargetImpactsMap>(() =>
     loadPersistedTargetImpacts()
   );
+  const [deletedItems, setDeletedItems] = useState<DeletedArchiveItem[]>(() =>
+    loadPersistedDeletedItems()
+  );
+  const [deletedSeedIds, setDeletedSeedIds] = useState<string[]>(() =>
+    loadPersistedDeletedSeedIds()
+  );
+  const [backupSyncKey, setBackupSyncKey] = useState(0);
   const [cachedArtMap, setCachedArtMap] = useState<Record<string, string>>({});
   const [artCacheReady, setArtCacheReady] = useState(false);
 
@@ -74,18 +95,17 @@ export default function App() {
     key: number;
   }>({ mainCategory: 'core-principles', key: 0 });
 
-  // Keep the in-memory card list in sync with the bundled seed set. A tab left
-  // open across an update keeps the card list created at mount, so newly
-  // shipped seed cards (like ABYSSAL ORACLE) would otherwise be invisible in
-  // the deck builders until a hard refresh.
+  // Keep the in-memory card list in sync with the bundled seed set, skipping
+  // any seed cards the player explicitly deleted into the Deleted Stuff archive.
   useEffect(() => {
     const known = new Set(cards.map((c) => c.id));
-    const missing = SEED_CARDS.filter((c) => !known.has(c.id));
+    const deletedSeeds = new Set(deletedSeedIds);
+    const missing = SEED_CARDS.filter((c) => !known.has(c.id) && !deletedSeeds.has(c.id));
     if (missing.length === 0) return;
     const merged = [...cards, ...missing];
     setCards(merged);
     savePersistedCards(merged);
-  }, [cards]);
+  }, [cards, deletedSeedIds]);
 
   // Hydrate IndexedDB artwork cache on startup
   useEffect(() => {
@@ -218,6 +238,30 @@ export default function App() {
   };
 
   const handleDeleteCustomCard = (cardId: string) => {
+    const deletedCard = cards.find((c) => c.id === cardId);
+    if (deletedCard) {
+      const archived: DeletedArchiveItem = {
+        id: `deleted-card-${deletedCard.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        deletedAt: Date.now(),
+        kind: 'card',
+        card: deletedCard,
+      };
+      setDeletedItems((prev) => {
+        const next = [archived, ...prev];
+        savePersistedDeletedItems(next);
+        return next;
+      });
+    }
+
+    if (SEED_CARDS.some((s) => s.id === cardId)) {
+      setDeletedSeedIds((prev) => {
+        if (prev.includes(cardId)) return prev;
+        const next = [...prev, cardId];
+        savePersistedDeletedSeedIds(next);
+        return next;
+      });
+    }
+
     setCards((prev) => {
       const updated = prev.filter((c) => c.id !== cardId);
       savePersistedCards(updated);
@@ -243,6 +287,297 @@ export default function App() {
       return updated;
     });
   };
+
+  const handleArchiveDeletedPreset = useCallback((preset: ForgePreset) => {
+    const archived: DeletedArchiveItem = {
+      id: `deleted-preset-${preset.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      deletedAt: Date.now(),
+      kind: 'forge-preset',
+      preset,
+    };
+    setDeletedItems((prev) => {
+      const next = [archived, ...prev];
+      savePersistedDeletedItems(next);
+      return next;
+    });
+  }, []);
+
+  const handleRestoreDeletedItem = useCallback(
+    (deletedItemId: string) => {
+      const target = deletedItems.find((item) => item.id === deletedItemId);
+      if (!target) return;
+
+      if (target.kind === 'card') {
+        if (SEED_CARDS.some((s) => s.id === target.card.id)) {
+          setDeletedSeedIds((prev) => {
+            if (!prev.includes(target.card.id)) return prev;
+            const next = prev.filter((id) => id !== target.card.id);
+            savePersistedDeletedSeedIds(next);
+            return next;
+          });
+        }
+        setCards((prev) => {
+          const exists = prev.some((c) => c.id === target.card.id);
+          const updated = exists
+            ? prev.map((c) => (c.id === target.card.id ? target.card : c))
+            : [target.card, ...prev];
+          savePersistedCards(updated);
+          return updated;
+        });
+      } else if (target.kind === 'forge-preset') {
+        const existingPresets = loadPersistedForgePresets();
+        const exists = existingPresets.some((p) => p.id === target.preset.id);
+        const nextPresets = exists
+          ? existingPresets.map((p) => (p.id === target.preset.id ? target.preset : p))
+          : [target.preset, ...existingPresets];
+        savePersistedForgePresets(nextPresets);
+      }
+
+      setDeletedItems((prev) => {
+        const next = prev.filter((item) => item.id !== deletedItemId);
+        savePersistedDeletedItems(next);
+        return next;
+      });
+    },
+    [deletedItems]
+  );
+
+  const handleExportBackup = useCallback(
+    (selected: Record<BackupCategoryId, boolean>): FullGameBackupFile => {
+      const categories = (
+        ['settings', 'decks', 'cards', 'targetImpacts', 'deletedItems', 'customArt'] as BackupCategoryId[]
+      ).filter((cat) => selected[cat]);
+
+      const backup: FullGameBackupFile = {
+        format: 'abyssal-legends-full-backup',
+        version: 2,
+        exportedAt: new Date().toISOString(),
+        categories,
+      };
+
+      if (selected.settings) {
+        backup.settings = settings;
+      }
+      if (selected.decks) {
+        backup.battleDecks = battleDecks;
+        backup.chosenHeroIds = chosenHeroIds;
+      }
+      if (selected.cards) {
+        backup.cards = cards;
+        backup.forgePresets = loadPersistedForgePresets();
+        backup.deletedSeedIds = deletedSeedIds;
+      }
+      if (selected.targetImpacts) {
+        backup.targetImpacts = targetImpacts;
+      }
+      if (selected.deletedItems) {
+        backup.deletedItems = deletedItems;
+      }
+      if (selected.customArt) {
+        backup.customArt = cachedArtMap;
+        try {
+          const rawKeys = localStorage.getItem('saved_custom_card_back_keys');
+          if (rawKeys) {
+            const parsedKeys = JSON.parse(rawKeys);
+            if (Array.isArray(parsedKeys)) {
+              backup.customCardBackKeys = parsedKeys.filter(
+                (k): k is string => typeof k === 'string' && k.length > 0
+              );
+            }
+          }
+        } catch {
+          // Ignore malformed localStorage entry
+        }
+      }
+
+      return backup;
+    },
+    [
+      settings,
+      battleDecks,
+      chosenHeroIds,
+      cards,
+      deletedSeedIds,
+      targetImpacts,
+      deletedItems,
+      cachedArtMap,
+    ]
+  );
+
+  const handleImportBackup = useCallback(
+    async (
+      rawJson: unknown,
+      selected: Record<BackupCategoryId, boolean>
+    ): Promise<{
+      importedCategories: BackupCategoryId[];
+      availableCategories: BackupCategoryId[];
+    }> => {
+      if (!rawJson || typeof rawJson !== 'object') {
+        throw new Error('Invalid backup format');
+      }
+
+      const obj = rawJson as Record<string, unknown>;
+
+      // Legacy v1 settings-only JSON backup
+      if (obj.format === 'abyssal-legends-settings' && obj.settings !== undefined) {
+        const availableCategories: BackupCategoryId[] = ['settings'];
+        if (!selected.settings) {
+          return { importedCategories: [], availableCategories };
+        }
+        const restored = sanitizeSettings(obj.settings);
+        soundEngine.setVolume(restored.soundVolume);
+        setSettings(restored);
+        return { importedCategories: ['settings'], availableCategories };
+      }
+
+      if (obj.format !== 'abyssal-legends-full-backup') {
+        throw new Error('Invalid backup format');
+      }
+
+      const availableCategories: BackupCategoryId[] = [];
+      if (obj.settings !== undefined) availableCategories.push('settings');
+      if (obj.battleDecks !== undefined || obj.chosenHeroIds !== undefined) {
+        availableCategories.push('decks');
+      }
+      if (Array.isArray(obj.cards) || Array.isArray(obj.forgePresets)) {
+        availableCategories.push('cards');
+      }
+      if (obj.targetImpacts !== undefined) availableCategories.push('targetImpacts');
+      if (Array.isArray(obj.deletedItems)) availableCategories.push('deletedItems');
+      if (
+        (obj.customArt && typeof obj.customArt === 'object' && !Array.isArray(obj.customArt)) ||
+        Array.isArray(obj.customCardBackKeys)
+      ) {
+        availableCategories.push('customArt');
+      }
+
+      if (availableCategories.length === 0) {
+        throw new Error('Invalid backup format');
+      }
+
+      const importedCategories: BackupCategoryId[] = [];
+      let activeCardsPool = cards;
+      let shouldBumpSyncKey = false;
+
+      // 1) Cards & Forged Cards must be restored first so deck validation uses the imported pool
+      if (selected.cards && availableCategories.includes('cards')) {
+        if (Array.isArray(obj.cards)) {
+          const validCards = obj.cards.filter(
+            (c): c is CardData =>
+              Boolean(c && typeof c === 'object' && typeof (c as CardData).id === 'string' && typeof (c as CardData).name === 'string')
+          );
+          if (validCards.length > 0 || obj.cards.length === 0) {
+            activeCardsPool = validCards;
+            setCards(validCards);
+            savePersistedCards(validCards);
+          }
+        }
+        if (Array.isArray(obj.deletedSeedIds)) {
+          const validSeedIds = obj.deletedSeedIds.filter(
+            (id): id is string => typeof id === 'string' && id.length > 0
+          );
+          setDeletedSeedIds(validSeedIds);
+          savePersistedDeletedSeedIds(validSeedIds);
+        }
+        if (Array.isArray(obj.forgePresets)) {
+          const validPresets = obj.forgePresets.filter(
+            (p): p is ForgePreset =>
+              Boolean(p && typeof p === 'object' && typeof (p as ForgePreset).id === 'string' && typeof (p as ForgePreset).name === 'string')
+          );
+          savePersistedForgePresets(validPresets);
+        }
+        importedCategories.push('cards');
+        shouldBumpSyncKey = true;
+      }
+
+      // 2) Decks Backup
+      if (selected.decks && availableCategories.includes('decks')) {
+        if (obj.battleDecks !== undefined) {
+          const restoredDecks = sanitizeBattleDecksState(obj.battleDecks, activeCardsPool);
+          if (restoredDecks) {
+            setBattleDecks(restoredDecks);
+            savePersistedBattleDecks(restoredDecks);
+          }
+        }
+        if (Array.isArray(obj.chosenHeroIds)) {
+          const validHeroIds = obj.chosenHeroIds
+            .filter(
+              (id): id is string =>
+                typeof id === 'string' && activeCardsPool.some((c) => c.id === id)
+            )
+            .slice(0, 3);
+          const nextHeroes =
+            validHeroIds.length > 0
+              ? validHeroIds
+              : activeCardsPool[0]?.id
+                ? [activeCardsPool[0].id]
+                : [];
+          setChosenHeroIds(nextHeroes);
+          savePersistedDeck(nextHeroes);
+        }
+        importedCategories.push('decks');
+      }
+
+      // 3) Settings Backup
+      if (selected.settings && obj.settings !== undefined) {
+        const restored = sanitizeSettings(obj.settings);
+        soundEngine.setVolume(restored.soundVolume);
+        setSettings(restored);
+        importedCategories.push('settings');
+      }
+
+      // 4) Target Impacts & Effects
+      if (selected.targetImpacts && obj.targetImpacts !== undefined) {
+        const restoredImpacts = sanitizeTargetImpacts(obj.targetImpacts);
+        setTargetImpacts(restoredImpacts);
+        savePersistedTargetImpacts(restoredImpacts);
+        importedCategories.push('targetImpacts');
+      }
+
+      // 5) Deleted Stuff Archive
+      if (selected.deletedItems && Array.isArray(obj.deletedItems)) {
+        const restoredDeleted = sanitizeDeletedItems(obj.deletedItems);
+        setDeletedItems(restoredDeleted);
+        savePersistedDeletedItems(restoredDeleted);
+        importedCategories.push('deletedItems');
+      }
+
+      // 6) Custom Artwork & Card Backs
+      if (selected.customArt && availableCategories.includes('customArt')) {
+        if (obj.customArt && typeof obj.customArt === 'object' && !Array.isArray(obj.customArt)) {
+          const importedArt: Record<string, string> = {};
+          for (const [key, value] of Object.entries(obj.customArt as Record<string, unknown>)) {
+            if (typeof key === 'string' && key.length > 0 && typeof value === 'string' && value.length > 0) {
+              importedArt[key] = value;
+              await setCachedArt(key, value);
+            }
+          }
+          if (Object.keys(importedArt).length > 0) {
+            setCachedArtMap((prev) => ({ ...prev, ...importedArt }));
+          }
+        }
+        if (Array.isArray(obj.customCardBackKeys)) {
+          const validKeys = obj.customCardBackKeys.filter(
+            (k): k is string => typeof k === 'string' && k.length > 0
+          );
+          try {
+            localStorage.setItem('saved_custom_card_back_keys', JSON.stringify(validKeys));
+          } catch {
+            // Ignore
+          }
+        }
+        importedCategories.push('customArt');
+        shouldBumpSyncKey = true;
+      }
+
+      if (shouldBumpSyncKey) {
+        setBackupSyncKey((k) => k + 1);
+      }
+
+      return { importedCategories, availableCategories };
+    },
+    [cards]
+  );
 
 
 
@@ -305,6 +640,10 @@ export default function App() {
           onAssignArtKey={handleAssignArtKey}
           onBack={() => setScreen('title')}
           onDeleteCustomCard={handleDeleteCustomCard}
+          deletedItems={deletedItems}
+          externalPresetsSyncKey={backupSyncKey}
+          onArchiveDeletedPreset={handleArchiveDeletedPreset}
+          onRestoreDeletedItem={handleRestoreDeletedItem}
           onUpdateCard={handleUpdateCustomCard}
           onSaveCard={handleSaveCustomCard}
           onAddToBattleDeck={handleAddCardToBattleDeck}
@@ -374,6 +713,16 @@ export default function App() {
           setScreen('libraries');
         }}
         battleMode={screen === 'battle-grid'}
+        backupCounts={{
+          decks: battleDecks.decks.length,
+          cards: cards.length,
+          forgedCards: cards.filter((c) => c.isCustom).length,
+          forgePresets: optionsOpen ? loadPersistedForgePresets().length : 0,
+          deletedItems: deletedItems.length,
+          customArt: Object.keys(cachedArtMap).length,
+        }}
+        onExportBackup={handleExportBackup}
+        onImportBackup={handleImportBackup}
       />
     </>
   );

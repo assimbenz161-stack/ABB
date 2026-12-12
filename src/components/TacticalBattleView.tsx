@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Heart, Home, LogOut, Play, RotateCcw, Skull, Swords, Trophy, X, Settings } from 'lucide-react';
+import { Heart, Home, LogOut, Maximize2, Minimize2, Play, RotateCcw, Settings, Skull, Swords, Trophy, X, Zap } from 'lucide-react';
 import type {
   BattleGridSnapshot,
   CardData,
@@ -16,9 +16,11 @@ import {
   checkBattleGridVictory,
   createInitialBattleGridState,
   drawCardForSide,
+  getCardSummonPowerCost,
   getElementBeamColors,
   moveOrSwapBoardUnit,
   pickEnemyAttackPair,
+  pickEnemySummonHandIndex,
   pickEnemySummonSlot,
   processBoardTargetImpactTicks,
   resolveBoardUnitAttack,
@@ -276,6 +278,7 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
     card: CardData;
     key: string;
     slot: number;
+    handIndex: number;
   } | null>(null);
   const [landedHandIdx, setLandedHandIdx] = useState<number | null>(null);
   const [summonFxList, setSummonFxList] = useState<Array<{
@@ -294,7 +297,14 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
   const enemyDeckRef = useRef<HTMLDivElement | null>(null);
   const enemyDrawFlightRef = useRef<HTMLDivElement | null>(null);
   const enemySummonFlightRef = useRef<HTMLDivElement | null>(null);
-  const enemySummonPendingRef = useRef<{ working: BattleGridState; slot: number; card: CardData } | null>(null);
+  const enemySummonPendingRef = useRef<{
+    working: BattleGridState;
+    slot: number;
+    handIndex: number;
+    card: CardData;
+  } | null>(null);
+  const allCardsCostOnePowerRef = useRef(Boolean(settings.allCardsCostOnePower));
+  allCardsCostOnePowerRef.current = Boolean(settings.allCardsCostOnePower);
   /** Previous player hand, used to find cards that are genuinely new. */
   const prevHandRef = useRef<CardData[] | null>(null);
   /** Cards in the current draw batch, index 0 landing first. */
@@ -753,10 +763,11 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
           const sumRes = summonCardToSlot(
             pending.working,
             'enemy',
-            0,
+            pending.handIndex,
             pending.slot,
             `e-u-${uidCounterRef.current++}`,
-            true
+            true,
+            { allCardsCostOnePower: allCardsCostOnePowerRef.current }
           );
           if (sumRes.summoned) {
             let working = sumRes.nextState;
@@ -1688,8 +1699,18 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
           };
 
     const uid = `p-u-${uidCounterRef.current++}`;
-    const res = summonCardToSlot(syncedGrid, 'player', handIndex, slotIndex, uid, true);
-    if (!res.summoned) return;
+    const summonCost = getCardSummonPowerCost(card, Boolean(settings.allCardsCostOnePower));
+    const res = summonCardToSlot(syncedGrid, 'player', handIndex, slotIndex, uid, true, {
+      allCardsCostOnePower: Boolean(settings.allCardsCostOnePower),
+    });
+    if (!res.summoned) {
+      if (syncedGrid.playerPower < summonCost) {
+        setCombatLog(
+          `Not enough Power to summon ${card.name} — needs ${summonCost} Power (you have ${syncedGrid.playerPower}/${syncedGrid.playerMaxPower}).`
+        );
+      }
+      return;
+    }
 
     soundEngine.playCardSlam();
     closeHoverImmediately();
@@ -1845,20 +1866,43 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
     if (phase !== 'player' || isPaused || resultSnapshot) return;
     closeHoverImmediately();
     setSelectedAttackerSlot(null);
-    setSelectedHandIdx((prev) => (prev === handIndex ? null : handIndex));
-    const card = grid.playerHand[handIndex];
+    const rawCard = grid.playerHand[handIndex];
+    const card = rawCard ? cardFromLibrary(rawCard) : null;
     if (card) {
+      const cost = getCardSummonPowerCost(card, Boolean(settings.allCardsCostOnePower));
       if (grid.summonsRemaining <= 0) {
+        setSelectedHandIdx((prev) => (prev === handIndex ? null : handIndex));
         setCombatLog('Summon limit (2/turn) reached — strike with board units or End Turn.');
-      } else {
-        setCombatLog(`Click any glowing Slot (1–9) to summon ${card.name} (or double-click card).`);
+        return;
       }
+      if (cost > grid.playerPower) {
+        setSelectedHandIdx(null);
+        setCombatLog(
+          `Not enough Power for ${card.name} — costs ${cost} Power (you have ${grid.playerPower}/${grid.playerMaxPower}).`
+        );
+        return;
+      }
+      setSelectedHandIdx((prev) => (prev === handIndex ? null : handIndex));
+      setCombatLog(
+        `Click any glowing Slot (1–9) to summon ${card.name} (${cost} Power) or double-click card.`
+      );
     }
   };
 
   const handleHandCardDoubleClick = (handIndex: number) => {
     if (phase !== 'player' || isPaused || resultSnapshot) return;
     if (grid.summonsRemaining <= 0) return;
+    const rawCard = grid.playerHand[handIndex];
+    if (rawCard) {
+      const card = cardFromLibrary(rawCard);
+      const cost = getCardSummonPowerCost(card, Boolean(settings.allCardsCostOnePower));
+      if (cost > grid.playerPower) {
+        setCombatLog(
+          `Not enough Power for ${card.name} — costs ${cost} Power (you have ${grid.playerPower}/${grid.playerMaxPower}).`
+        );
+        return;
+      }
+    }
     const openSlot = QUICK_SUMMON_PRIORITY.find((idx) => grid.playerBoard[idx] === null);
     if (openSlot === undefined) {
       setCombatLog('All 9 Player Slots are occupied!');
@@ -2076,6 +2120,14 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
     if (e.button !== 0) return;
     if (phase !== 'player' || isPaused || resultSnapshot) return;
     if (grid.summonsRemaining <= 0) return;
+    const resolvedCard = cardFromLibrary(card);
+    const summonCost = getCardSummonPowerCost(resolvedCard, Boolean(settings.allCardsCostOnePower));
+    if (summonCost > grid.playerPower) {
+      setCombatLog(
+        `Not enough Power to summon ${resolvedCard.name} — costs ${summonCost} Power (you have ${grid.playerPower}/${grid.playerMaxPower}).`
+      );
+      return;
+    }
 
     handDragCleanupRef.current?.();
     const startX = e.clientX;
@@ -2353,10 +2405,21 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
 
     scheduleTimeout(() => {
       const summonSlot = pickEnemySummonSlot(working);
-      if (summonSlot !== null && working.enemyHand.length > 0) {
-        const summonCard = working.enemyHand[0];
-        enemySummonPendingRef.current = { working, slot: summonSlot, card: summonCard };
-        setEnemySummonFlight({ card: summonCard, key: `enemy-summon-${Date.now()}`, slot: summonSlot });
+      const summonHandIdx = pickEnemySummonHandIndex(working, Boolean(settings.allCardsCostOnePower));
+      if (summonSlot !== null && summonHandIdx !== -1) {
+        const summonCard = working.enemyHand[summonHandIdx];
+        enemySummonPendingRef.current = {
+          working,
+          slot: summonSlot,
+          handIndex: summonHandIdx,
+          card: summonCard,
+        };
+        setEnemySummonFlight({
+          card: summonCard,
+          key: `enemy-summon-${Date.now()}`,
+          slot: summonSlot,
+          handIndex: summonHandIdx,
+        });
       } else {
         if (finishIfEnded(working)) return;
         const id = window.setTimeout(() => runEnemyAttacks(working), aiDelay(520));
@@ -2378,6 +2441,33 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
       handleEnemyBoardCardClick(hoverPreview.index);
     }
   };
+
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(() =>
+    typeof document !== 'undefined' && Boolean(document.fullscreenElement)
+  );
+
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', handleFullscreenChange);
+    };
+  }, []);
+
+  const toggleFullscreen = useCallback(async () => {
+    if (typeof document === 'undefined') return;
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else {
+        await document.documentElement.requestFullscreen();
+      }
+    } catch {
+      // Ignore fullscreen request errors in restricted iframe environments
+    }
+  }, []);
 
   const arenaBgSrc = cachedArtMap['bg-arena'] || BUNDLED_ART_URLS.arenaBg;
   const isDraggingHand = dragSource?.type === 'hand';
@@ -2409,9 +2499,19 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
   const selectedIsHealer = selectedActiveMode === 'heal' || selectedActiveMode === 'shield';
   const draggingBoardUnit =
     dragSource?.type === 'board' ? grid.playerBoard[dragSource.slot] : null;
+  const activeHandIndexForSummon =
+    dragSource?.type === 'hand' ? dragSource.index : selectedHandIdx;
+  const activeHandCardForSummon =
+    activeHandIndexForSummon !== null && grid.playerHand[activeHandIndexForSummon]
+      ? cardFromLibrary(grid.playerHand[activeHandIndexForSummon])
+      : null;
   const canSummon =
     phase === 'player' &&
-    (selectedHandIdx !== null || isDraggingHand) &&
+    Boolean(activeHandCardForSummon) &&
+    getCardSummonPowerCost(
+      activeHandCardForSummon!,
+      Boolean(settings.allCardsCostOnePower)
+    ) <= grid.playerPower &&
     grid.summonsRemaining > 0 &&
     !isPaused;
   const canMoveBoard = phase === 'player' && isDraggingBoard && !isPaused;
@@ -2539,21 +2639,54 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
         >
           <RotateCcw className="w-3.5 h-3.5" />
         </button>
+        <button
+          type="button"
+          tabIndex={-1}
+          onClick={(e) => {
+            e.currentTarget.blur();
+            soundEngine.playClick();
+            void toggleFullscreen();
+          }}
+          aria-label={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
+          title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
+          className="w-7 h-7 rounded-md flex items-center justify-center bg-[#1c1612]/90 border border-[#8a6a3e]/85 text-[#e7cf9e] opacity-25 md:opacity-15 hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-200 cursor-pointer shadow-lg"
+        >
+          {isFullscreen ? (
+            <Minimize2 className="w-3.5 h-3.5" />
+          ) : (
+            <Maximize2 className="w-3.5 h-3.5" />
+          )}
+        </button>
       </div>
 
       {/* TOP EDGE & TOP ROW: Enemy Deck | Turn Banner overlapping Enemy Hand | Enemy Graveyard */}
       <header className="relative z-30 pt-1 pl-2.5 pr-10 md:px-6 flex items-start justify-between gap-2 shrink-0" style={{ contain: 'layout' }}>
-        <div ref={enemyDeckRef} data-testid="enemy-deck" className="hidden md:flex">
-          <DeckPileWidget
-            side="enemy"
-            count={grid.enemyDeck.length}
-            cachedArtMap={cachedArtMap}
-            pulse={deckPulse.enemy}
-            scale={settings.deckScale}
-          />
+        <div className="hidden md:flex flex-col items-start gap-1">
+          <div ref={enemyDeckRef} data-testid="enemy-deck" className="flex">
+            <DeckPileWidget
+              side="enemy"
+              count={grid.enemyDeck.length}
+              cachedArtMap={cachedArtMap}
+              pulse={deckPulse.enemy}
+              scale={settings.deckScale}
+            />
+          </div>
+          <span
+            data-testid="enemy-power"
+            className="px-2 py-0.5 rounded bg-[#140e12]/90 border border-rose-500/55 text-[10px] font-mono-nums font-bold text-rose-200 whitespace-nowrap flex items-center gap-1 shadow"
+            title={`Enemy Power: ${grid.enemyPower}/${grid.enemyMaxPower}`}
+          >
+            <Zap className="w-2.5 h-2.5 text-rose-300" />
+            Enemy: {grid.enemyPower}/{grid.enemyMaxPower}
+          </span>
         </div>
-        <div className="md:hidden px-2 py-1 rounded bg-[#181310]/90 border border-[#d18a3f]/75 text-[10px] font-display font-bold text-[#f3ead8] font-mono-nums whitespace-nowrap shrink-0 mt-1 text-center" style={{ minWidth: '48px' }}>
-          DK {grid.enemyDeck.length}
+        <div className="md:hidden flex flex-col items-start gap-1 mt-1 shrink-0">
+          <div className="px-2 py-1 rounded bg-[#181310]/90 border border-[#d18a3f]/75 text-[10px] font-display font-bold text-[#f3ead8] font-mono-nums whitespace-nowrap text-center" style={{ minWidth: '48px' }}>
+            DK {grid.enemyDeck.length}
+          </div>
+          <div className="px-1.5 py-0.5 rounded bg-[#140e12]/90 border border-rose-500/55 text-[9.5px] font-mono-nums font-bold text-rose-200 whitespace-nowrap">
+            PWR {grid.enemyPower}/{grid.enemyMaxPower}
+          </div>
         </div>
 
         <div className="flex flex-col items-center min-w-0">
@@ -2652,7 +2785,9 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
             {grid.enemyHand.map((_, idx) => {
               if (introActive) return null;
               const mid = (grid.enemyHand.length - 1) / 2;
-              const hidden = (!!enemyDrawFlight || !!enemySummonFlight) && idx === 0;
+              const hidden =
+                (!!enemyDrawFlight && idx === 0) ||
+                (enemySummonFlight?.handIndex === idx);
               const deg = (idx - mid) * 3.5;
               const arcY = -Math.abs(idx - mid) * 1.5;
               return (
@@ -3164,6 +3299,14 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
             </button>
           </div>
           <div className="flex items-center gap-1.5">
+            <span
+              data-testid="player-power-mobile"
+              className="px-2 py-0.5 rounded bg-[#0f172a]/90 border border-sky-400/75 text-[10px] font-mono-nums font-bold text-sky-200 whitespace-nowrap flex items-center gap-1"
+              title={`Power (${grid.playerPower}/${grid.playerMaxPower}) — +2 Max Power each turn`}
+            >
+              <Zap className="w-2.5 h-2.5 text-sky-300" />
+              {grid.playerPower}/{grid.playerMaxPower}
+            </span>
             <span className="px-2 py-0.5 rounded bg-[#171210]/90 border border-[#6e5638]/85 text-[10px] font-mono-nums font-bold text-amber-300 whitespace-nowrap">
               Summons: {grid.summonsRemaining}/2
             </span>
@@ -3213,9 +3356,15 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
                 ? 'clamp(-6px, -0.4vw, -2px)'
                 : 'clamp(-16px, -1.1vw, -5px)';
             const hKey = `hand-${card.id}-${idx}`;
+            const libHandCard = cardFromLibrary(card);
+            const handCardCost = getCardSummonPowerCost(
+              libHandCard,
+              Boolean(settings.allCardsCostOnePower)
+            );
             const canDragCard =
               phase === 'player' &&
               grid.summonsRemaining > 0 &&
+              handCardCost <= grid.playerPower &&
               !isPaused &&
               !resultSnapshot;
             // Hover styling only during the player's own phase: a stale or resting
@@ -3252,9 +3401,10 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
                 }}
               >
                 <BattleCardTile
-                  card={cardFromLibrary(card)}
+                  card={libHandCard}
                   cachedArtMap={cachedArtMap}
                   variant="hand"
+                  powerOverride={settings.allCardsCostOnePower ? 1 : undefined}
                   isPlayable={canDragCard}
                   isSelected={selectedHandIdx === idx}
                   isDragOrigin={dragSource?.type === 'hand' && dragSource.index === idx}
@@ -3355,16 +3505,29 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
                   smallHoverScale={settings.smallHoverScale}
                   smallHoverDelayMs={settings.smallHoverDelayMs}
                   smallHoverDurationMs={settings.smallHoverDurationMs}
-                  ariaLabel={`Hand card ${card.name} (${card.attack} Attack, ${card.health} Health)`}
+                  ariaLabel={`Hand card ${card.name} (${handCardCost} Power, ${card.attack} Attack, ${card.health} Health)`}
                 />
               </div>
             );
           })}
         </div>
 
-        {/* Desktop Bottom-Right: Summons + End Turn Action Dock & Player Graveyard */}
+        {/* Desktop Bottom-Right: Power + Summons + End Turn Action Dock & Player Graveyard */}
         <div className="hidden md:flex flex-col items-end gap-1.5 min-w-0">
           <div className="flex items-center gap-2">
+            <span
+              data-testid="player-power"
+              className="px-2.5 py-0.5 rounded bg-[#0f172a]/90 border border-sky-400/75 text-[10px] font-mono-nums font-bold text-sky-200 whitespace-nowrap flex items-center gap-1 shadow-[0_0_10px_rgba(56,189,248,0.22)]"
+              title={`Power: ${grid.playerPower}/${grid.playerMaxPower} (+2 Max Power every turn)`}
+            >
+              <Zap className="w-3 h-3 text-sky-300" />
+              Power: {grid.playerPower}/{grid.playerMaxPower}
+              {settings.allCardsCostOnePower && (
+                <span className="ml-1 text-[9px] text-amber-300 font-display tracking-wider">
+                  [1-PWR]
+                </span>
+              )}
+            </span>
             <span className="px-2 py-0.5 rounded bg-[#171210]/90 border border-[#6e5638]/85 text-[10px] font-mono-nums font-bold text-amber-300 whitespace-nowrap">
               Summons: {grid.summonsRemaining}/2
             </span>
@@ -3409,6 +3572,7 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
             card={cardFromLibrary(handDrag.card)}
             cachedArtMap={cachedArtMap}
             variant="hand"
+            powerOverride={settings.allCardsCostOnePower ? 1 : undefined}
             isPlayable
             cardScale={settings.handCardScale}
           />
@@ -3463,7 +3627,17 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
               beginHandDrag(e, hoverPreview.index, card);
             }
           }}
-          draggable={hoverPreview.source === 'hand' && phase === 'player' && grid.summonsRemaining > 0 && !isPaused && !resultSnapshot}
+          draggable={
+            hoverPreview.source === 'hand' &&
+            phase === 'player' &&
+            grid.summonsRemaining > 0 &&
+            getCardSummonPowerCost(
+              cardFromLibrary(hoverPreview.card),
+              Boolean(settings.allCardsCostOnePower)
+            ) <= grid.playerPower &&
+            !isPaused &&
+            !resultSnapshot
+          }
           onDragStart={(e) => {
             if (hoverPreview.source !== 'hand') return;
             closeHoverImmediately();
@@ -3514,6 +3688,9 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
             currentHealth={hoverPreview.currentHealth}
             maxHealth={hoverPreview.maxHealth}
             attackOverride={hoverPreview.attack}
+            powerOverride={
+              settings.allCardsCostOnePower && hoverPreview.source === 'hand' ? 1 : undefined
+            }
             socketLayout="none"
             enableTilt
             idleBreathe
@@ -3544,7 +3721,13 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
           <div className="relative animate-draw-flip [transform-style:preserve-3d]">
             {/* Front face (revealed mid-flight) */}
             <div style={{ backfaceVisibility: 'hidden' }}>
-              <BattleCardTile card={cardFromLibrary(drawFlight.card)} cachedArtMap={cachedArtMap} variant="hand" cardScale={settings.handCardScale} />
+              <BattleCardTile
+                card={cardFromLibrary(drawFlight.card)}
+                cachedArtMap={cachedArtMap}
+                variant="hand"
+                powerOverride={settings.allCardsCostOnePower ? 1 : undefined}
+                cardScale={settings.handCardScale}
+              />
             </div>
             {/* Back face (shown leaving the deck) */}
             <div
@@ -3740,6 +3923,21 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
               >
                 <RotateCcw className="w-4 h-4" />
                 Restart Match
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  void toggleFullscreen();
+                }}
+                className="w-full btn-bronze-stone py-2.5 rounded-lg font-display text-sm font-bold tracking-wider flex items-center justify-center gap-2 cursor-pointer"
+              >
+                {isFullscreen ? (
+                  <Minimize2 className="w-4 h-4" />
+                ) : (
+                  <Maximize2 className="w-4 h-4" />
+                )}
+                {isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
               </button>
               <button
                 type="button"
@@ -3950,6 +4148,11 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
                 currentHealth={inspectedCardPreview.currentHealth}
                 maxHealth={inspectedCardPreview.maxHealth}
                 attackOverride={inspectedCardPreview.attack}
+                powerOverride={
+                  settings.allCardsCostOnePower && inspectedCardPreview.label === 'PLAYER HAND'
+                    ? 1
+                    : undefined
+                }
                 socketLayout="none"
                 enableTilt
                 idleBreathe

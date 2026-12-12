@@ -92,6 +92,7 @@ interface BattleCardTileProps {
   currentHealth?: number;
   maxHealth?: number;
   attackOverride?: number;
+  powerOverride?: number;
   isCommander?: boolean;
   isSelected?: boolean;
   /** Card can be played right now (summonable this turn) — draws a blue frame. */
@@ -163,6 +164,7 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
   currentHealth,
   maxHealth,
   attackOverride,
+  powerOverride,
   isCommander = false,
   isSelected = false,
   isPlayable = false,
@@ -267,6 +269,7 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
   const displayHp = currentHealth ?? card.health;
   const displayMaxHp = maxHealth ?? card.health;
   const displayAtk = attackOverride ?? card.attack;
+  const displayPower = powerOverride ?? card.power;
   const isDamaged = displayHp < displayMaxHp;
   const isCritical = displayHp > 0 && displayHp <= displayMaxHp * 0.35;
 
@@ -1082,7 +1085,7 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
               className="font-display font-extrabold text-white tabular-nums leading-none"
               style={{ fontSize: `${Math.max(7, Math.round(9 * scale))}px` }}
             >
-              {card.power}
+              {displayPower}
             </span>
           </div>
 
@@ -1580,7 +1583,7 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
           className="font-display font-extrabold text-white tabular-nums leading-none"
           style={{ fontSize: `${Math.max(7, Math.round((isHero ? 10 : 8.5) * scale))}px` }}
         >
-          {card.power}
+          {displayPower}
         </span>
       </div>
 

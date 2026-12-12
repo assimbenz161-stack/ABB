@@ -34,6 +34,7 @@ import { GameCard } from './GameCard';
 import { ElementEmblem } from './PowerSocketIcon';
 import { AttackStatIcon, HealthStatIcon } from './StatIcon';
 import {
+  MAX_BATTLE_DECK_SIZE,
   clampNumber,
   loadPersistedForgePresets,
   savePersistedForgePresets,
@@ -58,7 +59,12 @@ import { FrameShapeSwatch } from './CardFrameOrnament';
 
 interface LibraryCardForgePanelProps {
   cachedArtMap: Record<string, string>;
+  editingCard?: CardData | null;
   onSaveCard?: (card: CardData) => void;
+  onUpdateCard?: (card: CardData) => void;
+  onCancelEdit?: () => void;
+  onDeletePresetToArchive?: (preset: ForgePreset) => void;
+  presetsSyncKey?: number;
   onAddToBattleDeck?: (cardId: string) => boolean;
   equippedBattleDeckName?: string;
   equippedBattleDeckCount?: number;
@@ -198,7 +204,12 @@ const DEFAULT_FORGE_STATE = {
 
 export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
   cachedArtMap,
+  editingCard = null,
   onSaveCard,
+  onUpdateCard,
+  onCancelEdit,
+  onDeletePresetToArchive,
+  presetsSyncKey = 0,
   onAddToBattleDeck,
   equippedBattleDeckName,
   equippedBattleDeckCount = 0,
@@ -297,6 +308,72 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
       document.removeEventListener('mousedown', handlePointerDown);
     };
   }, [textColorModalOpen]);
+
+  useEffect(() => {
+    setPresets(loadPersistedForgePresets());
+  }, [presetsSyncKey]);
+
+  const lastLoadedEditCardIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!editingCard) {
+      lastLoadedEditCardIdRef.current = null;
+      return;
+    }
+    if (lastLoadedEditCardIdRef.current === editingCard.id) return;
+    lastLoadedEditCardIdRef.current = editingCard.id;
+
+    setName(editingCard.name);
+    setSubtitle(editingCard.subtitle ?? DEFAULT_FORGE_STATE.subtitle);
+    setSubtitleEnabled(Boolean(editingCard.subtitle?.trim()));
+    setRarity(editingCard.rarity);
+    setSelectedElements(
+      editingCard.secondaryElement && editingCard.secondaryElement !== editingCard.element
+        ? [editingCard.element, editingCard.secondaryElement]
+        : [editingCard.element]
+    );
+    setClassification(editingCard.classification ?? DEFAULT_FORGE_STATE.classification);
+    setNameColor(editingCard.nameColor);
+    setClassificationColor(editingCard.classificationColor);
+    setEffectText(editingCard.effectText || DEFAULT_FORGE_STATE.effectText);
+    setEffectTextEnabled(Boolean(editingCard.effectText?.trim()));
+    setPower(editingCard.power);
+    setAttackRange(editingCard.attackRange ?? 'melee');
+    setAttack(editingCard.attack);
+    setHealth(editingCard.health);
+    setAttackIcon(editingCard.attackIcon ?? 'sword');
+    setAttackColor(editingCard.attackColor);
+    setAttackIconColor(editingCard.attackIconColor);
+    setAttackSize(editingCard.attackSize ?? 100);
+    setAttackOffsetX(editingCard.attackOffsetX ?? 0);
+    setAttackOffsetY(editingCard.attackOffsetY ?? 0);
+    setAttackStyleOpen(false);
+    setHealthIcon(editingCard.healthIcon ?? 'heart');
+    setHealthColor(editingCard.healthColor);
+    setHealthIconColor(editingCard.healthIconColor);
+    setHealthSize(editingCard.healthSize ?? 100);
+    setHealthOffsetX(editingCard.healthOffsetX ?? 0);
+    setHealthOffsetY(editingCard.healthOffsetY ?? 0);
+    setHealthStyleOpen(false);
+    setCardFrame(editingCard.cardFrame ?? 'default');
+    setCardStyle(editingCard.cardStyle ?? 'classic');
+    setPowerStyle(editingCard.powerStyle ?? 'default');
+    setTypeShape(editingCard.typeShape ?? 'default');
+    setTypeWidth(editingCard.typeWidth ?? editingCard.typeScale ?? 100);
+    setTypeHeight(editingCard.typeHeight ?? editingCard.typeScale ?? 100);
+    setTypeOffsetX(editingCard.typeOffsetX ?? 0);
+    setTypeOffsetY(editingCard.typeOffsetY ?? 0);
+    setTypeResizeOpen(false);
+    setCardWidth(editingCard.cardWidth ?? editingCard.cardScale ?? 100);
+    setCardHeight(editingCard.cardHeight ?? editingCard.cardScale ?? 100);
+    setArtKey(editingCard.artKey);
+    setCustomArtUrl(editingCard.customArtUrl ?? '');
+    setArtScale(editingCard.artScale ?? 100);
+    setArtPanX(editingCard.artPanX ?? 0);
+    setArtPanY(editingCard.artPanY ?? 0);
+    setErrors([]);
+    setSavedCard(null);
+    setDeckNotice(null);
+  }, [editingCard]);
 
   const activeFrameSpec = useMemo(() => getCardFrameSpec(cardFrame), [cardFrame]);
   const activeStyleSpec = useMemo(() => getCardStyleSpec(cardStyle), [cardStyle]);
@@ -431,6 +508,7 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
     soundEngine.playClick();
     setDeckNotice(null);
     const result = validateAndBuildCustomCard({
+      id: editingCard?.id,
       name,
       subtitle: subtitleEnabled ? subtitle : undefined,
       classification,
@@ -472,7 +550,10 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
       artScale,
       artPanX,
       artPanY,
-      sockets: ['burn', 'fury', 'crit', 'armor', 'haste'],
+      sockets:
+        editingCard?.sockets && editingCard.sockets.length > 0
+          ? editingCard.sockets
+          : ['burn', 'fury', 'crit', 'armor', 'haste'],
     });
 
     if (!result.valid || !result.sanitized) {
@@ -482,8 +563,39 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
     }
 
     setErrors([]);
-    onSaveCard?.(result.sanitized);
-    setSavedCard(result.sanitized);
+    if (editingCard && onUpdateCard) {
+      const updatedCard: CardData = {
+        ...result.sanitized,
+        id: editingCard.id,
+        isCustom: editingCard.isCustom,
+        createdAt: editingCard.createdAt,
+        ...(editingCard.effectSlots ? { effectSlots: editingCard.effectSlots } : {}),
+        ...(editingCard.effectArtByWheel
+          ? { effectArtByWheel: editingCard.effectArtByWheel }
+          : {}),
+        ...(editingCard.effectDurationByWheel
+          ? { effectDurationByWheel: editingCard.effectDurationByWheel }
+          : {}),
+        ...(editingCard.attackArtByWheel
+          ? { attackArtByWheel: editingCard.attackArtByWheel }
+          : {}),
+        ...(editingCard.summonArt ? { summonArt: editingCard.summonArt } : {}),
+        ...(editingCard.attackMode ? { attackMode: editingCard.attackMode } : {}),
+        ...(editingCard.attackArt ? { attackArt: editingCard.attackArt } : {}),
+        ...(editingCard.effectTrigger ? { effectTrigger: editingCard.effectTrigger } : {}),
+        ...(editingCard.effectArtByMode ? { effectArtByMode: editingCard.effectArtByMode } : {}),
+        ...(editingCard.effectDurationByMode
+          ? { effectDurationByMode: editingCard.effectDurationByMode }
+          : {}),
+        ...(editingCard.attackArtByMode ? { attackArtByMode: editingCard.attackArtByMode } : {}),
+        ...(editingCard.drawOnSummon ? { drawOnSummon: editingCard.drawOnSummon } : {}),
+      };
+      onUpdateCard(updatedCard);
+      setSavedCard(updatedCard);
+    } else {
+      onSaveCard?.(result.sanitized);
+      setSavedCard(result.sanitized);
+    }
     soundEngine.playCardOverlay();
   };
 
@@ -575,10 +687,13 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
     const next = presets.filter((p) => p.id !== presetId);
     setPresets(next);
     savePersistedForgePresets(next);
+    if (target) {
+      onDeletePresetToArchive?.(target);
+    }
     if (selectedPresetId === presetId) {
       setSelectedPresetId('');
     }
-    setPresetNotice(target ? `Deleted "${target.name}"` : null);
+    setPresetNotice(target ? `Moved "${target.name}" to Deleted Stuff` : null);
   };
 
   const handleResetForge = () => {
@@ -640,13 +755,15 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
       <div className="rounded-xl border border-[#5b472f] bg-gradient-to-b from-[#1a1511] to-[#110f0d] px-5 py-4 shadow-[0_10px_28px_rgba(0,0,0,0.65)] flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="font-display text-lg sm:text-xl font-bold tracking-wider text-[#f5d28c]">
-            CARD FORGE - CREATE NEW LEGEND
+            {editingCard ? `CARD FORGE - MODIFYING ${editingCard.name}` : 'CARD FORGE - CREATE NEW LEGEND'}
           </h2>
           <p className="text-xs sm:text-sm text-[#c8b99f] mt-0.5">
-            Forge custom units by defining card metadata, stats, frame, style, and visual portrait.
+            {editingCard
+              ? 'Update this card’s metadata, stats, frame, style, or portrait and save your changes.'
+              : 'Forge custom units by defining card metadata, stats, frame, style, and visual portrait.'}
           </p>
         </div>
-        <div className="flex items-center gap-2 text-[11px] text-[#b8aa93]">
+        <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#b8aa93]">
           <span className="px-2.5 py-1 rounded border border-[#5b472f] bg-[#16120f] font-display tracking-wider text-amber-200">
             FRAME: {activeFrameSpec.label}
           </span>
@@ -654,6 +771,20 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
             STYLE:{' '}
             {CARD_STYLE_OPTIONS.find((s) => s.id === cardStyle)?.label ?? 'UNCLASSIC BASIC'}
           </span>
+          {editingCard && onCancelEdit && (
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                onCancelEdit();
+                handleResetForge();
+              }}
+              className="btn-bronze-stone px-3 py-1 rounded font-display text-[11px] font-bold tracking-wider text-amber-100 cursor-pointer flex items-center gap-1"
+            >
+              <X className="w-3.5 h-3.5" />
+              NEW CARD
+            </button>
+          )}
         </div>
       </div>
 
@@ -2830,7 +2961,15 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
               <div className="flex items-center gap-1.5 font-semibold">
                 <Sparkles className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
                 <span>
-                  Forged <strong>{savedCard.name}</strong> into Card Library!
+                  {editingCard ? (
+                    <>
+                      Saved changes to <strong>{savedCard.name}</strong>!
+                    </>
+                  ) : (
+                    <>
+                      Forged <strong>{savedCard.name}</strong> into Card Library!
+                    </>
+                  )}
                 </span>
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -2842,8 +2981,8 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
                       const ok = onAddToBattleDeck(savedCard.id);
                       setDeckNotice(
                         ok
-                          ? `Added to ${equippedBattleDeckName || 'Battle Deck'} (${equippedBattleDeckCount + 1}/30).`
-                          : 'Deck full or max 3 copies reached.'
+                          ? `Added to ${equippedBattleDeckName || 'Battle Deck'} (${equippedBattleDeckCount + 1}/${MAX_BATTLE_DECK_SIZE}).`
+                          : 'Deck full or max copies reached.'
                       );
                     }}
                     className="btn-bronze-purple px-2.5 py-1 rounded text-[10px] font-display font-bold tracking-wider cursor-pointer"
@@ -2875,8 +3014,23 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
               className="btn-bronze-gold w-full py-2.5 px-4 rounded-lg font-display text-sm font-bold tracking-wider text-amber-50 flex items-center justify-center gap-2 cursor-pointer shadow-[0_0_20px_rgba(245,158,11,0.3)]"
             >
               <Hammer className="w-4 h-4 text-amber-200" />
-              FORGE CARD
+              {editingCard ? 'SAVE CARD CHANGES' : 'FORGE CARD'}
             </button>
+
+            {editingCard && onCancelEdit && (
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  onCancelEdit();
+                  handleResetForge();
+                }}
+                className="btn-bronze-stone w-full py-2 px-4 rounded-lg font-display text-xs font-bold tracking-wider text-amber-200 flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+                CANCEL EDIT (CREATE NEW)
+              </button>
+            )}
 
             <button
               type="button"

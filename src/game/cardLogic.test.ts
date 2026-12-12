@@ -9,14 +9,21 @@ import {
   formatCombatAttackBanner,
   formatWheelAbilityBanner,
   getExplainBannerText,
+  loadPersistedCards,
+  loadPersistedDeletedItems,
   resolveBasicStrike,
   resolveSocketAbility,
+  sanitizeBattleDecksState,
   sanitizeSettings,
+  savePersistedCards,
+  savePersistedDeletedItems,
+  savePersistedDeletedSeedIds,
   stepScrollWheelIndex,
   tickSocketCooldowns,
   toggleHeroInDeck,
   validateAndBuildCustomCard,
 } from './cardLogic';
+import { sanitizeTargetImpacts } from './targetImpactVisuals';
 import {
   EFFECT_GALLERY_ITEMS,
   buildEffectTextFromSlots,
@@ -230,6 +237,7 @@ test('scrollWheelDurationMs and explain text settings default and sanitize clean
   assert.equal(DEFAULT_SETTINGS.explainTextStyle, 'hover-nameplate');
   assert.equal(DEFAULT_SETTINGS.explainTextFont, 'display');
   assert.equal(DEFAULT_SETTINGS.explainTextHoverEnabled, true);
+  assert.equal(DEFAULT_SETTINGS.allCardsCostOnePower, false);
 
   const sanitized = sanitizeSettings({});
   assert.equal(sanitized.scrollWheelDurationMs, 2000);
@@ -237,6 +245,7 @@ test('scrollWheelDurationMs and explain text settings default and sanitize clean
   assert.equal(sanitized.explainTextFont, 'display');
   assert.equal(sanitized.explainTextHoverEnabled, true);
   assert.equal(sanitized.showCardHoverNameplates, false);
+  assert.equal(sanitized.allCardsCostOnePower, false);
 
   const clamped = sanitizeSettings({
     scrollWheelDurationMs: 40,
@@ -244,12 +253,14 @@ test('scrollWheelDurationMs and explain text settings default and sanitize clean
     explainTextFont: 'unknown-font',
     explainTextHoverEnabled: false,
     showCardHoverNameplates: true,
+    allCardsCostOnePower: true,
   });
   assert.equal(clamped.scrollWheelDurationMs, 500);
   assert.equal(clamped.explainTextStyle, 'hover-nameplate');
   assert.equal(clamped.explainTextFont, 'display');
   assert.equal(clamped.explainTextHoverEnabled, false);
   assert.equal(clamped.showCardHoverNameplates, true);
+  assert.equal(clamped.allCardsCostOnePower, true);
 
   const custom = sanitizeSettings({
     scrollWheelDurationMs: 3500,
@@ -897,4 +908,133 @@ test('validateAndBuildCustomCard sanitizes, clamps, and defaults ATK & HEALTH st
   assert.equal(defaults.sanitized?.healthSize, undefined);
   assert.equal(defaults.sanitized?.healthOffsetX, undefined);
   assert.equal(defaults.sanitized?.healthOffsetY, undefined);
+});
+
+test('loadPersistedDeletedItems & savePersistedDeletedItems round-trip deleted cards and presets, and validateAndBuildCustomCard keeps explicit id', () => {
+  const edited = validateAndBuildCustomCard({
+    id: 'custom-edit-123',
+    name: 'Reforged Titan',
+    element: 'DARK',
+    power: 90,
+    attack: 820,
+    health: 950,
+    rarity: 'LEGENDARY',
+    effectText: 'Strikes with void fire.',
+    artKey: 'abyssal-titan',
+    sockets: ['burn'],
+  });
+  assert.equal(edited.valid, true);
+  assert.equal(edited.sanitized?.id, 'custom-edit-123');
+
+  const store = new Map<string, string>();
+  const prevStorage = (globalThis as { localStorage?: Storage }).localStorage;
+  (globalThis as { localStorage?: unknown }).localStorage = {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => store.set(k, v),
+    removeItem: (k: string) => store.delete(k),
+  };
+  try {
+    savePersistedDeletedItems([
+      {
+        id: 'del-card-1',
+        deletedAt: 1700000000000,
+        kind: 'card',
+        card: edited.sanitized!,
+      },
+      {
+        id: 'del-preset-1',
+        deletedAt: 1700000001000,
+        kind: 'forge-preset',
+        preset: {
+          id: 'preset-1',
+          name: 'Tank Preset',
+          power: 80,
+          attack: 600,
+          health: 950,
+          cardFrame: 'flame-x',
+          cardStyle: 'unclassic-basic',
+          powerStyle: 'default',
+          typeShape: 'default',
+          typeWidth: 100,
+          typeHeight: 100,
+          typeOffsetX: 0,
+          typeOffsetY: 0,
+          cardWidth: 100,
+          cardHeight: 100,
+          createdAt: 1700000000000,
+        },
+      },
+    ]);
+    const loaded = loadPersistedDeletedItems();
+    assert.equal(loaded.length, 2);
+    assert.equal(loaded[0].kind, 'card');
+    assert.equal(loaded[1].kind, 'forge-preset');
+  } finally {
+    (globalThis as { localStorage?: Storage }).localStorage = prevStorage;
+  }
+});
+
+test('loadPersistedCards respects DELETED_SEED_IDS and sanitize helpers validate backup payloads', () => {
+  const store = new Map<string, string>();
+  const prevStorage = (globalThis as { localStorage?: Storage }).localStorage;
+  (globalThis as { localStorage?: unknown }).localStorage = {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => store.set(k, v),
+    removeItem: (k: string) => store.delete(k),
+  };
+
+  try {
+    const deletedSeed = SEED_CARDS[0];
+    const remainingSeeds = SEED_CARDS.slice(1);
+    savePersistedCards(remainingSeeds);
+    savePersistedDeletedSeedIds([deletedSeed.id]);
+
+    const afterDelete = loadPersistedCards();
+    assert.equal(
+      afterDelete.some((c) => c.id === deletedSeed.id),
+      false
+    );
+    assert.equal(afterDelete.length, remainingSeeds.length);
+
+    savePersistedDeletedSeedIds([]);
+    const afterRestoreClear = loadPersistedCards();
+    assert.equal(
+      afterRestoreClear.some((c) => c.id === deletedSeed.id),
+      true
+    );
+  } finally {
+    (globalThis as { localStorage?: Storage }).localStorage = prevStorage;
+  }
+
+  const sanitizedDecks = sanitizeBattleDecksState(
+    {
+      equippedIndex: 9,
+      decks: [
+        {
+          name: 'void army',
+          leadHeroId: SEED_CARDS[1].id,
+          cardIds: [SEED_CARDS[0].id, 'missing-card-id'],
+        },
+      ],
+    },
+    SEED_CARDS
+  );
+  assert.ok(sanitizedDecks);
+  assert.equal(sanitizedDecks.equippedIndex, 0);
+  assert.equal(sanitizedDecks.decks[0].name, 'VOID ARMY');
+  assert.deepEqual(sanitizedDecks.decks[0].cardIds, [SEED_CARDS[0].id]);
+
+  const sanitizedImpacts = sanitizeTargetImpacts({
+    burn: {
+      effectId: 'burn',
+      artworkId: 'hellfire-conflagration',
+      timing: 'end-of-turn',
+      speed: 5,
+      transparency: 10,
+    },
+  });
+  assert.equal(sanitizedImpacts.burn.artworkId, 'hellfire-conflagration');
+  assert.equal(sanitizedImpacts.burn.timing, 'end-of-turn');
+  assert.equal(sanitizedImpacts.burn.speed, 2);
+  assert.equal(sanitizedImpacts.burn.transparency, 20);
 });

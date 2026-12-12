@@ -602,6 +602,8 @@ export interface GameSettings {
   explainTextHoverEnabled: boolean;
   /** Whether to show the floating name tag directly on cards on hover (field and hand). Default false. */
   showCardHoverNameplates: boolean;
+  /** When true, every card costs 1 Power to summon in battle (for testing). Default false. */
+  allCardsCostOnePower: boolean;
   /** Open/closed state of each collapsible Options block, saved by block id. */
   optionsSectionsOpen: Record<string, boolean>;
 }
@@ -650,3 +652,41 @@ export interface BattleDecksState {
   equippedIndex: number;
 }
 
+export type DeletedArchiveItem =
+  | {
+      id: string;
+      deletedAt: number;
+      kind: 'card';
+      card: CardData;
+    }
+  | {
+      id: string;
+      deletedAt: number;
+      kind: 'forge-preset';
+      preset: ForgePreset;
+    };
+
+export type BackupCategoryId =
+  | 'settings'
+  | 'decks'
+  | 'cards'
+  | 'targetImpacts'
+  | 'deletedItems'
+  | 'customArt';
+
+export interface FullGameBackupFile {
+  format: 'abyssal-legends-full-backup';
+  version: 2;
+  exportedAt: string;
+  categories: BackupCategoryId[];
+  settings?: GameSettings;
+  battleDecks?: BattleDecksState;
+  chosenHeroIds?: string[];
+  cards?: CardData[];
+  forgePresets?: ForgePreset[];
+  deletedSeedIds?: string[];
+  targetImpacts?: TargetImpactsMap;
+  deletedItems?: DeletedArchiveItem[];
+  customArt?: Record<string, string>;
+  customCardBackKeys?: string[];
+}

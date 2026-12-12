@@ -5,9 +5,12 @@ import {
   CENTER_SLOT_INDEX,
   checkBattleGridVictory,
   createInitialBattleGridState,
+  getCardSummonPowerCost,
+  getTurnMaxPower,
   GRID_SLOT_COUNT,
   moveOrSwapBoardUnit,
   pickEnemyAttackPair,
+  pickEnemySummonHandIndex,
   pickEnemySummonSlot,
   processBoardTargetImpactTicks,
   resolveBoardUnitAttack,
@@ -41,7 +44,9 @@ test('summonCardToSlot summons bare cards with zero hidden effects, and triggers
     playerHand: [oracle, ...state.playerHand.slice(1)],
   };
 
-  const bareRes = summonCardToSlot(bareHandState, 'player', 0, 3, 'p-unit-bare');
+  const bareRes = summonCardToSlot(bareHandState, 'player', 0, 3, 'p-unit-bare', false, {
+    allCardsCostOnePower: true,
+  });
   assert.equal(bareRes.summoned, true);
   assert.equal(bareRes.nextState.playerBoard[3]?.card.id, 'card-abyssal-oracle');
   assert.equal(bareRes.nextState.playerHand.length, 4);
@@ -53,6 +58,7 @@ test('summonCardToSlot summons bare cards with zero hidden effects, and triggers
   // When a card has summon-burst assigned in its wheel slots, summoning triggers it
   const burstCard = {
     ...SEED_CARDS[0],
+    power: 2,
     effectSlots: [
       { slotNumber: 1 as const, effectId: 'strike' as const, enabled: true, durationMs: 1500 },
       { slotNumber: 2 as const, effectId: 'summon-burst' as const, enabled: true, durationMs: 1500, value: 150 },
@@ -67,6 +73,7 @@ test('summonCardToSlot summons bare cards with zero hidden effects, and triggers
   };
   const burstRes = summonCardToSlot(burstHandState, 'player', 0, 3, 'p-unit-burst');
   assert.equal(burstRes.summoned, true);
+  assert.equal(burstRes.nextState.playerPower, 0);
   assert.equal(burstRes.nextState.enemyBoard[4]?.currentHealth, 920 - 150);
   assert.equal(burstRes.events[0]?.damage, 150);
 });
@@ -94,7 +101,9 @@ test('resolveBoardUnitAttack deals damage, marks attacker spent, moves KO card t
 test('AI picks strategic summon slot, targets player units, and beginNextPlayerTurn draws and refreshes', () => {
   let state = createInitialBattleGridState(SEED_CARDS, ['card-shadow-fiend']);
   // Summon player unit in slot 2
-  state = summonCardToSlot(state, 'player', 0, 2, 'p-1').nextState;
+  state = summonCardToSlot(state, 'player', 0, 2, 'p-1', false, {
+    allCardsCostOnePower: true,
+  }).nextState;
 
   const summonSlot = pickEnemySummonSlot(state);
   assert.equal(summonSlot, 2); // Mirrors player slot 2
@@ -115,7 +124,9 @@ test('AI picks strategic summon slot, targets player units, and beginNextPlayerT
 test('moveOrSwapBoardUnit moves units to empty slots and swaps occupied slots across all 9 fields', () => {
   let state = createInitialBattleGridState(SEED_CARDS, ['card-shadow-fiend']);
   // Summon a monster to slot 2 (index 2)
-  state = summonCardToSlot(state, 'player', 0, 2, 'p-unit-a').nextState;
+  state = summonCardToSlot(state, 'player', 0, 2, 'p-unit-a', false, {
+    allCardsCostOnePower: true,
+  }).nextState;
   const summonedCardId = state.playerBoard[2]!.card.id;
 
   // Move monster from slot 2 -> empty slot 7
@@ -168,7 +179,9 @@ test('resolveBoardUnitAttack applies distinct wheel mode effects (heal, curse, l
 
 test('resolveBoardUnitSupportAction heals or shields injured friendly allies on the field', () => {
   let state = createInitialBattleGridState(SEED_CARDS, ['card-shadow-fiend']);
-  state = summonCardToSlot(state, 'player', 0, 2, 'p-ally-1').nextState;
+  state = summonCardToSlot(state, 'player', 0, 2, 'p-ally-1', false, {
+    allCardsCostOnePower: true,
+  }).nextState;
   state.playerBoard[2] = {
     ...state.playerBoard[2]!,
     currentHealth: 200,
@@ -322,6 +335,68 @@ test('Target Impacts attach on burn hit and tick at configured turn boundary unt
   assert.equal(tickKo.events[0]?.ko, true);
   assert.equal(tickKo.nextState.enemyBoard[CENTER_SLOT_INDEX], null);
   assert.equal(tickKo.nextState.enemyGraveyard.length, 1);
+});
+
+test('Power scales by +2 each turn (Turn 1 = 2 Power, Turn 10 = 20 Power) and gates card summoning', () => {
+  assert.equal(getTurnMaxPower(1), 2);
+  assert.equal(getTurnMaxPower(2), 4);
+  assert.equal(getTurnMaxPower(10), 20);
+
+  let state = createInitialBattleGridState(SEED_CARDS, ['card-shadow-fiend']);
+  assert.equal(state.turnNumber, 1);
+  assert.equal(state.playerPower, 2);
+  assert.equal(state.playerMaxPower, 2);
+  assert.equal(state.enemyPower, 2);
+  assert.equal(state.enemyMaxPower, 2);
+
+  // An expensive card (e.g. power 85) cannot be summoned on Turn 1 without enough power
+  const highCostRes = summonCardToSlot(state, 'player', 0, 1, 'too-costly');
+  assert.equal(highCostRes.summoned, false);
+  assert.equal(highCostRes.nextState.playerPower, 2);
+
+  // With allCardsCostOnePower testing mode enabled, any card costs 1 power and deducts 1 power
+  assert.equal(getCardSummonPowerCost(state.playerHand[0], true), 1);
+  const testModeRes = summonCardToSlot(state, 'player', 0, 1, 'test-cost-1', false, {
+    allCardsCostOnePower: true,
+  });
+  assert.equal(testModeRes.summoned, true);
+  assert.equal(testModeRes.nextState.playerPower, 1);
+
+  // Advance turns from Turn 1 -> Turn 10 and verify max & current power reach 20
+  let progressed = state;
+  for (let t = 1; t < 10; t++) {
+    progressed = beginNextPlayerTurn(progressed);
+    assert.equal(progressed.turnNumber, t + 1);
+    assert.equal(progressed.playerMaxPower, (t + 1) * 2);
+    assert.equal(progressed.playerPower, (t + 1) * 2);
+    assert.equal(progressed.enemyMaxPower, (t + 1) * 2);
+    assert.equal(progressed.enemyPower, (t + 1) * 2);
+  }
+  assert.equal(progressed.turnNumber, 10);
+  assert.equal(progressed.playerPower, 20);
+  assert.equal(progressed.playerMaxPower, 20);
+
+  // Card with power 12 succeeds on Turn 10 and leaves 8 power
+  const midCostCard = { ...SEED_CARDS[0], id: 'card-mid-cost', power: 12 };
+  const turn10WithMid = {
+    ...progressed,
+    playerHand: [midCostCard, ...progressed.playerHand],
+  };
+  const midRes = summonCardToSlot(turn10WithMid, 'player', 0, 2, 'mid-unit');
+  assert.equal(midRes.summoned, true);
+  assert.equal(midRes.nextState.playerPower, 8);
+
+  // Enemy affordable card picker skips too-expensive cards and finds affordable ones
+  assert.equal(pickEnemySummonHandIndex(state, false), -1);
+  assert.equal(pickEnemySummonHandIndex(state, true) !== -1, true);
+  const enemyWithOneCheap = {
+    ...state,
+    enemyHand: [
+      { ...SEED_CARDS[0], power: 60 },
+      { ...SEED_CARDS[1], power: 2 },
+    ],
+  };
+  assert.equal(pickEnemySummonHandIndex(enemyWithOneCheap, false), 1);
 });
 
 

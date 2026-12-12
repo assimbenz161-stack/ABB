@@ -5,6 +5,7 @@ import type {
   BattleDecksState,
   CardData,
   CombatantState,
+  DeletedArchiveItem,
   ElementType,
   ForgePreset,
   GameSettings,
@@ -20,6 +21,8 @@ export const STORAGE_KEYS = {
   BATTLE_DECKS: 'abyssal_legends_battle_decks_v1',
   EFFECTS_RESET_V2: 'abyssal_legends_effects_reset_v2',
   FORGE_PRESETS: 'abyssal_legends_forge_presets_v1',
+  DELETED_ITEMS: 'abyssal_legends_deleted_items_v1',
+  DELETED_SEED_IDS: 'abyssal_legends_deleted_seed_ids_v1',
 };
 
 /** Battle Deck Builder limits (see BattleDeckBuilderView). */
@@ -612,6 +615,27 @@ export function buildEnemyEncounterSquad(
   return squad;
 }
 
+export function loadPersistedDeletedSeedIds(): string[] {
+  try {
+    if (typeof localStorage === 'undefined') return [];
+    const raw = localStorage.getItem(STORAGE_KEYS.DELETED_SEED_IDS);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((id): id is string => typeof id === 'string' && id.length > 0);
+  } catch {
+    return [];
+  }
+}
+
+export function savePersistedDeletedSeedIds(ids: string[]): void {
+  try {
+    localStorage.setItem(STORAGE_KEYS.DELETED_SEED_IDS, JSON.stringify(ids));
+  } catch {
+    // Ignore
+  }
+}
+
 export function loadPersistedCards(): CardData[] {
   try {
     if (typeof localStorage === 'undefined') return SEED_CARDS;
@@ -621,10 +645,14 @@ export function loadPersistedCards(): CardData[] {
       return SEED_CARDS;
     }
     const parsed = JSON.parse(raw) as CardData[];
-    if (!Array.isArray(parsed) || parsed.length === 0) return SEED_CARDS;
-    // Merge seed cards added after the save was written (e.g. new monsters).
+    if (!Array.isArray(parsed)) return SEED_CARDS;
+    const deletedSeedIds = new Set(loadPersistedDeletedSeedIds());
+    if (parsed.length === 0 && deletedSeedIds.size === 0) return SEED_CARDS;
+    // Merge seed cards added after the save was written (skipping explicitly deleted seeds).
     const savedIds = new Set(parsed.map((c) => c?.id).filter(Boolean));
-    const missingSeeds = SEED_CARDS.filter((c) => !savedIds.has(c.id));
+    const missingSeeds = SEED_CARDS.filter(
+      (c) => !savedIds.has(c.id) && !deletedSeedIds.has(c.id)
+    );
     let merged = missingSeeds.length > 0 ? [...parsed, ...missingSeeds] : parsed;
 
     // One-time migration: strip all legacy default effects & recompute effectText strictly from assigned wheel slots.
@@ -678,7 +706,7 @@ export function savePersistedDeck(ids: string[]): void {
   }
 }
 
-function sanitizeBattleDecksState(raw: unknown, allCards: CardData[]): BattleDecksState | null {
+export function sanitizeBattleDecksState(raw: unknown, allCards: CardData[]): BattleDecksState | null {
   if (!raw || typeof raw !== 'object') return null;
   const parsed = raw as Partial<BattleDecksState>;
   if (!Array.isArray(parsed.decks) || parsed.decks.length === 0) return null;
@@ -762,7 +790,9 @@ export const DEFAULT_OPTIONS_SECTIONS_OPEN: Record<string, boolean> = {
   'speed-draw-card': false,
   'ai-control-speed': false,
   'battle-start-intro': false,
+  testing: true,
   admin: true,
+  'store-all-data': true,
 };
 
 /** Default values for every option. RESET ALL writes these back. */
@@ -827,6 +857,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   explainTextFont: 'display',
   explainTextHoverEnabled: true,
   showCardHoverNameplates: false,
+  allCardsCostOnePower: false,
   optionsSectionsOpen: { ...DEFAULT_OPTIONS_SECTIONS_OPEN },
 };
 
@@ -936,6 +967,10 @@ export function sanitizeSettings(input: unknown): GameSettings {
       showCardHoverNameplates:
         typeof parsed.showCardHoverNameplates === 'boolean'
           ? parsed.showCardHoverNameplates
+          : false,
+      allCardsCostOnePower:
+        typeof parsed.allCardsCostOnePower === 'boolean'
+          ? parsed.allCardsCostOnePower
           : false,
       optionsSectionsOpen: loadOptionsSectionsOpen(parsed.optionsSectionsOpen),
   };
@@ -1091,6 +1126,41 @@ export function loadPersistedForgePresets(): ForgePreset[] {
 export function savePersistedForgePresets(presets: ForgePreset[]): void {
   try {
     localStorage.setItem(STORAGE_KEYS.FORGE_PRESETS, JSON.stringify(presets));
+  } catch {
+    // Ignore
+  }
+}
+
+export function sanitizeDeletedItems(raw: unknown): DeletedArchiveItem[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((item): item is DeletedArchiveItem => {
+    if (!item || typeof item.id !== 'string' || typeof item.deletedAt !== 'number') {
+      return false;
+    }
+    if (item.kind === 'card') {
+      return Boolean(item.card && typeof item.card.id === 'string' && typeof item.card.name === 'string');
+    }
+    if (item.kind === 'forge-preset') {
+      return Boolean(item.preset && typeof item.preset.id === 'string' && typeof item.preset.name === 'string');
+    }
+    return false;
+  });
+}
+
+export function loadPersistedDeletedItems(): DeletedArchiveItem[] {
+  try {
+    if (typeof localStorage === 'undefined') return [];
+    const raw = localStorage.getItem(STORAGE_KEYS.DELETED_ITEMS);
+    if (!raw) return [];
+    return sanitizeDeletedItems(JSON.parse(raw));
+  } catch {
+    return [];
+  }
+}
+
+export function savePersistedDeletedItems(items: DeletedArchiveItem[]): void {
+  try {
+    localStorage.setItem(STORAGE_KEYS.DELETED_ITEMS, JSON.stringify(items));
   } catch {
     // Ignore
   }

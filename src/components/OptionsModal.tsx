@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Check,
+  Database,
   Download,
   Volume2,
   Settings,
@@ -12,8 +14,9 @@ import {
   Sparkles,
   Layout,
   Upload,
+  Zap,
 } from 'lucide-react';
-import type { GameSettings } from '../types/game';
+import type { BackupCategoryId, FullGameBackupFile, GameSettings } from '../types/game';
 import { DEFAULT_SETTINGS, sanitizeSettings } from '../game/cardLogic';
 import { soundEngine } from '../audio/soundEngine';
 
@@ -88,6 +91,61 @@ const OptionsSection: React.FC<{
   );
 };
 
+const BACKUP_CATEGORY_OPTIONS: {
+  id: BackupCategoryId;
+  label: string;
+  description: string;
+}[] = [
+  {
+    id: 'settings',
+    label: 'SETTINGS BACKUP',
+    description: 'Audio, board sizes, hover timings, scroll wheel & admin preferences.',
+  },
+  {
+    id: 'decks',
+    label: 'DECKS BACKUP',
+    description: 'All saved battle decks, commanders & chosen hero squad.',
+  },
+  {
+    id: 'cards',
+    label: 'CARDS & FORGED CARDS',
+    description: 'Custom forged cards, edited cards, forge presets & deleted seed state.',
+  },
+  {
+    id: 'targetImpacts',
+    label: 'TARGET IMPACTS & EFFECTS',
+    description: 'Continuous target impact visuals, timings, speeds & opacity settings.',
+  },
+  {
+    id: 'deletedItems',
+    label: 'DELETED STUFF ARCHIVE',
+    description: 'Archived deleted cards & forge presets waiting to be restored.',
+  },
+  {
+    id: 'customArt',
+    label: 'CUSTOM ARTWORK & CARD BACKS',
+    description: 'Generated or uploaded custom card/arena art & custom card backs.',
+  },
+];
+
+const DEFAULT_BACKUP_SELECTION: Record<BackupCategoryId, boolean> = {
+  settings: true,
+  decks: true,
+  cards: true,
+  targetImpacts: true,
+  deletedItems: true,
+  customArt: true,
+};
+
+interface BackupCounts {
+  decks: number;
+  cards: number;
+  forgedCards: number;
+  forgePresets: number;
+  deletedItems: number;
+  customArt: number;
+}
+
 interface OptionsModalProps {
   isOpen: boolean;
   settings: GameSettings;
@@ -97,6 +155,15 @@ interface OptionsModalProps {
   onOpenLibraries: () => void;
   /** When true, modal is draggable with transparent background for in-battle adjustments */
   battleMode?: boolean;
+  backupCounts?: BackupCounts;
+  onExportBackup?: (selected: Record<BackupCategoryId, boolean>) => FullGameBackupFile;
+  onImportBackup?: (
+    rawJson: unknown,
+    selected: Record<BackupCategoryId, boolean>
+  ) => Promise<{
+    importedCategories: BackupCategoryId[];
+    availableCategories: BackupCategoryId[];
+  }>;
 }
 
 export const OptionsModal: React.FC<OptionsModalProps> = ({
@@ -107,6 +174,9 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
   onOpenCardForge,
   onOpenLibraries,
   battleMode = false,
+  backupCounts,
+  onExportBackup,
+  onImportBackup,
 }) => {
   const [position, setPosition] = useState(() => ({
     x: typeof window !== 'undefined' ? window.innerWidth / 2 : 0,
@@ -115,6 +185,10 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
   const viewportWidth = typeof window !== 'undefined' ? window.innerWidth : 0;
   const viewportHeight = typeof window !== 'undefined' ? window.innerHeight : 0;
   const [isDragging, setIsDragging] = useState(false);
+  const [selectedBackupCategories, setSelectedBackupCategories] = useState<
+    Record<BackupCategoryId, boolean>
+  >(() => ({ ...DEFAULT_BACKUP_SELECTION }));
+  const [isBackupBusy, setIsBackupBusy] = useState(false);
   const [backupMessage, setBackupMessage] = useState<string | null>(null);
   const [backupError, setBackupError] = useState<string | null>(null);
   const importInputRef = useRef<HTMLInputElement | null>(null);
@@ -153,7 +227,7 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
   const handleMouseDown = (e: React.MouseEvent) => {
     if (!battleMode) return;
     const target = e.target as HTMLElement;
-    if (target.closest('button') || target.closest('input')) return;
+    if (target.closest('button') || target.closest('input') || target.closest('label')) return;
 
     setIsDragging(true);
     dragStartRef.current = {
@@ -207,56 +281,154 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
     });
   };
 
-  const handleExportSettings = () => {
+  const selectedCategoryCount = BACKUP_CATEGORY_OPTIONS.filter(
+    (opt) => selectedBackupCategories[opt.id]
+  ).length;
+
+  const toggleBackupCategory = (id: BackupCategoryId) => {
+    soundEngine.playClick();
+    setBackupMessage(null);
+    setBackupError(null);
+    setSelectedBackupCategories((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const setAllBackupCategories = (checked: boolean) => {
+    soundEngine.playClick();
+    setBackupMessage(null);
+    setBackupError(null);
+    setSelectedBackupCategories({
+      settings: checked,
+      decks: checked,
+      cards: checked,
+      targetImpacts: checked,
+      deletedItems: checked,
+      customArt: checked,
+    });
+  };
+
+  const getCategoryMetaLabel = (id: BackupCategoryId): string | null => {
+    if (!backupCounts) return null;
+    switch (id) {
+      case 'decks':
+        return `${backupCounts.decks} ${backupCounts.decks === 1 ? 'deck' : 'decks'}`;
+      case 'cards':
+        return `${backupCounts.forgedCards} forged · ${backupCounts.cards} cards · ${backupCounts.forgePresets} presets`;
+      case 'deletedItems':
+        return `${backupCounts.deletedItems} archived`;
+      case 'customArt':
+        return `${backupCounts.customArt} cached`;
+      default:
+        return null;
+    }
+  };
+
+  const handleExportAllData = () => {
+    if (selectedCategoryCount === 0) {
+      setBackupMessage(null);
+      setBackupError('Select at least one data checkbox to export.');
+      return;
+    }
     try {
-      const backup = {
-        format: 'abyssal-legends-settings',
-        version: 1,
-        exportedAt: new Date().toISOString(),
-        settings,
-      };
-      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+      const payload = onExportBackup
+        ? onExportBackup(selectedBackupCategories)
+        : {
+            format: 'abyssal-legends-settings',
+            version: 1,
+            exportedAt: new Date().toISOString(),
+            settings,
+          };
+      const dateStr = new Date().toISOString().slice(0, 10);
+      const isFull = selectedCategoryCount === BACKUP_CATEGORY_OPTIONS.length;
+      const fileName = isFull
+        ? `abyssal-legends-full-backup-${dateStr}.json`
+        : `abyssal-legends-backup-${dateStr}.json`;
+
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `abyssal-legends-settings-${new Date().toISOString().slice(0, 10)}.json`;
+      link.download = fileName;
       document.body.appendChild(link);
       link.click();
       link.remove();
       URL.revokeObjectURL(url);
       soundEngine.playClick();
       setBackupError(null);
-      setBackupMessage('Settings backup downloaded.');
+      setBackupMessage(
+        isFull
+          ? 'Complete game backup downloaded in one JSON file.'
+          : `Exported ${selectedCategoryCount} selected ${selectedCategoryCount === 1 ? 'category' : 'categories'} into one JSON file.`
+      );
     } catch {
       setBackupMessage(null);
-      setBackupError('Could not create the settings backup.');
+      setBackupError('Could not create the backup file.');
     }
   };
 
-  const handleImportSettings = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImportAllData = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
 
+    if (selectedCategoryCount === 0) {
+      setBackupMessage(null);
+      setBackupError('Check at least one category before importing a backup file.');
+      return;
+    }
+
+    setIsBackupBusy(true);
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
       try {
-        const parsed = JSON.parse(String(reader.result)) as { format?: string; settings?: unknown };
-        if (parsed.format !== 'abyssal-legends-settings' || parsed.settings === undefined) {
-          throw new Error('Invalid backup format');
+        const parsed = JSON.parse(String(reader.result)) as unknown;
+        if (onImportBackup) {
+          const { importedCategories, availableCategories } = await onImportBackup(
+            parsed,
+            selectedBackupCategories
+          );
+          if (importedCategories.length === 0) {
+            const availNames = availableCategories
+              .map(
+                (id) => BACKUP_CATEGORY_OPTIONS.find((opt) => opt.id === id)?.label ?? id
+              )
+              .join(', ');
+            setBackupMessage(null);
+            setBackupError(
+              availableCategories.length > 0
+                ? `This backup contains: ${availNames}. Check the matching boxes above to import them.`
+                : 'No importable data found in this file.'
+            );
+          } else {
+            const importedNames = importedCategories
+              .map(
+                (id) => BACKUP_CATEGORY_OPTIONS.find((opt) => opt.id === id)?.label ?? id
+              )
+              .join(', ');
+            soundEngine.playClick();
+            setBackupError(null);
+            setBackupMessage(`Imported: ${importedNames}.`);
+          }
+        } else {
+          const legacy = parsed as { format?: string; settings?: unknown };
+          if (legacy.format !== 'abyssal-legends-settings' || legacy.settings === undefined) {
+            throw new Error('Invalid backup format');
+          }
+          const restored = sanitizeSettings(legacy.settings);
+          soundEngine.setVolume(restored.soundVolume);
+          onUpdateSettings(restored);
+          soundEngine.playClick();
+          setBackupError(null);
+          setBackupMessage('Settings imported successfully.');
         }
-        const restored = sanitizeSettings(parsed.settings);
-        soundEngine.setVolume(restored.soundVolume);
-        onUpdateSettings(restored);
-        soundEngine.playClick();
-        setBackupError(null);
-        setBackupMessage('Settings imported successfully.');
       } catch {
         setBackupMessage(null);
-        setBackupError('This file is not a valid Abyssal Legends settings backup.');
+        setBackupError('This file is not a valid Abyssal Legends backup file.');
+      } finally {
+        setIsBackupBusy(false);
       }
     };
     reader.onerror = () => {
+      setIsBackupBusy(false);
       setBackupMessage(null);
       setBackupError('Could not read the selected backup file.');
     };
@@ -1354,6 +1526,53 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
             </div>
           </OptionsSection>
 
+          {/* BATTLE TESTING Section */}
+          <OptionsSection
+            title="TESTING"
+            icon={<Zap className="w-4 h-4 text-sky-300" />}
+            isOpen={isSectionOpen('testing')}
+            onToggle={() => handleToggleSection('testing')}
+          >
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <div className="text-[11px] font-semibold tracking-wide text-[#f3ead8]">
+                  ALL CARDS COST 1 POWER (TESTING)
+                </div>
+                <p className="text-[10px] leading-relaxed text-[#a99a82] mt-0.5">
+                  Normally cards cost their Power rating and max Power increases by +2 each turn
+                  (Turn 1 = 2, Turn 10 = 20). Turn this ON to make every card cost 1 Power for testing.
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={settings.allCardsCostOnePower ?? false}
+                aria-label="All Cards Cost 1 Power For Testing"
+                onClick={() => {
+                  const nextVal = !(settings.allCardsCostOnePower ?? false);
+                  soundEngine.playToggle(nextVal);
+                  onUpdateSettings({
+                    ...settings,
+                    allCardsCostOnePower: nextVal,
+                  });
+                }}
+                className={`relative inline-flex items-center w-14 h-7 rounded-full border-2 transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 ${
+                  settings.allCardsCostOnePower
+                    ? 'bg-sky-600 border-sky-300 shadow-[0_0_12px_rgba(56,189,248,0.55)]'
+                    : 'bg-[#221c17] border-[#59432d]'
+                }`}
+              >
+                <span
+                  className={`inline-block w-5 h-5 rounded-full transition-transform duration-150 ${
+                    settings.allCardsCostOnePower
+                      ? 'translate-x-7 bg-gradient-to-b from-[#e0f2fe] to-[#38bdf8]'
+                      : 'translate-x-1 bg-[#837666]'
+                  }`}
+                />
+              </button>
+            </div>
+          </OptionsSection>
+
           {/* ADMIN Toggle Section */}
           <OptionsSection
             title="ADMIN"
@@ -1680,55 +1899,142 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
               </div>
             )}
           </OptionsSection>
-        </div>
 
-        {/* Settings backup controls */}
-        <div className="mt-5 fantasy-inset rounded-lg p-4">
-          <div className="flex items-center justify-between gap-3 mb-1">
-            <span className="font-display text-sm font-bold tracking-wider text-[#f3cf88]">
-              SETTINGS BACKUP
-            </span>
-            <span className="text-[10px] text-[#a99a82]">JSON FILE</span>
-          </div>
-          <p className="text-[10px] leading-relaxed text-[#a99a82] mb-3">
-            Export your settings before changing browsers, then import the file on the other browser.
-          </p>
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={handleExportSettings}
-              className="btn-bronze-gold py-2 px-2 rounded-md flex items-center justify-center gap-1.5 font-display text-[10px] font-bold tracking-wider text-amber-100 cursor-pointer"
-            >
-              <Download className="w-3.5 h-3.5" />
-              EXPORT
-            </button>
-            <button
-              type="button"
-              onClick={() => importInputRef.current?.click()}
-              className="btn-bronze-stone py-2 px-2 rounded-md flex items-center justify-center gap-1.5 font-display text-[10px] font-bold tracking-wider text-[#f3ead8] cursor-pointer"
-            >
-              <Upload className="w-3.5 h-3.5" />
-              IMPORT
-            </button>
-          </div>
-          <input
-            ref={importInputRef}
-            type="file"
-            accept="application/json,.json"
-            onChange={handleImportSettings}
-            className="hidden"
-            aria-label="Import settings backup"
-          />
-          {backupMessage && (
-            <p role="status" className="mt-2 text-[10px] text-emerald-300">
-              {backupMessage}
-            </p>
-          )}
-          {backupError && (
-            <p role="alert" className="mt-2 text-[10px] text-rose-300">
-              {backupError}
-            </p>
-          )}
+          {/* STORE ALL DATA Section (placed right under ADMIN) */}
+          <OptionsSection
+            title="STORE ALL DATA"
+            icon={<Database className="w-4 h-4 text-[#e6b96d]" />}
+            isOpen={isSectionOpen('store-all-data')}
+            onToggle={() => handleToggleSection('store-all-data')}
+          >
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[10.5px] leading-relaxed text-[#b8aa93]">
+                  Check any combination below to bundle into one JSON backup file, or pick which data to restore when importing.
+                </p>
+                <span className="shrink-0 text-[9.5px] font-mono-nums font-bold px-2 py-0.5 rounded bg-[#181310] border border-[#5a442e] text-amber-200">
+                  {selectedCategoryCount}/{BACKUP_CATEGORY_OPTIONS.length}
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-display font-bold tracking-wider text-[#d9ccb4]">
+                  INCLUDE IN BACKUP FILE
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setAllBackupCategories(true)}
+                    className="px-2 py-1 rounded border border-[#6e563a] bg-[#2a2420] text-[9.5px] font-display font-bold tracking-wider text-amber-200 hover:border-amber-400 cursor-pointer"
+                  >
+                    CHECK ALL
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAllBackupCategories(false)}
+                    className="px-2 py-1 rounded border border-[#5a442e] bg-[#181310] text-[9.5px] font-display font-bold tracking-wider text-[#a99a82] hover:border-[#8e6e43] cursor-pointer"
+                  >
+                    CLEAR
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                {BACKUP_CATEGORY_OPTIONS.map((opt) => {
+                  const checked = selectedBackupCategories[opt.id];
+                  const meta = getCategoryMetaLabel(opt.id);
+                  return (
+                    <label
+                      key={opt.id}
+                      className={`flex items-start gap-2.5 p-2.5 rounded-lg border transition-all cursor-pointer select-none ${
+                        checked
+                          ? 'bg-[#261c12] border-amber-500/60 shadow-[0_0_10px_rgba(245,158,11,0.12)]'
+                          : 'bg-[#15110e] border-[#3d2e20] opacity-75 hover:opacity-100 hover:border-[#6e563a]'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleBackupCategory(opt.id)}
+                        className="sr-only"
+                        aria-label={opt.label}
+                      />
+                      <span
+                        aria-hidden="true"
+                        className={`mt-0.5 w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-colors ${
+                          checked
+                            ? 'bg-amber-500 border-amber-300 text-[#1a1106]'
+                            : 'bg-[#120e0b] border-[#6e563a] text-transparent'
+                        }`}
+                      >
+                        <Check className="w-3 h-3 stroke-[3]" />
+                      </span>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <span
+                            className={`font-display text-[11px] font-bold tracking-wider ${
+                              checked ? 'text-[#f3cf88]' : 'text-[#b8aa93]'
+                            }`}
+                          >
+                            {opt.label}
+                          </span>
+                          {meta && (
+                            <span className="text-[9.5px] font-mono-nums text-[#a99a82]">
+                              {meta}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[9.5px] leading-snug text-[#a99a82] mt-0.5">
+                          {opt.description}
+                        </p>
+                      </div>
+                    </label>
+                  );
+                })}
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                <button
+                  type="button"
+                  disabled={isBackupBusy || selectedCategoryCount === 0}
+                  onClick={handleExportAllData}
+                  className="btn-bronze-gold py-2.5 px-2 rounded-md flex items-center justify-center gap-1.5 font-display text-[10.5px] font-bold tracking-wider text-amber-100 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  EXPORT SELECTED
+                </button>
+                <button
+                  type="button"
+                  disabled={isBackupBusy || selectedCategoryCount === 0}
+                  onClick={() => importInputRef.current?.click()}
+                  className="btn-bronze-stone py-2.5 px-2 rounded-md flex items-center justify-center gap-1.5 font-display text-[10.5px] font-bold tracking-wider text-[#f3ead8] cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  {isBackupBusy ? 'IMPORTING...' : 'IMPORT FILE'}
+                </button>
+              </div>
+
+              <input
+                ref={importInputRef}
+                type="file"
+                accept="application/json,.json"
+                onChange={handleImportAllData}
+                className="hidden"
+                aria-label="Import game data backup"
+              />
+
+              {backupMessage && (
+                <p role="status" className="text-[10.5px] text-emerald-300 leading-relaxed">
+                  {backupMessage}
+                </p>
+              )}
+              {backupError && (
+                <p role="alert" className="text-[10.5px] text-rose-300 leading-relaxed">
+                  {backupError}
+                </p>
+              )}
+            </div>
+          </OptionsSection>
         </div>
 
         {/* Bottom Buttons */}

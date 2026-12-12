@@ -26,10 +26,28 @@ export const GRID_SLOT_COUNT = 9;
 export const CENTER_SLOT_INDEX = 4; // Slot 5 of 1..9
 export const MAX_HAND_SIZE = 10;
 export const MAX_SUMMONS_PER_TURN = 2;
+export const INITIAL_TURN_POWER = 2;
+export const POWER_PER_TURN_STEP = 2;
+
+export function getTurnMaxPower(turnNumber: number): number {
+  return Math.max(1, Math.floor(turnNumber)) * POWER_PER_TURN_STEP;
+}
+
+export function getCardSummonPowerCost(
+  card: Pick<CardData, 'power'>,
+  allCardsCostOnePower = false
+): number {
+  if (allCardsCostOnePower) return 1;
+  return clampNumber(card.power, 0, 100);
+}
 
 export interface BattleGridState {
   turnNumber: number;
   summonsRemaining: number;
+  playerPower: number;
+  playerMaxPower: number;
+  enemyPower: number;
+  enemyMaxPower: number;
   playerBoard: (BattleBoardUnit | null)[];
   enemyBoard: (BattleBoardUnit | null)[];
   playerHand: CardData[];
@@ -202,9 +220,15 @@ export function createInitialBattleGridState(
   const enemyHand = fullEnemyPool.slice(0, 5);
   const enemyDeck = fullEnemyPool.slice(5); // 24 cards
 
+  const startingPower = getTurnMaxPower(1);
+
   return {
     turnNumber: 1,
     summonsRemaining: MAX_SUMMONS_PER_TURN,
+    playerPower: startingPower,
+    playerMaxPower: startingPower,
+    enemyPower: startingPower,
+    enemyMaxPower: startingPower,
     playerBoard,
     enemyBoard,
     playerHand,
@@ -263,7 +287,8 @@ export function summonCardToSlot(
   handIndex: number,
   slotIndex: number,
   uid: string,
-  skipDraw: boolean = false
+  skipDraw: boolean = false,
+  options?: { allCardsCostOnePower?: boolean }
 ): {
   nextState: BattleGridState;
   summoned: boolean;
@@ -294,6 +319,12 @@ export function summonCardToSlot(
   }
 
   const card = hand[handIndex];
+  const summonCost = getCardSummonPowerCost(card, options?.allCardsCostOnePower ?? false);
+  const availablePower = side === 'player' ? state.playerPower : state.enemyPower;
+  if (availablePower < summonCost) {
+    return { nextState: state, summoned: false, events: [], drawn: 0, intendedDraw: 0 };
+  }
+
   const nextHand = hand.filter((_, idx) => idx !== handIndex);
   const unit = createBoardUnit(card, uid, false);
   board[slotIndex] = unit;
@@ -384,6 +415,10 @@ export function summonCardToSlot(
     ...state,
     summonsRemaining:
       side === 'player' ? Math.max(0, state.summonsRemaining - 1) : state.summonsRemaining,
+    playerPower:
+      side === 'player' ? Math.max(0, state.playerPower - summonCost) : state.playerPower,
+    enemyPower:
+      side === 'enemy' ? Math.max(0, state.enemyPower - summonCost) : state.enemyPower,
     playerBoard: side === 'player' ? board : enemyBoard,
     enemyBoard: side === 'player' ? enemyBoard : board,
     playerHand: side === 'player' ? handAfterDraw : state.playerHand,
@@ -1089,13 +1124,39 @@ export function drawCardForSide(state: BattleGridState, side: 'player' | 'enemy'
 
 export function beginNextPlayerTurn(state: BattleGridState): BattleGridState {
   const drawn = drawCardForSide(state, 'player');
+  const nextTurnNumber = state.turnNumber + 1;
+  const nextMaxPower = getTurnMaxPower(nextTurnNumber);
   return {
     ...drawn,
-    turnNumber: state.turnNumber + 1,
+    turnNumber: nextTurnNumber,
     summonsRemaining: MAX_SUMMONS_PER_TURN,
+    playerPower: nextMaxPower,
+    playerMaxPower: nextMaxPower,
+    enemyPower: nextMaxPower,
+    enemyMaxPower: nextMaxPower,
     playerBoard: drawn.playerBoard.map((u) => (u ? { ...u, hasAttacked: false } : null)),
     enemyBoard: drawn.enemyBoard.map((u) => (u ? { ...u, hasAttacked: false } : null)),
   };
+}
+
+export function pickEnemySummonHandIndex(
+  state: BattleGridState,
+  allCardsCostOnePower = false
+): number {
+  let bestIdx = -1;
+  let bestScore = -1;
+  for (let i = 0; i < state.enemyHand.length; i++) {
+    const card = state.enemyHand[i];
+    const cost = getCardSummonPowerCost(card, allCardsCostOnePower);
+    if (cost <= state.enemyPower) {
+      const score = cost * 1000 + card.attack + card.health;
+      if (score > bestScore) {
+        bestScore = score;
+        bestIdx = i;
+      }
+    }
+  }
+  return bestIdx;
 }
 
 export function pickEnemySummonSlot(state: BattleGridState): number | null {

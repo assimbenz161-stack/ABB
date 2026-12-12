@@ -28,6 +28,7 @@ interface GameCardProps {
   currentHealth?: number;
   maxHealth?: number;
   attackOverride?: number;
+  powerOverride?: number;
   statuses?: StatusState;
   usedSocketIndices?: number[];
   socketCooldowns?: Record<number, number>;
@@ -81,6 +82,7 @@ export const GameCard: React.FC<GameCardProps> = ({
   currentHealth,
   maxHealth,
   attackOverride,
+  powerOverride,
   statuses,
   usedSocketIndices = [],
   socketCooldowns = {},
@@ -928,7 +930,7 @@ export const GameCard: React.FC<GameCardProps> = ({
                   fontSize: `calc(${compact ? 17 : 20}px * var(--power-badge-scale, 1))`,
                 }}
               >
-                {card.power}
+                {powerOverride ?? card.power}
               </span>
             </div>
           </div>

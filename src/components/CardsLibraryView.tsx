@@ -29,10 +29,12 @@ import type {
   AttackArtId,
   CardData,
   CardWheelSlot,
+  DeletedArchiveItem,
   EffectArtByMode,
   EffectDurationByMode,
   ElementType,
   EffectModeId,
+  ForgePreset,
   RarityTier,
   SummonArtId,
   TargetImpactConfig,
@@ -55,9 +57,8 @@ import { SummonPreviewModal } from './SummonPreviewModal';
 import { TargetImpactArtworkThumb } from './TargetImpactOverlay';
 import { TargetImpactPreviewModal } from './TargetImpactPreviewModal';
 import { LibraryCardForgePanel } from './LibraryCardForgePanel';
-import { POWER_SOCKETS } from '../data/powerSockets';
 import { AI_ART_PROMPTS, BUNDLED_ART_URLS } from '../data/artRegistry';
-import { ElementEmblem, PowerSocketIcon } from './PowerSocketIcon';
+import { ElementEmblem } from './PowerSocketIcon';
 import { soundEngine } from '../audio/soundEngine';
 import { getCardStyleSpec } from '../game/cardForgeStyles';
 import {
@@ -105,7 +106,12 @@ interface CardsLibraryViewProps {
   onAssignArtKey?: (targetKey: string, url: string) => Promise<void>;
   onBack: () => void;
   onDeleteCustomCard?: (cardId: string) => void;
-  /** Persists an edited card (used by APPLY EFFECT TO CARD). */
+  /** Archived items deleted from across the game (cards, forge presets). */
+  deletedItems?: DeletedArchiveItem[];
+  onArchiveDeletedPreset?: (preset: ForgePreset) => void;
+  onRestoreDeletedItem?: (deletedItemId: string) => void;
+  externalPresetsSyncKey?: number;
+  /** Persists an edited card (used by APPLY EFFECT TO CARD & Card Forge Modify). */
   onUpdateCard?: (card: CardData) => void;
   /** Persists a newly forged custom card into the library. */
   onSaveCard?: (card: CardData) => void;
@@ -125,7 +131,7 @@ interface CardsLibraryViewProps {
 }
 
 export type MainCategory = 'core-principles' | 'art-forge' | 'general';
-type GeneralSubTab = 'tutorial' | 'all' | 'arena-art';
+type GeneralSubTab = 'tutorial' | 'all' | 'arena-art' | 'deleted';
 export type ArtForgeSubTab =
   | 'effect-triggers'
   | 'summon-arts'
@@ -224,6 +230,10 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
   onAssignArtKey,
   onBack,
   onDeleteCustomCard,
+  deletedItems = [],
+  onArchiveDeletedPreset,
+  onRestoreDeletedItem,
+  externalPresetsSyncKey = 0,
   onUpdateCard,
   onSaveCard,
   onAddToBattleDeck,
@@ -270,6 +280,21 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
     return [];
   });
 
+  useEffect(() => {
+    if (externalPresetsSyncKey === 0) return;
+    try {
+      const raw = localStorage.getItem('saved_custom_card_back_keys');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          setCustomCardBackKeys(
+            parsed.filter((k): k is string => typeof k === 'string' && k.length > 0)
+          );
+        }
+      }
+    } catch {}
+  }, [externalPresetsSyncKey]);
+
   const [assigningCardBack, setAssigningCardBack] = useState<{
     key: string;
     title: string;
@@ -290,10 +315,19 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [rarityFilter, setRarityFilter] = useState<'ALL' | RarityTier>('ALL');
   const [elementFilter, setElementFilter] = useState<'ALL' | ElementType>('ALL');
-  const [inspectedCard, setInspectedCard] = useState<CardData | null>(null);
+  const [editingForgeCardId, setEditingForgeCardId] = useState<string | null>(null);
+
+  const editingForgeCard = useMemo(
+    () => (editingForgeCardId ? cards.find((c) => c.id === editingForgeCardId) ?? null : null),
+    [cards, editingForgeCardId]
+  );
 
   const tutorialCard =
     cards.find((c) => c.id === tutorialCardId) || cards[0];
+  const tutorialWheelSlots = useMemo(
+    () => getCardWheelSlots(tutorialCard ?? null),
+    [tutorialCard]
+  );
 
   const filteredCards = useMemo(() => {
     return cards.filter((c) => {
@@ -1074,8 +1108,12 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
             <p className="text-[11px] sm:text-xs text-[#b5a58d]">
               {cards.length} Total Cards ·{' '}
               {mainCategory === 'art-forge' && artForgeSubTab === 'card-forge'
-                ? 'Card Forge & Creation Studio'
-                : 'Tutorial Guide & Full Collection'}
+                ? editingForgeCard
+                  ? `Modifying ${editingForgeCard.name}`
+                  : 'Card Forge & Creation Studio'
+                : mainCategory === 'general' && generalSubTab === 'deleted'
+                ? `Deleted Stuff Archive (${deletedItems.length})`
+                : 'Battle Mode Archive & Collection'}
             </p>
           </div>
         </div>
@@ -1180,6 +1218,21 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
             >
               <BookOpen className="w-3.5 h-3.5" />
               TUTORIAL GUIDE
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                setGeneralSubTab('deleted');
+              }}
+              className={`px-4 py-1.5 rounded font-display text-xs font-bold tracking-wider flex items-center gap-2 cursor-pointer transition-all ${
+                generalSubTab === 'deleted'
+                  ? 'btn-bronze-gold text-amber-100 shadow'
+                  : 'btn-bronze-stone text-[#cfc2ab]'
+              }`}
+            >
+              <Trash2 className="w-3.5 h-3.5 text-rose-300" />
+              DELETED STUFF ({deletedItems.length})
             </button>
           </>
         )}
@@ -1310,10 +1363,10 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
                 <HelpCircle className="w-6 h-6 text-amber-300 shrink-0" />
                 <div>
                   <h2 className="font-display text-lg font-bold tracking-wider text-[#f5d28c]">
-                    TUTORIAL SHOW: CARD ANATOMY &amp; POWER-UP SOCKETS
+                    TUTORIAL SHOW: CARD ANATOMY &amp; BATTLE ABILITIES
                   </h2>
                   <p className="text-sm text-[#c8b99f]">
-                    Click the small Rarity gem at the bottom-center of the card to toggle its semi-transparent Card Effect Overlay.
+                    Click the small Rarity gem at the bottom-center of the card to preview its effect, or scroll over field cards in Battle Mode to switch ability slots.
                   </p>
                 </div>
               </div>
@@ -1356,6 +1409,7 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
                   card={tutorialCard}
                   cachedArtMap={cachedArtMap}
                   socketLayout="none"
+                  showPowerLabel={getCardStyleSpec(tutorialCard.cardStyle).layout === 'crest-bar'}
                   effectOpen={tutorialEffectOpen}
                   onToggleEffect={() => setTutorialEffectOpen((v) => !v)}
                 />
@@ -1404,7 +1458,7 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
                         2. TOP-RIGHT · POWER (0–100)
                       </div>
                       <p className="text-[#d6c9b2]">
-                        Overall power rating from 0 to 100 (currently <strong className="tabular-nums">{tutorialCard.power}</strong>), scaling ability potency.
+                        Overall power rating from 0 to 100 (currently <strong className="tabular-nums">{tutorialCard.power}</strong>), scaling ability potency across all 9 battlefield slots.
                       </p>
                     </div>
                     <div className="fantasy-inset rounded-lg p-3.5">
@@ -1412,15 +1466,15 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
                         3. BOTTOM · ATTACK &amp; HEALTH (0–1000)
                       </div>
                       <p className="text-[#d6c9b2]">
-                        Sword icon shows Attack (<strong className="tabular-nums">{tutorialCard.attack}</strong>); Heart icon shows Health (<strong className="tabular-nums">{tutorialCard.health}</strong>).
+                        Attack (<strong className="tabular-nums">{tutorialCard.attack}</strong>) and Health (<strong className="tabular-nums">{tutorialCard.health}</strong>) determine combat trades and commander damage in Battle Mode.
                       </p>
                     </div>
                     <div className="fantasy-inset rounded-lg p-3.5">
                       <div className="font-display text-xs font-bold text-purple-300 mb-1">
-                        4. BOTTOM-CENTER · RARITY GEM
+                        4. BATTLE WHEEL · RARITY GEM
                       </div>
                       <p className="text-[#d6c9b2]">
-                        5 Rarity tiers (Common to Legendary). Click the gem anytime to reveal the semi-transparent Card Effect Overlay.
+                        Hover field cards and scroll to rotate through up to 5 active Battle Wheel abilities, or click the Rarity gem to read the card effect overlay.
                       </p>
                     </div>
                   </div>
@@ -1429,31 +1483,49 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
                 <div className="fantasy-panel rounded-xl p-6">
                   <div className="flex items-center justify-between mb-4">
                     <h3 className="font-display text-lg font-bold tracking-wider text-[#f5d28c]">
-                      CARD POWER-UPS (MAX 5)
+                      BATTLE ABILITY WHEEL (5 SLOTS)
                     </h3>
                     <span className="font-mono-nums text-xs font-bold text-amber-200">
-                      POWER UP SOCKETS ({tutorialCard.sockets.length}/5)
+                      ACTIVE SLOTS ({tutorialWheelSlots.filter((s) => isWheelSlotActive(s)).length}/5)
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-                    {tutorialCard.sockets.map((socketId, idx) => {
-                      const def = POWER_SOCKETS[socketId];
+                  <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
+                    {tutorialWheelSlots.map((slot, idx) => {
+                      const effectId = slot.effectId;
+                      const active = isWheelSlotActive(slot) && effectId !== null;
+                      const meta = active && effectId ? WHEEL_EFFECT_META[effectId] : null;
+                      const resolvedValue =
+                        active && effectId ? resolveSlotValue(slot, effectId) : 0;
                       return (
                         <div
-                          key={`${socketId}-${idx}`}
-                          className="fantasy-inset rounded-lg p-3 flex flex-col items-center text-center gap-2"
+                          key={`tutorial-slot-${idx}`}
+                          className={`fantasy-inset rounded-lg p-3 flex flex-col items-center text-center gap-2 ${
+                            active ? '' : 'opacity-50'
+                          }`}
                         >
-                          <PowerSocketIcon socketId={socketId} size="lg" />
-                          <div className="font-display text-xs font-bold text-[#f3ead8]">
-                            {def.name}
+                          <div className="text-[10px] font-display font-bold tracking-wider text-[#9f8f76]">
+                            SLOT {idx + 1}
                           </div>
-                          <div className="text-[11px] font-semibold text-amber-300">
-                            {def.shortLabel}
-                          </div>
-                          <p className="text-[11px] text-[#b8aa93] leading-snug">
-                            {def.effectText}
-                          </p>
+                          {meta && effectId ? (
+                            <>
+                              <WheelEffectBadge effectId={effectId} size="sm" />
+                              <div className="font-display text-xs font-bold text-[#f3ead8]">
+                                {meta.label}
+                              </div>
+                              <div className="text-[11px] font-semibold text-amber-300">
+                                {meta.formatShortDetail(resolvedValue)}
+                              </div>
+                              <p className="text-[11px] text-[#b8aa93] leading-snug">
+                                {meta.formatEffectTextLine(resolvedValue) ||
+                                  'Standard combat strike using the unit’s Attack rating.'}
+                              </p>
+                            </>
+                          ) : (
+                            <div className="py-4 text-[11px] text-[#8a7d6a]">
+                              Empty Slot — skipped when scrolling in Battle Mode
+                            </div>
+                          )}
                         </div>
                       );
                     })}
@@ -1526,7 +1598,7 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
                       card={card}
                       cachedArtMap={cachedArtMap}
                       compact
-                      socketLayout="bottom"
+                      socketLayout="none"
                       showPowerLabel={getCardStyleSpec(card.cardStyle).layout === 'crest-bar'}
                     />
                     <div className="flex items-center gap-2">
@@ -1534,20 +1606,26 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
                         type="button"
                         onClick={() => {
                           soundEngine.playClick();
-                          setInspectedCard(card);
+                          setEditingForgeCardId(card.id);
+                          setMainCategory('art-forge');
+                          setArtForgeSubTab('card-forge');
                         }}
-                        className="btn-bronze-stone px-3 py-1 rounded text-xs font-semibold cursor-pointer"
+                        className="btn-bronze-stone px-3 py-1 rounded text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
                       >
-                        Inspect Sockets
+                        <Edit3 className="w-3.5 h-3.5 text-amber-300" />
+                        Modify
                       </button>
-                      {card.isCustom && onDeleteCustomCard && (
+                      {onDeleteCustomCard && (
                         <button
                           type="button"
                           onClick={() => {
                             soundEngine.playClick();
+                            if (editingForgeCardId === card.id) {
+                              setEditingForgeCardId(null);
+                            }
                             onDeleteCustomCard(card.id);
                           }}
-                          aria-label={`Delete custom card ${card.name}`}
+                          aria-label={`Delete card ${card.name}`}
                           className="btn-bronze-crimson px-2.5 py-1 rounded text-xs flex items-center gap-1 cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -1557,6 +1635,130 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
                     </div>
                   </div>
                 ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ================= GENERAL ARCHIVES → DELETED STUFF ================= */}
+        {mainCategory === 'general' && generalSubTab === 'deleted' && (
+          <div className="space-y-6">
+            <div className="fantasy-panel rounded-xl p-5 flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <Trash2 className="w-6 h-6 text-rose-300 shrink-0" />
+                <div>
+                  <h2 className="font-display text-lg font-bold tracking-wider text-[#f5d28c]">
+                    DELETED STUFF ARCHIVE
+                  </h2>
+                  <p className="text-sm text-[#c8b99f]">
+                    Everything deleted via a Delete button across the game is preserved here. Click Restore on any item to bring it back.
+                  </p>
+                </div>
+              </div>
+              <span className="px-3 py-1 rounded border border-[#5b472f] bg-[#16120f] font-display text-xs font-bold tracking-wider text-amber-200">
+                {deletedItems.length} {deletedItems.length === 1 ? 'ITEM' : 'ITEMS'}
+              </span>
+            </div>
+
+            {deletedItems.length === 0 ? (
+              <div className="fantasy-panel rounded-xl p-12 text-center space-y-2">
+                <p className="font-display text-lg text-[#d8c8ae]">
+                  No deleted items in the archive.
+                </p>
+                <p className="text-xs text-[#9b8c76]">
+                  Deleted forged cards and forge presets will appear here with a Restore button.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 justify-items-center">
+                {deletedItems.map((item) => {
+                  const deletedLabel = new Date(item.deletedAt).toLocaleString(undefined, {
+                    month: 'short',
+                    day: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  });
+
+                  if (item.kind === 'card') {
+                    return (
+                      <div key={item.id} className="flex flex-col items-center gap-2.5">
+                        <GameCard
+                          card={item.card}
+                          cachedArtMap={cachedArtMap}
+                          compact
+                          socketLayout="none"
+                          showPowerLabel={
+                            getCardStyleSpec(item.card.cardStyle).layout === 'crest-bar'
+                          }
+                        />
+                        <div className="text-[10.5px] font-display tracking-wider text-[#b5a58d] text-center">
+                          CARD · Deleted {deletedLabel}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            soundEngine.playCardOverlay();
+                            onRestoreDeletedItem?.(item.id);
+                          }}
+                          className="btn-bronze-gold px-4 py-1.5 rounded text-xs font-display font-bold tracking-wider flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                          Restore
+                        </button>
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <div
+                      key={item.id}
+                      className="fantasy-panel rounded-xl p-4 w-full max-w-[270px] flex flex-col justify-between gap-3 border border-[#6e5635]"
+                    >
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="px-2 py-0.5 rounded border border-amber-500/40 bg-amber-950/50 text-[10px] font-display font-bold tracking-wider text-amber-200">
+                            FORGE PRESET
+                          </span>
+                          <span className="text-[10px] text-[#9b8c76]">{deletedLabel}</span>
+                        </div>
+                        <h3 className="font-display text-base font-bold tracking-wider text-[#f3cf88] truncate">
+                          {item.preset.name}
+                        </h3>
+                        <div className="fantasy-inset rounded-lg p-2.5 text-xs text-[#cbb89a] space-y-1">
+                          <div className="flex justify-between">
+                            <span>Power / ATK / HP</span>
+                            <span className="font-mono-nums text-amber-200 font-bold">
+                              P{item.preset.power} · {item.preset.attack}/{item.preset.health}
+                            </span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span>Card Size</span>
+                            <span className="font-mono-nums text-[#efe2c8]">
+                              {item.preset.cardWidth}×{item.preset.cardHeight}%
+                            </span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span>Style / Frame</span>
+                            <span className="text-[#efe2c8] uppercase">
+                              {item.preset.cardFrame}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundEngine.playCardOverlay();
+                          onRestoreDeletedItem?.(item.id);
+                        }}
+                        className="w-full btn-bronze-gold px-4 py-2 rounded text-xs font-display font-bold tracking-wider flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        Restore
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -2928,7 +3130,12 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
         {mainCategory === 'art-forge' && artForgeSubTab === 'card-forge' && (
           <LibraryCardForgePanel
             cachedArtMap={cachedArtMap}
+            editingCard={editingForgeCard}
             onSaveCard={onSaveCard}
+            onUpdateCard={onUpdateCard}
+            onCancelEdit={() => setEditingForgeCardId(null)}
+            onDeletePresetToArchive={onArchiveDeletedPreset}
+            presetsSyncKey={deletedItems.length + externalPresetsSyncKey}
             onAddToBattleDeck={onAddToBattleDeck}
             equippedBattleDeckName={equippedBattleDeckName}
             equippedBattleDeckCount={equippedBattleDeckCount}
@@ -3680,67 +3887,6 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
           </div>
         )}
       </main>
-
-      {/* Inspect Card Modal */}
-      {inspectedCard && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80"
-          role="dialog"
-          aria-modal="true"
-          aria-label={`Inspect ${inspectedCard.name}`}
-        >
-          <div className="fantasy-panel rounded-xl p-4 sm:p-6 max-w-2xl w-full max-h-[90dvh] overflow-y-auto flex flex-col md:flex-row gap-5 sm:gap-6 items-center">
-            <GameCard
-              card={inspectedCard}
-              cachedArtMap={cachedArtMap}
-              socketLayout="none"
-              showPowerLabel={getCardStyleSpec(inspectedCard.cardStyle).layout === 'crest-bar'}
-            />
-            <div className="flex-1 space-y-3">
-              <h3 className="font-display text-xl font-bold text-[#f3cf88]">
-                {inspectedCard.name}
-              </h3>
-              <p className="text-sm text-[#d9ccb4]">{inspectedCard.effectText}</p>
-              <div className="space-y-2 pt-2">
-                {inspectedCard.sockets.map((sid, idx) => {
-                  const def = POWER_SOCKETS[sid];
-                  return (
-                    <div key={`${sid}-${idx}`} className="fantasy-inset rounded-lg p-2.5 flex items-center gap-3">
-                      <PowerSocketIcon socketId={sid} size="sm" />
-                      <div>
-                        <div className="text-xs font-display font-bold text-amber-200">
-                          {def.name} ({def.shortLabel})
-                        </div>
-                        <div className="text-xs text-[#b8aa93]">{def.effectText}</div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-              {regenError && (
-                <p className="text-xs text-rose-300">{regenError}</p>
-              )}
-              <div className="pt-2 flex flex-wrap items-center justify-end gap-2.5">
-                <button
-                  type="button"
-                  disabled={regenBusyKey === inspectedCard.artKey}
-                  onClick={() => handleRegenCardArt(inspectedCard)}
-                  className="btn-bronze-gold px-4 py-2 rounded font-display text-xs font-bold tracking-wider cursor-pointer disabled:opacity-50"
-                >
-                  {regenBusyKey === inspectedCard.artKey ? 'Painting AI Art...' : 'Regenerate Art'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setInspectedCard(null)}
-                  className="btn-bronze-stone px-6 py-2 rounded font-display text-xs font-bold tracking-wider cursor-pointer"
-                >
-                  CLOSE
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
 
       {modifyingAsset && (
         <div

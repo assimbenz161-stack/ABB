@@ -410,37 +410,42 @@ export function clampImpactTransparency(val: number): number {
   return Math.round(Math.min(100, Math.max(20, val)));
 }
 
-export function loadPersistedTargetImpacts(): TargetImpactsMap {
+export function sanitizeTargetImpacts(raw: unknown): TargetImpactsMap {
   const base: TargetImpactsMap = { ...DEFAULT_TARGET_IMPACTS };
-  try {
-    if (typeof localStorage === 'undefined') return base;
-    const raw = localStorage.getItem(TARGET_IMPACTS_STORAGE_KEY);
-    if (!raw) return base;
-    const parsed = JSON.parse(raw) as Partial<Record<TargetImpactEffectId, Partial<TargetImpactConfig>>>;
-    for (const eff of TARGET_IMPACT_EFFECTS) {
-      const saved = parsed?.[eff.id];
-      if (!saved) continue;
-      const validArtwork = TARGET_IMPACT_ARTWORKS.some((a) => a.id === saved.artworkId)
-        ? (saved.artworkId as TargetImpactArtworkId)
-        : base[eff.id].artworkId;
-      const validTiming: TargetImpactTiming =
-        saved.timing === 'start-of-turn' ||
-        saved.timing === 'end-of-turn' ||
-        saved.timing === 'always'
-          ? saved.timing
-          : base[eff.id].timing;
-      base[eff.id] = {
-        effectId: eff.id,
-        artworkId: validArtwork,
-        timing: validTiming,
-        speed: clampImpactSpeed(saved.speed ?? base[eff.id].speed),
-        transparency: clampImpactTransparency(saved.transparency ?? base[eff.id].transparency),
-      };
-    }
-  } catch {
-    return base;
+  if (!raw || typeof raw !== 'object') return base;
+  const parsed = raw as Partial<Record<TargetImpactEffectId, Partial<TargetImpactConfig>>>;
+  for (const eff of TARGET_IMPACT_EFFECTS) {
+    const saved = parsed?.[eff.id];
+    if (!saved) continue;
+    const validArtwork = TARGET_IMPACT_ARTWORKS.some((a) => a.id === saved.artworkId)
+      ? (saved.artworkId as TargetImpactArtworkId)
+      : base[eff.id].artworkId;
+    const validTiming: TargetImpactTiming =
+      saved.timing === 'start-of-turn' ||
+      saved.timing === 'end-of-turn' ||
+      saved.timing === 'always'
+        ? saved.timing
+        : base[eff.id].timing;
+    base[eff.id] = {
+      effectId: eff.id,
+      artworkId: validArtwork,
+      timing: validTiming,
+      speed: clampImpactSpeed(saved.speed ?? base[eff.id].speed),
+      transparency: clampImpactTransparency(saved.transparency ?? base[eff.id].transparency),
+    };
   }
   return base;
+}
+
+export function loadPersistedTargetImpacts(): TargetImpactsMap {
+  try {
+    if (typeof localStorage === 'undefined') return { ...DEFAULT_TARGET_IMPACTS };
+    const raw = localStorage.getItem(TARGET_IMPACTS_STORAGE_KEY);
+    if (!raw) return { ...DEFAULT_TARGET_IMPACTS };
+    return sanitizeTargetImpacts(JSON.parse(raw));
+  } catch {
+    return { ...DEFAULT_TARGET_IMPACTS };
+  }
 }
 
 export function savePersistedTargetImpacts(map: TargetImpactsMap): void {
