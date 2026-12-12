@@ -201,7 +201,15 @@ export type WheelEffectId =
   | 'shield'
   | 'burn'
   | 'curse'
-  | 'overcharge';
+  | 'overcharge'
+  | 'poison'
+  | 'drain'
+  | 'blood'
+  | 'fury'
+  | 'thorns'
+  | 'crit'
+  | 'summon-burst'
+  | 'summon-bless';
 
 /** Single slot configuration (Slots 1-5) stored on a card's scroll wheel. */
 export interface CardWheelSlot {
@@ -209,6 +217,8 @@ export interface CardWheelSlot {
   effectId: WheelEffectId | null;
   enabled: boolean;
   durationMs: number;
+  /** Per-slot tweaked potency/value (e.g. number of cards drawn, heal HP, burn DMG). */
+  value?: number;
 }
 
 /**

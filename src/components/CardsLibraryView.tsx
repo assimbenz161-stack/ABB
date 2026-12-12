@@ -58,9 +58,12 @@ import {
   MAX_SLOT_DURATION_MS,
   MIN_SLOT_DURATION_MS,
   WHEEL_EFFECT_META,
+  buildEffectTextFromSlots,
   clampSlotDurationMs,
+  clampSlotValue,
   getCardWheelSlots,
   isWheelSlotActive,
+  resolveSlotValue,
   stepNonEmptyWheelSlot,
   visualArtOptionById,
   wheelEffectToModeId,
@@ -351,6 +354,9 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
   const activePreviewEffectMeta = activeSlotEffectId
     ? WHEEL_EFFECT_META[activeSlotEffectId]
     : null;
+  const activeSlotValue = activeSlotEffectId
+    ? resolveSlotValue(currentSlot, activeSlotEffectId)
+    : 0;
   const activeSlotDurationMs = clampSlotDurationMs(
     currentSlot?.durationMs ?? DEFAULT_SLOT_DURATION_MS
   );
@@ -372,10 +378,13 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
       nextSlots.find((s, i) => i > 0 && isWheelSlotActive(s)) ??
       nextSlots.find((s) => isWheelSlotActive(s));
     const syncedMode: EffectModeId = wheelEffectToModeId(primaryActive?.effectId ?? 'strike');
+    const updatedEffectText = buildEffectTextFromSlots(nextSlots);
     onUpdateCard?.({
       ...selectedEffectCard,
       effectSlots: nextSlots,
       attackMode: syncedMode,
+      effectText: updatedEffectText,
+      drawOnSummon: undefined,
     });
     setSelectedForgeCardId(selectedEffectCard.id);
   };
@@ -404,9 +413,25 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
               effectId,
               enabled: true,
               durationMs: clampSlotDurationMs(slot.durationMs || DEFAULT_SLOT_DURATION_MS),
+              value: clampSlotValue(
+                effectId,
+                slot.effectId === effectId ? slot.value : undefined
+              ),
             }
           : slot
       )
+    );
+  };
+
+  const handleSlotValueChange = (rawValue: number) => {
+    setDraftSlots((prev) =>
+      prev.map((slot, idx) => {
+        if (idx !== selectedSlotIdx || !slot.effectId) return slot;
+        return {
+          ...slot,
+          value: clampSlotValue(slot.effectId, rawValue),
+        };
+      })
     );
   };
 
@@ -414,7 +439,7 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
     if (slotIdx === 0) return;
     soundEngine.playClick();
     const nextSlots = draftSlots.map((slot, idx) =>
-      idx === slotIdx ? { ...slot, effectId: null, enabled: false } : slot
+      idx === slotIdx ? { ...slot, effectId: null, enabled: false, value: undefined } : slot
     );
     setDraftSlots(nextSlots);
     persistSlotList(nextSlots);
@@ -423,7 +448,7 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
   const handleClearExtraSlots = () => {
     soundEngine.playClick();
     const nextSlots = draftSlots.map((slot, idx) =>
-      idx === 0 ? slot : { ...slot, effectId: null, enabled: false }
+      idx === 0 ? slot : { ...slot, effectId: null, enabled: false, value: undefined }
     );
     setDraftSlots(nextSlots);
     setSelectedSlotIdx(1);
@@ -468,20 +493,25 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
       draftSlots.find((s, i) => i > 0 && isWheelSlotActive(s)) ??
       draftSlots.find((s) => isWheelSlotActive(s));
     const syncedMode: EffectModeId = wheelEffectToModeId(primaryActive?.effectId ?? 'strike');
+    const updatedEffectText = buildEffectTextFromSlots(draftSlots);
 
-    // Trigger Abilities only configures ability mechanics/slots — never paints or alters visual aura art.
+    // Trigger Abilities configures ability slots, potency values, and card.effectText — never paints visual card aura art.
     onUpdateCard?.({
       ...selectedEffectCard,
       effectSlots: draftSlots,
       attackMode: syncedMode,
+      effectText: updatedEffectText,
+      drawOnSummon: undefined,
     });
     setSelectedForgeCardId(selectedEffectCard.id);
 
-    const slotLabel = currentSlot?.effectId
-      ? WHEEL_EFFECT_META[currentSlot.effectId].label
-      : 'EMPTY SLOT';
+    const slotMeta = currentSlot?.effectId ? WHEEL_EFFECT_META[currentSlot.effectId] : null;
+    const detailText =
+      slotMeta && slotMeta.tweak
+        ? ` (${slotMeta.formatShortDetail(resolveSlotValue(currentSlot, slotMeta.id))})`
+        : '';
     setApplyNotice(
-      `Saved Slot ${selectedSlotIdx + 1}: ${slotLabel} (${activeSlotDurationSec.toFixed(1)}s) to ${selectedEffectCard.name}.`
+      `Saved Slot ${selectedSlotIdx + 1}: ${slotMeta ? slotMeta.label : 'EMPTY SLOT'}${detailText} (${activeSlotDurationSec.toFixed(1)}s) to ${selectedEffectCard.name}.`
     );
   };
 
@@ -1792,7 +1822,7 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
                                 </span>
                               </div>
                               <div className="text-[10px] text-[#a7977e] truncate mt-0.5">
-                                {meta.shortDetail} · {(slot.durationMs / 1000).toFixed(1)}s
+                                {meta.formatShortDetail(resolveSlotValue(slot))} · {(slot.durationMs / 1000).toFixed(1)}s
                               </div>
                               <div className="text-[9.5px] text-sky-300/90 truncate mt-0.5">
                                 Aura: {savedAuraLabel} · Beam: {savedAtkLabel}
@@ -2810,7 +2840,7 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
                                   ? `+ ASSIGNING EFFECT...`
                                   : `Click an effect in Gallery to assign`
                                 : meta
-                                ? `${meta.shortDetail} · ${(slot.durationMs / 1000).toFixed(1)}s`
+                                ? `${meta.formatShortDetail(resolveSlotValue(slot))} · ${(slot.durationMs / 1000).toFixed(1)}s`
                                 : `Locked / Click to add effect`}
                             </div>
                           </div>
@@ -2855,17 +2885,25 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
               {/* ============ 3. EFFECT GALLERY ============ */}
               <section className="rounded-xl border border-[#6e5635] bg-gradient-to-b from-[#1a1511] to-[#110f0d] p-4 shadow-[0_12px_30px_rgba(0,0,0,0.65)] flex flex-col gap-3">
                 <div>
-                  <h3 className="font-display text-sm font-bold tracking-wider text-[#f3cf88]">
-                    3. EFFECT GALLERY
-                  </h3>
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="font-display text-sm font-bold tracking-wider text-[#f3cf88]">
+                      3. EFFECT GALLERY
+                    </h3>
+                    <span className="text-[10px] font-display font-bold text-amber-300/85">
+                      {EFFECT_GALLERY_ITEMS.length} EFFECTS
+                    </span>
+                  </div>
                   <p className="text-[11px] text-[#a7977e] mt-0.5">
-                    Select effect to assign to Slot {selectedSlotIdx === 0 ? 2 : selectedSlotIdx + 1}
+                    All game effects — select to assign to Slot {selectedSlotIdx === 0 ? 2 : selectedSlotIdx + 1}
                   </p>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3 flex-1 content-start">
+                <div className="grid grid-cols-2 gap-2.5 flex-1 content-start max-h-[475px] overflow-y-auto pr-1">
                   {EFFECT_GALLERY_ITEMS.map((item) => {
                     const isAssignedToCurrentSlot = currentSlot?.effectId === item.id;
+                    const displayValue = isAssignedToCurrentSlot
+                      ? resolveSlotValue(currentSlot, item.id)
+                      : resolveSlotValue({ effectId: item.id }, item.id);
                     return (
                       <button
                         key={item.id}
@@ -2873,7 +2911,7 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
                         data-testid={`gallery-effect-${item.id}`}
                         aria-pressed={isAssignedToCurrentSlot}
                         onClick={() => handleSelectGalleryEffect(item.id)}
-                        className={`relative rounded-xl border p-3.5 flex flex-col items-center justify-center gap-2.5 min-h-[126px] cursor-pointer transition-all ${
+                        className={`relative rounded-xl border p-2.5 flex flex-col items-center justify-center gap-1.5 min-h-[104px] cursor-pointer transition-all ${
                           isAssignedToCurrentSlot
                             ? 'border-2 border-amber-400 bg-gradient-to-b from-[#3a2a16] to-[#19140e] shadow-[0_0_20px_rgba(251,191,36,0.34)]'
                             : 'border-[#4a3a28] bg-[#161310] hover:border-amber-400/70 hover:bg-[#1e1813]'
@@ -2882,18 +2920,21 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
                         {isAssignedToCurrentSlot && (
                           <span
                             aria-hidden="true"
-                            className="absolute top-2 right-2 w-5 h-5 rounded-full bg-amber-400 border border-amber-100 text-[#241a0c] flex items-center justify-center shadow-[0_2px_6px_rgba(0,0,0,0.8)]"
+                            className="absolute top-1.5 right-1.5 w-4.5 h-4.5 rounded-full bg-amber-400 border border-amber-100 text-[#241a0c] flex items-center justify-center shadow-[0_2px_6px_rgba(0,0,0,0.8)]"
                           >
-                            <Check className="w-3 h-3" strokeWidth={4} />
+                            <Check className="w-2.5 h-2.5" strokeWidth={4} />
                           </span>
                         )}
-                        <WheelEffectBadge effectId={item.id} size="lg" />
+                        <WheelEffectBadge effectId={item.id} size="md" />
                         <span
-                          className={`font-display text-[11px] font-bold tracking-wider text-center ${
+                          className={`font-display text-[10.5px] font-bold tracking-wider text-center leading-tight ${
                             isAssignedToCurrentSlot ? 'text-amber-200' : 'text-[#dfd0b8]'
                           }`}
                         >
                           {item.label}
+                        </span>
+                        <span className="text-[9.5px] text-[#9c8c75] text-center leading-tight">
+                          {item.formatShortDetail(displayValue)}
                         </span>
                       </button>
                     );
@@ -2920,16 +2961,19 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
                     e.preventDefault();
                     handlePreviewWheelScroll(e.deltaY >= 0 ? 1 : -1);
                   }}
-                  className="relative rounded-xl border border-[#4a3a28] bg-[radial-gradient(circle_at_45%_45%,rgba(251,191,36,0.08),rgba(13,11,13,0.96))] py-4 px-3 flex flex-col items-center justify-center gap-2 min-h-[250px] overflow-visible"
+                  className="relative rounded-xl border border-[#4a3a28] bg-[radial-gradient(circle_at_45%_45%,rgba(251,191,36,0.08),rgba(13,11,13,0.96))] py-4 px-3 flex flex-col items-center justify-center gap-2 min-h-[236px] overflow-visible"
                 >
                   {selectedEffectCard ? (
                     <>
                       <div className="relative inline-flex items-center -ml-7">
                         <BattleCardTile
-                          card={selectedEffectCard}
+                          card={{
+                            ...selectedEffectCard,
+                            effectText: buildEffectTextFromSlots(draftSlots),
+                          }}
                           cachedArtMap={cachedArtMap}
                           variant="board"
-                          cardScale={1.25}
+                          cardScale={1.22}
                           currentHealth={selectedEffectCard.health}
                           maxHealth={selectedEffectCard.health}
                           ariaLabel={`Live preview ${selectedEffectCard.name}`}
@@ -2949,13 +2993,57 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
                         />
                       </div>
                       <p className="text-[10px] text-[#9b8b74] text-center">
-                        Ability setup only — customize visual aura &amp; VFX art in Art &amp; Arena Forge.
+                        Saving writes the effect description directly onto the card.
                       </p>
                     </>
                   ) : (
                     <div className="text-xs text-[#8a7d6a]">Pick a card in column 1</div>
                   )}
                 </div>
+
+                {/* Value / Potency Tweak Slider & Presets */}
+                {activePreviewEffectMeta?.tweak && (
+                  <div className="rounded-lg border border-[#4a3a28] bg-[#14110f] px-3 py-2.5">
+                    <div className="flex items-center justify-between text-[11px] font-display font-bold tracking-wider mb-1.5">
+                      <span className="text-[#c5b396]">{activePreviewEffectMeta.tweak.label}</span>
+                      <span data-testid="slot-value-readout" className="text-amber-200 tabular-nums">
+                        {activePreviewEffectMeta.formatShortDetail(activeSlotValue)}
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={activePreviewEffectMeta.tweak.min}
+                      max={activePreviewEffectMeta.tweak.max}
+                      step={activePreviewEffectMeta.tweak.step}
+                      value={activeSlotValue}
+                      onChange={(e) => handleSlotValueChange(Number(e.target.value))}
+                      aria-label={activePreviewEffectMeta.tweak.label}
+                      className="fantasy-slider w-full cursor-pointer"
+                    />
+                    <div className="flex items-center justify-between mt-1.5 px-0.5">
+                      {activePreviewEffectMeta.tweak.presets.map((preset) => {
+                        const isCurrent = activeSlotValue === preset;
+                        return (
+                          <button
+                            key={preset}
+                            type="button"
+                            onClick={() => {
+                              soundEngine.playClick();
+                              handleSlotValueChange(preset);
+                            }}
+                            className={`text-[10.5px] font-display font-bold cursor-pointer transition-colors ${
+                              isCurrent
+                                ? 'text-amber-200'
+                                : 'text-[#8a7d6a] hover:text-[#d6c4a8]'
+                            }`}
+                          >
+                            {isCurrent ? `[${preset}]` : `${preset}`}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
                 {/* Trigger Duration Slider (0.5s – 3.0s) */}
                 <div>
@@ -3051,7 +3139,7 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
                 <strong className="text-amber-200">
                   Slot {selectedSlotIdx + 1}:{' '}
                   {activePreviewEffectMeta
-                    ? `${activePreviewEffectMeta.label} (${activePreviewEffectMeta.shortDetail})`
+                    ? `${activePreviewEffectMeta.label} (${activePreviewEffectMeta.formatShortDetail(activeSlotValue)})`
                     : 'Empty Slot'}
                 </strong>{' '}
                 · Play preview or save to apply to card.

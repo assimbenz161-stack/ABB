@@ -681,7 +681,7 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
                   >
                     {card.name}
                   </div>
-                  <p className="text-[7px] sm:text-[7.5px] text-[#f5efe2] leading-snug line-clamp-4">
+                  <p className="text-[7px] sm:text-[7.5px] text-[#f5efe2] leading-snug line-clamp-5 whitespace-pre-line">
                     {card.effectText}
                   </p>
                 </div>
@@ -991,7 +991,7 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
                 {card.rarity}
               </div>
               <p
-                className={`text-[#f5efe2] leading-snug line-clamp-4 ${
+                className={`text-[#f5efe2] leading-snug line-clamp-5 whitespace-pre-line ${
                   isHero ? 'text-[8px] sm:text-[9px]' : 'text-[7px] sm:text-[7.5px]'
                 }`}
               >

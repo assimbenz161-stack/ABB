@@ -1,6 +1,11 @@
 import React from 'react';
 import type { CardWheelSlot, WheelEffectId } from '../types/game';
-import { WHEEL_EFFECT_META, getCardWheelSlots, isWheelSlotActive } from '../game/effectVisuals';
+import {
+  WHEEL_EFFECT_META,
+  getCardWheelSlots,
+  isWheelSlotActive,
+  resolveSlotValue,
+} from '../game/effectVisuals';
 
 export interface ScrollWheelSlotDef {
   id: 'strike' | 'heal' | 'shield' | 'lightning' | 'curse';
@@ -240,6 +245,145 @@ export function WheelEffectGlyph({
           <circle cx="11.2" cy="13.8" r="0.7" fill="#f0abfc" />
           <circle cx="16.8" cy="13.8" r="0.7" fill="#f0abfc" />
           <path d="M12 20 V22.6 M14 20 V22.6 M16 20 V22.6" stroke="#1e0635" strokeWidth="1.2" />
+        </svg>
+      );
+
+    case 'poison':
+      return (
+        <svg viewBox="0 0 28 28" className="w-[66%] h-[66%]" fill="none">
+          <path
+            d="M14 3.4 C17.5 8.2 21.2 12.1 21.2 16.5 C21.2 20.8 18 24.2 14 24.2 C10 24.2 6.8 20.8 6.8 16.5 C6.8 12.1 10.5 8.2 14 3.4 Z"
+            fill={active ? '#22c55e' : '#15803d'}
+            stroke={active ? '#dcfce7' : '#86efac'}
+            strokeWidth="1.3"
+          />
+          <circle cx="11.5" cy="17.2" r="1.4" fill="#bbf7d0" />
+          <circle cx="16.4" cy="15.2" r="1.1" fill="#bbf7d0" />
+          <circle cx="14.6" cy="19.6" r="0.9" fill="#f0fdf4" />
+        </svg>
+      );
+
+    case 'drain':
+      return (
+        <svg viewBox="0 0 28 28" className="w-[66%] h-[66%]" fill="none">
+          <circle
+            cx="14"
+            cy="14"
+            r="8.8"
+            stroke={active ? '#e9d5ff' : '#a855f7'}
+            strokeWidth="1.6"
+            strokeDasharray="4 2"
+            fill={active ? '#4c1d95' : '#2e1065'}
+          />
+          <path
+            d="M14 7.5 C17.6 7.5 20.5 10.4 20.5 14 C20.5 17.6 17.6 20.5 14 20.5 C11.4 20.5 9.2 18.4 9.2 15.8 C9.2 13.7 10.9 12 13 12 C14.6 12 15.8 13.2 15.8 14.8"
+            stroke={active ? '#f3e8ff' : '#c084fc'}
+            strokeWidth="1.8"
+            strokeLinecap="round"
+          />
+          <circle cx="13.8" cy="14.4" r="1.8" fill={active ? '#ffffff' : '#d8b4fe'} />
+        </svg>
+      );
+
+    case 'blood':
+      return (
+        <svg viewBox="0 0 28 28" className="w-[66%] h-[66%]" fill="none">
+          <path
+            d="M14 3.4 C17.8 8.4 21.4 12.6 21.4 16.9 C21.4 21 18.1 24.3 14 24.3 C9.9 24.3 6.6 21 6.6 16.9 C6.6 12.6 10.2 8.4 14 3.4 Z"
+            fill={active ? '#ef4444' : '#991b1b'}
+            stroke={active ? '#fecaca' : '#f87171'}
+            strokeWidth="1.3"
+          />
+          <path
+            d="M10.4 15.6 C10.4 18.4 12.1 20.2 14 20.4"
+            stroke="#fee2e2"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+          />
+        </svg>
+      );
+
+    case 'fury':
+      return (
+        <svg viewBox="0 0 28 28" className="w-[68%] h-[68%]" fill="none">
+          <path
+            d="M6.2 7.2 L12.4 13.4 M21.8 7.2 L15.6 13.4 M7.8 20.8 L20.2 8.4 M20.2 20.8 L7.8 8.4"
+            stroke={active ? '#fed7aa' : '#fb923c'}
+            strokeWidth="2.2"
+            strokeLinecap="round"
+          />
+          <polygon
+            points="14,5 17.5,11 14,15 10.5,11"
+            fill={active ? '#f97316' : '#c2410c'}
+            stroke={active ? '#fff7ed' : '#fdba74'}
+            strokeWidth="1.1"
+          />
+        </svg>
+      );
+
+    case 'thorns':
+      return (
+        <svg viewBox="0 0 28 28" className="w-[66%] h-[66%]" fill="none">
+          <path
+            d="M14 4.2 L21.4 7.4 V13.8 C21.4 18.6 18.2 22.3 14 24.1 C9.8 22.3 6.6 18.6 6.6 13.8 V7.4 Z"
+            fill={active ? '#b45309' : '#78350f'}
+            stroke={active ? '#fde68a' : '#f59e0b'}
+            strokeWidth="1.3"
+          />
+          <path
+            d="M6.6 10.5 L3.6 9 M21.4 10.5 L24.4 9 M6.8 16 L3.8 16.8 M21.2 16 L24.2 16.8 M14 4.2 V2"
+            stroke={active ? '#fef08a' : '#fbbf24'}
+            strokeWidth="1.6"
+            strokeLinecap="round"
+          />
+        </svg>
+      );
+
+    case 'crit':
+      return (
+        <svg viewBox="0 0 28 28" className="w-[68%] h-[68%]" fill="none">
+          <path
+            d="M14 3.2 L16.7 10.5 L24.2 8.8 L18.5 14.5 L22.5 21.8 L15.2 18.2 L10.2 24.2 L10.8 16.4 L3.8 14 L10.6 10.8 Z"
+            fill={active ? '#ef4444' : '#991b1b'}
+            stroke={active ? '#fee2e2' : '#fca5a5'}
+            strokeWidth="1.2"
+            strokeLinejoin="round"
+          />
+        </svg>
+      );
+
+    case 'summon-burst':
+      return (
+        <svg viewBox="0 0 28 28" className="w-[68%] h-[68%]" fill="none">
+          <polygon
+            points="14,2.8 16.8,10.2 24.6,10.2 18.2,14.9 20.6,22.6 14,17.8 7.4,22.6 9.8,14.9 3.4,10.2 11.2,10.2"
+            fill={active ? '#c084fc' : '#7e22ce'}
+            stroke={active ? '#faf5ff' : '#d8b4fe'}
+            strokeWidth="1.2"
+            strokeLinejoin="round"
+          />
+          <circle cx="14" cy="13.8" r="2.6" fill={active ? '#ffffff' : '#e9d5ff'} />
+        </svg>
+      );
+
+    case 'summon-bless':
+      return (
+        <svg viewBox="0 0 28 28" className="w-[66%] h-[66%]" fill="none">
+          <ellipse
+            cx="14"
+            cy="7.4"
+            rx="6.6"
+            ry="2.2"
+            stroke={active ? '#fef08a' : '#eab308'}
+            strokeWidth="1.8"
+          />
+          <path
+            d="M9.5 12 H18.5 L16.6 19.2 C16.2 20.8 15.2 21.8 14 21.8 C12.8 21.8 11.8 20.8 11.4 19.2 Z"
+            fill={active ? '#facc15' : '#a16207'}
+            stroke={active ? '#fef9c3' : '#fde047'}
+            strokeWidth="1.2"
+          />
+          <path d="M14 21.8 V24.5 M10.5 24.5 H17.5" stroke={active ? '#fef08a' : '#eab308'} strokeWidth="1.6" strokeLinecap="round" />
         </svg>
       );
 
@@ -489,7 +633,9 @@ export const CardScrollWheel: React.FC<CardScrollWheelProps> = ({
                   disabled={!active}
                   title={
                     active && meta
-                      ? `Slot ${slot.slotNumber}: ${meta.label}`
+                      ? `Slot ${slot.slotNumber}: ${meta.label} (${meta.formatShortDetail(
+                          resolveSlotValue(slot)
+                        )})`
                       : `Slot ${slot.slotNumber}: Empty Slot`
                   }
                   className={active ? 'cursor-pointer focus:outline-none' : 'cursor-not-allowed'}

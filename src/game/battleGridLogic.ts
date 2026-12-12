@@ -1,5 +1,10 @@
 import { clampNumber, getElementalMultiplier } from './cardLogic';
 import { resolveBattleModeActionVisual } from './attackVisuals';
+import {
+  WHEEL_EFFECT_META,
+  getCardWheelSlots,
+  resolveSlotValue,
+} from './effectVisuals';
 import type {
   BattleBoardUnit,
   CardData,
@@ -9,7 +14,7 @@ import type {
 
 export const GRID_SLOT_COUNT = 9;
 export const CENTER_SLOT_INDEX = 4; // Slot 5 of 1..9
-export const MAX_HAND_SIZE = 6;
+export const MAX_HAND_SIZE = 10;
 export const MAX_SUMMONS_PER_TURN = 2;
 
 export interface BattleGridState {
@@ -273,13 +278,17 @@ export function summonCardToSlot(
   let dmgAcc = 0;
   let killsAcc = 0;
 
-  // On-Summon Tactical Effects
-  if (card.element === 'LIGHT' || card.element === 'EARTH') {
-    // Mend adjacent allies +110 HP
+  // On-Summon Tactical Effects: strictly driven by active wheel slots assigned in Cards Libraries!
+  const cardSlots = getCardWheelSlots(card);
+  const summonBlessSlot = cardSlots.find(
+    (s) => s.enabled && s.effectId === 'summon-bless'
+  );
+  if (summonBlessSlot) {
+    const blessAmount = resolveSlotValue(summonBlessSlot, 'summon-bless');
     for (const adj of [slotIndex - 1, slotIndex + 1]) {
       const ally = adj >= 0 && adj < GRID_SLOT_COUNT ? board[adj] : null;
       if (ally && ally.currentHealth > 0) {
-        const healed = Math.min(110, ally.maxHealth - ally.currentHealth);
+        const healed = Math.min(blessAmount, ally.maxHealth - ally.currentHealth);
         if (healed > 0) {
           board[adj] = { ...ally, currentHealth: ally.currentHealth + healed };
           events.push({
@@ -288,22 +297,22 @@ export function summonCardToSlot(
             toSlot: adj,
             damage: 0,
             heal: healed,
-            label: `${card.name} BLESSING`,
-            color: beam.color,
-            secondary: beam.secondary,
+            label: `${card.name} SUMMON BLESSING`,
+            color: WHEEL_EFFECT_META['summon-bless'].color,
+            secondary: WHEEL_EFFECT_META['summon-bless'].secondary,
             ko: false,
           });
         }
       }
     }
-  } else {
-    // Dark / Fire / Lightning / Poison / Frost deal on-summon burst to opposing & adjacent enemy slots
-    const candidateSlots =
-      card.element === 'DARK' || card.element === 'POISON / DARK'
-        ? [slotIndex - 1, slotIndex, slotIndex + 1]
-        : [slotIndex];
+  }
 
-    const onSummonDmg = card.element === 'DARK' ? 150 : 120;
+  const summonBurstSlot = cardSlots.find(
+    (s) => s.enabled && s.effectId === 'summon-burst'
+  );
+  if (summonBurstSlot) {
+    const onSummonDmg = resolveSlotValue(summonBurstSlot, 'summon-burst');
+    const candidateSlots = [slotIndex - 1, slotIndex, slotIndex + 1];
     for (const targetSlot of candidateSlots) {
       if (targetSlot < 0 || targetSlot >= GRID_SLOT_COUNT) continue;
       const target = enemyBoard[targetSlot];
@@ -324,7 +333,7 @@ export function summonCardToSlot(
         fromSlot: slotIndex,
         toSlot: targetSlot,
         damage: onSummonDmg,
-        label: `${card.name} SUMMON SURGE`,
+        label: `${card.name} SUMMON BLAST`,
         color: beam.color,
         secondary: beam.secondary,
         ko,
@@ -568,7 +577,8 @@ export function resolveBoardWheelEffectTrigger(
   side: 'player' | 'enemy',
   unitSlot: number,
   effectId: WheelEffectId,
-  skipDraw = false
+  skipDraw = false,
+  slotValueOverride?: number
 ): {
   nextState: BattleGridState;
   triggered: boolean;
@@ -589,11 +599,17 @@ export function resolveBoardWheelEffectTrigger(
     return { nextState: state, triggered: false, event: null, intendedDraw: 0 };
   }
 
+  const matchedSlot = getCardWheelSlots(caster.card).find(
+    (s) => s.enabled && s.effectId === effectId
+  );
+  const amount = slotValueOverride ?? resolveSlotValue(matchedSlot, effectId);
+  const meta = WHEEL_EFFECT_META[effectId];
+
   if (effectId === 'draw') {
     const deck = side === 'player' ? state.playerDeck : state.enemyDeck;
     const hand = side === 'player' ? state.playerHand : state.enemyHand;
     const room = Math.max(0, MAX_HAND_SIZE - hand.length);
-    const intendedDraw = Math.min(3, deck.length, room);
+    const intendedDraw = Math.min(amount, deck.length, room);
     const drawNow = skipDraw ? 0 : intendedDraw;
     const drawnCards = deck.slice(0, drawNow).reverse();
     const nextHand = [...drawnCards, ...hand];
@@ -619,27 +635,35 @@ export function resolveBoardWheelEffectTrigger(
         toSlot: unitSlot,
         damage: 0,
         label: `${caster.card.name} DRAW CARDS`,
-        color: '#fbbf24',
-        secondary: '#7dd3fc',
+        color: meta.color,
+        secondary: meta.secondary,
         ko: false,
       },
     };
   }
 
-  if (effectId === 'heal') {
-    // Prefer the most wounded ally on board (including self)
+  if (effectId === 'heal' || effectId === 'summon-bless') {
+    // Prefer the most wounded ally on board (for summon-bless, adjacent or self; for heal, any ally)
+    const candidateIndices =
+      effectId === 'summon-bless'
+        ? [unitSlot - 1, unitSlot, unitSlot + 1].filter(
+            (i) => i >= 0 && i < GRID_SLOT_COUNT && board[i] && board[i]!.currentHealth > 0
+          )
+        : board.map((u, idx) => (u && u.currentHealth > 0 ? idx : -1)).filter((i) => i !== -1);
+
     let bestTargetSlot = unitSlot;
     let lowestRatio = caster.currentHealth / Math.max(1, caster.maxHealth);
-    board.forEach((u, idx) => {
-      if (!u || u.currentHealth <= 0) return;
+    for (const idx of candidateIndices) {
+      const u = board[idx];
+      if (!u) continue;
       const ratio = u.currentHealth / Math.max(1, u.maxHealth);
       if (ratio < lowestRatio) {
         lowestRatio = ratio;
         bestTargetSlot = idx;
       }
-    });
+    }
     const target = board[bestTargetSlot] ?? caster;
-    const healGain = Math.min(200, Math.max(0, target.maxHealth - target.currentHealth));
+    const healGain = Math.min(amount, Math.max(0, target.maxHealth - target.currentHealth));
 
     if (bestTargetSlot === unitSlot) {
       board[unitSlot] = {
@@ -668,23 +692,23 @@ export function resolveBoardWheelEffectTrigger(
         fromSlot: unitSlot,
         toSlot: bestTargetSlot,
         damage: 0,
-        heal: healGain > 0 ? healGain : 200,
+        heal: healGain > 0 ? healGain : amount,
         mode: 'heal',
-        label: `${caster.card.name} HEAL UNIT`,
-        color: '#22c55e',
-        secondary: '#dcfce7',
+        label: `${caster.card.name} ${meta.label}`,
+        color: meta.color,
+        secondary: meta.secondary,
         ko: false,
       },
     };
   }
 
-  if (effectId === 'shield') {
-    const shieldGain = 180;
+  if (effectId === 'shield' || effectId === 'thorns') {
+    const shieldGain = amount;
     const nextMax = Math.max(caster.maxHealth, caster.currentHealth + shieldGain);
     board[unitSlot] = {
       ...caster,
-      currentHealth: Math.min(1200, caster.currentHealth + shieldGain),
-      maxHealth: Math.min(1200, nextMax),
+      currentHealth: Math.min(1400, caster.currentHealth + shieldGain),
+      maxHealth: Math.min(1400, nextMax),
       hasAttacked: true,
     };
 
@@ -703,15 +727,15 @@ export function resolveBoardWheelEffectTrigger(
         damage: 0,
         shieldAmount: shieldGain,
         mode: 'shield',
-        label: `${caster.card.name} GAIN SHIELD`,
-        color: '#3b82f6',
-        secondary: '#dbeafe',
+        label: `${caster.card.name} ${meta.label}`,
+        color: meta.color,
+        secondary: meta.secondary,
         ko: false,
       },
     };
   }
 
-  // Targeted offensive wheel effects: burn, curse, overcharge -> pick opposing or nearest enemy
+  // Targeted offensive wheel effects: pick opposing or nearest enemy
   let targetSlot = oppBoard[unitSlot] && oppBoard[unitSlot]!.currentHealth > 0 ? unitSlot : -1;
   if (targetSlot === -1) {
     const candidates = oppBoard
@@ -728,8 +752,8 @@ export function resolveBoardWheelEffectTrigger(
   const target = oppBoard[targetSlot]!;
   const elemMult = getElementalMultiplier(caster.card.element, target.card.element);
 
-  if (effectId === 'burn') {
-    const damage = clampNumber(Math.round(caster.attack * 0.44 * elemMult) + 45, 70, 620);
+  if (effectId === 'burn' || effectId === 'poison') {
+    const damage = clampNumber(Math.round(caster.attack * 0.44 * elemMult) + amount, 65, 700);
     const nextHp = Math.max(0, target.currentHealth - damage);
     const ko = nextHp <= 0;
     board[unitSlot] = { ...caster, hasAttacked: true };
@@ -757,10 +781,10 @@ export function resolveBoardWheelEffectTrigger(
         fromSlot: unitSlot,
         toSlot: targetSlot,
         damage,
-        mode: 'strike',
-        label: `${caster.card.name} BURN TARGET`,
-        color: '#f97316',
-        secondary: '#fef08a',
+        mode: effectId === 'poison' ? 'curse' : 'strike',
+        label: `${caster.card.name} ${meta.label}`,
+        color: meta.color,
+        secondary: meta.secondary,
         ko,
       },
     };
@@ -770,6 +794,7 @@ export function resolveBoardWheelEffectTrigger(
     const damage = clampNumber(Math.round(caster.attack * 0.36 * elemMult), 55, 480);
     const nextHp = Math.max(0, target.currentHealth - damage);
     const ko = nextHp <= 0;
+    const atkFactor = Math.max(0.25, (100 - amount) / 100);
     board[unitSlot] = { ...caster, hasAttacked: true };
     if (ko) {
       oppBoard[targetSlot] = null;
@@ -778,7 +803,7 @@ export function resolveBoardWheelEffectTrigger(
       oppBoard[targetSlot] = {
         ...target,
         currentHealth: nextHp,
-        attack: Math.max(50, Math.round(target.attack * 0.75)),
+        attack: Math.max(50, Math.round(target.attack * atkFactor)),
       };
     }
 
@@ -800,20 +825,108 @@ export function resolveBoardWheelEffectTrigger(
         toSlot: targetSlot,
         damage,
         mode: 'curse',
-        label: `${caster.card.name} CURSE ENEMY`,
-        color: '#a855f7',
-        secondary: '#f3e8ff',
+        label: `${caster.card.name} ${meta.label}`,
+        color: meta.color,
+        secondary: meta.secondary,
         ko,
       },
     };
   }
 
-  // overcharge
-  const boostedAtk = Math.min(1000, Math.round(caster.attack * 1.35));
-  const damage = clampNumber(Math.round(boostedAtk * 0.44 * elemMult), 75, 640);
+  if (effectId === 'overcharge' || effectId === 'fury') {
+    const boostedAtk = Math.min(1000, Math.round(caster.attack * ((100 + amount) / 100)));
+    const damage = clampNumber(Math.round(boostedAtk * 0.44 * elemMult), 75, 720);
+    const nextHp = Math.max(0, target.currentHealth - damage);
+    const ko = nextHp <= 0;
+    board[unitSlot] = { ...caster, attack: boostedAtk, hasAttacked: true };
+    if (ko) {
+      oppBoard[targetSlot] = null;
+      oppGraveyard.push(target.card);
+    } else {
+      oppBoard[targetSlot] = { ...target, currentHealth: nextHp };
+    }
+
+    return {
+      nextState: {
+        ...state,
+        playerBoard: side === 'player' ? board : oppBoard,
+        enemyBoard: side === 'player' ? oppBoard : board,
+        playerGraveyard: side === 'player' ? state.playerGraveyard : oppGraveyard,
+        enemyGraveyard: side === 'player' ? oppGraveyard : state.enemyGraveyard,
+        totalDamageDealt: state.totalDamageDealt + (side === 'player' ? damage : 0),
+        enemiesDefeated: state.enemiesDefeated + (side === 'player' && ko ? 1 : 0),
+      },
+      triggered: true,
+      intendedDraw: 0,
+      event: {
+        side,
+        fromSlot: unitSlot,
+        toSlot: targetSlot,
+        damage,
+        mode: effectId === 'overcharge' ? 'lightning' : 'strike',
+        label: `${caster.card.name} ${meta.label}`,
+        color: meta.color,
+        secondary: meta.secondary,
+        ko,
+      },
+    };
+  }
+
+  if (effectId === 'drain' || effectId === 'blood') {
+    const damage = clampNumber(Math.round(caster.attack * 0.34 * elemMult) + amount, 65, 680);
+    const nextHp = Math.max(0, target.currentHealth - damage);
+    const ko = nextHp <= 0;
+    const siphonAmount = effectId === 'drain' ? 50 : amount;
+    const actualHeal = Math.min(caster.maxHealth - caster.currentHealth, siphonAmount);
+    board[unitSlot] = {
+      ...caster,
+      currentHealth: caster.currentHealth + actualHeal,
+      hasAttacked: true,
+    };
+    if (ko) {
+      oppBoard[targetSlot] = null;
+      oppGraveyard.push(target.card);
+    } else {
+      oppBoard[targetSlot] = { ...target, currentHealth: nextHp };
+    }
+
+    return {
+      nextState: {
+        ...state,
+        playerBoard: side === 'player' ? board : oppBoard,
+        enemyBoard: side === 'player' ? oppBoard : board,
+        playerGraveyard: side === 'player' ? state.playerGraveyard : oppGraveyard,
+        enemyGraveyard: side === 'player' ? oppGraveyard : state.enemyGraveyard,
+        totalDamageDealt: state.totalDamageDealt + (side === 'player' ? damage : 0),
+        enemiesDefeated: state.enemiesDefeated + (side === 'player' && ko ? 1 : 0),
+      },
+      triggered: true,
+      intendedDraw: 0,
+      event: {
+        side,
+        fromSlot: unitSlot,
+        toSlot: targetSlot,
+        damage,
+        selfHeal: actualHeal > 0 ? actualHeal : siphonAmount,
+        mode: 'curse',
+        label: `${caster.card.name} ${meta.label}`,
+        color: meta.color,
+        secondary: meta.secondary,
+        ko,
+      },
+    };
+  }
+
+  // 'crit' or 'summon-burst' manual trigger
+  const isExecuteCrit = effectId === 'crit' && target.currentHealth < target.maxHealth * 0.5;
+  const baseDmg =
+    effectId === 'summon-burst'
+      ? amount
+      : Math.round(caster.attack * 0.38 * elemMult) + amount;
+  const damage = clampNumber(isExecuteCrit ? baseDmg * 2 : baseDmg, 70, 820);
   const nextHp = Math.max(0, target.currentHealth - damage);
   const ko = nextHp <= 0;
-  board[unitSlot] = { ...caster, attack: boostedAtk, hasAttacked: true };
+  board[unitSlot] = { ...caster, hasAttacked: true };
   if (ko) {
     oppBoard[targetSlot] = null;
     oppGraveyard.push(target.card);
@@ -838,10 +951,10 @@ export function resolveBoardWheelEffectTrigger(
       fromSlot: unitSlot,
       toSlot: targetSlot,
       damage,
-      mode: 'lightning',
-      label: `${caster.card.name} OVERCHARGE`,
-      color: '#22d3ee',
-      secondary: '#ecfeff',
+      mode: effectId === 'crit' ? 'strike' : 'curse',
+      label: `${caster.card.name} ${meta.label}`,
+      color: meta.color,
+      secondary: meta.secondary,
       ko,
     },
   };

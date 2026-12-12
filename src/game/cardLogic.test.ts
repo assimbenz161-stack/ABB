@@ -16,6 +16,8 @@ import {
   validateAndBuildCustomCard,
 } from './cardLogic';
 import {
+  EFFECT_GALLERY_ITEMS,
+  buildEffectTextFromSlots,
   cardWheelAura,
   cardWheelDurationMs,
   effectAuraForMode,
@@ -382,5 +384,27 @@ test('cardWheelAura returns null for uncustomized abilities and renders Life Fou
   assert.match(drawAura.glow, /56,189,248/);
   assert.match(drawAura.art, /#7dd3fc/);
   assert.equal(cardWheelDurationMs(customizedCard, 'draw', 1500), null);
+});
+
+test('all default SEED_CARDS start with zero effects and buildEffectTextFromSlots formats tweaked library assignments', () => {
+  for (const card of SEED_CARDS) {
+    assert.equal(card.effectText, '');
+    assert.equal(card.drawOnSummon, undefined);
+  }
+  assert.equal(EFFECT_GALLERY_ITEMS.length, 14);
+
+  const bareSlots = getCardWheelSlots({});
+  assert.equal(buildEffectTextFromSlots(bareSlots), '');
+
+  const oracleDrawFive = getCardWheelSlots({
+    effectSlots: [
+      { slotNumber: 1, effectId: 'strike', enabled: true, durationMs: 1500 },
+      { slotNumber: 2, effectId: 'draw', enabled: true, durationMs: 1500, value: 5 },
+      { slotNumber: 3, effectId: null, enabled: false, durationMs: 1500 },
+      { slotNumber: 4, effectId: null, enabled: false, durationMs: 1500 },
+      { slotNumber: 5, effectId: null, enabled: false, durationMs: 1500 },
+    ],
+  });
+  assert.equal(buildEffectTextFromSlots(oracleDrawFive), 'Draw Ability : 5 Cards');
 });
 

@@ -34,6 +34,7 @@ import {
   effectDurationForMode,
   findFirstActiveWheelSlot,
   getCardWheelSlots,
+  resolveSlotValue,
   stepNonEmptyWheelSlot,
   wheelEffectToModeId,
 } from '../game/effectVisuals';
@@ -1220,7 +1221,8 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
   const executeWheelSlotTrigger = (
     slotIndex: number,
     effectId: WheelEffectId,
-    durationMs: number
+    durationMs: number,
+    slotValue?: number
   ) => {
     if (phaseRef.current !== 'player' || isPausedRef.current || resultSnapshotRef.current) return;
     const currentGrid = gridRef.current;
@@ -1228,6 +1230,10 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
     if (!unit || unit.hasAttacked || unit.currentHealth <= 0) return;
 
     const libCard = cardFromLibrary(unit.card);
+    const matchedSlot = getCardWheelSlots(libCard).find(
+      (s) => s.enabled && s.effectId === effectId
+    );
+    const resolvedAmount = slotValue ?? resolveSlotValue(matchedSlot, effectId);
     const meta = WHEEL_EFFECT_META[effectId];
     const customBeam = cardWheelAttackSpec(libCard, effectId);
     const customAura = cardWheelAura(libCard, effectId);
@@ -1247,7 +1253,23 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
     }
 
     activateFieldWheelEffect(unit.uid, libCard, effectId, durationMs);
-    const res = resolveBoardWheelEffectTrigger(currentGrid, 'player', slotIndex, effectId, true);
+    const syncedGrid =
+      libCard === unit.card
+        ? currentGrid
+        : {
+            ...currentGrid,
+            playerBoard: currentGrid.playerBoard.map((u, idx) =>
+              idx === slotIndex && u ? { ...u, card: libCard } : u
+            ),
+          };
+    const res = resolveBoardWheelEffectTrigger(
+      syncedGrid,
+      'player',
+      slotIndex,
+      effectId,
+      true,
+      resolvedAmount
+    );
     if (!res.triggered) return;
 
     setGrid(res.nextState);
@@ -1279,7 +1301,7 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
       vfxRef.current?.spawnFloatingText(
         pos.x,
         pos.y - 32,
-        intendedDraw > 0 ? `+${intendedDraw} CARDS` : 'HAND FULL',
+        intendedDraw > 0 ? meta.formatBannerText(intendedDraw) : 'HAND FULL',
         customAura ? '#7dd3fc' : '#fde047',
         true
       );
@@ -1324,40 +1346,42 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
       playHitVfx(res.event, libCard, wheelEffectToModeId(effectId), effectId);
     }
 
-    if (effectId === 'overcharge') {
-      vfxRef.current?.spawnFloatingText(pos.x, pos.y - 34, 'OVERCHARGE +35% ATK', '#67e8f9', true);
-    } else if (effectId === 'burn') {
+    const bannerText = meta.formatBannerText(resolvedAmount);
+    const shortDetail = meta.formatShortDetail(resolvedAmount);
+    if (effectId === 'overcharge' || effectId === 'fury') {
+      vfxRef.current?.spawnFloatingText(pos.x, pos.y - 34, bannerText, meta.secondary, true);
+    } else if (
+      effectId === 'burn' ||
+      effectId === 'curse' ||
+      effectId === 'poison' ||
+      effectId === 'drain' ||
+      effectId === 'blood' ||
+      effectId === 'crit' ||
+      effectId === 'summon-burst'
+    ) {
       const targetSlot = res.event?.toSlot;
       if (targetSlot !== undefined) {
         const targetPos = getSlotCenter('enemy', targetSlot);
-        vfxRef.current?.spawnFloatingText(targetPos.x, targetPos.y - 34, 'BURN +45', '#fb923c', false);
-      }
-    } else if (effectId === 'curse') {
-      const targetSlot = res.event?.toSlot;
-      if (targetSlot !== undefined) {
-        const targetPos = getSlotCenter('enemy', targetSlot);
-        vfxRef.current?.spawnFloatingText(targetPos.x, targetPos.y - 34, 'HEX -25% ATK', '#e9d5ff', false);
+        vfxRef.current?.spawnFloatingText(
+          targetPos.x,
+          targetPos.y - 34,
+          bannerText,
+          meta.secondary,
+          effectId === 'crit'
+        );
       }
     }
 
     const primaryEvent = res.event;
-    if (effectId === 'heal') {
-      setCombatLog(`✦ ${unit.card.name} triggered HEAL UNIT (+${primaryEvent?.heal ?? 0} HP)!`);
-    } else if (effectId === 'shield') {
+    if (effectId === 'heal' || effectId === 'summon-bless') {
+      setCombatLog(`✦ ${unit.card.name} triggered ${meta.label} (+${primaryEvent?.heal ?? resolvedAmount} HP)!`);
+    } else if (effectId === 'shield' || effectId === 'thorns') {
       setCombatLog(
-        `✦ ${unit.card.name} triggered GAIN SHIELD (+${primaryEvent?.shieldAmount ?? 180} Shield)!`
+        `✦ ${unit.card.name} triggered ${meta.label} (+${primaryEvent?.shieldAmount ?? resolvedAmount} Shield)!`
       );
-    } else if (effectId === 'burn') {
+    } else {
       setCombatLog(
-        `✦ ${unit.card.name} triggered BURN TARGET (${primaryEvent?.damage ?? 0} DMG + Burn)!`
-      );
-    } else if (effectId === 'curse') {
-      setCombatLog(
-        `✦ ${unit.card.name} triggered CURSE ENEMY (-25% Enemy ATK, ${primaryEvent?.damage ?? 0} DMG)!`
-      );
-    } else if (effectId === 'overcharge') {
-      setCombatLog(
-        `✦ ${unit.card.name} triggered OVERCHARGE (+35% ATK Surge, ${primaryEvent?.damage ?? 0} DMG)!`
+        `✦ ${unit.card.name} triggered ${meta.label} (${shortDetail}, ${primaryEvent?.damage ?? 0} DMG)!`
       );
     }
 
@@ -1431,7 +1455,12 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
         }
         wheelTriggerTimerRef.current = window.setTimeout(() => {
           wheelTriggerTimerRef.current = null;
-          executeWheelSlotTrigger(boardSlot, chosenEffect, slotDurationMs);
+          executeWheelSlotTrigger(
+            boardSlot,
+            chosenEffect,
+            slotDurationMs,
+            resolveSlotValue(chosenSlot, chosenEffect)
+          );
         }, 240);
       } else if (boardUnit?.hasAttacked) {
         setCombatLog(
@@ -1535,11 +1564,19 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
 
   const executeSummon = (handIndex: number, slotIndex: number) => {
     if (phase !== 'player' || isPaused || resultSnapshot) return;
-    const card = grid.playerHand[handIndex];
-    if (!card) return;
+    const rawCard = grid.playerHand[handIndex];
+    if (!rawCard) return;
+    const card = cardFromLibrary(rawCard);
+    const syncedGrid =
+      card === rawCard
+        ? grid
+        : {
+            ...grid,
+            playerHand: grid.playerHand.map((c, idx) => (idx === handIndex ? card : c)),
+          };
 
     const uid = `p-u-${uidCounterRef.current++}`;
-    const res = summonCardToSlot(grid, 'player', handIndex, slotIndex, uid, true);
+    const res = summonCardToSlot(syncedGrid, 'player', handIndex, slotIndex, uid, true);
     if (!res.summoned) return;
 
     soundEngine.playCardSlam();
@@ -2430,7 +2467,7 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
                     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
                     openRightClickPreview({
                       key: unit.uid,
-                      card: unit.card,
+                      card: cardFromLibrary(unit.card),
                       currentHealth: unit.currentHealth,
                       maxHealth: unit.maxHealth,
                       attack: unit.attack,
@@ -2444,7 +2481,7 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
                     openHoverPreview(
                       {
                         key: unit.uid,
-                        card: unit.card,
+                        card: cardFromLibrary(unit.card),
                         currentHealth: unit.currentHealth,
                         maxHealth: unit.maxHealth,
                         attack: unit.attack,
@@ -2605,7 +2642,7 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
                     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
                     openRightClickPreview({
                       key: unit.uid,
-                      card: unit.card,
+                      card: cardFromLibrary(unit.card),
                       currentHealth: unit.currentHealth,
                       maxHealth: unit.maxHealth,
                       attack: unit.attack,
@@ -2633,7 +2670,7 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
                     openHoverPreview(
                       {
                         key: unit.uid,
-                        card: unit.card,
+                        card: cardFromLibrary(unit.card),
                         currentHealth: unit.currentHealth,
                         maxHealth: unit.maxHealth,
                         attack: unit.attack,
@@ -2927,7 +2964,7 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
                 }}
               >
                 <BattleCardTile
-                  card={card}
+                  card={cardFromLibrary(card)}
                   cachedArtMap={cachedArtMap}
                   variant="hand"
                   isPlayable={canDragCard}
@@ -2958,7 +2995,7 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
                     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
                     openRightClickPreview({
                       key: hKey,
-                      card,
+                      card: cardFromLibrary(card),
                       currentHealth: card.health,
                       maxHealth: card.health,
                       attack: card.attack,
@@ -2985,7 +3022,7 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
                     openHoverPreview(
                       {
                         key: hKey,
-                        card,
+                        card: cardFromLibrary(card),
                         currentHealth: card.health,
                         maxHealth: card.health,
                         attack: card.attack,
@@ -3092,7 +3129,7 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
             const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
             openRightClickPreview({
               key: hoverPreview.key,
-              card: hoverPreview.card,
+              card: cardFromLibrary(hoverPreview.card),
               currentHealth: hoverPreview.currentHealth,
               maxHealth: hoverPreview.maxHealth,
               attack: hoverPreview.attack,
@@ -3592,7 +3629,7 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
               }}
             >
               <GameCard
-                card={inspectedCardPreview.card}
+                card={cardFromLibrary(inspectedCardPreview.card)}
                 cachedArtMap={cachedArtMap}
                 currentHealth={inspectedCardPreview.currentHealth}
                 maxHealth={inspectedCardPreview.maxHealth}

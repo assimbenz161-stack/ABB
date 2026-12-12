@@ -30,22 +30,43 @@ test('createInitialBattleGridState places initial hero and enemy commander in Ce
   assert.equal(state.enemyDeck.length, 24);
 });
 
-test('summonCardToSlot summons hand card to open slot and triggers on-summon Dark surge', () => {
+test('summonCardToSlot summons bare cards with zero hidden effects, and triggers wheel-assigned summon-burst / summon-bless', () => {
   const state = createInitialBattleGridState(SEED_CARDS, ['card-shadow-fiend']);
-  // Ensure hand[0] is a DARK card to test adjacent Dark surge on enemy center slot 4
-  const darkHandState = {
+  // Bare Shadow Fiend & bare Abyssal Oracle summon cleanly with zero events and zero draws
+  const oracle = SEED_CARDS.find((c) => c.id === 'card-abyssal-oracle')!;
+  const bareHandState = {
     ...state,
-    playerHand: [SEED_CARDS[0], ...state.playerHand.slice(1)],
+    playerHand: [oracle, ...state.playerHand.slice(1)],
   };
 
-  const res = summonCardToSlot(darkHandState, 'player', 0, 3, 'p-unit-1');
-  assert.equal(res.summoned, true);
-  assert.equal(res.nextState.playerBoard[3]?.card.id, 'card-shadow-fiend');
-  assert.equal(res.nextState.playerHand.length, 4);
-  assert.equal(res.nextState.summonsRemaining, 1);
-  // Shadow Fiend summoned to slot 3 (index 3) hits adjacent enemy in slot 4 (index 4) for 150 Dark DMG
-  assert.equal(res.nextState.enemyBoard[4]?.currentHealth, 920 - 150);
-  assert.equal(res.events[0]?.damage, 150);
+  const bareRes = summonCardToSlot(bareHandState, 'player', 0, 3, 'p-unit-bare');
+  assert.equal(bareRes.summoned, true);
+  assert.equal(bareRes.nextState.playerBoard[3]?.card.id, 'card-abyssal-oracle');
+  assert.equal(bareRes.nextState.playerHand.length, 4);
+  assert.equal(bareRes.drawn, 0);
+  assert.equal(bareRes.intendedDraw, 0);
+  assert.equal(bareRes.events.length, 0);
+  assert.equal(bareRes.nextState.enemyBoard[4]?.currentHealth, 920);
+
+  // When a card has summon-burst assigned in its wheel slots, summoning triggers it
+  const burstCard = {
+    ...SEED_CARDS[0],
+    effectSlots: [
+      { slotNumber: 1 as const, effectId: 'strike' as const, enabled: true, durationMs: 1500 },
+      { slotNumber: 2 as const, effectId: 'summon-burst' as const, enabled: true, durationMs: 1500, value: 150 },
+      { slotNumber: 3 as const, effectId: null, enabled: false, durationMs: 1500 },
+      { slotNumber: 4 as const, effectId: null, enabled: false, durationMs: 1500 },
+      { slotNumber: 5 as const, effectId: null, enabled: false, durationMs: 1500 },
+    ],
+  };
+  const burstHandState = {
+    ...state,
+    playerHand: [burstCard, ...state.playerHand.slice(1)],
+  };
+  const burstRes = summonCardToSlot(burstHandState, 'player', 0, 3, 'p-unit-burst');
+  assert.equal(burstRes.summoned, true);
+  assert.equal(burstRes.nextState.enemyBoard[4]?.currentHealth, 920 - 150);
+  assert.equal(burstRes.events[0]?.damage, 150);
 });
 
 test('resolveBoardUnitAttack deals damage, marks attacker spent, moves KO card to Graveyard, and detects Victory', () => {
@@ -159,18 +180,32 @@ test('resolveBoardUnitSupportAction heals or shields injured friendly allies on 
   assert.equal(healed.nextState.playerBoard[CENTER_SLOT_INDEX]?.hasAttacked, true);
 });
 
-test('resolveBoardWheelEffectTrigger executes draw, heal, shield, burn, curse, and overcharge effects', () => {
+test('resolveBoardWheelEffectTrigger executes tweaked draw (5 cards), heal, shield, burn, curse, overcharge, and new gallery effects', () => {
   const base = createInitialBattleGridState(SEED_CARDS, ['card-shadow-fiend']);
 
-  // DRAW (+3 cards when hand has room under MAX_HAND_SIZE)
-  const lowHandState = {
-    ...base,
-    playerHand: base.playerHand.slice(0, 2),
+  // DRAW tweaked to 5 cards on a 4-card hand (under MAX_HAND_SIZE = 10)
+  const oracleUnit = {
+    ...base.playerBoard[CENTER_SLOT_INDEX]!,
+    card: {
+      ...SEED_CARDS.find((c) => c.id === 'card-abyssal-oracle')!,
+      effectSlots: [
+        { slotNumber: 1 as const, effectId: 'strike' as const, enabled: true, durationMs: 1500 },
+        { slotNumber: 2 as const, effectId: 'draw' as const, enabled: true, durationMs: 1500, value: 5 },
+        { slotNumber: 3 as const, effectId: null, enabled: false, durationMs: 1500 },
+        { slotNumber: 4 as const, effectId: null, enabled: false, durationMs: 1500 },
+        { slotNumber: 5 as const, effectId: null, enabled: false, durationMs: 1500 },
+      ],
+    },
   };
-  const drawRes = resolveBoardWheelEffectTrigger(lowHandState, 'player', CENTER_SLOT_INDEX, 'draw', false);
+  const fourCardHandState = {
+    ...base,
+    playerHand: base.playerHand.slice(0, 4),
+    playerBoard: base.playerBoard.map((u, idx) => (idx === CENTER_SLOT_INDEX ? oracleUnit : u)),
+  };
+  const drawRes = resolveBoardWheelEffectTrigger(fourCardHandState, 'player', CENTER_SLOT_INDEX, 'draw', false);
   assert.equal(drawRes.triggered, true);
-  assert.equal(drawRes.intendedDraw, 3);
-  assert.equal(drawRes.nextState.playerHand.length, lowHandState.playerHand.length + 3);
+  assert.equal(drawRes.intendedDraw, 5);
+  assert.equal(drawRes.nextState.playerHand.length, 9);
   assert.equal(drawRes.nextState.playerBoard[CENTER_SLOT_INDEX]?.hasAttacked, true);
 
   // HEAL (+200 HP to wounded caster)
@@ -219,5 +254,27 @@ test('resolveBoardWheelEffectTrigger executes draw, heal, shield, burn, curse, a
     Math.round((base.playerBoard[CENTER_SLOT_INDEX]?.attack ?? 0) * 1.35)
   );
   assert.ok((overRes.event?.damage ?? 0) > 0);
+
+  // BLOOD LEECH (+120 HP siphon + enemy damage)
+  const bloodRes = resolveBoardWheelEffectTrigger(wounded, 'player', CENTER_SLOT_INDEX, 'blood', false, 120);
+  assert.equal(bloodRes.triggered, true);
+  assert.equal(bloodRes.event?.selfHeal, 120);
+  assert.equal(bloodRes.nextState.playerBoard[CENTER_SLOT_INDEX]?.currentHealth, 520);
+
+  // POISON, THORNS, CRIT, DRAIN, FURY
+  const poisonRes = resolveBoardWheelEffectTrigger(base, 'player', CENTER_SLOT_INDEX, 'poison', false, 60);
+  assert.equal(poisonRes.triggered, true);
+  assert.ok((poisonRes.event?.damage ?? 0) > 0);
+
+  const thornsRes = resolveBoardWheelEffectTrigger(base, 'player', CENTER_SLOT_INDEX, 'thorns', false, 200);
+  assert.equal(thornsRes.triggered, true);
+  assert.equal(thornsRes.event?.shieldAmount, 200);
+
+  const furyRes = resolveBoardWheelEffectTrigger(base, 'player', CENTER_SLOT_INDEX, 'fury', false, 50);
+  assert.equal(furyRes.triggered, true);
+  assert.equal(
+    furyRes.nextState.playerBoard[CENTER_SLOT_INDEX]?.attack,
+    Math.min(1000, Math.round((base.playerBoard[CENTER_SLOT_INDEX]?.attack ?? 0) * 1.5))
+  );
 });
 

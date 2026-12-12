@@ -32,6 +32,16 @@ export interface VisualArtOption {
   aura?: Omit<VisualArtAura, 'art'>;
 }
 
+export interface WheelEffectTweakSpec {
+  label: string;
+  unit: string;
+  min: number;
+  max: number;
+  step: number;
+  defaultValue: number;
+  presets: number[];
+}
+
 export interface WheelEffectMeta {
   id: WheelEffectId;
   label: string;
@@ -42,6 +52,10 @@ export interface WheelEffectMeta {
   secondary: string;
   glow: string;
   aura: VisualArtAura;
+  tweak?: WheelEffectTweakSpec;
+  formatShortDetail: (value: number) => string;
+  formatBannerText: (value: number) => string;
+  formatEffectTextLine: (value: number) => string;
 }
 
 export const DEFAULT_SLOT_DURATION_MS = 1500;
@@ -64,6 +78,9 @@ export const WHEEL_EFFECT_META: Record<WheelEffectId, WheelEffectMeta> = {
       glow: '0 0 26px rgba(251,191,36,0.88), 0 0 60px rgba(217,119,6,0.5)',
       wash: 'radial-gradient(ellipse at 50% 114%, rgba(251,191,36,0.58) 0%, rgba(245,158,11,0.22) 48%, rgba(245,158,11,0) 76%)',
     },
+    formatShortDetail: () => 'Default Attack',
+    formatBannerText: () => 'STRIKE ATTACK',
+    formatEffectTextLine: () => '',
   },
   draw: {
     id: 'draw',
@@ -80,6 +97,18 @@ export const WHEEL_EFFECT_META: Record<WheelEffectId, WheelEffectMeta> = {
       glow: '0 0 28px rgba(253,224,71,0.95), 0 0 68px rgba(56,189,248,0.55)',
       wash: 'radial-gradient(ellipse at 50% 114%, rgba(253,224,71,0.62) 0%, rgba(56,189,248,0.25) 50%, rgba(56,189,248,0) 78%)',
     },
+    tweak: {
+      label: 'CARDS TO DRAW',
+      unit: 'Cards',
+      min: 1,
+      max: 5,
+      step: 1,
+      defaultValue: 3,
+      presets: [1, 2, 3, 4, 5],
+    },
+    formatShortDetail: (v) => `${v} ${v === 1 ? 'Card' : 'Cards'}`,
+    formatBannerText: (v) => `+${v} ${v === 1 ? 'CARD' : 'CARDS'}`,
+    formatEffectTextLine: (v) => `Draw Ability : ${v} ${v === 1 ? 'Card' : 'Cards'}`,
   },
   heal: {
     id: 'heal',
@@ -96,6 +125,18 @@ export const WHEEL_EFFECT_META: Record<WheelEffectId, WheelEffectMeta> = {
       glow: '0 0 28px rgba(34,197,94,0.95), 0 0 66px rgba(16,185,129,0.55)',
       wash: 'radial-gradient(ellipse at 50% 116%, rgba(74,222,128,0.62) 0%, rgba(34,197,94,0.25) 48%, rgba(34,197,94,0) 76%)',
     },
+    tweak: {
+      label: 'HEAL AMOUNT',
+      unit: 'HP',
+      min: 50,
+      max: 500,
+      step: 25,
+      defaultValue: 200,
+      presets: [100, 200, 300, 400, 500],
+    },
+    formatShortDetail: (v) => `+${v} HP`,
+    formatBannerText: (v) => `+${v} HEAL`,
+    formatEffectTextLine: (v) => `Heal Ability : +${v} HP`,
   },
   shield: {
     id: 'shield',
@@ -112,6 +153,18 @@ export const WHEEL_EFFECT_META: Record<WheelEffectId, WheelEffectMeta> = {
       glow: '0 0 28px rgba(59,130,246,0.95), 0 0 66px rgba(125,211,252,0.55)',
       wash: 'radial-gradient(ellipse at 50% 118%, rgba(191,219,254,0.68) 0%, rgba(59,130,246,0.28) 46%, rgba(59,130,246,0) 78%)',
     },
+    tweak: {
+      label: 'SHIELD AMOUNT',
+      unit: 'Shield',
+      min: 60,
+      max: 400,
+      step: 20,
+      defaultValue: 180,
+      presets: [100, 180, 240, 320, 400],
+    },
+    formatShortDetail: (v) => `+${v} Shield`,
+    formatBannerText: (v) => `+${v} SHIELD`,
+    formatEffectTextLine: (v) => `Shield Ability : +${v} Shield`,
   },
   burn: {
     id: 'burn',
@@ -128,6 +181,18 @@ export const WHEEL_EFFECT_META: Record<WheelEffectId, WheelEffectMeta> = {
       glow: '0 0 28px rgba(249,115,22,0.96), 0 0 66px rgba(220,38,38,0.58)',
       wash: 'radial-gradient(ellipse at 50% 116%, rgba(251,146,60,0.65) 0%, rgba(239,68,68,0.28) 48%, rgba(239,68,68,0) 76%)',
     },
+    tweak: {
+      label: 'BURN BONUS DMG',
+      unit: 'Burn',
+      min: 20,
+      max: 150,
+      step: 5,
+      defaultValue: 45,
+      presets: [25, 45, 75, 100, 150],
+    },
+    formatShortDetail: (v) => `+${v} Burn`,
+    formatBannerText: (v) => `BURN +${v}`,
+    formatEffectTextLine: (v) => `Burn Ability : +${v} Burn DMG`,
   },
   curse: {
     id: 'curse',
@@ -144,13 +209,25 @@ export const WHEEL_EFFECT_META: Record<WheelEffectId, WheelEffectMeta> = {
       glow: '0 0 28px rgba(168,85,247,0.95), 0 0 66px rgba(134,239,172,0.45)',
       wash: 'radial-gradient(ellipse at 50% 116%, rgba(168,85,247,0.62) 0%, rgba(134,239,172,0.26) 46%, rgba(134,239,172,0) 76%)',
     },
+    tweak: {
+      label: 'ATK REDUCTION',
+      unit: '%',
+      min: 10,
+      max: 50,
+      step: 5,
+      defaultValue: 25,
+      presets: [15, 25, 35, 45, 50],
+    },
+    formatShortDetail: (v) => `Hex -${v}% ATK`,
+    formatBannerText: (v) => `HEX -${v}% ATK`,
+    formatEffectTextLine: (v) => `Curse Ability : -${v}% Enemy ATK`,
   },
   overcharge: {
     id: 'overcharge',
     label: 'OVERCHARGE',
     modeTitle: 'OVERCHARGE MODE',
     shortDetail: '+35% ATK Surge',
-    bannerText: 'OVERCHARGE!',
+    bannerText: 'OVERCHARGE +35%',
     color: '#0891b2',
     secondary: '#a5f3fc',
     glow: 'rgba(34, 211, 238, 0.96)',
@@ -160,10 +237,246 @@ export const WHEEL_EFFECT_META: Record<WheelEffectId, WheelEffectMeta> = {
       glow: '0 0 28px rgba(34,211,238,0.96), 0 0 68px rgba(14,165,233,0.58)',
       wash: 'radial-gradient(ellipse at 50% 112%, rgba(103,232,249,0.64) 0%, rgba(14,165,233,0.28) 48%, rgba(14,165,233,0) 76%)',
     },
+    tweak: {
+      label: 'ATK SURGE',
+      unit: '%',
+      min: 15,
+      max: 75,
+      step: 5,
+      defaultValue: 35,
+      presets: [20, 35, 50, 65, 75],
+    },
+    formatShortDetail: (v) => `+${v}% ATK Surge`,
+    formatBannerText: (v) => `OVERCHARGE +${v}%`,
+    formatEffectTextLine: (v) => `Overcharge Ability : +${v}% ATK Surge`,
+  },
+  poison: {
+    id: 'poison',
+    label: 'VENOM FANG',
+    modeTitle: 'VENOM FANG MODE',
+    shortDetail: '+35 Poison',
+    bannerText: 'POISON +35',
+    color: '#16a34a',
+    secondary: '#bbf7d0',
+    glow: 'rgba(74, 222, 128, 0.94)',
+    aura: {
+      art: 'radial-gradient(ellipse at 50% 20%, #bbf7d0 0%, #22c55e 38%, #14532d 75%, #05160c 100%)',
+      ring: 'rgba(74,222,128,0.92)',
+      glow: '0 0 28px rgba(34,197,94,0.92), 0 0 64px rgba(168,85,247,0.42)',
+      wash: 'radial-gradient(ellipse at 50% 116%, rgba(34,197,94,0.6) 0%, rgba(168,85,247,0.22) 48%, rgba(34,197,94,0) 76%)',
+    },
+    tweak: {
+      label: 'POISON DMG',
+      unit: 'Poison',
+      min: 20,
+      max: 140,
+      step: 5,
+      defaultValue: 35,
+      presets: [25, 35, 60, 90, 120],
+    },
+    formatShortDetail: (v) => `+${v} Poison`,
+    formatBannerText: (v) => `POISON +${v}`,
+    formatEffectTextLine: (v) => `Poison Ability : +${v} Poison DMG`,
+  },
+  drain: {
+    id: 'drain',
+    label: 'VOID DRAIN',
+    modeTitle: 'VOID DRAIN MODE',
+    shortDetail: '90 Void + Heal',
+    bannerText: 'VOID DRAIN 90',
+    color: '#7c3aed',
+    secondary: '#e9d5ff',
+    glow: 'rgba(167, 139, 250, 0.95)',
+    aura: {
+      art: 'radial-gradient(circle at 50% 34%, #f3e8ff 0%, #9333ea 40%, #3b0764 78%, #0f041c 100%)',
+      ring: 'rgba(192,132,252,0.92)',
+      glow: '0 0 28px rgba(147,51,234,0.95), 0 0 66px rgba(192,132,252,0.5)',
+      wash: 'radial-gradient(ellipse at 50% 114%, rgba(168,85,247,0.6) 0%, rgba(147,51,234,0.24) 48%, rgba(147,51,234,0) 76%)',
+    },
+    tweak: {
+      label: 'VOID DRAIN HP',
+      unit: 'Void',
+      min: 40,
+      max: 240,
+      step: 10,
+      defaultValue: 90,
+      presets: [60, 90, 130, 180, 240],
+    },
+    formatShortDetail: (v) => `${v} Void + Heal`,
+    formatBannerText: (v) => `VOID DRAIN ${v}`,
+    formatEffectTextLine: (v) => `Void Drain Ability : ${v} Void DMG (+50 Heal)`,
+  },
+  blood: {
+    id: 'blood',
+    label: 'BLOOD LEECH',
+    modeTitle: 'BLOOD LEECH MODE',
+    shortDetail: '+75 HP Siphon',
+    bannerText: 'SIPHON +75 HP',
+    color: '#dc2626',
+    secondary: '#fecaca',
+    glow: 'rgba(239, 68, 68, 0.95)',
+    aura: {
+      art: 'linear-gradient(155deg, #fecaca 0%, #dc2626 38%, #7f1d1d 72%, #240507 100%)',
+      ring: 'rgba(248,113,113,0.94)',
+      glow: '0 0 28px rgba(220,38,38,0.96), 0 0 64px rgba(185,28,28,0.58)',
+      wash: 'radial-gradient(ellipse at 50% 116%, rgba(239,68,68,0.62) 0%, rgba(185,28,28,0.28) 48%, rgba(185,28,28,0) 76%)',
+    },
+    tweak: {
+      label: 'HP SIPHON',
+      unit: 'HP',
+      min: 40,
+      max: 240,
+      step: 10,
+      defaultValue: 75,
+      presets: [50, 75, 110, 160, 220],
+    },
+    formatShortDetail: (v) => `+${v} HP Siphon`,
+    formatBannerText: (v) => `SIPHON +${v} HP`,
+    formatEffectTextLine: (v) => `Blood Leech Ability : +${v} HP Siphon`,
+  },
+  fury: {
+    id: 'fury',
+    label: 'TITAN FURY',
+    modeTitle: 'TITAN FURY MODE',
+    shortDetail: '+25% Fury',
+    bannerText: 'FURY +25% ATK',
+    color: '#ea580c',
+    secondary: '#fed7aa',
+    glow: 'rgba(251, 146, 60, 0.95)',
+    aura: {
+      art: 'linear-gradient(155deg, #fed7aa 0%, #ea580c 42%, #7c2d12 75%, #240c04 100%)',
+      ring: 'rgba(251,146,60,0.94)',
+      glow: '0 0 28px rgba(234,88,12,0.95), 0 0 64px rgba(249,115,22,0.55)',
+      wash: 'radial-gradient(ellipse at 50% 114%, rgba(251,146,60,0.62) 0%, rgba(234,88,12,0.25) 48%, rgba(234,88,12,0) 76%)',
+    },
+    tweak: {
+      label: 'FURY BONUS',
+      unit: '%',
+      min: 15,
+      max: 60,
+      step: 5,
+      defaultValue: 25,
+      presets: [15, 25, 35, 50, 60],
+    },
+    formatShortDetail: (v) => `+${v}% Fury`,
+    formatBannerText: (v) => `FURY +${v}% ATK`,
+    formatEffectTextLine: (v) => `Fury Ability : +${v}% Attack Surge`,
+  },
+  thorns: {
+    id: 'thorns',
+    label: 'THORN GUARD',
+    modeTitle: 'THORN GUARD MODE',
+    shortDetail: '130 Guard + Reflect',
+    bannerText: 'THORNS +130',
+    color: '#d97706',
+    secondary: '#fde68a',
+    glow: 'rgba(245, 158, 11, 0.94)',
+    aura: {
+      art: 'linear-gradient(160deg, #fef3c7 0%, #d97706 42%, #78350f 75%, #1f1105 100%)',
+      ring: 'rgba(251,191,36,0.92)',
+      glow: '0 0 28px rgba(245,158,11,0.92), 0 0 62px rgba(217,119,6,0.52)',
+      wash: 'radial-gradient(ellipse at 50% 116%, rgba(251,191,36,0.58) 0%, rgba(217,119,6,0.24) 48%, rgba(217,119,6,0) 76%)',
+    },
+    tweak: {
+      label: 'SHIELD GUARD',
+      unit: 'Guard',
+      min: 60,
+      max: 300,
+      step: 10,
+      defaultValue: 130,
+      presets: [80, 130, 180, 240, 300],
+    },
+    formatShortDetail: (v) => `+${v} Guard + Thorns`,
+    formatBannerText: (v) => `THORNS +${v}`,
+    formatEffectTextLine: (v) => `Thorn Guard Ability : +${v} Shield & Reflect`,
+  },
+  crit: {
+    id: 'crit',
+    label: 'EXECUTE CRIT',
+    modeTitle: 'EXECUTE CRIT MODE',
+    shortDetail: '130 DMG (2x Crit)',
+    bannerText: 'EXECUTE 2× CRIT',
+    color: '#b91c1c',
+    secondary: '#fca5a5',
+    glow: 'rgba(248, 113, 113, 0.96)',
+    aura: {
+      art: 'linear-gradient(155deg, #fee2e2 0%, #ef4444 38%, #7f1d1d 74%, #1f0506 100%)',
+      ring: 'rgba(248,113,113,0.95)',
+      glow: '0 0 28px rgba(239,68,68,0.95), 0 0 66px rgba(185,28,28,0.58)',
+      wash: 'radial-gradient(ellipse at 50% 114%, rgba(248,113,113,0.62) 0%, rgba(220,38,38,0.26) 48%, rgba(220,38,38,0) 76%)',
+    },
+    tweak: {
+      label: 'EXECUTE BONUS',
+      unit: 'DMG',
+      min: 60,
+      max: 300,
+      step: 15,
+      defaultValue: 130,
+      presets: [75, 130, 180, 240, 300],
+    },
+    formatShortDetail: (v) => `+${v} Execute (2x Crit)`,
+    formatBannerText: (v) => `EXECUTE +${v} (2×)`,
+    formatEffectTextLine: (v) => `Execute Ability : +${v} DMG (2x Crit)`,
+  },
+  'summon-burst': {
+    id: 'summon-burst',
+    label: 'SUMMON BLAST',
+    modeTitle: 'SUMMON BLAST MODE',
+    shortDetail: '150 On-Summon DMG',
+    bannerText: 'SUMMON BLAST 150',
+    color: '#9333ea',
+    secondary: '#f3e8ff',
+    glow: 'rgba(192, 132, 252, 0.95)',
+    aura: {
+      art: 'radial-gradient(circle at 50% 35%, #f5d0fe 0%, #a855f7 36%, #581c87 72%, #190729 100%)',
+      ring: 'rgba(216,180,254,0.92)',
+      glow: '0 0 28px rgba(168,85,247,0.95), 0 0 64px rgba(192,132,252,0.55)',
+      wash: 'radial-gradient(ellipse at 50% 114%, rgba(192,132,252,0.6) 0%, rgba(147,51,234,0.26) 48%, rgba(147,51,234,0) 76%)',
+    },
+    tweak: {
+      label: 'ON-SUMMON DMG',
+      unit: 'DMG',
+      min: 50,
+      max: 300,
+      step: 25,
+      defaultValue: 150,
+      presets: [75, 120, 150, 225, 300],
+    },
+    formatShortDetail: (v) => `${v} Summon DMG`,
+    formatBannerText: (v) => `SUMMON BLAST ${v}`,
+    formatEffectTextLine: (v) => `Summon Blast Ability : ${v} DMG on Summon`,
+  },
+  'summon-bless': {
+    id: 'summon-bless',
+    label: 'SUMMON BLESSING',
+    modeTitle: 'SUMMON BLESSING MODE',
+    shortDetail: '+110 Ally Summon Heal',
+    bannerText: 'BLESSING +110 HP',
+    color: '#eab308',
+    secondary: '#fef9c3',
+    glow: 'rgba(250, 204, 21, 0.95)',
+    aura: {
+      art: 'radial-gradient(circle at 50% 25%, #fef9c3 0%, #eab308 38%, #854d0e 72%, #1c1404 100%)',
+      ring: 'rgba(253,224,71,0.94)',
+      glow: '0 0 28px rgba(234,179,8,0.94), 0 0 64px rgba(250,204,21,0.52)',
+      wash: 'radial-gradient(ellipse at 50% 114%, rgba(253,224,71,0.6) 0%, rgba(234,179,8,0.24) 48%, rgba(234,179,8,0) 76%)',
+    },
+    tweak: {
+      label: 'ALLY SUMMON HEAL',
+      unit: 'HP',
+      min: 50,
+      max: 250,
+      step: 25,
+      defaultValue: 110,
+      presets: [50, 100, 110, 175, 250],
+    },
+    formatShortDetail: (v) => `+${v} Summon Heal`,
+    formatBannerText: (v) => `BLESSING +${v} HP`,
+    formatEffectTextLine: (v) => `Summon Blessing Ability : +${v} Ally Heal on Summon`,
   },
 };
 
-/** The 6 effects shown in Column 3 (Effect Gallery) in 2x3 order matching the screenshots. */
+/** All non-strike effects in the game, collected in the Effect Gallery. */
 export const EFFECT_GALLERY_IDS: WheelEffectId[] = [
   'draw',
   'heal',
@@ -171,6 +484,14 @@ export const EFFECT_GALLERY_IDS: WheelEffectId[] = [
   'burn',
   'curse',
   'overcharge',
+  'poison',
+  'drain',
+  'blood',
+  'fury',
+  'thorns',
+  'crit',
+  'summon-burst',
+  'summon-bless',
 ];
 
 export const EFFECT_GALLERY_ITEMS: WheelEffectMeta[] = EFFECT_GALLERY_IDS.map(
@@ -181,6 +502,43 @@ export const EFFECT_GALLERY_ITEMS: WheelEffectMeta[] = EFFECT_GALLERY_IDS.map(
 export function clampSlotDurationMs(ms: number | null | undefined): number {
   if (typeof ms !== 'number' || !Number.isFinite(ms)) return DEFAULT_SLOT_DURATION_MS;
   return Math.max(MIN_SLOT_DURATION_MS, Math.min(MAX_SLOT_DURATION_MS, Math.round(ms)));
+}
+
+/** Clamp a per-slot tweaked value into the effect's configured bounds. */
+export function clampSlotValue(
+  effectId: WheelEffectId | null | undefined,
+  value: number | undefined
+): number | undefined {
+  if (!effectId) return undefined;
+  const spec = WHEEL_EFFECT_META[effectId]?.tweak;
+  if (!spec) return undefined;
+  if (typeof value !== 'number' || !Number.isFinite(value)) return spec.defaultValue;
+  return Math.max(spec.min, Math.min(spec.max, Math.round(value)));
+}
+
+/** Resolve the active numeric value for a wheel slot (falling back to effect default). */
+export function resolveSlotValue(
+  slot: Pick<CardWheelSlot, 'effectId' | 'value'> | null | undefined,
+  fallbackEffectId?: WheelEffectId
+): number {
+  const eff = slot?.effectId ?? fallbackEffectId ?? 'strike';
+  const spec = WHEEL_EFFECT_META[eff]?.tweak;
+  if (!spec) return 0;
+  return clampSlotValue(eff, slot?.value) ?? spec.defaultValue;
+}
+
+/** Generate clean Card Effect description lines from a card's configured slots (empty if none). */
+export function buildEffectTextFromSlots(slots: CardWheelSlot[]): string {
+  const lines: string[] = [];
+  for (const slot of slots) {
+    if (!slot || !slot.enabled || !slot.effectId || slot.effectId === 'strike') continue;
+    const meta = WHEEL_EFFECT_META[slot.effectId];
+    if (!meta) continue;
+    const val = resolveSlotValue(slot);
+    const line = meta.formatEffectTextLine(val);
+    if (line) lines.push(line);
+  }
+  return lines.join('\n');
 }
 
 /** Map legacy EffectModeId to the new WheelEffectId. */
@@ -204,15 +562,23 @@ export function modeIdToWheelEffect(mode: EffectModeId | null | undefined): Whee
 export function wheelEffectToModeId(effectId: WheelEffectId | null | undefined): EffectModeId {
   switch (effectId) {
     case 'heal':
+    case 'blood':
+    case 'summon-bless':
       return 'heal';
     case 'shield':
+    case 'thorns':
       return 'shield';
     case 'curse':
+    case 'drain':
+    case 'poison':
+    case 'summon-burst':
       return 'curse';
     case 'overcharge':
     case 'draw':
       return 'lightning';
     case 'burn':
+    case 'fury':
+    case 'crit':
     case 'strike':
     default:
       return 'strike';
@@ -244,6 +610,7 @@ export function getCardWheelSlots(
         effectId,
         enabled: effectId !== null && slot?.enabled !== false,
         durationMs: clampSlotDurationMs(slot?.durationMs),
+        value: clampSlotValue(effectId, slot?.value),
       };
     });
   }
@@ -259,11 +626,13 @@ export function getCardWheelSlots(
   // If a card had a legacy non-strike Effect Trigger saved, preserve it into Slot 2 automatically.
   const legacyMode = card?.effectTrigger?.mode ?? card?.attackMode;
   if (legacyMode && legacyMode !== 'strike') {
+    const mapped = modeIdToWheelEffect(legacyMode);
     base[1] = {
       slotNumber: 2,
-      effectId: modeIdToWheelEffect(legacyMode),
+      effectId: mapped,
       enabled: true,
       durationMs: clampSlotDurationMs(card?.effectTrigger?.durationMs),
+      value: clampSlotValue(mapped, undefined),
     };
   }
 

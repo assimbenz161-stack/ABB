@@ -405,7 +405,7 @@ export const GameCard: React.FC<GameCardProps> = ({
                   <p
                     className={`${
                       compact ? 'text-[10.5px]' : 'text-[11.5px]'
-                    } leading-snug text-[#f5efe2] text-center`}
+                    } leading-snug text-[#f5efe2] text-center whitespace-pre-line`}
                   >
                     {card.effectText}
                   </p>

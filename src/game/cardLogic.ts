@@ -1,5 +1,6 @@
 import { POWER_SOCKETS } from '../data/powerSockets';
 import { DEFAULT_CHOSEN_HERO_IDS, SEED_CARDS } from '../data/seedCards';
+import { buildEffectTextFromSlots, getCardWheelSlots } from './effectVisuals';
 import type {
   BattleDecksState,
   CardData,
@@ -16,6 +17,7 @@ export const STORAGE_KEYS = {
   DECK: 'abyssal_legends_deck_v1',
   SETTINGS: 'abyssal_legends_settings_v1',
   BATTLE_DECKS: 'abyssal_legends_battle_decks_v1',
+  EFFECTS_RESET_V2: 'abyssal_legends_effects_reset_v2',
 };
 
 /** Battle Deck Builder limits (see BattleDeckBuilderView). */
@@ -485,14 +487,37 @@ export function buildEnemyEncounterSquad(
 
 export function loadPersistedCards(): CardData[] {
   try {
+    if (typeof localStorage === 'undefined') return SEED_CARDS;
     const raw = localStorage.getItem(STORAGE_KEYS.CARDS);
-    if (!raw) return SEED_CARDS;
+    if (!raw) {
+      localStorage.setItem(STORAGE_KEYS.EFFECTS_RESET_V2, '1');
+      return SEED_CARDS;
+    }
     const parsed = JSON.parse(raw) as CardData[];
     if (!Array.isArray(parsed) || parsed.length === 0) return SEED_CARDS;
     // Merge seed cards added after the save was written (e.g. new monsters).
     const savedIds = new Set(parsed.map((c) => c?.id).filter(Boolean));
     const missingSeeds = SEED_CARDS.filter((c) => !savedIds.has(c.id));
-    return missingSeeds.length > 0 ? [...parsed, ...missingSeeds] : parsed;
+    let merged = missingSeeds.length > 0 ? [...parsed, ...missingSeeds] : parsed;
+
+    // One-time migration: strip all legacy default effects & recompute effectText strictly from assigned wheel slots.
+    if (!localStorage.getItem(STORAGE_KEYS.EFFECTS_RESET_V2)) {
+      merged = merged.map((c) => {
+        const cleanSlots = c.effectSlots ? getCardWheelSlots(c) : undefined;
+        return {
+          ...c,
+          drawOnSummon: undefined,
+          effectTrigger: undefined,
+          attackMode: 'strike',
+          effectSlots: cleanSlots,
+          effectText: cleanSlots ? buildEffectTextFromSlots(cleanSlots) : '',
+        };
+      });
+      localStorage.setItem(STORAGE_KEYS.CARDS, JSON.stringify(merged));
+      localStorage.setItem(STORAGE_KEYS.EFFECTS_RESET_V2, '1');
+    }
+
+    return merged;
   } catch {
     return SEED_CARDS;
   }

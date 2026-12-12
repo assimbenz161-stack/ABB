@@ -9,8 +9,7 @@ export const SEED_CARDS: CardData[] = [
     attack: 720,
     health: 840,
     rarity: 'LEGENDARY',
-    effectText:
-      'When deployed, deals 150 Dark damage to all enemies and drains 5% health per turn. Immune to Stun.',
+    effectText: '',
     artKey: 'shadow-fiend',
     sockets: ['burn', 'armor', 'haste', 'drain', 'crit'],
   },
@@ -22,8 +21,7 @@ export const SEED_CARDS: CardData[] = [
     attack: 810,
     health: 920,
     rarity: 'EPIC',
-    effectText:
-      'Crushes armor with venomous abyssal strikes. Every second ability inflicts Skull Curse and +25 Poison.',
+    effectText: '',
     artKey: 'abyssal-titan',
     sockets: ['poison', 'thorns', 'fury', 'curse', 'blood'],
   },
@@ -35,8 +33,7 @@ export const SEED_CARDS: CardData[] = [
     attack: 760,
     health: 780,
     rarity: 'EPIC',
-    effectText:
-      'Ignites the arena with molten breath. Burn stacks amplify Flame Slash damage by 15% per stack.',
+    effectText: '',
     artKey: 'ember-drake',
     sockets: ['burn', 'fury', 'crit', 'thorns', 'haste'],
   },
@@ -48,8 +45,7 @@ export const SEED_CARDS: CardData[] = [
     attack: 690,
     health: 890,
     rarity: 'LEGENDARY',
-    effectText:
-      'Radiant guardian whose Aegis Bastion restores vitality while shattering Dark curses.',
+    effectText: '',
     artKey: 'solar-valkyrie',
     sockets: ['armor', 'haste', 'crit', 'blood', 'fury'],
   },
@@ -61,8 +57,7 @@ export const SEED_CARDS: CardData[] = [
     attack: 650,
     health: 860,
     rarity: 'RARE',
-    effectText:
-      'Three-headed swamp terror. Regenerates 40 Health whenever an enemy suffers Poison tick damage.',
+    effectText: '',
     artKey: 'venom-hydra',
     sockets: ['poison', 'blood', 'curse', 'thorns', 'drain'],
   },
@@ -74,8 +69,7 @@ export const SEED_CARDS: CardData[] = [
     attack: 740,
     health: 720,
     rarity: 'EPIC',
-    effectText:
-      'Channels tempest arcs across the battlefield. Haste sockets deal +25% bonus shock damage.',
+    effectText: '',
     artKey: 'storm-archon',
     sockets: ['haste', 'crit', 'burn', 'fury', 'armor'],
   },
@@ -87,8 +81,7 @@ export const SEED_CARDS: CardData[] = [
     attack: 790,
     health: 680,
     rarity: 'RARE',
-    effectText:
-      'Harvests cursed souls. Strikes against Skull-Cursed foes trigger an automatic Void Siphon.',
+    effectText: '',
     artKey: 'void-reaper',
     sockets: ['curse', 'drain', 'crit', 'blood', 'haste'],
   },
@@ -100,8 +93,7 @@ export const SEED_CARDS: CardData[] = [
     attack: 580,
     health: 960,
     rarity: 'UNCOMMON',
-    effectText:
-      'Forged in obsidian bedrock. Begins battle with reinforced plating and relentless Spike Carapace.',
+    effectText: '',
     artKey: 'iron-colossus',
     sockets: ['armor', 'thorns', 'fury', 'crit', 'blood'],
   },
@@ -113,8 +105,7 @@ export const SEED_CARDS: CardData[] = [
     attack: 610,
     health: 710,
     rarity: 'UNCOMMON',
-    effectText:
-      'Chilling specter that saps enemy tempo and pierces shields with glacial precision.',
+    effectText: '',
     artKey: 'frost-wraith',
     sockets: ['curse', 'armor', 'haste', 'drain', 'poison'],
   },
@@ -126,8 +117,7 @@ export const SEED_CARDS: CardData[] = [
     attack: 640,
     health: 660,
     rarity: 'COMMON',
-    effectText:
-      'Sworn vanguard of the Crimson Keep. Converts fierce melee strikes into stolen vitality.',
+    effectText: '',
     artKey: 'blood-knight',
     sockets: ['blood', 'crit', 'burn', 'armor', 'fury'],
   },
@@ -139,11 +129,9 @@ export const SEED_CARDS: CardData[] = [
     attack: 540,
     health: 760,
     rarity: 'RARE',
-    effectText:
-      'When summoned, draws 3 cards from your deck into your hand. Use it to test how multiple card draws trigger.',
+    effectText: '',
     artKey: 'oracle-wyrm',
     sockets: ['curse', 'drain', 'haste', 'crit', 'blood'],
-    drawOnSummon: 3,
   },
   {
     id: 'card-abyssal-oracle',
@@ -153,11 +141,9 @@ export const SEED_CARDS: CardData[] = [
     attack: 520,
     health: 700,
     rarity: 'RARE',
-    effectText:
-      'When summoned, draws 3 cards from your deck into your hand. Its frozen prophecies never lie.',
+    effectText: '',
     artKey: 'abyssal-oracle',
     sockets: ['curse', 'drain', 'haste', 'crit', 'blood'],
-    drawOnSummon: 3,
   },
 ];
 

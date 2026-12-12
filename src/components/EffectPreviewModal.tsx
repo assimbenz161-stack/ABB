@@ -17,6 +17,7 @@ import {
   clampSlotDurationMs,
   getCardWheelSlots,
   modeIdToWheelEffect,
+  resolveSlotValue,
   visualArtOptionById,
 } from '../game/effectVisuals';
 import { attackArtSpec } from '../game/attackVisuals';
@@ -90,6 +91,10 @@ export const EffectPreviewModal: React.FC<EffectPreviewModalProps> = ({
     );
     return found >= 0 ? found : 0;
   }, [activeSlotIndex, resolvedSlots, resolvedEffectId]);
+
+  const slotValue = resolveSlotValue(resolvedSlots[resolvedWheelIndex], resolvedEffectId);
+  const bannerText = effectMeta.formatBannerText(slotValue);
+  const detailLabel = effectMeta.formatShortDetail(slotValue);
 
   const effectiveDurationMs =
     durationMs === null
@@ -172,15 +177,29 @@ export const EffectPreviewModal: React.FC<EffectPreviewModalProps> = ({
         : effectMeta.secondary;
 
       const vfxType =
-        resolvedEffectId === 'heal' || resolvedEffectId === 'shield'
+        resolvedEffectId === 'heal' ||
+        resolvedEffectId === 'shield' ||
+        resolvedEffectId === 'thorns' ||
+        resolvedEffectId === 'summon-bless'
           ? 'shield'
           : resolvedEffectId === 'overcharge' || resolvedEffectId === 'draw'
           ? 'lightning'
-          : resolvedEffectId === 'curse'
+          : resolvedEffectId === 'curse' || resolvedEffectId === 'summon-burst'
           ? 'skull'
+          : resolvedEffectId === 'poison'
+          ? 'poison'
+          : resolvedEffectId === 'drain'
+          ? 'void'
+          : resolvedEffectId === 'blood'
+          ? 'blood'
+          : resolvedEffectId === 'crit'
+          ? 'slash'
           : 'flame';
 
-      soundEngine.playAbility(attackSpec ? attackSpec.vfxType : vfxType, resolvedEffectId === 'overcharge');
+      soundEngine.playAbility(
+        attackSpec ? attackSpec.vfxType : vfxType,
+        resolvedEffectId === 'overcharge' || resolvedEffectId === 'crit'
+      );
       vfxRef.current.spawnShockwave(cx, cy, isFountainAura ? '#38bdf8' : secondary);
       vfxRef.current.triggerChargeUp({ x: cx, y: cy, color, secondary });
 
@@ -188,10 +207,10 @@ export const EffectPreviewModal: React.FC<EffectPreviewModalProps> = ({
         vfxRef.current.spawnSummonPuff(
           cx,
           cy,
-          isFountainAura ? '#38bdf8' : '#38bdf8',
+          '#38bdf8',
           isFountainAura ? '#e0f7ff' : '#fde68a'
         );
-      } else if (resolvedEffectId === 'curse') {
+      } else if (resolvedEffectId === 'curse' || resolvedEffectId === 'drain' || resolvedEffectId === 'summon-burst') {
         vfxRef.current.triggerBeam({
           fromX: cx,
           fromY: cy - 52,
@@ -199,13 +218,13 @@ export const EffectPreviewModal: React.FC<EffectPreviewModalProps> = ({
           toY: cy,
           beamColor: color,
           beamSecondary: secondary,
-          vfxType: 'skull',
+          vfxType: resolvedEffectId === 'drain' ? 'void' : 'skull',
           spawnSkulls: true,
         });
-      } else if (resolvedEffectId === 'heal') {
-        vfxRef.current.spawnSummonPuff(cx, cy, isFountainAura ? '#38bdf8' : '#22c55e', '#dcfce7');
-      } else if (resolvedEffectId === 'shield') {
-        vfxRef.current.spawnSummonPuff(cx, cy, '#3b82f6', '#e0f2fe');
+      } else if (resolvedEffectId === 'heal' || resolvedEffectId === 'summon-bless') {
+        vfxRef.current.spawnSummonPuff(cx, cy, isFountainAura ? '#38bdf8' : color, secondary);
+      } else if (resolvedEffectId === 'shield' || resolvedEffectId === 'thorns') {
+        vfxRef.current.spawnSummonPuff(cx, cy, color, secondary);
       } else if (resolvedEffectId === 'overcharge') {
         vfxRef.current.triggerBeam({
           fromX: cx,
@@ -217,7 +236,7 @@ export const EffectPreviewModal: React.FC<EffectPreviewModalProps> = ({
           vfxType: 'lightning',
           isCrit: true,
         });
-      } else if (resolvedEffectId === 'burn') {
+      } else if (resolvedEffectId === 'burn' || resolvedEffectId === 'fury' || resolvedEffectId === 'poison' || resolvedEffectId === 'blood') {
         vfxRef.current.triggerBeam({
           fromX: cx,
           fromY: cy - 82,
@@ -225,7 +244,7 @@ export const EffectPreviewModal: React.FC<EffectPreviewModalProps> = ({
           toY: cy,
           beamColor: color,
           beamSecondary: secondary,
-          vfxType: 'flame',
+          vfxType: resolvedEffectId === 'poison' ? 'poison' : resolvedEffectId === 'blood' ? 'blood' : 'flame',
         });
       } else {
         vfxRef.current.triggerBeam({
@@ -236,6 +255,7 @@ export const EffectPreviewModal: React.FC<EffectPreviewModalProps> = ({
           beamColor: color,
           beamSecondary: secondary,
           vfxType: attackSpec ? attackSpec.vfxType : 'slash',
+          isCrit: resolvedEffectId === 'crit',
         });
       }
 
@@ -293,7 +313,10 @@ export const EffectPreviewModal: React.FC<EffectPreviewModalProps> = ({
             </div>
             <p className="text-[11px] text-[#cbb89a] mt-0.5">
               <strong className="text-amber-200">{card.name}</strong> executing{' '}
-              <strong className="text-amber-300">{effectMeta.label}</strong> · DURATION:{' '}
+              <strong className="text-amber-300">
+                {effectMeta.label} ({detailLabel})
+              </strong>{' '}
+              · DURATION:{' '}
               <span className="text-[#f3ead8] font-semibold">{durationLabel}</span>
             </p>
           </div>
@@ -346,7 +369,7 @@ export const EffectPreviewModal: React.FC<EffectPreviewModalProps> = ({
                 textShadow: `0 0 14px ${stageGlowColor}, 0 2px 6px rgba(0,0,0,0.95)`,
               }}
             >
-              {effectMeta.bannerText}
+              {bannerText}
             </span>
           </div>
 
@@ -367,7 +390,7 @@ export const EffectPreviewModal: React.FC<EffectPreviewModalProps> = ({
                       'radial-gradient(circle, transparent 58%, rgba(56,189,248,0.16) 72%, transparent 80%)',
                   }}
                 >
-                  {ORBIT_CARD_ANGLES.map((deg, idx) => (
+                  {ORBIT_CARD_ANGLES.slice(0, Math.min(ORBIT_CARD_ANGLES.length, Math.max(1, slotValue))).map((deg, idx) => (
                     <div
                       key={deg}
                       className="absolute left-1/2 top-1/2"
@@ -395,7 +418,7 @@ export const EffectPreviewModal: React.FC<EffectPreviewModalProps> = ({
               </div>
             )}
 
-            {resolvedEffectId === 'shield' && (
+            {(resolvedEffectId === 'shield' || resolvedEffectId === 'thorns') && (
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute -inset-7 rounded-[22px] z-20 animate-shield-dome border-2 border-sky-300/85 shadow-[0_0_28px_rgba(59,130,246,0.65),inset_0_0_24px_rgba(147,197,253,0.35)] flex items-center justify-center"
