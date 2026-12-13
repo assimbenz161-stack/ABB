@@ -216,6 +216,21 @@ export const GameCard: React.FC<GameCardProps> = ({
   const isVexholdStyle = card.cardStyle === 'vexhold-hollowplate';
   const isZafiraStyle = card.cardStyle === 'zafira-sirocco';
   const isElkarionStyle = card.cardStyle === 'elkarion-heartwood';
+  const isBristlebackStyle = card.cardStyle === 'bristleback-ironhide';
+  const isNoctuaStyle = card.cardStyle === 'noctua-moonmoth';
+  const isLokomarStyle = card.cardStyle === 'lokomar-steamforge';
+  const isAerissaStyle = card.cardStyle === 'aerissa-tempestalon';
+  const isPetrissStyle = card.cardStyle === 'petriss-stonegaze';
+  const isMedusaraStyle = card.cardStyle === 'medusara-gorgon';
+  const isKhimaraStyle = card.cardStyle === 'khimara-triad';
+  const isAlarionStyle = card.cardStyle === 'alarion-stormmane';
+  const isVektisStyle = card.cardStyle === 'vektis-voidscythe';
+  const isPrismalStyle = card.cardStyle === 'prismal-prism';
+  const isNixStyle = card.cardStyle === 'nix-voidpanther';
+  const isBorinStyle = card.cardStyle === 'borin-emberforge';
+  const isAelianaStyle = card.cardStyle === 'aeliana-thornwood';
+  const isMalacharStyle = card.cardStyle === 'malachar-hexblood';
+  const isIgnissaStyle = card.cardStyle === 'ignissa-magmaheart';
   const hasCustomCrestButton = Boolean(card.crestButton && card.crestButton !== 'default');
   const elementLine =
     card.secondaryElement && card.secondaryElement !== card.element
@@ -285,6 +300,22 @@ export const GameCard: React.FC<GameCardProps> = ({
       isVexholdStyle ||
       isZafiraStyle ||
       isElkarionStyle ||
+      isChelonarStyle ||
+      isBristlebackStyle ||
+      isNoctuaStyle ||
+      isLokomarStyle ||
+      isAerissaStyle ||
+      isPetrissStyle ||
+      isMedusaraStyle ||
+      isKhimaraStyle ||
+      isAlarionStyle ||
+      isVektisStyle ||
+      isPrismalStyle ||
+      isNixStyle ||
+      isBorinStyle ||
+      isAelianaStyle ||
+      isMalacharStyle ||
+      isIgnissaStyle ||
       isChelonarStyle) &&
     trimmedClass
       ? trimmedClass.toUpperCase()
@@ -920,19 +951,19 @@ export const GameCard: React.FC<GameCardProps> = ({
                     <div className="min-w-0">
                       <div
                         className={`text-[8px] font-semibold tracking-normal leading-none ${
-                          isFrostveilStyle || isVoltreaverStyle || isTidemirStyle || isAstralonStyle || isKryovexStyle || isVoltcaliberStyle || isRiftwardenStyle || isGlaciermawStyle || isKenjiraStyle || isThalassorStyle || isChelonarStyle || isKitsaraStyle || isNepharaStyle || isNerionStyle || isKarkinosStyle
+                          isFrostveilStyle || isVoltreaverStyle || isTidemirStyle || isAstralonStyle || isKryovexStyle || isVoltcaliberStyle || isRiftwardenStyle || isGlaciermawStyle || isKenjiraStyle || isThalassorStyle || isChelonarStyle || isKitsaraStyle || isNepharaStyle || isNerionStyle || isKarkinosStyle || isAerissaStyle || isAlarionStyle
                             ? 'text-sky-200/85'
                             : isZephyraStyle || isSylphoraStyle || isRavennaStyle || isZafiraStyle
                             ? 'text-teal-200/85'
-                            : isGravehowlStyle || isDuskweaverStyle || isUmbrisStyle || isNyxarisStyle || isVeilwingStyle || isMorgathaStyle || isArachneaStyle || isValseiraStyle || isVexholdStyle
+                            : isGravehowlStyle || isDuskweaverStyle || isUmbrisStyle || isNyxarisStyle || isVeilwingStyle || isMorgathaStyle || isArachneaStyle || isValseiraStyle || isVexholdStyle || isNoctuaStyle || isMedusaraStyle || isVektisStyle
                             ? 'text-violet-200/85'
-                            : isIronvowStyle || isValorisStyle || isAureliusStyle || isBasaltionStyle || isSolarionStyle || isKairozenStyle || isLuminaraStyle || isCelestaraStyle || isSekharaStyle || isSomniaStyle
+                            : isIronvowStyle || isValorisStyle || isAureliusStyle || isBasaltionStyle || isSolarionStyle || isKairozenStyle || isLuminaraStyle || isCelestaraStyle || isSekharaStyle || isSomniaStyle || isPrismalStyle
                             ? 'text-amber-200/90'
-                            : isPyresoulStyle || isDrakosStyle || isMalakorStyle || isCindermawStyle || isVantaStyle || isHalvorStyle || isGorokanStyle || isAntlerjackStyle
+                            : isPyresoulStyle || isDrakosStyle || isMalakorStyle || isCindermawStyle || isVantaStyle || isHalvorStyle || isGorokanStyle || isAntlerjackStyle || isLokomarStyle || isKhimaraStyle || isBorinStyle || isIgnissaStyle
                             ? 'text-orange-200/90'
-                            : isBlightfangStyle || isVorgrimStyle || isThornguardStyle || isPlaguebornStyle || isUrsarionStyle || isMyceliaStyle || isUrosStyle || isElkarionStyle
+                            : isBlightfangStyle || isVorgrimStyle || isThornguardStyle || isPlaguebornStyle || isUrsarionStyle || isMyceliaStyle || isUrosStyle || isElkarionStyle || isBristlebackStyle || isPetrissStyle || isAelianaStyle
                             ? 'text-emerald-200/85'
-                            : isCrimsonhornStyle || isVesperionStyle || isLilithraStyle
+                            : isCrimsonhornStyle || isVesperionStyle || isLilithraStyle || isMalacharStyle
                             ? 'text-rose-200/85'
                             : isIroncladStyle
                             ? 'text-slate-300/90'
@@ -1018,19 +1049,19 @@ export const GameCard: React.FC<GameCardProps> = ({
                     <div className="min-w-0">
                       <div
                         className={`text-[8px] font-semibold tracking-normal leading-none ${
-                          isFrostveilStyle || isVoltreaverStyle || isTidemirStyle || isAstralonStyle || isKryovexStyle || isVoltcaliberStyle || isRiftwardenStyle || isGlaciermawStyle || isKenjiraStyle || isThalassorStyle || isChelonarStyle || isKitsaraStyle || isNepharaStyle || isNerionStyle || isKarkinosStyle
+                          isFrostveilStyle || isVoltreaverStyle || isTidemirStyle || isAstralonStyle || isKryovexStyle || isVoltcaliberStyle || isRiftwardenStyle || isGlaciermawStyle || isKenjiraStyle || isThalassorStyle || isChelonarStyle || isKitsaraStyle || isNepharaStyle || isNerionStyle || isKarkinosStyle || isAerissaStyle || isAlarionStyle
                             ? 'text-sky-200/85'
                             : isZephyraStyle || isSylphoraStyle || isRavennaStyle || isZafiraStyle
                             ? 'text-teal-200/85'
-                            : isGravehowlStyle || isDuskweaverStyle || isUmbrisStyle || isNyxarisStyle || isVeilwingStyle || isMorgathaStyle || isArachneaStyle || isValseiraStyle || isVexholdStyle
+                            : isGravehowlStyle || isDuskweaverStyle || isUmbrisStyle || isNyxarisStyle || isVeilwingStyle || isMorgathaStyle || isArachneaStyle || isValseiraStyle || isVexholdStyle || isNoctuaStyle || isMedusaraStyle || isVektisStyle
                             ? 'text-violet-200/85'
-                            : isIronvowStyle || isValorisStyle || isAureliusStyle || isBasaltionStyle || isSolarionStyle || isKairozenStyle || isLuminaraStyle || isCelestaraStyle || isSekharaStyle || isSomniaStyle
+                            : isIronvowStyle || isValorisStyle || isAureliusStyle || isBasaltionStyle || isSolarionStyle || isKairozenStyle || isLuminaraStyle || isCelestaraStyle || isSekharaStyle || isSomniaStyle || isPrismalStyle
                             ? 'text-amber-200/90'
-                            : isPyresoulStyle || isDrakosStyle || isMalakorStyle || isCindermawStyle || isVantaStyle || isHalvorStyle || isGorokanStyle || isAntlerjackStyle
+                            : isPyresoulStyle || isDrakosStyle || isMalakorStyle || isCindermawStyle || isVantaStyle || isHalvorStyle || isGorokanStyle || isAntlerjackStyle || isLokomarStyle || isKhimaraStyle || isBorinStyle || isIgnissaStyle
                             ? 'text-orange-200/90'
-                            : isBlightfangStyle || isVorgrimStyle || isThornguardStyle || isPlaguebornStyle || isUrsarionStyle || isMyceliaStyle || isUrosStyle || isElkarionStyle
+                            : isBlightfangStyle || isVorgrimStyle || isThornguardStyle || isPlaguebornStyle || isUrsarionStyle || isMyceliaStyle || isUrosStyle || isElkarionStyle || isBristlebackStyle || isPetrissStyle || isAelianaStyle
                             ? 'text-emerald-200/85'
-                            : isCrimsonhornStyle || isVesperionStyle || isLilithraStyle
+                            : isCrimsonhornStyle || isVesperionStyle || isLilithraStyle || isMalacharStyle
                             ? 'text-rose-200/85'
                             : isIroncladStyle
                             ? 'text-slate-300/90'

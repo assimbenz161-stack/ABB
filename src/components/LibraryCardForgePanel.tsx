@@ -480,6 +480,96 @@ const GALLERY_PORTRAIT_META: Partial<Record<ArtPresetKey, string>> = {
   'elkarion-lvl4': 'Elkarion Lv4 #374',
   'elkarion-lvl5': 'Elkarion Lv5 #375',
   'elkarion-lvl6': 'Elkarion Lv6 #376',
+  'bristleback-lvl1': 'Bristleback Lv1 #377',
+  'bristleback-lvl2': 'Bristleback Lv2 #378',
+  'bristleback-lvl3': 'Bristleback Lv3 #379',
+  'bristleback-lvl4': 'Bristleback Lv4 #380',
+  'bristleback-lvl5': 'Bristleback Lv5 #381',
+  'bristleback-lvl6': 'Bristleback Lv6 #382',
+  'noctua-lvl1': 'Noctua Lv1 #383',
+  'noctua-lvl2': 'Noctua Lv2 #384',
+  'noctua-lvl3': 'Noctua Lv3 #385',
+  'noctua-lvl4': 'Noctua Lv4 #386',
+  'noctua-lvl5': 'Noctua Lv5 #387',
+  'noctua-lvl6': 'Noctua Lv6 #388',
+  'lokomar-lvl1': 'Lokomar Lv1 #389',
+  'lokomar-lvl2': 'Lokomar Lv2 #390',
+  'lokomar-lvl3': 'Lokomar Lv3 #391',
+  'lokomar-lvl4': 'Lokomar Lv4 #392',
+  'lokomar-lvl5': 'Lokomar Lv5 #393',
+  'lokomar-lvl6': 'Lokomar Lv6 #394',
+  'aerissa-lvl1': 'Aerissa Lv1 #395',
+  'aerissa-lvl2': 'Aerissa Lv2 #396',
+  'aerissa-lvl3': 'Aerissa Lv3 #397',
+  'aerissa-lvl4': 'Aerissa Lv4 #398',
+  'aerissa-lvl5': 'Aerissa Lv5 #399',
+  'aerissa-lvl6': 'Aerissa Lv6 #400',
+  'petriss-lvl1': 'Petriss Lv1 #401',
+  'petriss-lvl2': 'Petriss Lv2 #402',
+  'petriss-lvl3': 'Petriss Lv3 #403',
+  'petriss-lvl4': 'Petriss Lv4 #404',
+  'petriss-lvl5': 'Petriss Lv5 #405',
+  'petriss-lvl6': 'Petriss Lv6 #406',
+  'medusara-lvl1': 'Medusara Lv1 #407',
+  'medusara-lvl2': 'Medusara Lv2 #408',
+  'medusara-lvl3': 'Medusara Lv3 #409',
+  'medusara-lvl4': 'Medusara Lv4 #410',
+  'medusara-lvl5': 'Medusara Lv5 #411',
+  'medusara-lvl6': 'Medusara Lv6 #412',
+  'khimara-lvl1': 'Khimara Lv1 #413',
+  'khimara-lvl2': 'Khimara Lv2 #414',
+  'khimara-lvl3': 'Khimara Lv3 #415',
+  'khimara-lvl4': 'Khimara Lv4 #416',
+  'khimara-lvl5': 'Khimara Lv5 #417',
+  'khimara-lvl6': 'Khimara Lv6 #418',
+  'alarion-lvl1': 'Alarion Lv1 #419',
+  'alarion-lvl2': 'Alarion Lv2 #420',
+  'alarion-lvl3': 'Alarion Lv3 #421',
+  'alarion-lvl4': 'Alarion Lv4 #422',
+  'alarion-lvl5': 'Alarion Lv5 #423',
+  'alarion-lvl6': 'Alarion Lv6 #424',
+  'vektis-lvl1': 'Vektis Lv1 #425',
+  'vektis-lvl2': 'Vektis Lv2 #426',
+  'vektis-lvl3': 'Vektis Lv3 #427',
+  'vektis-lvl4': 'Vektis Lv4 #428',
+  'vektis-lvl5': 'Vektis Lv5 #429',
+  'vektis-lvl6': 'Vektis Lv6 #430',
+  'prismal-lvl1': 'Prismal Lv1 #431',
+  'prismal-lvl2': 'Prismal Lv2 #432',
+  'prismal-lvl3': 'Prismal Lv3 #433',
+  'prismal-lvl4': 'Prismal Lv4 #434',
+  'prismal-lvl5': 'Prismal Lv5 #435',
+  'prismal-lvl6': 'Prismal Lv6 #436',
+  'nix-lvl1': 'Nix Lv1 #437',
+  'nix-lvl2': 'Nix Lv2 #438',
+  'nix-lvl3': 'Nix Lv3 #439',
+  'nix-lvl4': 'Nix Lv4 #440',
+  'nix-lvl5': 'Nix Lv5 #441',
+  'nix-lvl6': 'Nix Lv6 #442',
+  'borin-lvl1': 'Borin Lv1 #443',
+  'borin-lvl2': 'Borin Lv2 #444',
+  'borin-lvl3': 'Borin Lv3 #445',
+  'borin-lvl4': 'Borin Lv4 #446',
+  'borin-lvl5': 'Borin Lv5 #447',
+  'borin-lvl6': 'Borin Lv6 #448',
+  'aeliana-lvl1': 'Aeliana Lv1 #449',
+  'aeliana-lvl2': 'Aeliana Lv2 #450',
+  'aeliana-lvl3': 'Aeliana Lv3 #451',
+  'aeliana-lvl4': 'Aeliana Lv4 #452',
+  'aeliana-lvl5': 'Aeliana Lv5 #453',
+  'aeliana-lvl6': 'Aeliana Lv6 #454',
+  'malachar-lvl1': 'Malachar Lv1 #455',
+  'malachar-lvl2': 'Malachar Lv2 #456',
+  'malachar-lvl3': 'Malachar Lv3 #457',
+  'malachar-lvl4': 'Malachar Lv4 #458',
+  'malachar-lvl5': 'Malachar Lv5 #459',
+  'malachar-lvl6': 'Malachar Lv6 #460',
+  'ignissa-lvl1': 'Ignissa Lv1 #461',
+  'ignissa-lvl2': 'Ignissa Lv2 #462',
+  'ignissa-lvl3': 'Ignissa Lv3 #463',
+  'ignissa-lvl4': 'Ignissa Lv4 #464',
+  'ignissa-lvl5': 'Ignissa Lv5 #465',
+  'ignissa-lvl6': 'Ignissa Lv6 #466',
 };
 
 const EVO_COLLECTION_FRAMES: { id: CardFrameId; shortLabel: string; title: string }[] = [
@@ -1780,6 +1870,96 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
     return seeds.map((seed) => pool.find((c) => c.id === seed.id) ?? seed);
   }, [allCards]);
 
+  const bristlebackCardPresets = useMemo(() => {
+    const pool = allCards && allCards.length > 0 ? allCards : SEED_CARDS;
+    const seeds = SEED_CARDS.filter((c) => c.id.startsWith('card-bristleback-lvl'));
+    return seeds.map((seed) => pool.find((c) => c.id === seed.id) ?? seed);
+  }, [allCards]);
+
+  const noctuaCardPresets = useMemo(() => {
+    const pool = allCards && allCards.length > 0 ? allCards : SEED_CARDS;
+    const seeds = SEED_CARDS.filter((c) => c.id.startsWith('card-noctua-lvl'));
+    return seeds.map((seed) => pool.find((c) => c.id === seed.id) ?? seed);
+  }, [allCards]);
+
+  const lokomarCardPresets = useMemo(() => {
+    const pool = allCards && allCards.length > 0 ? allCards : SEED_CARDS;
+    const seeds = SEED_CARDS.filter((c) => c.id.startsWith('card-lokomar-lvl'));
+    return seeds.map((seed) => pool.find((c) => c.id === seed.id) ?? seed);
+  }, [allCards]);
+
+  const aerissaCardPresets = useMemo(() => {
+    const pool = allCards && allCards.length > 0 ? allCards : SEED_CARDS;
+    const seeds = SEED_CARDS.filter((c) => c.id.startsWith('card-aerissa-lvl'));
+    return seeds.map((seed) => pool.find((c) => c.id === seed.id) ?? seed);
+  }, [allCards]);
+
+  const petrissCardPresets = useMemo(() => {
+    const pool = allCards && allCards.length > 0 ? allCards : SEED_CARDS;
+    const seeds = SEED_CARDS.filter((c) => c.id.startsWith('card-petriss-lvl'));
+    return seeds.map((seed) => pool.find((c) => c.id === seed.id) ?? seed);
+  }, [allCards]);
+
+  const medusaraCardPresets = useMemo(() => {
+    const pool = allCards && allCards.length > 0 ? allCards : SEED_CARDS;
+    const seeds = SEED_CARDS.filter((c) => c.id.startsWith('card-medusara-lvl'));
+    return seeds.map((seed) => pool.find((c) => c.id === seed.id) ?? seed);
+  }, [allCards]);
+
+  const khimaraCardPresets = useMemo(() => {
+    const pool = allCards && allCards.length > 0 ? allCards : SEED_CARDS;
+    const seeds = SEED_CARDS.filter((c) => c.id.startsWith('card-khimara-lvl'));
+    return seeds.map((seed) => pool.find((c) => c.id === seed.id) ?? seed);
+  }, [allCards]);
+
+  const alarionCardPresets = useMemo(() => {
+    const pool = allCards && allCards.length > 0 ? allCards : SEED_CARDS;
+    const seeds = SEED_CARDS.filter((c) => c.id.startsWith('card-alarion-lvl'));
+    return seeds.map((seed) => pool.find((c) => c.id === seed.id) ?? seed);
+  }, [allCards]);
+
+  const vektisCardPresets = useMemo(() => {
+    const pool = allCards && allCards.length > 0 ? allCards : SEED_CARDS;
+    const seeds = SEED_CARDS.filter((c) => c.id.startsWith('card-vektis-lvl'));
+    return seeds.map((seed) => pool.find((c) => c.id === seed.id) ?? seed);
+  }, [allCards]);
+
+  const prismalCardPresets = useMemo(() => {
+    const pool = allCards && allCards.length > 0 ? allCards : SEED_CARDS;
+    const seeds = SEED_CARDS.filter((c) => c.id.startsWith('card-prismal-lvl'));
+    return seeds.map((seed) => pool.find((c) => c.id === seed.id) ?? seed);
+  }, [allCards]);
+
+  const nixCardPresets = useMemo(() => {
+    const pool = allCards && allCards.length > 0 ? allCards : SEED_CARDS;
+    const seeds = SEED_CARDS.filter((c) => c.id.startsWith('card-nix-lvl'));
+    return seeds.map((seed) => pool.find((c) => c.id === seed.id) ?? seed);
+  }, [allCards]);
+
+  const borinCardPresets = useMemo(() => {
+    const pool = allCards && allCards.length > 0 ? allCards : SEED_CARDS;
+    const seeds = SEED_CARDS.filter((c) => c.id.startsWith('card-borin-lvl'));
+    return seeds.map((seed) => pool.find((c) => c.id === seed.id) ?? seed);
+  }, [allCards]);
+
+  const aelianaCardPresets = useMemo(() => {
+    const pool = allCards && allCards.length > 0 ? allCards : SEED_CARDS;
+    const seeds = SEED_CARDS.filter((c) => c.id.startsWith('card-aeliana-lvl'));
+    return seeds.map((seed) => pool.find((c) => c.id === seed.id) ?? seed);
+  }, [allCards]);
+
+  const malacharCardPresets = useMemo(() => {
+    const pool = allCards && allCards.length > 0 ? allCards : SEED_CARDS;
+    const seeds = SEED_CARDS.filter((c) => c.id.startsWith('card-malachar-lvl'));
+    return seeds.map((seed) => pool.find((c) => c.id === seed.id) ?? seed);
+  }, [allCards]);
+
+  const ignissaCardPresets = useMemo(() => {
+    const pool = allCards && allCards.length > 0 ? allCards : SEED_CARDS;
+    const seeds = SEED_CARDS.filter((c) => c.id.startsWith('card-ignissa-lvl'));
+    return seeds.map((seed) => pool.find((c) => c.id === seed.id) ?? seed);
+  }, [allCards]);
+
   const createdCardPresets = useMemo(() => {
     const pool = allCards && allCards.length > 0 ? allCards : SEED_CARDS;
     const others = pool.filter(
@@ -1844,7 +2024,22 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
         !c.id.startsWith('card-lilithra-lvl') &&
         !c.id.startsWith('card-vexhold-lvl') &&
         !c.id.startsWith('card-zafira-lvl') &&
-        !c.id.startsWith('card-elkarion-lvl')
+        !c.id.startsWith('card-elkarion-lvl') &&
+        !c.id.startsWith('card-bristleback-lvl') &&
+        !c.id.startsWith('card-noctua-lvl') &&
+        !c.id.startsWith('card-lokomar-lvl') &&
+        !c.id.startsWith('card-aerissa-lvl') &&
+        !c.id.startsWith('card-petriss-lvl') &&
+        !c.id.startsWith('card-medusara-lvl') &&
+        !c.id.startsWith('card-khimara-lvl') &&
+        !c.id.startsWith('card-alarion-lvl') &&
+        !c.id.startsWith('card-vektis-lvl') &&
+        !c.id.startsWith('card-prismal-lvl') &&
+        !c.id.startsWith('card-nix-lvl') &&
+        !c.id.startsWith('card-borin-lvl') &&
+        !c.id.startsWith('card-aeliana-lvl') &&
+        !c.id.startsWith('card-malachar-lvl') &&
+        !c.id.startsWith('card-ignissa-lvl')
     );
     return [
       ...others.filter((c) => c.isCustom),
@@ -2404,6 +2599,141 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
           badgeClass: 'border-green-400/50 bg-green-950/60 text-green-200',
           cards: elkarionCardPresets,
         },
+        {
+          id: 'bristleback',
+          label: 'BRISTLEBACK',
+          classification: 'IRONHIDE WAR BOAR',
+          primaryElement: 'EARTH' as ElementType,
+          accentClass: 'border-[#713f12] bg-[#180f02]',
+          badgeClass: 'border-amber-400/50 bg-amber-950/60 text-amber-200',
+          cards: bristlebackCardPresets,
+        },
+        {
+          id: 'noctua',
+          label: 'NOCTUA',
+          classification: 'MOONMOTH MATRIARCH',
+          primaryElement: 'DARK' as ElementType,
+          accentClass: 'border-[#1d4ed8] bg-[#0a1428]',
+          badgeClass: 'border-blue-400/50 bg-blue-950/60 text-blue-200',
+          cards: noctuaCardPresets,
+        },
+        {
+          id: 'lokomar',
+          label: 'LOKOMAR',
+          classification: 'IRONBOUND STEAM GOLEM',
+          primaryElement: 'FIRE' as ElementType,
+          accentClass: 'border-[#44403c] bg-[#121110]',
+          badgeClass: 'border-stone-400/50 bg-stone-900/60 text-stone-200',
+          cards: lokomarCardPresets,
+        },
+        {
+          id: 'aerissa',
+          label: 'AERISSA',
+          classification: 'STORM HARPY',
+          primaryElement: 'LIGHTNING' as ElementType,
+          accentClass: 'border-[#0f766e] bg-[#041a18]',
+          badgeClass: 'border-teal-400/50 bg-teal-950/60 text-teal-200',
+          cards: aerissaCardPresets,
+        },
+        {
+          id: 'petriss',
+          label: 'PETRISS',
+          classification: 'STONE BASILISK',
+          primaryElement: 'EARTH' as ElementType,
+          accentClass: 'border-[#57534e] bg-[#121110]',
+          badgeClass: 'border-zinc-400/50 bg-zinc-900/60 text-zinc-200',
+          cards: petrissCardPresets,
+        },
+        {
+          id: 'medusara',
+          label: 'MEDUSARA',
+          classification: 'PETRIFYING GORGON',
+          primaryElement: 'DARK' as ElementType,
+          accentClass: 'border-[#065f46] bg-[#02150e]',
+          badgeClass: 'border-emerald-400/50 bg-emerald-950/60 text-emerald-200',
+          cards: medusaraCardPresets,
+        },
+        {
+          id: 'khimara',
+          label: 'KHIMARA',
+          classification: 'TRIAD CHIMERA',
+          primaryElement: 'FIRE' as ElementType,
+          accentClass: 'border-[#b91c1c] bg-[#1c0505]',
+          badgeClass: 'border-red-400/50 bg-red-950/60 text-red-200',
+          cards: khimaraCardPresets,
+        },
+        {
+          id: 'alarion',
+          label: 'ALARION',
+          classification: 'STORM PEGASUS',
+          primaryElement: 'LIGHTNING' as ElementType,
+          accentClass: 'border-[#0369a1] bg-[#081f33]',
+          badgeClass: 'border-sky-400/50 bg-sky-950/60 text-sky-200',
+          cards: alarionCardPresets,
+        },
+        {
+          id: 'vektis',
+          label: 'VEKTIS',
+          classification: 'VOID MANTIS',
+          primaryElement: 'DARK' as ElementType,
+          accentClass: 'border-[#a21caf] bg-[#1c0525]',
+          badgeClass: 'border-fuchsia-400/50 bg-fuchsia-950/60 text-fuchsia-200',
+          cards: vektisCardPresets,
+        },
+        {
+          id: 'prismal',
+          label: 'PRISMAL',
+          classification: 'LIVING PRISM',
+          primaryElement: 'FROST' as ElementType,
+          accentClass: 'border-[#64748b] bg-[#0a1017]',
+          badgeClass: 'border-slate-400/50 bg-slate-900/70 text-slate-200',
+          cards: prismalCardPresets,
+        },
+        {
+          id: 'nix',
+          label: 'NIX',
+          classification: 'VOID PANTHER',
+          primaryElement: 'DARK' as ElementType,
+          accentClass: 'border-[#5b21b6] bg-[#120826]',
+          badgeClass: 'border-violet-400/50 bg-violet-950/60 text-violet-200',
+          cards: nixCardPresets,
+        },
+        {
+          id: 'borin',
+          label: 'BORIN',
+          classification: 'EMBERFORGE DWARF',
+          primaryElement: 'FIRE' as ElementType,
+          accentClass: 'border-[#78350f] bg-[#180c02]',
+          badgeClass: 'border-orange-400/50 bg-orange-950/60 text-orange-200',
+          cards: borinCardPresets,
+        },
+        {
+          id: 'aeliana',
+          label: 'AELIANA',
+          classification: 'THORNWOOD ELF RANGER',
+          primaryElement: 'EARTH' as ElementType,
+          accentClass: 'border-[#065f46] bg-[#04150a]',
+          badgeClass: 'border-green-400/50 bg-green-950/60 text-green-200',
+          cards: aelianaCardPresets,
+        },
+        {
+          id: 'malachar',
+          label: 'MALACHAR',
+          classification: 'HEXBLOOD WARLOCK',
+          primaryElement: 'DARK' as ElementType,
+          accentClass: 'border-[#581c87] bg-[#12041f]',
+          badgeClass: 'border-purple-400/50 bg-purple-950/60 text-purple-200',
+          cards: malacharCardPresets,
+        },
+        {
+          id: 'ignissa',
+          label: 'IGNISSA',
+          classification: 'MAGMA ELEMENTAL',
+          primaryElement: 'FIRE' as ElementType,
+          accentClass: 'border-[#c2410c] bg-[#1c0a02]',
+          badgeClass: 'border-amber-400/50 bg-amber-950/60 text-amber-200',
+          cards: ignissaCardPresets,
+        },
       ].filter((fam) => fam.cards.length > 0),
     [
       terrabaneCardPresets,
@@ -2467,6 +2797,21 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
       vexholdCardPresets,
       zafiraCardPresets,
       elkarionCardPresets,
+      bristlebackCardPresets,
+      noctuaCardPresets,
+      lokomarCardPresets,
+      aerissaCardPresets,
+      petrissCardPresets,
+      medusaraCardPresets,
+      khimaraCardPresets,
+      alarionCardPresets,
+      vektisCardPresets,
+      prismalCardPresets,
+      nixCardPresets,
+      borinCardPresets,
+      aelianaCardPresets,
+      malacharCardPresets,
+      ignissaCardPresets,
     ]
   );
 
@@ -2679,6 +3024,21 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
         ...vexholdCardPresets,
         ...zafiraCardPresets,
         ...elkarionCardPresets,
+        ...bristlebackCardPresets,
+        ...noctuaCardPresets,
+        ...lokomarCardPresets,
+        ...aerissaCardPresets,
+        ...petrissCardPresets,
+        ...medusaraCardPresets,
+        ...khimaraCardPresets,
+        ...alarionCardPresets,
+        ...vektisCardPresets,
+        ...prismalCardPresets,
+        ...nixCardPresets,
+        ...borinCardPresets,
+        ...aelianaCardPresets,
+        ...malacharCardPresets,
+        ...ignissaCardPresets,
         ...createdCardPresets,
       ].find((c) => c.id === targetCardId);
       if (!cardPreset) return;
@@ -2894,6 +3254,21 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
           ...vexholdCardPresets,
           ...zafiraCardPresets,
           ...elkarionCardPresets,
+          ...bristlebackCardPresets,
+          ...noctuaCardPresets,
+          ...lokomarCardPresets,
+          ...aerissaCardPresets,
+          ...petrissCardPresets,
+          ...medusaraCardPresets,
+          ...khimaraCardPresets,
+          ...alarionCardPresets,
+          ...vektisCardPresets,
+          ...prismalCardPresets,
+          ...nixCardPresets,
+          ...borinCardPresets,
+          ...aelianaCardPresets,
+          ...malacharCardPresets,
+          ...ignissaCardPresets,
           ...createdCardPresets,
         ].find((c) => c.id === targetId)?.name ?? null
       );
@@ -2962,6 +3337,21 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
     vexholdCardPresets,
     zafiraCardPresets,
     elkarionCardPresets,
+    bristlebackCardPresets,
+    noctuaCardPresets,
+    lokomarCardPresets,
+    aerissaCardPresets,
+    petrissCardPresets,
+    medusaraCardPresets,
+    khimaraCardPresets,
+    alarionCardPresets,
+    vektisCardPresets,
+    prismalCardPresets,
+    nixCardPresets,
+    borinCardPresets,
+    aelianaCardPresets,
+    malacharCardPresets,
+    ignissaCardPresets,
     createdCardPresets,
     presets,
   ]);
@@ -3028,6 +3418,21 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
     vexholdCardPresets.length +
     zafiraCardPresets.length +
     elkarionCardPresets.length +
+    bristlebackCardPresets.length +
+    noctuaCardPresets.length +
+    lokomarCardPresets.length +
+    aerissaCardPresets.length +
+    petrissCardPresets.length +
+    medusaraCardPresets.length +
+    khimaraCardPresets.length +
+    alarionCardPresets.length +
+    vektisCardPresets.length +
+    prismalCardPresets.length +
+    nixCardPresets.length +
+    borinCardPresets.length +
+    aelianaCardPresets.length +
+    malacharCardPresets.length +
+    ignissaCardPresets.length +
     createdCardPresets.length +
     presets.length;
 
@@ -6825,6 +7230,112 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
                   ))}
                 </optgroup>                <optgroup label="THE EXTRACT X · ELKARION (LVL 1 – 6)" className="bg-[#151210] text-purple-300">
                   {elkarionCardPresets.map((c) => (
+                    <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">
+                      {c.name} · P{formatStatDisplay(c.power)} {formatStatDisplay(c.attack)}/{formatStatDisplay(c.health)}
+                      {c.subtitle ? ` (${c.subtitle.replace(/^Level \d+:\s*/i, '')})` : ''}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="THE EXTRACT X · BRISTLEBACK (LVL 1 – 6)" className="bg-[#151210] text-purple-300">
+                  {bristlebackCardPresets.map((c) => (
+                    <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">
+                      {c.name} · P{formatStatDisplay(c.power)} {formatStatDisplay(c.attack)}/{formatStatDisplay(c.health)}
+                      {c.subtitle ? ` (${c.subtitle.replace(/^Level \d+:\s*/i, '')})` : ''}
+                    </option>
+                  ))}
+                </optgroup>                <optgroup label="THE EXTRACT X · NOCTUA (LVL 1 – 6)" className="bg-[#151210] text-purple-300">
+                  {noctuaCardPresets.map((c) => (
+                    <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">
+                      {c.name} · P{formatStatDisplay(c.power)} {formatStatDisplay(c.attack)}/{formatStatDisplay(c.health)}
+                      {c.subtitle ? ` (${c.subtitle.replace(/^Level \d+:\s*/i, '')})` : ''}
+                    </option>
+                  ))}
+                </optgroup>                <optgroup label="THE EXTRACT X · LOKOMAR (LVL 1 – 6)" className="bg-[#151210] text-purple-300">
+                  {lokomarCardPresets.map((c) => (
+                    <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">
+                      {c.name} · P{formatStatDisplay(c.power)} {formatStatDisplay(c.attack)}/{formatStatDisplay(c.health)}
+                      {c.subtitle ? ` (${c.subtitle.replace(/^Level \d+:\s*/i, '')})` : ''}
+                    </option>
+                  ))}
+                </optgroup>                <optgroup label="THE EXTRACT X · AERISSA (LVL 1 – 6)" className="bg-[#151210] text-purple-300">
+                  {aerissaCardPresets.map((c) => (
+                    <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">
+                      {c.name} · P{formatStatDisplay(c.power)} {formatStatDisplay(c.attack)}/{formatStatDisplay(c.health)}
+                      {c.subtitle ? ` (${c.subtitle.replace(/^Level \d+:\s*/i, '')})` : ''}
+                    </option>
+                  ))}
+                </optgroup>                <optgroup label="THE EXTRACT X · PETRISS (LVL 1 – 6)" className="bg-[#151210] text-purple-300">
+                  {petrissCardPresets.map((c) => (
+                    <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">
+                      {c.name} · P{formatStatDisplay(c.power)} {formatStatDisplay(c.attack)}/{formatStatDisplay(c.health)}
+                      {c.subtitle ? ` (${c.subtitle.replace(/^Level \d+:\s*/i, '')})` : ''}
+                    </option>
+                  ))}
+                </optgroup>                <optgroup label="THE EXTRACT X · MEDUSARA (LVL 1 – 6)" className="bg-[#151210] text-purple-300">
+                  {medusaraCardPresets.map((c) => (
+                    <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">
+                      {c.name} · P{formatStatDisplay(c.power)} {formatStatDisplay(c.attack)}/{formatStatDisplay(c.health)}
+                      {c.subtitle ? ` (${c.subtitle.replace(/^Level \d+:\s*/i, '')})` : ''}
+                    </option>
+                  ))}
+                </optgroup>                <optgroup label="THE EXTRACT X · KHIMARA (LVL 1 – 6)" className="bg-[#151210] text-purple-300">
+                  {khimaraCardPresets.map((c) => (
+                    <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">
+                      {c.name} · P{formatStatDisplay(c.power)} {formatStatDisplay(c.attack)}/{formatStatDisplay(c.health)}
+                      {c.subtitle ? ` (${c.subtitle.replace(/^Level \d+:\s*/i, '')})` : ''}
+                    </option>
+                  ))}
+                </optgroup>                <optgroup label="THE EXTRACT X · ALARION (LVL 1 – 6)" className="bg-[#151210] text-purple-300">
+                  {alarionCardPresets.map((c) => (
+                    <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">
+                      {c.name} · P{formatStatDisplay(c.power)} {formatStatDisplay(c.attack)}/{formatStatDisplay(c.health)}
+                      {c.subtitle ? ` (${c.subtitle.replace(/^Level \d+:\s*/i, '')})` : ''}
+                    </option>
+                  ))}
+                </optgroup>                <optgroup label="THE EXTRACT X · VEKTIS (LVL 1 – 6)" className="bg-[#151210] text-purple-300">
+                  {vektisCardPresets.map((c) => (
+                    <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">
+                      {c.name} · P{formatStatDisplay(c.power)} {formatStatDisplay(c.attack)}/{formatStatDisplay(c.health)}
+                      {c.subtitle ? ` (${c.subtitle.replace(/^Level \d+:\s*/i, '')})` : ''}
+                    </option>
+                  ))}
+                </optgroup>                <optgroup label="THE EXTRACT X · PRISMAL (LVL 1 – 6)" className="bg-[#151210] text-purple-300">
+                  {prismalCardPresets.map((c) => (
+                    <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">
+                      {c.name} · P{formatStatDisplay(c.power)} {formatStatDisplay(c.attack)}/{formatStatDisplay(c.health)}
+                      {c.subtitle ? ` (${c.subtitle.replace(/^Level \d+:\s*/i, '')})` : ''}
+                    </option>
+                  ))}
+                </optgroup>                <optgroup label="THE EXTRACT X · NIX (LVL 1 – 6)" className="bg-[#151210] text-purple-300">
+                  {nixCardPresets.map((c) => (
+                    <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">
+                      {c.name} · P{formatStatDisplay(c.power)} {formatStatDisplay(c.attack)}/{formatStatDisplay(c.health)}
+                      {c.subtitle ? ` (${c.subtitle.replace(/^Level \d+:\s*/i, '')})` : ''}
+                    </option>
+                  ))}
+                </optgroup>                <optgroup label="THE EXTRACT X · BORIN (LVL 1 – 6)" className="bg-[#151210] text-purple-300">
+                  {borinCardPresets.map((c) => (
+                    <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">
+                      {c.name} · P{formatStatDisplay(c.power)} {formatStatDisplay(c.attack)}/{formatStatDisplay(c.health)}
+                      {c.subtitle ? ` (${c.subtitle.replace(/^Level \d+:\s*/i, '')})` : ''}
+                    </option>
+                  ))}
+                </optgroup>                <optgroup label="THE EXTRACT X · AELIANA (LVL 1 – 6)" className="bg-[#151210] text-purple-300">
+                  {aelianaCardPresets.map((c) => (
+                    <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">
+                      {c.name} · P{formatStatDisplay(c.power)} {formatStatDisplay(c.attack)}/{formatStatDisplay(c.health)}
+                      {c.subtitle ? ` (${c.subtitle.replace(/^Level \d+:\s*/i, '')})` : ''}
+                    </option>
+                  ))}
+                </optgroup>                <optgroup label="THE EXTRACT X · MALACHAR (LVL 1 – 6)" className="bg-[#151210] text-purple-300">
+                  {malacharCardPresets.map((c) => (
+                    <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">
+                      {c.name} · P{formatStatDisplay(c.power)} {formatStatDisplay(c.attack)}/{formatStatDisplay(c.health)}
+                      {c.subtitle ? ` (${c.subtitle.replace(/^Level \d+:\s*/i, '')})` : ''}
+                    </option>
+                  ))}
+                </optgroup>                <optgroup label="THE EXTRACT X · IGNISSA (LVL 1 – 6)" className="bg-[#151210] text-purple-300">
+                  {ignissaCardPresets.map((c) => (
                     <option key={c.id} value={`card:${c.id}`} className="bg-[#151210] text-[#f5ebd6]">
                       {c.name} · P{formatStatDisplay(c.power)} {formatStatDisplay(c.attack)}/{formatStatDisplay(c.health)}
                       {c.subtitle ? ` (${c.subtitle.replace(/^Level \d+:\s*/i, '')})` : ''}

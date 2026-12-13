@@ -5175,6 +5175,862 @@ export const CardFrameOrnament: React.FC<CardFrameOrnamentProps> = ({
           ))}
         </>
       )}
+
+      {/* ================= BRISTLEBACK FRAMES (L1-L6) ================= */}
+      {shape === 'bris-l1-plate' && (
+        <>
+          {['top-[-2px] left-[-2px]', 'top-[-2px] right-[-2px]', 'bottom-[-2px] left-[-2px]', 'bottom-[-2px] right-[-2px]'].map((pos, idx) => (
+            <div key={idx} className={`absolute ${pos} w-2.5 h-2.5 rounded-full border bg-[#a16207] border-[#fde68a]`} />
+          ))}
+        </>
+      )}
+      {shape === 'bris-l2-bevel' && (
+        <>
+          {['top-[-3px] left-[-3px]', 'top-[-3px] right-[-3px] scale-x-[-1]', 'bottom-[-3px] left-[-3px] scale-y-[-1]', 'bottom-[-3px] right-[-3px] scale-[-1]'].map((pos, idx) => (
+            <svg key={idx} viewBox="0 0 24 24" className={`absolute ${pos} ${cornerSize}`}>
+              <polygon points="2,18 2,6 6,2 18,2 10,10" fill="#713f12" stroke="#a16207" strokeWidth="1.2" />
+            </svg>
+          ))}
+        </>
+      )}
+      {shape === 'bris-l3-tusks' && (
+        <svg viewBox="0 0 80 18" className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[7px]' : '-top-[9px]'} ${crestW}`}>
+          <polygon points="4,16 18,6 40,1 62,6 76,16 40,9" fill="#241203" stroke="#fde68a" strokeWidth="1.2" />
+        </svg>
+      )}
+      {shape === 'bris-l4-wings' && (
+        <>
+          {!hideSideMedallions && (
+            <>
+              <svg viewBox="0 0 24 48" className={`absolute ${compact ? '-left-[9px]' : '-left-[12px]'} top-1/2 -translate-y-1/2 ${sideW}`}>
+                <polygon points="19,4 11,14 2,24 11,34 19,44 15,24" fill="#713f12" stroke="#fde68a" strokeWidth="1.3" />
+                <polygon points="14,16 7,24 14,32 17,24" fill="#f97316" />
+              </svg>
+              <svg viewBox="0 0 24 48" className={`absolute ${compact ? '-right-[9px]' : '-right-[12px]'} top-1/2 -translate-y-1/2 ${sideW}`}>
+                <polygon points="5,4 13,14 22,24 13,34 5,44 9,24" fill="#713f12" stroke="#fde68a" strokeWidth="1.3" />
+                <polygon points="10,16 17,24 10,32 7,24" fill="#f97316" />
+              </svg>
+            </>
+          )}
+        </>
+      )}
+      {shape === 'bris-l5-aegis' && (
+        <svg viewBox="0 0 100 24" className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[9px]' : '-top-[11px]'} ${crestW}`}>
+          <polygon points="6,21 24,6 38,11 50,1 62,11 76,6 94,21 66,17 50,10 34,17" fill="#854d0e" stroke="#f97316" strokeWidth="1.4" />
+        </svg>
+      )}
+      {shape === 'bris-l6-apex' && (
+        <>
+          <svg viewBox="0 0 108 26" className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[10px]' : '-top-[14px]'} ${crestW}`}>
+            <polygon points="2,24 18,12 31,16 40,5 54,1 68,5 77,16 90,12 106,24 72,20 54,11 36,20" fill="#241203" stroke="#ffffff" strokeWidth="1.4" />
+            <polygon points="54,3 61,13 54,22 47,13" fill="#a16207" stroke="#f97316" strokeWidth="1.2" />
+          </svg>
+          {['top-[-7px] left-[-7px]', 'top-[-7px] right-[-7px] scale-x-[-1]', 'bottom-[-7px] left-[-7px] scale-y-[-1]', 'bottom-[-7px] right-[-7px] scale-[-1]'].map((pos, idx) => (
+            <svg key={idx} viewBox="0 0 40 40" className={`absolute ${pos} ${cornerSize}`}>
+              <polygon points="2,30 7,16 1,1 16,7 30,2 20,11 12,12 11,20" fill="#241203" stroke="#ffffff" strokeWidth="1.4" />
+              <polygon points="4,4 14,8 8,14" fill="#f97316" />
+            </svg>
+          ))}
+        </>
+      )}
+      {/* ================= NOCTUA FRAMES (L1-L6) ================= */}
+      {shape === 'noct-l1-plate' && (
+        <>
+          {['top-[-2px] left-[-2px]', 'top-[-2px] right-[-2px]', 'bottom-[-2px] left-[-2px]', 'bottom-[-2px] right-[-2px]'].map((pos, idx) => (
+            <div key={idx} className={`absolute ${pos} w-2.5 h-2.5 rounded-full border bg-[#93c5fd] border-[#dbeafe]`} />
+          ))}
+        </>
+      )}
+      {shape === 'noct-l2-bevel' && (
+        <>
+          {['top-[-3px] left-[-3px]', 'top-[-3px] right-[-3px] scale-x-[-1]', 'bottom-[-3px] left-[-3px] scale-y-[-1]', 'bottom-[-3px] right-[-3px] scale-[-1]'].map((pos, idx) => (
+            <svg key={idx} viewBox="0 0 24 24" className={`absolute ${pos} ${cornerSize}`}>
+              <polygon points="2,18 2,6 6,2 18,2 10,10" fill="#1d4ed8" stroke="#93c5fd" strokeWidth="1.2" />
+            </svg>
+          ))}
+        </>
+      )}
+      {shape === 'noct-l3-moon' && (
+        <svg viewBox="0 0 80 18" className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[7px]' : '-top-[9px]'} ${crestW}`}>
+          <polygon points="4,16 18,6 40,1 62,6 76,16 40,9" fill="#0b1e3a" stroke="#dbeafe" strokeWidth="1.2" />
+        </svg>
+      )}
+      {shape === 'noct-l4-wings' && (
+        <>
+          {!hideSideMedallions && (
+            <>
+              <svg viewBox="0 0 24 48" className={`absolute ${compact ? '-left-[9px]' : '-left-[12px]'} top-1/2 -translate-y-1/2 ${sideW}`}>
+                <polygon points="19,4 11,14 2,24 11,34 19,44 15,24" fill="#1d4ed8" stroke="#dbeafe" strokeWidth="1.3" />
+                <polygon points="14,16 7,24 14,32 17,24" fill="#fde68a" />
+              </svg>
+              <svg viewBox="0 0 24 48" className={`absolute ${compact ? '-right-[9px]' : '-right-[12px]'} top-1/2 -translate-y-1/2 ${sideW}`}>
+                <polygon points="5,4 13,14 22,24 13,34 5,44 9,24" fill="#1d4ed8" stroke="#dbeafe" strokeWidth="1.3" />
+                <polygon points="10,16 17,24 10,32 7,24" fill="#fde68a" />
+              </svg>
+            </>
+          )}
+        </>
+      )}
+      {shape === 'noct-l5-aegis' && (
+        <svg viewBox="0 0 100 24" className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[9px]' : '-top-[11px]'} ${crestW}`}>
+          <polygon points="6,21 24,6 38,11 50,1 62,11 76,6 94,21 66,17 50,10 34,17" fill="#2563eb" stroke="#fde68a" strokeWidth="1.4" />
+        </svg>
+      )}
+      {shape === 'noct-l6-apex' && (
+        <>
+          <svg viewBox="0 0 108 26" className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[10px]' : '-top-[14px]'} ${crestW}`}>
+            <polygon points="2,24 18,12 31,16 40,5 54,1 68,5 77,16 90,12 106,24 72,20 54,11 36,20" fill="#0b1e3a" stroke="#ffffff" strokeWidth="1.4" />
+            <polygon points="54,3 61,13 54,22 47,13" fill="#93c5fd" stroke="#fde68a" strokeWidth="1.2" />
+          </svg>
+          {['top-[-7px] left-[-7px]', 'top-[-7px] right-[-7px] scale-x-[-1]', 'bottom-[-7px] left-[-7px] scale-y-[-1]', 'bottom-[-7px] right-[-7px] scale-[-1]'].map((pos, idx) => (
+            <svg key={idx} viewBox="0 0 40 40" className={`absolute ${pos} ${cornerSize}`}>
+              <polygon points="2,30 7,16 1,1 16,7 30,2 20,11 12,12 11,20" fill="#0b1e3a" stroke="#ffffff" strokeWidth="1.4" />
+              <polygon points="4,4 14,8 8,14" fill="#fde68a" />
+            </svg>
+          ))}
+        </>
+      )}
+      {/* ================= LOKOMAR FRAMES (L1-L6) ================= */}
+      {shape === 'loko-l1-plate' && (
+        <>
+          {['top-[-2px] left-[-2px]', 'top-[-2px] right-[-2px]', 'bottom-[-2px] left-[-2px]', 'bottom-[-2px] right-[-2px]'].map((pos, idx) => (
+            <div key={idx} className={`absolute ${pos} w-2.5 h-2.5 rounded-full border bg-[#78716c] border-[#d6d3d1]`} />
+          ))}
+        </>
+      )}
+      {shape === 'loko-l2-bevel' && (
+        <>
+          {['top-[-3px] left-[-3px]', 'top-[-3px] right-[-3px] scale-x-[-1]', 'bottom-[-3px] left-[-3px] scale-y-[-1]', 'bottom-[-3px] right-[-3px] scale-[-1]'].map((pos, idx) => (
+            <svg key={idx} viewBox="0 0 24 24" className={`absolute ${pos} ${cornerSize}`}>
+              <polygon points="2,18 2,6 6,2 18,2 10,10" fill="#44403c" stroke="#78716c" strokeWidth="1.2" />
+            </svg>
+          ))}
+        </>
+      )}
+      {shape === 'loko-l3-boiler' && (
+        <svg viewBox="0 0 80 18" className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[7px]' : '-top-[9px]'} ${crestW}`}>
+          <polygon points="4,16 18,6 40,1 62,6 76,16 40,9" fill="#1c1917" stroke="#d6d3d1" strokeWidth="1.2" />
+        </svg>
+      )}
+      {shape === 'loko-l4-wings' && (
+        <>
+          {!hideSideMedallions && (
+            <>
+              <svg viewBox="0 0 24 48" className={`absolute ${compact ? '-left-[9px]' : '-left-[12px]'} top-1/2 -translate-y-1/2 ${sideW}`}>
+                <polygon points="19,4 11,14 2,24 11,34 19,44 15,24" fill="#44403c" stroke="#d6d3d1" strokeWidth="1.3" />
+                <polygon points="14,16 7,24 14,32 17,24" fill="#fb923c" />
+              </svg>
+              <svg viewBox="0 0 24 48" className={`absolute ${compact ? '-right-[9px]' : '-right-[12px]'} top-1/2 -translate-y-1/2 ${sideW}`}>
+                <polygon points="5,4 13,14 22,24 13,34 5,44 9,24" fill="#44403c" stroke="#d6d3d1" strokeWidth="1.3" />
+                <polygon points="10,16 17,24 10,32 7,24" fill="#fb923c" />
+              </svg>
+            </>
+          )}
+        </>
+      )}
+      {shape === 'loko-l5-aegis' && (
+        <svg viewBox="0 0 100 24" className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[9px]' : '-top-[11px]'} ${crestW}`}>
+          <polygon points="6,21 24,6 38,11 50,1 62,11 76,6 94,21 66,17 50,10 34,17" fill="#57534e" stroke="#fb923c" strokeWidth="1.4" />
+        </svg>
+      )}
+      {shape === 'loko-l6-apex' && (
+        <>
+          <svg viewBox="0 0 108 26" className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[10px]' : '-top-[14px]'} ${crestW}`}>
+            <polygon points="2,24 18,12 31,16 40,5 54,1 68,5 77,16 90,12 106,24 72,20 54,11 36,20" fill="#1c1917" stroke="#ffffff" strokeWidth="1.4" />
+            <polygon points="54,3 61,13 54,22 47,13" fill="#78716c" stroke="#fb923c" strokeWidth="1.2" />
+          </svg>
+          {['top-[-7px] left-[-7px]', 'top-[-7px] right-[-7px] scale-x-[-1]', 'bottom-[-7px] left-[-7px] scale-y-[-1]', 'bottom-[-7px] right-[-7px] scale-[-1]'].map((pos, idx) => (
+            <svg key={idx} viewBox="0 0 40 40" className={`absolute ${pos} ${cornerSize}`}>
+              <polygon points="2,30 7,16 1,1 16,7 30,2 20,11 12,12 11,20" fill="#1c1917" stroke="#ffffff" strokeWidth="1.4" />
+              <polygon points="4,4 14,8 8,14" fill="#fb923c" />
+            </svg>
+          ))}
+        </>
+      )}
+      {/* ================= AERISSA FRAMES (L1-L6) ================= */}
+      {shape === 'aeri-l1-plate' && (
+        <>
+          {['top-[-2px] left-[-2px]', 'top-[-2px] right-[-2px]', 'bottom-[-2px] left-[-2px]', 'bottom-[-2px] right-[-2px]'].map((pos, idx) => (
+            <div key={idx} className={`absolute ${pos} w-2.5 h-2.5 rounded-full border bg-[#2dd4bf] border-[#99f6e4]`} />
+          ))}
+        </>
+      )}
+      {shape === 'aeri-l2-bevel' && (
+        <>
+          {['top-[-3px] left-[-3px]', 'top-[-3px] right-[-3px] scale-x-[-1]', 'bottom-[-3px] left-[-3px] scale-y-[-1]', 'bottom-[-3px] right-[-3px] scale-[-1]'].map((pos, idx) => (
+            <svg key={idx} viewBox="0 0 24 24" className={`absolute ${pos} ${cornerSize}`}>
+              <polygon points="2,18 2,6 6,2 18,2 10,10" fill="#0f766e" stroke="#2dd4bf" strokeWidth="1.2" />
+            </svg>
+          ))}
+        </>
+      )}
+      {shape === 'aeri-l3-talons' && (
+        <svg viewBox="0 0 80 18" className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[7px]' : '-top-[9px]'} ${crestW}`}>
+          <polygon points="4,16 18,6 40,1 62,6 76,16 40,9" fill="#04211f" stroke="#99f6e4" strokeWidth="1.2" />
+        </svg>
+      )}
+      {shape === 'aeri-l4-wings' && (
+        <>
+          {!hideSideMedallions && (
+            <>
+              <svg viewBox="0 0 24 48" className={`absolute ${compact ? '-left-[9px]' : '-left-[12px]'} top-1/2 -translate-y-1/2 ${sideW}`}>
+                <polygon points="19,4 11,14 2,24 11,34 19,44 15,24" fill="#0f766e" stroke="#99f6e4" strokeWidth="1.3" />
+                <polygon points="14,16 7,24 14,32 17,24" fill="#facc15" />
+              </svg>
+              <svg viewBox="0 0 24 48" className={`absolute ${compact ? '-right-[9px]' : '-right-[12px]'} top-1/2 -translate-y-1/2 ${sideW}`}>
+                <polygon points="5,4 13,14 22,24 13,34 5,44 9,24" fill="#0f766e" stroke="#99f6e4" strokeWidth="1.3" />
+                <polygon points="10,16 17,24 10,32 7,24" fill="#facc15" />
+              </svg>
+            </>
+          )}
+        </>
+      )}
+      {shape === 'aeri-l5-aegis' && (
+        <svg viewBox="0 0 100 24" className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[9px]' : '-top-[11px]'} ${crestW}`}>
+          <polygon points="6,21 24,6 38,11 50,1 62,11 76,6 94,21 66,17 50,10 34,17" fill="#115e59" stroke="#facc15" strokeWidth="1.4" />
+        </svg>
+      )}
+      {shape === 'aeri-l6-apex' && (
+        <>
+          <svg viewBox="0 0 108 26" className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[10px]' : '-top-[14px]'} ${crestW}`}>
+            <polygon points="2,24 18,12 31,16 40,5 54,1 68,5 77,16 90,12 106,24 72,20 54,11 36,20" fill="#04211f" stroke="#ffffff" strokeWidth="1.4" />
+            <polygon points="54,3 61,13 54,22 47,13" fill="#2dd4bf" stroke="#facc15" strokeWidth="1.2" />
+          </svg>
+          {['top-[-7px] left-[-7px]', 'top-[-7px] right-[-7px] scale-x-[-1]', 'bottom-[-7px] left-[-7px] scale-y-[-1]', 'bottom-[-7px] right-[-7px] scale-[-1]'].map((pos, idx) => (
+            <svg key={idx} viewBox="0 0 40 40" className={`absolute ${pos} ${cornerSize}`}>
+              <polygon points="2,30 7,16 1,1 16,7 30,2 20,11 12,12 11,20" fill="#04211f" stroke="#ffffff" strokeWidth="1.4" />
+              <polygon points="4,4 14,8 8,14" fill="#facc15" />
+            </svg>
+          ))}
+        </>
+      )}
+      {/* ================= PETRISS FRAMES (L1-L6) ================= */}
+      {shape === 'petr-l1-plate' && (
+        <>
+          {['top-[-2px] left-[-2px]', 'top-[-2px] right-[-2px]', 'bottom-[-2px] left-[-2px]', 'bottom-[-2px] right-[-2px]'].map((pos, idx) => (
+            <div key={idx} className={`absolute ${pos} w-2.5 h-2.5 rounded-full border bg-[#a8a29e] border-[#e7e5e4]`} />
+          ))}
+        </>
+      )}
+      {shape === 'petr-l2-bevel' && (
+        <>
+          {['top-[-3px] left-[-3px]', 'top-[-3px] right-[-3px] scale-x-[-1]', 'bottom-[-3px] left-[-3px] scale-y-[-1]', 'bottom-[-3px] right-[-3px] scale-[-1]'].map((pos, idx) => (
+            <svg key={idx} viewBox="0 0 24 24" className={`absolute ${pos} ${cornerSize}`}>
+              <polygon points="2,18 2,6 6,2 18,2 10,10" fill="#57534e" stroke="#a8a29e" strokeWidth="1.2" />
+            </svg>
+          ))}
+        </>
+      )}
+      {shape === 'petr-l3-gaze' && (
+        <svg viewBox="0 0 80 18" className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[7px]' : '-top-[9px]'} ${crestW}`}>
+          <polygon points="4,16 18,6 40,1 62,6 76,16 40,9" fill="#1c1917" stroke="#e7e5e4" strokeWidth="1.2" />
+        </svg>
+      )}
+      {shape === 'petr-l4-wings' && (
+        <>
+          {!hideSideMedallions && (
+            <>
+              <svg viewBox="0 0 24 48" className={`absolute ${compact ? '-left-[9px]' : '-left-[12px]'} top-1/2 -translate-y-1/2 ${sideW}`}>
+                <polygon points="19,4 11,14 2,24 11,34 19,44 15,24" fill="#57534e" stroke="#e7e5e4" strokeWidth="1.3" />
+                <polygon points="14,16 7,24 14,32 17,24" fill="#34d399" />
+              </svg>
+              <svg viewBox="0 0 24 48" className={`absolute ${compact ? '-right-[9px]' : '-right-[12px]'} top-1/2 -translate-y-1/2 ${sideW}`}>
+                <polygon points="5,4 13,14 22,24 13,34 5,44 9,24" fill="#57534e" stroke="#e7e5e4" strokeWidth="1.3" />
+                <polygon points="10,16 17,24 10,32 7,24" fill="#34d399" />
+              </svg>
+            </>
+          )}
+        </>
+      )}
+      {shape === 'petr-l5-aegis' && (
+        <svg viewBox="0 0 100 24" className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[9px]' : '-top-[11px]'} ${crestW}`}>
+          <polygon points="6,21 24,6 38,11 50,1 62,11 76,6 94,21 66,17 50,10 34,17" fill="#44403c" stroke="#34d399" strokeWidth="1.4" />
+        </svg>
+      )}
+      {shape === 'petr-l6-apex' && (
+        <>
+          <svg viewBox="0 0 108 26" className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[10px]' : '-top-[14px]'} ${crestW}`}>
+            <polygon points="2,24 18,12 31,16 40,5 54,1 68,5 77,16 90,12 106,24 72,20 54,11 36,20" fill="#1c1917" stroke="#ffffff" strokeWidth="1.4" />
+            <polygon points="54,3 61,13 54,22 47,13" fill="#a8a29e" stroke="#34d399" strokeWidth="1.2" />
+          </svg>
+          {['top-[-7px] left-[-7px]', 'top-[-7px] right-[-7px] scale-x-[-1]', 'bottom-[-7px] left-[-7px] scale-y-[-1]', 'bottom-[-7px] right-[-7px] scale-[-1]'].map((pos, idx) => (
+            <svg key={idx} viewBox="0 0 40 40" className={`absolute ${pos} ${cornerSize}`}>
+              <polygon points="2,30 7,16 1,1 16,7 30,2 20,11 12,12 11,20" fill="#1c1917" stroke="#ffffff" strokeWidth="1.4" />
+              <polygon points="4,4 14,8 8,14" fill="#34d399" />
+            </svg>
+          ))}
+        </>
+      )}
+      {/* ================= MEDUSARA FRAMES (L1-L6) ================= */}
+      {shape === 'medu-l1-plate' && (
+        <>
+          {['top-[-2px] left-[-2px]', 'top-[-2px] right-[-2px]', 'bottom-[-2px] left-[-2px]', 'bottom-[-2px] right-[-2px]'].map((pos, idx) => (
+            <div key={idx} className={`absolute ${pos} w-2.5 h-2.5 rounded-full border bg-[#10b981] border-[#6ee7b7]`} />
+          ))}
+        </>
+      )}
+      {shape === 'medu-l2-bevel' && (
+        <>
+          {['top-[-3px] left-[-3px]', 'top-[-3px] right-[-3px] scale-x-[-1]', 'bottom-[-3px] left-[-3px] scale-y-[-1]', 'bottom-[-3px] right-[-3px] scale-[-1]'].map((pos, idx) => (
+            <svg key={idx} viewBox="0 0 24 24" className={`absolute ${pos} ${cornerSize}`}>
+              <polygon points="2,18 2,6 6,2 18,2 10,10" fill="#065f46" stroke="#10b981" strokeWidth="1.2" />
+            </svg>
+          ))}
+        </>
+      )}
+      {shape === 'medu-l3-serpents' && (
+        <svg viewBox="0 0 80 18" className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[7px]' : '-top-[9px]'} ${crestW}`}>
+          <polygon points="4,16 18,6 40,1 62,6 76,16 40,9" fill="#022c22" stroke="#6ee7b7" strokeWidth="1.2" />
+        </svg>
+      )}
+      {shape === 'medu-l4-wings' && (
+        <>
+          {!hideSideMedallions && (
+            <>
+              <svg viewBox="0 0 24 48" className={`absolute ${compact ? '-left-[9px]' : '-left-[12px]'} top-1/2 -translate-y-1/2 ${sideW}`}>
+                <polygon points="19,4 11,14 2,24 11,34 19,44 15,24" fill="#065f46" stroke="#6ee7b7" strokeWidth="1.3" />
+                <polygon points="14,16 7,24 14,32 17,24" fill="#a3e635" />
+              </svg>
+              <svg viewBox="0 0 24 48" className={`absolute ${compact ? '-right-[9px]' : '-right-[12px]'} top-1/2 -translate-y-1/2 ${sideW}`}>
+                <polygon points="5,4 13,14 22,24 13,34 5,44 9,24" fill="#065f46" stroke="#6ee7b7" strokeWidth="1.3" />
+                <polygon points="10,16 17,24 10,32 7,24" fill="#a3e635" />
+              </svg>
+            </>
+          )}
+        </>
+      )}
+      {shape === 'medu-l5-aegis' && (
+        <svg viewBox="0 0 100 24" className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[9px]' : '-top-[11px]'} ${crestW}`}>
+          <polygon points="6,21 24,6 38,11 50,1 62,11 76,6 94,21 66,17 50,10 34,17" fill="#047857" stroke="#a3e635" strokeWidth="1.4" />
+        </svg>
+      )}
+      {shape === 'medu-l6-apex' && (
+        <>
+          <svg viewBox="0 0 108 26" className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[10px]' : '-top-[14px]'} ${crestW}`}>
+            <polygon points="2,24 18,12 31,16 40,5 54,1 68,5 77,16 90,12 106,24 72,20 54,11 36,20" fill="#022c22" stroke="#ffffff" strokeWidth="1.4" />
+            <polygon points="54,3 61,13 54,22 47,13" fill="#10b981" stroke="#a3e635" strokeWidth="1.2" />
+          </svg>
+          {['top-[-7px] left-[-7px]', 'top-[-7px] right-[-7px] scale-x-[-1]', 'bottom-[-7px] left-[-7px] scale-y-[-1]', 'bottom-[-7px] right-[-7px] scale-[-1]'].map((pos, idx) => (
+            <svg key={idx} viewBox="0 0 40 40" className={`absolute ${pos} ${cornerSize}`}>
+              <polygon points="2,30 7,16 1,1 16,7 30,2 20,11 12,12 11,20" fill="#022c22" stroke="#ffffff" strokeWidth="1.4" />
+              <polygon points="4,4 14,8 8,14" fill="#a3e635" />
+            </svg>
+          ))}
+        </>
+      )}
+      {/* ================= KHIMARA FRAMES (L1-L6) ================= */}
+      {shape === 'khim-l1-plate' && (
+        <>
+          {['top-[-2px] left-[-2px]', 'top-[-2px] right-[-2px]', 'bottom-[-2px] left-[-2px]', 'bottom-[-2px] right-[-2px]'].map((pos, idx) => (
+            <div key={idx} className={`absolute ${pos} w-2.5 h-2.5 rounded-full border bg-[#ef4444] border-[#fca5a5]`} />
+          ))}
+        </>
+      )}
+      {shape === 'khim-l2-bevel' && (
+        <>
+          {['top-[-3px] left-[-3px]', 'top-[-3px] right-[-3px] scale-x-[-1]', 'bottom-[-3px] left-[-3px] scale-y-[-1]', 'bottom-[-3px] right-[-3px] scale-[-1]'].map((pos, idx) => (
+            <svg key={idx} viewBox="0 0 24 24" className={`absolute ${pos} ${cornerSize}`}>
+              <polygon points="2,18 2,6 6,2 18,2 10,10" fill="#991b1b" stroke="#ef4444" strokeWidth="1.2" />
+            </svg>
+          ))}
+        </>
+      )}
+      {shape === 'khim-l3-triad' && (
+        <svg viewBox="0 0 80 18" className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[7px]' : '-top-[9px]'} ${crestW}`}>
+          <polygon points="4,16 18,6 40,1 62,6 76,16 40,9" fill="#2a0505" stroke="#fca5a5" strokeWidth="1.2" />
+        </svg>
+      )}
+      {shape === 'khim-l4-wings' && (
+        <>
+          {!hideSideMedallions && (
+            <>
+              <svg viewBox="0 0 24 48" className={`absolute ${compact ? '-left-[9px]' : '-left-[12px]'} top-1/2 -translate-y-1/2 ${sideW}`}>
+                <polygon points="19,4 11,14 2,24 11,34 19,44 15,24" fill="#991b1b" stroke="#fca5a5" strokeWidth="1.3" />
+                <polygon points="14,16 7,24 14,32 17,24" fill="#f59e0b" />
+              </svg>
+              <svg viewBox="0 0 24 48" className={`absolute ${compact ? '-right-[9px]' : '-right-[12px]'} top-1/2 -translate-y-1/2 ${sideW}`}>
+                <polygon points="5,4 13,14 22,24 13,34 5,44 9,24" fill="#991b1b" stroke="#fca5a5" strokeWidth="1.3" />
+                <polygon points="10,16 17,24 10,32 7,24" fill="#f59e0b" />
+              </svg>
+            </>
+          )}
+        </>
+      )}
+      {shape === 'khim-l5-aegis' && (
+        <svg viewBox="0 0 100 24" className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[9px]' : '-top-[11px]'} ${crestW}`}>
+          <polygon points="6,21 24,6 38,11 50,1 62,11 76,6 94,21 66,17 50,10 34,17" fill="#7f1d1d" stroke="#f59e0b" strokeWidth="1.4" />
+        </svg>
+      )}
+      {shape === 'khim-l6-apex' && (
+        <>
+          <svg viewBox="0 0 108 26" className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[10px]' : '-top-[14px]'} ${crestW}`}>
+            <polygon points="2,24 18,12 31,16 40,5 54,1 68,5 77,16 90,12 106,24 72,20 54,11 36,20" fill="#2a0505" stroke="#ffffff" strokeWidth="1.4" />
+            <polygon points="54,3 61,13 54,22 47,13" fill="#ef4444" stroke="#f59e0b" strokeWidth="1.2" />
+          </svg>
+          {['top-[-7px] left-[-7px]', 'top-[-7px] right-[-7px] scale-x-[-1]', 'bottom-[-7px] left-[-7px] scale-y-[-1]', 'bottom-[-7px] right-[-7px] scale-[-1]'].map((pos, idx) => (
+            <svg key={idx} viewBox="0 0 40 40" className={`absolute ${pos} ${cornerSize}`}>
+              <polygon points="2,30 7,16 1,1 16,7 30,2 20,11 12,12 11,20" fill="#2a0505" stroke="#ffffff" strokeWidth="1.4" />
+              <polygon points="4,4 14,8 8,14" fill="#f59e0b" />
+            </svg>
+          ))}
+        </>
+      )}
+      {/* ================= ALARION FRAMES (L1-L6) ================= */}
+      {shape === 'alar-l1-plate' && (
+        <>
+          {['top-[-2px] left-[-2px]', 'top-[-2px] right-[-2px]', 'bottom-[-2px] left-[-2px]', 'bottom-[-2px] right-[-2px]'].map((pos, idx) => (
+            <div key={idx} className={`absolute ${pos} w-2.5 h-2.5 rounded-full border bg-[#38bdf8] border-[#bae6fd]`} />
+          ))}
+        </>
+      )}
+      {shape === 'alar-l2-bevel' && (
+        <>
+          {['top-[-3px] left-[-3px]', 'top-[-3px] right-[-3px] scale-x-[-1]', 'bottom-[-3px] left-[-3px] scale-y-[-1]', 'bottom-[-3px] right-[-3px] scale-[-1]'].map((pos, idx) => (
+            <svg key={idx} viewBox="0 0 24 24" className={`absolute ${pos} ${cornerSize}`}>
+              <polygon points="2,18 2,6 6,2 18,2 10,10" fill="#0369a1" stroke="#38bdf8" strokeWidth="1.2" />
+            </svg>
+          ))}
+        </>
+      )}
+      {shape === 'alar-l3-mane' && (
+        <svg viewBox="0 0 80 18" className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[7px]' : '-top-[9px]'} ${crestW}`}>
+          <polygon points="4,16 18,6 40,1 62,6 76,16 40,9" fill="#082f49" stroke="#bae6fd" strokeWidth="1.2" />
+        </svg>
+      )}
+      {shape === 'alar-l4-wings' && (
+        <>
+          {!hideSideMedallions && (
+            <>
+              <svg viewBox="0 0 24 48" className={`absolute ${compact ? '-left-[9px]' : '-left-[12px]'} top-1/2 -translate-y-1/2 ${sideW}`}>
+                <polygon points="19,4 11,14 2,24 11,34 19,44 15,24" fill="#0369a1" stroke="#bae6fd" strokeWidth="1.3" />
+                <polygon points="14,16 7,24 14,32 17,24" fill="#fde68a" />
+              </svg>
+              <svg viewBox="0 0 24 48" className={`absolute ${compact ? '-right-[9px]' : '-right-[12px]'} top-1/2 -translate-y-1/2 ${sideW}`}>
+                <polygon points="5,4 13,14 22,24 13,34 5,44 9,24" fill="#0369a1" stroke="#bae6fd" strokeWidth="1.3" />
+                <polygon points="10,16 17,24 10,32 7,24" fill="#fde68a" />
+              </svg>
+            </>
+          )}
+        </>
+      )}
+      {shape === 'alar-l5-aegis' && (
+        <svg viewBox="0 0 100 24" className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[9px]' : '-top-[11px]'} ${crestW}`}>
+          <polygon points="6,21 24,6 38,11 50,1 62,11 76,6 94,21 66,17 50,10 34,17" fill="#075985" stroke="#fde68a" strokeWidth="1.4" />
+        </svg>
+      )}
+      {shape === 'alar-l6-apex' && (
+        <>
+          <svg viewBox="0 0 108 26" className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[10px]' : '-top-[14px]'} ${crestW}`}>
+            <polygon points="2,24 18,12 31,16 40,5 54,1 68,5 77,16 90,12 106,24 72,20 54,11 36,20" fill="#082f49" stroke="#ffffff" strokeWidth="1.4" />
+            <polygon points="54,3 61,13 54,22 47,13" fill="#38bdf8" stroke="#fde68a" strokeWidth="1.2" />
+          </svg>
+          {['top-[-7px] left-[-7px]', 'top-[-7px] right-[-7px] scale-x-[-1]', 'bottom-[-7px] left-[-7px] scale-y-[-1]', 'bottom-[-7px] right-[-7px] scale-[-1]'].map((pos, idx) => (
+            <svg key={idx} viewBox="0 0 40 40" className={`absolute ${pos} ${cornerSize}`}>
+              <polygon points="2,30 7,16 1,1 16,7 30,2 20,11 12,12 11,20" fill="#082f49" stroke="#ffffff" strokeWidth="1.4" />
+              <polygon points="4,4 14,8 8,14" fill="#fde68a" />
+            </svg>
+          ))}
+        </>
+      )}
+      {/* ================= VEKTIS FRAMES (L1-L6) ================= */}
+      {shape === 'vekt-l1-plate' && (
+        <>
+          {['top-[-2px] left-[-2px]', 'top-[-2px] right-[-2px]', 'bottom-[-2px] left-[-2px]', 'bottom-[-2px] right-[-2px]'].map((pos, idx) => (
+            <div key={idx} className={`absolute ${pos} w-2.5 h-2.5 rounded-full border bg-[#e879f9] border-[#f5d0fe]`} />
+          ))}
+        </>
+      )}
+      {shape === 'vekt-l2-bevel' && (
+        <>
+          {['top-[-3px] left-[-3px]', 'top-[-3px] right-[-3px] scale-x-[-1]', 'bottom-[-3px] left-[-3px] scale-y-[-1]', 'bottom-[-3px] right-[-3px] scale-[-1]'].map((pos, idx) => (
+            <svg key={idx} viewBox="0 0 24 24" className={`absolute ${pos} ${cornerSize}`}>
+              <polygon points="2,18 2,6 6,2 18,2 10,10" fill="#a21caf" stroke="#e879f9" strokeWidth="1.2" />
+            </svg>
+          ))}
+        </>
+      )}
+      {shape === 'vekt-l3-blades' && (
+        <svg viewBox="0 0 80 18" className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[7px]' : '-top-[9px]'} ${crestW}`}>
+          <polygon points="4,16 18,6 40,1 62,6 76,16 40,9" fill="#2e1065" stroke="#f5d0fe" strokeWidth="1.2" />
+        </svg>
+      )}
+      {shape === 'vekt-l4-wings' && (
+        <>
+          {!hideSideMedallions && (
+            <>
+              <svg viewBox="0 0 24 48" className={`absolute ${compact ? '-left-[9px]' : '-left-[12px]'} top-1/2 -translate-y-1/2 ${sideW}`}>
+                <polygon points="19,4 11,14 2,24 11,34 19,44 15,24" fill="#a21caf" stroke="#f5d0fe" strokeWidth="1.3" />
+                <polygon points="14,16 7,24 14,32 17,24" fill="#22d3ee" />
+              </svg>
+              <svg viewBox="0 0 24 48" className={`absolute ${compact ? '-right-[9px]' : '-right-[12px]'} top-1/2 -translate-y-1/2 ${sideW}`}>
+                <polygon points="5,4 13,14 22,24 13,34 5,44 9,24" fill="#a21caf" stroke="#f5d0fe" strokeWidth="1.3" />
+                <polygon points="10,16 17,24 10,32 7,24" fill="#22d3ee" />
+              </svg>
+            </>
+          )}
+        </>
+      )}
+      {shape === 'vekt-l5-aegis' && (
+        <svg viewBox="0 0 100 24" className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[9px]' : '-top-[11px]'} ${crestW}`}>
+          <polygon points="6,21 24,6 38,11 50,1 62,11 76,6 94,21 66,17 50,10 34,17" fill="#86198f" stroke="#22d3ee" strokeWidth="1.4" />
+        </svg>
+      )}
+      {shape === 'vekt-l6-apex' && (
+        <>
+          <svg viewBox="0 0 108 26" className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[10px]' : '-top-[14px]'} ${crestW}`}>
+            <polygon points="2,24 18,12 31,16 40,5 54,1 68,5 77,16 90,12 106,24 72,20 54,11 36,20" fill="#2e1065" stroke="#ffffff" strokeWidth="1.4" />
+            <polygon points="54,3 61,13 54,22 47,13" fill="#e879f9" stroke="#22d3ee" strokeWidth="1.2" />
+          </svg>
+          {['top-[-7px] left-[-7px]', 'top-[-7px] right-[-7px] scale-x-[-1]', 'bottom-[-7px] left-[-7px] scale-y-[-1]', 'bottom-[-7px] right-[-7px] scale-[-1]'].map((pos, idx) => (
+            <svg key={idx} viewBox="0 0 40 40" className={`absolute ${pos} ${cornerSize}`}>
+              <polygon points="2,30 7,16 1,1 16,7 30,2 20,11 12,12 11,20" fill="#2e1065" stroke="#ffffff" strokeWidth="1.4" />
+              <polygon points="4,4 14,8 8,14" fill="#22d3ee" />
+            </svg>
+          ))}
+        </>
+      )}
+      {/* ================= PRISMAL FRAMES (L1-L6) ================= */}
+      {shape === 'pris-l1-plate' && (
+        <>
+          {['top-[-2px] left-[-2px]', 'top-[-2px] right-[-2px]', 'bottom-[-2px] left-[-2px]', 'bottom-[-2px] right-[-2px]'].map((pos, idx) => (
+            <div key={idx} className={`absolute ${pos} w-2.5 h-2.5 rounded-full border bg-[#e2e8f0] border-[#ffffff]`} />
+          ))}
+        </>
+      )}
+      {shape === 'pris-l2-bevel' && (
+        <>
+          {['top-[-3px] left-[-3px]', 'top-[-3px] right-[-3px] scale-x-[-1]', 'bottom-[-3px] left-[-3px] scale-y-[-1]', 'bottom-[-3px] right-[-3px] scale-[-1]'].map((pos, idx) => (
+            <svg key={idx} viewBox="0 0 24 24" className={`absolute ${pos} ${cornerSize}`}>
+              <polygon points="2,18 2,6 6,2 18,2 10,10" fill="#64748b" stroke="#e2e8f0" strokeWidth="1.2" />
+            </svg>
+          ))}
+        </>
+      )}
+      {shape === 'pris-l3-prism' && (
+        <svg viewBox="0 0 80 18" className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[7px]' : '-top-[9px]'} ${crestW}`}>
+          <polygon points="4,16 18,6 40,1 62,6 76,16 40,9" fill="#0f172a" stroke="#ffffff" strokeWidth="1.2" />
+        </svg>
+      )}
+      {shape === 'pris-l4-wings' && (
+        <>
+          {!hideSideMedallions && (
+            <>
+              <svg viewBox="0 0 24 48" className={`absolute ${compact ? '-left-[9px]' : '-left-[12px]'} top-1/2 -translate-y-1/2 ${sideW}`}>
+                <polygon points="19,4 11,14 2,24 11,34 19,44 15,24" fill="#64748b" stroke="#ffffff" strokeWidth="1.3" />
+                <polygon points="14,16 7,24 14,32 17,24" fill="#f472b6" />
+              </svg>
+              <svg viewBox="0 0 24 48" className={`absolute ${compact ? '-right-[9px]' : '-right-[12px]'} top-1/2 -translate-y-1/2 ${sideW}`}>
+                <polygon points="5,4 13,14 22,24 13,34 5,44 9,24" fill="#64748b" stroke="#ffffff" strokeWidth="1.3" />
+                <polygon points="10,16 17,24 10,32 7,24" fill="#f472b6" />
+              </svg>
+            </>
+          )}
+        </>
+      )}
+      {shape === 'pris-l5-aegis' && (
+        <svg viewBox="0 0 100 24" className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[9px]' : '-top-[11px]'} ${crestW}`}>
+          <polygon points="6,21 24,6 38,11 50,1 62,11 76,6 94,21 66,17 50,10 34,17" fill="#475569" stroke="#f472b6" strokeWidth="1.4" />
+        </svg>
+      )}
+      {shape === 'pris-l6-apex' && (
+        <>
+          <svg viewBox="0 0 108 26" className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[10px]' : '-top-[14px]'} ${crestW}`}>
+            <polygon points="2,24 18,12 31,16 40,5 54,1 68,5 77,16 90,12 106,24 72,20 54,11 36,20" fill="#0f172a" stroke="#ffffff" strokeWidth="1.4" />
+            <polygon points="54,3 61,13 54,22 47,13" fill="#e2e8f0" stroke="#f472b6" strokeWidth="1.2" />
+          </svg>
+          {['top-[-7px] left-[-7px]', 'top-[-7px] right-[-7px] scale-x-[-1]', 'bottom-[-7px] left-[-7px] scale-y-[-1]', 'bottom-[-7px] right-[-7px] scale-[-1]'].map((pos, idx) => (
+            <svg key={idx} viewBox="0 0 40 40" className={`absolute ${pos} ${cornerSize}`}>
+              <polygon points="2,30 7,16 1,1 16,7 30,2 20,11 12,12 11,20" fill="#0f172a" stroke="#ffffff" strokeWidth="1.4" />
+              <polygon points="4,4 14,8 8,14" fill="#f472b6" />
+            </svg>
+          ))}
+        </>
+      )}
+      {/* ================= NIX FRAMES (L1-L6) ================= */}
+      {shape === 'nix-l1-plate' && (
+        <>
+          {['top-[-2px] left-[-2px]', 'top-[-2px] right-[-2px]', 'bottom-[-2px] left-[-2px]', 'bottom-[-2px] right-[-2px]'].map((pos, idx) => (
+            <div key={idx} className={`absolute ${pos} w-2.5 h-2.5 rounded-full border bg-[#7c3aed] border-[#c4b5fd]`} />
+          ))}
+        </>
+      )}
+      {shape === 'nix-l2-bevel' && (
+        <>
+          {['top-[-3px] left-[-3px]', 'top-[-3px] right-[-3px] scale-x-[-1]', 'bottom-[-3px] left-[-3px] scale-y-[-1]', 'bottom-[-3px] right-[-3px] scale-[-1]'].map((pos, idx) => (
+            <svg key={idx} viewBox="0 0 24 24" className={`absolute ${pos} ${cornerSize}`}>
+              <polygon points="2,18 2,6 6,2 18,2 10,10" fill="#5b21b6" stroke="#7c3aed" strokeWidth="1.2" />
+            </svg>
+          ))}
+        </>
+      )}
+      {shape === 'nix-l3-fangs' && (
+        <svg viewBox="0 0 80 18" className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[7px]' : '-top-[9px]'} ${crestW}`}>
+          <polygon points="4,16 18,6 40,1 62,6 76,16 40,9" fill="#1e1033" stroke="#c4b5fd" strokeWidth="1.2" />
+        </svg>
+      )}
+      {shape === 'nix-l4-wings' && (
+        <>
+          {!hideSideMedallions && (
+            <>
+              <svg viewBox="0 0 24 48" className={`absolute ${compact ? '-left-[9px]' : '-left-[12px]'} top-1/2 -translate-y-1/2 ${sideW}`}>
+                <polygon points="19,4 11,14 2,24 11,34 19,44 15,24" fill="#5b21b6" stroke="#c4b5fd" strokeWidth="1.3" />
+                <polygon points="14,16 7,24 14,32 17,24" fill="#f472b6" />
+              </svg>
+              <svg viewBox="0 0 24 48" className={`absolute ${compact ? '-right-[9px]' : '-right-[12px]'} top-1/2 -translate-y-1/2 ${sideW}`}>
+                <polygon points="5,4 13,14 22,24 13,34 5,44 9,24" fill="#5b21b6" stroke="#c4b5fd" strokeWidth="1.3" />
+                <polygon points="10,16 17,24 10,32 7,24" fill="#f472b6" />
+              </svg>
+            </>
+          )}
+        </>
+      )}
+      {shape === 'nix-l5-aegis' && (
+        <svg viewBox="0 0 100 24" className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[9px]' : '-top-[11px]'} ${crestW}`}>
+          <polygon points="6,21 24,6 38,11 50,1 62,11 76,6 94,21 66,17 50,10 34,17" fill="#4c1d95" stroke="#f472b6" strokeWidth="1.4" />
+        </svg>
+      )}
+      {shape === 'nix-l6-apex' && (
+        <>
+          <svg viewBox="0 0 108 26" className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[10px]' : '-top-[14px]'} ${crestW}`}>
+            <polygon points="2,24 18,12 31,16 40,5 54,1 68,5 77,16 90,12 106,24 72,20 54,11 36,20" fill="#1e1033" stroke="#ffffff" strokeWidth="1.4" />
+            <polygon points="54,3 61,13 54,22 47,13" fill="#7c3aed" stroke="#f472b6" strokeWidth="1.2" />
+          </svg>
+          {['top-[-7px] left-[-7px]', 'top-[-7px] right-[-7px] scale-x-[-1]', 'bottom-[-7px] left-[-7px] scale-y-[-1]', 'bottom-[-7px] right-[-7px] scale-[-1]'].map((pos, idx) => (
+            <svg key={idx} viewBox="0 0 40 40" className={`absolute ${pos} ${cornerSize}`}>
+              <polygon points="2,30 7,16 1,1 16,7 30,2 20,11 12,12 11,20" fill="#1e1033" stroke="#ffffff" strokeWidth="1.4" />
+              <polygon points="4,4 14,8 8,14" fill="#f472b6" />
+            </svg>
+          ))}
+        </>
+      )}
+      {/* ================= BORIN FRAMES (L1-L6) ================= */}
+      {shape === 'bori-l1-plate' && (
+        <>
+          {['top-[-2px] left-[-2px]', 'top-[-2px] right-[-2px]', 'bottom-[-2px] left-[-2px]', 'bottom-[-2px] right-[-2px]'].map((pos, idx) => (
+            <div key={idx} className={`absolute ${pos} w-2.5 h-2.5 rounded-full border bg-[#b45309] border-[#fcd34d]`} />
+          ))}
+        </>
+      )}
+      {shape === 'bori-l2-bevel' && (
+        <>
+          {['top-[-3px] left-[-3px]', 'top-[-3px] right-[-3px] scale-x-[-1]', 'bottom-[-3px] left-[-3px] scale-y-[-1]', 'bottom-[-3px] right-[-3px] scale-[-1]'].map((pos, idx) => (
+            <svg key={idx} viewBox="0 0 24 24" className={`absolute ${pos} ${cornerSize}`}>
+              <polygon points="2,18 2,6 6,2 18,2 10,10" fill="#78350f" stroke="#b45309" strokeWidth="1.2" />
+            </svg>
+          ))}
+        </>
+      )}
+      {shape === 'bori-l3-anvil' && (
+        <svg viewBox="0 0 80 18" className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[7px]' : '-top-[9px]'} ${crestW}`}>
+          <polygon points="4,16 18,6 40,1 62,6 76,16 40,9" fill="#2b1503" stroke="#fcd34d" strokeWidth="1.2" />
+        </svg>
+      )}
+      {shape === 'bori-l4-wings' && (
+        <>
+          {!hideSideMedallions && (
+            <>
+              <svg viewBox="0 0 24 48" className={`absolute ${compact ? '-left-[9px]' : '-left-[12px]'} top-1/2 -translate-y-1/2 ${sideW}`}>
+                <polygon points="19,4 11,14 2,24 11,34 19,44 15,24" fill="#78350f" stroke="#fcd34d" strokeWidth="1.3" />
+                <polygon points="14,16 7,24 14,32 17,24" fill="#38bdf8" />
+              </svg>
+              <svg viewBox="0 0 24 48" className={`absolute ${compact ? '-right-[9px]' : '-right-[12px]'} top-1/2 -translate-y-1/2 ${sideW}`}>
+                <polygon points="5,4 13,14 22,24 13,34 5,44 9,24" fill="#78350f" stroke="#fcd34d" strokeWidth="1.3" />
+                <polygon points="10,16 17,24 10,32 7,24" fill="#38bdf8" />
+              </svg>
+            </>
+          )}
+        </>
+      )}
+      {shape === 'bori-l5-aegis' && (
+        <svg viewBox="0 0 100 24" className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[9px]' : '-top-[11px]'} ${crestW}`}>
+          <polygon points="6,21 24,6 38,11 50,1 62,11 76,6 94,21 66,17 50,10 34,17" fill="#92400e" stroke="#38bdf8" strokeWidth="1.4" />
+        </svg>
+      )}
+      {shape === 'bori-l6-apex' && (
+        <>
+          <svg viewBox="0 0 108 26" className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[10px]' : '-top-[14px]'} ${crestW}`}>
+            <polygon points="2,24 18,12 31,16 40,5 54,1 68,5 77,16 90,12 106,24 72,20 54,11 36,20" fill="#2b1503" stroke="#ffffff" strokeWidth="1.4" />
+            <polygon points="54,3 61,13 54,22 47,13" fill="#b45309" stroke="#38bdf8" strokeWidth="1.2" />
+          </svg>
+          {['top-[-7px] left-[-7px]', 'top-[-7px] right-[-7px] scale-x-[-1]', 'bottom-[-7px] left-[-7px] scale-y-[-1]', 'bottom-[-7px] right-[-7px] scale-[-1]'].map((pos, idx) => (
+            <svg key={idx} viewBox="0 0 40 40" className={`absolute ${pos} ${cornerSize}`}>
+              <polygon points="2,30 7,16 1,1 16,7 30,2 20,11 12,12 11,20" fill="#2b1503" stroke="#ffffff" strokeWidth="1.4" />
+              <polygon points="4,4 14,8 8,14" fill="#38bdf8" />
+            </svg>
+          ))}
+        </>
+      )}
+      {/* ================= AELIANA FRAMES (L1-L6) ================= */}
+      {shape === 'aeli-l1-plate' && (
+        <>
+          {['top-[-2px] left-[-2px]', 'top-[-2px] right-[-2px]', 'bottom-[-2px] left-[-2px]', 'bottom-[-2px] right-[-2px]'].map((pos, idx) => (
+            <div key={idx} className={`absolute ${pos} w-2.5 h-2.5 rounded-full border bg-[#059669] border-[#a7f3d0]`} />
+          ))}
+        </>
+      )}
+      {shape === 'aeli-l2-bevel' && (
+        <>
+          {['top-[-3px] left-[-3px]', 'top-[-3px] right-[-3px] scale-x-[-1]', 'bottom-[-3px] left-[-3px] scale-y-[-1]', 'bottom-[-3px] right-[-3px] scale-[-1]'].map((pos, idx) => (
+            <svg key={idx} viewBox="0 0 24 24" className={`absolute ${pos} ${cornerSize}`}>
+              <polygon points="2,18 2,6 6,2 18,2 10,10" fill="#065f46" stroke="#059669" strokeWidth="1.2" />
+            </svg>
+          ))}
+        </>
+      )}
+      {shape === 'aeli-l3-thorns' && (
+        <svg viewBox="0 0 80 18" className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[7px]' : '-top-[9px]'} ${crestW}`}>
+          <polygon points="4,16 18,6 40,1 62,6 76,16 40,9" fill="#022c22" stroke="#a7f3d0" strokeWidth="1.2" />
+        </svg>
+      )}
+      {shape === 'aeli-l4-wings' && (
+        <>
+          {!hideSideMedallions && (
+            <>
+              <svg viewBox="0 0 24 48" className={`absolute ${compact ? '-left-[9px]' : '-left-[12px]'} top-1/2 -translate-y-1/2 ${sideW}`}>
+                <polygon points="19,4 11,14 2,24 11,34 19,44 15,24" fill="#065f46" stroke="#a7f3d0" strokeWidth="1.3" />
+                <polygon points="14,16 7,24 14,32 17,24" fill="#fbbf24" />
+              </svg>
+              <svg viewBox="0 0 24 48" className={`absolute ${compact ? '-right-[9px]' : '-right-[12px]'} top-1/2 -translate-y-1/2 ${sideW}`}>
+                <polygon points="5,4 13,14 22,24 13,34 5,44 9,24" fill="#065f46" stroke="#a7f3d0" strokeWidth="1.3" />
+                <polygon points="10,16 17,24 10,32 7,24" fill="#fbbf24" />
+              </svg>
+            </>
+          )}
+        </>
+      )}
+      {shape === 'aeli-l5-aegis' && (
+        <svg viewBox="0 0 100 24" className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[9px]' : '-top-[11px]'} ${crestW}`}>
+          <polygon points="6,21 24,6 38,11 50,1 62,11 76,6 94,21 66,17 50,10 34,17" fill="#047857" stroke="#fbbf24" strokeWidth="1.4" />
+        </svg>
+      )}
+      {shape === 'aeli-l6-apex' && (
+        <>
+          <svg viewBox="0 0 108 26" className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[10px]' : '-top-[14px]'} ${crestW}`}>
+            <polygon points="2,24 18,12 31,16 40,5 54,1 68,5 77,16 90,12 106,24 72,20 54,11 36,20" fill="#022c22" stroke="#ffffff" strokeWidth="1.4" />
+            <polygon points="54,3 61,13 54,22 47,13" fill="#059669" stroke="#fbbf24" strokeWidth="1.2" />
+          </svg>
+          {['top-[-7px] left-[-7px]', 'top-[-7px] right-[-7px] scale-x-[-1]', 'bottom-[-7px] left-[-7px] scale-y-[-1]', 'bottom-[-7px] right-[-7px] scale-[-1]'].map((pos, idx) => (
+            <svg key={idx} viewBox="0 0 40 40" className={`absolute ${pos} ${cornerSize}`}>
+              <polygon points="2,30 7,16 1,1 16,7 30,2 20,11 12,12 11,20" fill="#022c22" stroke="#ffffff" strokeWidth="1.4" />
+              <polygon points="4,4 14,8 8,14" fill="#fbbf24" />
+            </svg>
+          ))}
+        </>
+      )}
+      {/* ================= MALACHAR FRAMES (L1-L6) ================= */}
+      {shape === 'malc-l1-plate' && (
+        <>
+          {['top-[-2px] left-[-2px]', 'top-[-2px] right-[-2px]', 'bottom-[-2px] left-[-2px]', 'bottom-[-2px] right-[-2px]'].map((pos, idx) => (
+            <div key={idx} className={`absolute ${pos} w-2.5 h-2.5 rounded-full border bg-[#9333ea] border-[#d8b4fe]`} />
+          ))}
+        </>
+      )}
+      {shape === 'malc-l2-bevel' && (
+        <>
+          {['top-[-3px] left-[-3px]', 'top-[-3px] right-[-3px] scale-x-[-1]', 'bottom-[-3px] left-[-3px] scale-y-[-1]', 'bottom-[-3px] right-[-3px] scale-[-1]'].map((pos, idx) => (
+            <svg key={idx} viewBox="0 0 24 24" className={`absolute ${pos} ${cornerSize}`}>
+              <polygon points="2,18 2,6 6,2 18,2 10,10" fill="#581c87" stroke="#9333ea" strokeWidth="1.2" />
+            </svg>
+          ))}
+        </>
+      )}
+      {shape === 'malc-l3-hex' && (
+        <svg viewBox="0 0 80 18" className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[7px]' : '-top-[9px]'} ${crestW}`}>
+          <polygon points="4,16 18,6 40,1 62,6 76,16 40,9" fill="#17052b" stroke="#d8b4fe" strokeWidth="1.2" />
+        </svg>
+      )}
+      {shape === 'malc-l4-wings' && (
+        <>
+          {!hideSideMedallions && (
+            <>
+              <svg viewBox="0 0 24 48" className={`absolute ${compact ? '-left-[9px]' : '-left-[12px]'} top-1/2 -translate-y-1/2 ${sideW}`}>
+                <polygon points="19,4 11,14 2,24 11,34 19,44 15,24" fill="#581c87" stroke="#d8b4fe" strokeWidth="1.3" />
+                <polygon points="14,16 7,24 14,32 17,24" fill="#ef4444" />
+              </svg>
+              <svg viewBox="0 0 24 48" className={`absolute ${compact ? '-right-[9px]' : '-right-[12px]'} top-1/2 -translate-y-1/2 ${sideW}`}>
+                <polygon points="5,4 13,14 22,24 13,34 5,44 9,24" fill="#581c87" stroke="#d8b4fe" strokeWidth="1.3" />
+                <polygon points="10,16 17,24 10,32 7,24" fill="#ef4444" />
+              </svg>
+            </>
+          )}
+        </>
+      )}
+      {shape === 'malc-l5-aegis' && (
+        <svg viewBox="0 0 100 24" className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[9px]' : '-top-[11px]'} ${crestW}`}>
+          <polygon points="6,21 24,6 38,11 50,1 62,11 76,6 94,21 66,17 50,10 34,17" fill="#6b21a8" stroke="#ef4444" strokeWidth="1.4" />
+        </svg>
+      )}
+      {shape === 'malc-l6-apex' && (
+        <>
+          <svg viewBox="0 0 108 26" className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[10px]' : '-top-[14px]'} ${crestW}`}>
+            <polygon points="2,24 18,12 31,16 40,5 54,1 68,5 77,16 90,12 106,24 72,20 54,11 36,20" fill="#17052b" stroke="#ffffff" strokeWidth="1.4" />
+            <polygon points="54,3 61,13 54,22 47,13" fill="#9333ea" stroke="#ef4444" strokeWidth="1.2" />
+          </svg>
+          {['top-[-7px] left-[-7px]', 'top-[-7px] right-[-7px] scale-x-[-1]', 'bottom-[-7px] left-[-7px] scale-y-[-1]', 'bottom-[-7px] right-[-7px] scale-[-1]'].map((pos, idx) => (
+            <svg key={idx} viewBox="0 0 40 40" className={`absolute ${pos} ${cornerSize}`}>
+              <polygon points="2,30 7,16 1,1 16,7 30,2 20,11 12,12 11,20" fill="#17052b" stroke="#ffffff" strokeWidth="1.4" />
+              <polygon points="4,4 14,8 8,14" fill="#ef4444" />
+            </svg>
+          ))}
+        </>
+      )}
+      {/* ================= IGNISSA FRAMES (L1-L6) ================= */}
+      {shape === 'igni-l1-plate' && (
+        <>
+          {['top-[-2px] left-[-2px]', 'top-[-2px] right-[-2px]', 'bottom-[-2px] left-[-2px]', 'bottom-[-2px] right-[-2px]'].map((pos, idx) => (
+            <div key={idx} className={`absolute ${pos} w-2.5 h-2.5 rounded-full border bg-[#fb923c] border-[#ffedd5]`} />
+          ))}
+        </>
+      )}
+      {shape === 'igni-l2-bevel' && (
+        <>
+          {['top-[-3px] left-[-3px]', 'top-[-3px] right-[-3px] scale-x-[-1]', 'bottom-[-3px] left-[-3px] scale-y-[-1]', 'bottom-[-3px] right-[-3px] scale-[-1]'].map((pos, idx) => (
+            <svg key={idx} viewBox="0 0 24 24" className={`absolute ${pos} ${cornerSize}`}>
+              <polygon points="2,18 2,6 6,2 18,2 10,10" fill="#c2410c" stroke="#fb923c" strokeWidth="1.2" />
+            </svg>
+          ))}
+        </>
+      )}
+      {shape === 'igni-l3-magma' && (
+        <svg viewBox="0 0 80 18" className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[7px]' : '-top-[9px]'} ${crestW}`}>
+          <polygon points="4,16 18,6 40,1 62,6 76,16 40,9" fill="#2c0d04" stroke="#ffedd5" strokeWidth="1.2" />
+        </svg>
+      )}
+      {shape === 'igni-l4-wings' && (
+        <>
+          {!hideSideMedallions && (
+            <>
+              <svg viewBox="0 0 24 48" className={`absolute ${compact ? '-left-[9px]' : '-left-[12px]'} top-1/2 -translate-y-1/2 ${sideW}`}>
+                <polygon points="19,4 11,14 2,24 11,34 19,44 15,24" fill="#c2410c" stroke="#ffedd5" strokeWidth="1.3" />
+                <polygon points="14,16 7,24 14,32 17,24" fill="#fde047" />
+              </svg>
+              <svg viewBox="0 0 24 48" className={`absolute ${compact ? '-right-[9px]' : '-right-[12px]'} top-1/2 -translate-y-1/2 ${sideW}`}>
+                <polygon points="5,4 13,14 22,24 13,34 5,44 9,24" fill="#c2410c" stroke="#ffedd5" strokeWidth="1.3" />
+                <polygon points="10,16 17,24 10,32 7,24" fill="#fde047" />
+              </svg>
+            </>
+          )}
+        </>
+      )}
+      {shape === 'igni-l5-aegis' && (
+        <svg viewBox="0 0 100 24" className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[9px]' : '-top-[11px]'} ${crestW}`}>
+          <polygon points="6,21 24,6 38,11 50,1 62,11 76,6 94,21 66,17 50,10 34,17" fill="#ea580c" stroke="#fde047" strokeWidth="1.4" />
+        </svg>
+      )}
+      {shape === 'igni-l6-apex' && (
+        <>
+          <svg viewBox="0 0 108 26" className={`absolute left-1/2 -translate-x-1/2 ${compact ? '-top-[10px]' : '-top-[14px]'} ${crestW}`}>
+            <polygon points="2,24 18,12 31,16 40,5 54,1 68,5 77,16 90,12 106,24 72,20 54,11 36,20" fill="#2c0d04" stroke="#ffffff" strokeWidth="1.4" />
+            <polygon points="54,3 61,13 54,22 47,13" fill="#fb923c" stroke="#fde047" strokeWidth="1.2" />
+          </svg>
+          {['top-[-7px] left-[-7px]', 'top-[-7px] right-[-7px] scale-x-[-1]', 'bottom-[-7px] left-[-7px] scale-y-[-1]', 'bottom-[-7px] right-[-7px] scale-[-1]'].map((pos, idx) => (
+            <svg key={idx} viewBox="0 0 40 40" className={`absolute ${pos} ${cornerSize}`}>
+              <polygon points="2,30 7,16 1,1 16,7 30,2 20,11 12,12 11,20" fill="#2c0d04" stroke="#ffffff" strokeWidth="1.4" />
+              <polygon points="4,4 14,8 8,14" fill="#fde047" />
+            </svg>
+          ))}
+        </>
+      )}
     </div>
   );
 };
@@ -6235,7 +7091,7 @@ export const FrameShapeSwatch: React.FC<{ frameId: CardFrameId }> = ({ frameId }
         </>
       )}
       {/* Nyxaris, Thornguard, Kryovex, Aurelius, Voltcaliber, Veilwing, Cindermaw, Basaltion, Solarion, Plagueborn, Riftwarden, Glaciermaw Swatches */}
-      {(frameId === 'nyx-l1-plate' || frameId === 'thorn-l1-plate' || frameId === 'kryo-l1-plate' || frameId === 'aure-l1-plate' || frameId === 'vcal-l1-plate' || frameId === 'vwng-l1-plate' || frameId === 'cind-l1-plate' || frameId === 'bslt-l1-plate' || frameId === 'slrn-l1-plate' || frameId === 'plag-l1-plate' || frameId === 'rftw-l1-plate' || frameId === 'glac-l1-plate' || frameId === 'morg-l1-plate' || frameId === 'kenj-l1-plate' || frameId === 'thal-l1-plate' || frameId === 'vesp-l1-plate' || frameId === 'kair-l1-plate' || frameId === 'ursa-l1-plate' || frameId === 'rave-l1-plate' || frameId === 'lumi-l1-plate' || frameId === 'vant-l1-plate' || frameId === 'chel-l1-plate' || frameId === 'kits-l1-plate' || frameId === 'arac-l1-plate' || frameId === 'cele-l1-plate' || frameId === 'halv-l1-plate' || frameId === 'sekh-l1-plate' || frameId === 'myce-l1-plate' || frameId === 'neph-l1-plate' || frameId === 'goro-l1-plate' || frameId === 'neri-l1-plate' || frameId === 'vals-l1-plate' || frameId === 'uros-l1-plate' || frameId === 'somn-l1-plate' || frameId === 'antl-l1-plate' || frameId === 'kark-l1-plate' || frameId === 'lili-l1-plate' || frameId === 'vexh-l1-plate' || frameId === 'zafi-l1-plate' || frameId === 'elka-l1-plate') && (() => {
+      {(frameId === 'nyx-l1-plate' || frameId === 'thorn-l1-plate' || frameId === 'kryo-l1-plate' || frameId === 'aure-l1-plate' || frameId === 'vcal-l1-plate' || frameId === 'vwng-l1-plate' || frameId === 'cind-l1-plate' || frameId === 'bslt-l1-plate' || frameId === 'slrn-l1-plate' || frameId === 'plag-l1-plate' || frameId === 'rftw-l1-plate' || frameId === 'glac-l1-plate' || frameId === 'morg-l1-plate' || frameId === 'kenj-l1-plate' || frameId === 'thal-l1-plate' || frameId === 'vesp-l1-plate' || frameId === 'kair-l1-plate' || frameId === 'ursa-l1-plate' || frameId === 'rave-l1-plate' || frameId === 'lumi-l1-plate' || frameId === 'vant-l1-plate' || frameId === 'chel-l1-plate' || frameId === 'kits-l1-plate' || frameId === 'arac-l1-plate' || frameId === 'cele-l1-plate' || frameId === 'halv-l1-plate' || frameId === 'sekh-l1-plate' || frameId === 'myce-l1-plate' || frameId === 'neph-l1-plate' || frameId === 'goro-l1-plate' || frameId === 'neri-l1-plate' || frameId === 'vals-l1-plate' || frameId === 'uros-l1-plate' || frameId === 'somn-l1-plate' || frameId === 'antl-l1-plate' || frameId === 'kark-l1-plate' || frameId === 'lili-l1-plate' || frameId === 'vexh-l1-plate' || frameId === 'zafi-l1-plate' || frameId === 'elka-l1-plate' || frameId === 'bris-l1-plate' || frameId === 'noct-l1-plate' || frameId === 'loko-l1-plate' || frameId === 'aeri-l1-plate' || frameId === 'petr-l1-plate' || frameId === 'medu-l1-plate' || frameId === 'khim-l1-plate' || frameId === 'alar-l1-plate' || frameId === 'vekt-l1-plate' || frameId === 'pris-l1-plate' || frameId === 'nix-l1-plate' || frameId === 'bori-l1-plate' || frameId === 'aeli-l1-plate' || frameId === 'malc-l1-plate' || frameId === 'igni-l1-plate') && (() => {
         const dotBg = frameId.startsWith('nyx') ? 'bg-[#c084fc]' : frameId.startsWith('thorn') ? 'bg-[#34d399]' : frameId.startsWith('kryo') ? 'bg-[#22d3ee]' : frameId.startsWith('aure') ? 'bg-[#facc15]' : frameId.startsWith('vcal') ? 'bg-[#60a5fa]' : frameId.startsWith('vwng') ? 'bg-[#d8b4fe]' : frameId.startsWith('cind') ? 'bg-[#fb923c]' : frameId.startsWith('bslt') ? 'bg-[#fbbf24]' : frameId.startsWith('slrn') ? 'bg-[#fde047]' : frameId.startsWith('rftw') ? 'bg-[#38bdf8]' : frameId.startsWith('glac') ? 'bg-[#22d3ee]' : 'bg-[#4ade80]';
         return (
           <>
@@ -6246,7 +7102,7 @@ export const FrameShapeSwatch: React.FC<{ frameId: CardFrameId }> = ({ frameId }
           </>
         );
       })()}
-      {(frameId === 'nyx-l2-bevel' || frameId === 'thorn-l2-bevel' || frameId === 'kryo-l2-bevel' || frameId === 'aure-l2-bevel' || frameId === 'vcal-l2-bevel' || frameId === 'vwng-l2-bevel' || frameId === 'cind-l2-bevel' || frameId === 'bslt-l2-bevel' || frameId === 'slrn-l2-bevel' || frameId === 'plag-l2-bevel' || frameId === 'rftw-l2-bevel' || frameId === 'glac-l2-bevel' || frameId === 'morg-l2-bevel' || frameId === 'kenj-l2-bevel' || frameId === 'thal-l2-bevel' || frameId === 'vesp-l2-bevel' || frameId === 'kair-l2-bevel' || frameId === 'ursa-l2-bevel' || frameId === 'rave-l2-bevel' || frameId === 'lumi-l2-bevel' || frameId === 'vant-l2-bevel' || frameId === 'chel-l2-bevel' || frameId === 'kits-l2-bevel' || frameId === 'arac-l2-bevel' || frameId === 'cele-l2-bevel' || frameId === 'halv-l2-bevel' || frameId === 'sekh-l2-bevel' || frameId === 'myce-l2-bevel' || frameId === 'neph-l2-bevel' || frameId === 'goro-l2-bevel' || frameId === 'neri-l2-bevel' || frameId === 'vals-l2-bevel' || frameId === 'uros-l2-bevel' || frameId === 'somn-l2-bevel' || frameId === 'antl-l2-bevel' || frameId === 'kark-l2-bevel' || frameId === 'lili-l2-bevel' || frameId === 'vexh-l2-bevel' || frameId === 'zafi-l2-bevel' || frameId === 'elka-l2-bevel') && (() => {
+      {(frameId === 'nyx-l2-bevel' || frameId === 'thorn-l2-bevel' || frameId === 'kryo-l2-bevel' || frameId === 'aure-l2-bevel' || frameId === 'vcal-l2-bevel' || frameId === 'vwng-l2-bevel' || frameId === 'cind-l2-bevel' || frameId === 'bslt-l2-bevel' || frameId === 'slrn-l2-bevel' || frameId === 'plag-l2-bevel' || frameId === 'rftw-l2-bevel' || frameId === 'glac-l2-bevel' || frameId === 'morg-l2-bevel' || frameId === 'kenj-l2-bevel' || frameId === 'thal-l2-bevel' || frameId === 'vesp-l2-bevel' || frameId === 'kair-l2-bevel' || frameId === 'ursa-l2-bevel' || frameId === 'rave-l2-bevel' || frameId === 'lumi-l2-bevel' || frameId === 'vant-l2-bevel' || frameId === 'chel-l2-bevel' || frameId === 'kits-l2-bevel' || frameId === 'arac-l2-bevel' || frameId === 'cele-l2-bevel' || frameId === 'halv-l2-bevel' || frameId === 'sekh-l2-bevel' || frameId === 'myce-l2-bevel' || frameId === 'neph-l2-bevel' || frameId === 'goro-l2-bevel' || frameId === 'neri-l2-bevel' || frameId === 'vals-l2-bevel' || frameId === 'uros-l2-bevel' || frameId === 'somn-l2-bevel' || frameId === 'antl-l2-bevel' || frameId === 'kark-l2-bevel' || frameId === 'lili-l2-bevel' || frameId === 'vexh-l2-bevel' || frameId === 'zafi-l2-bevel' || frameId === 'elka-l2-bevel' || frameId === 'bris-l2-bevel' || frameId === 'noct-l2-bevel' || frameId === 'loko-l2-bevel' || frameId === 'aeri-l2-bevel' || frameId === 'petr-l2-bevel' || frameId === 'medu-l2-bevel' || frameId === 'khim-l2-bevel' || frameId === 'alar-l2-bevel' || frameId === 'vekt-l2-bevel' || frameId === 'pris-l2-bevel' || frameId === 'nix-l2-bevel' || frameId === 'bori-l2-bevel' || frameId === 'aeli-l2-bevel' || frameId === 'malc-l2-bevel' || frameId === 'igni-l2-bevel') && (() => {
         const bevBg = frameId.startsWith('nyx') ? 'bg-[#9333ea]' : frameId.startsWith('thorn') ? 'bg-[#059669]' : frameId.startsWith('kryo') ? 'bg-[#0891b2]' : frameId.startsWith('aure') ? 'bg-[#ca8a04]' : frameId.startsWith('vcal') ? 'bg-[#2563eb]' : frameId.startsWith('vwng') ? 'bg-[#7e22ce]' : frameId.startsWith('cind') ? 'bg-[#ea580c]' : frameId.startsWith('bslt') ? 'bg-[#d97706]' : frameId.startsWith('slrn') ? 'bg-[#eab308]' : frameId.startsWith('rftw') ? 'bg-[#0284c7]' : frameId.startsWith('glac') ? 'bg-[#0891b2]' : 'bg-[#16a34a]';
         return (
           <>
@@ -6257,7 +7113,7 @@ export const FrameShapeSwatch: React.FC<{ frameId: CardFrameId }> = ({ frameId }
           </>
         );
       })()}
-      {(frameId === 'nyx-l3-fangs' || frameId === 'thorn-l3-antlers' || frameId === 'kryo-l3-spires' || frameId === 'aure-l3-crest' || frameId === 'vcal-l3-coils' || frameId === 'vwng-l3-crescents' || frameId === 'cind-l3-fangs' || frameId === 'bslt-l3-crags' || frameId === 'slrn-l3-halos' || frameId === 'plag-l3-horns' || frameId === 'rftw-l3-spires' || frameId === 'glac-l3-fangs' || frameId === 'morg-l3-bones' || frameId === 'kenj-l3-guard' || frameId === 'thal-l3-tentacles' || frameId === 'vesp-l3-fangs' || frameId === 'kair-l3-fists' || frameId === 'ursa-l3-claws' || frameId === 'rave-l3-cutlasses' || frameId === 'lumi-l3-lanterns' || frameId === 'vant-l3-bolts' || frameId === 'chel-l3-shell' || frameId === 'kits-l3-tails' || frameId === 'arac-l3-fangs' || frameId === 'cele-l3-horn' || frameId === 'halv-l3-axes' || frameId === 'sekh-l3-disk' || frameId === 'myce-l3-cap' || frameId === 'neph-l3-fin' || frameId === 'goro-l3-club' || frameId === 'neri-l3-trident' || frameId === 'vals-l3-gears' || frameId === 'uros-l3-coils' || frameId === 'somn-l3-net' || frameId === 'antl-l3-antlers' || frameId === 'kark-l3-claws' || frameId === 'lili-l3-hex' || frameId === 'vexh-l3-helm' || frameId === 'zafi-l3-smoke' || frameId === 'elka-l3-antlers') && (() => {
+      {(frameId === 'nyx-l3-fangs' || frameId === 'thorn-l3-antlers' || frameId === 'kryo-l3-spires' || frameId === 'aure-l3-crest' || frameId === 'vcal-l3-coils' || frameId === 'vwng-l3-crescents' || frameId === 'cind-l3-fangs' || frameId === 'bslt-l3-crags' || frameId === 'slrn-l3-halos' || frameId === 'plag-l3-horns' || frameId === 'rftw-l3-spires' || frameId === 'glac-l3-fangs' || frameId === 'morg-l3-bones' || frameId === 'kenj-l3-guard' || frameId === 'thal-l3-tentacles' || frameId === 'vesp-l3-fangs' || frameId === 'kair-l3-fists' || frameId === 'ursa-l3-claws' || frameId === 'rave-l3-cutlasses' || frameId === 'lumi-l3-lanterns' || frameId === 'vant-l3-bolts' || frameId === 'chel-l3-shell' || frameId === 'kits-l3-tails' || frameId === 'arac-l3-fangs' || frameId === 'cele-l3-horn' || frameId === 'halv-l3-axes' || frameId === 'sekh-l3-disk' || frameId === 'myce-l3-cap' || frameId === 'neph-l3-fin' || frameId === 'goro-l3-club' || frameId === 'neri-l3-trident' || frameId === 'vals-l3-gears' || frameId === 'uros-l3-coils' || frameId === 'somn-l3-net' || frameId === 'antl-l3-antlers' || frameId === 'kark-l3-claws' || frameId === 'lili-l3-hex' || frameId === 'vexh-l3-helm' || frameId === 'zafi-l3-smoke' || frameId === 'elka-l3-antlers' || frameId === 'bris-l3-tusks' || frameId === 'noct-l3-moon' || frameId === 'loko-l3-boiler' || frameId === 'aeri-l3-talons' || frameId === 'petr-l3-gaze' || frameId === 'medu-l3-serpents' || frameId === 'khim-l3-triad' || frameId === 'alar-l3-mane' || frameId === 'vekt-l3-blades' || frameId === 'pris-l3-prism' || frameId === 'nix-l3-fangs' || frameId === 'bori-l3-anvil' || frameId === 'aeli-l3-thorns' || frameId === 'malc-l3-hex' || frameId === 'igni-l3-magma') && (() => {
         const cBg = frameId.startsWith('nyx') ? 'bg-[#9333ea]' : frameId.startsWith('thorn') ? 'bg-[#059669]' : frameId.startsWith('kryo') ? 'bg-[#0891b2]' : frameId.startsWith('aure') ? 'bg-[#ca8a04]' : frameId.startsWith('vcal') ? 'bg-[#2563eb]' : frameId.startsWith('vwng') ? 'bg-[#7e22ce]' : frameId.startsWith('cind') ? 'bg-[#dc2626]' : frameId.startsWith('bslt') ? 'bg-[#b45309]' : frameId.startsWith('slrn') ? 'bg-[#ca8a04]' : frameId.startsWith('rftw') ? 'bg-[#0284c7]' : frameId.startsWith('glac') ? 'bg-[#0891b2]' : 'bg-[#16a34a]';
         const sBg = frameId.startsWith('nyx') ? 'bg-[#c084fc]' : frameId.startsWith('thorn') ? 'bg-[#34d399]' : frameId.startsWith('kryo') ? 'bg-[#67e8f9]' : frameId.startsWith('aure') ? 'bg-[#fde047]' : frameId.startsWith('vcal') ? 'bg-[#93c5fd]' : frameId.startsWith('vwng') ? 'bg-[#e9d5ff]' : frameId.startsWith('cind') ? 'bg-[#fed7aa]' : frameId.startsWith('bslt') ? 'bg-[#fde68a]' : frameId.startsWith('slrn') ? 'bg-[#fef08a]' : frameId.startsWith('rftw') ? 'bg-[#7dd3fc]' : frameId.startsWith('glac') ? 'bg-[#67e8f9]' : 'bg-[#86efac]';
         return (
@@ -6268,7 +7124,7 @@ export const FrameShapeSwatch: React.FC<{ frameId: CardFrameId }> = ({ frameId }
           </>
         );
       })()}
-      {(frameId === 'nyx-l4-wings' || frameId === 'thorn-l4-wings' || frameId === 'kryo-l4-wings' || frameId === 'aure-l4-wings' || frameId === 'vcal-l4-wings' || frameId === 'vwng-l4-wings' || frameId === 'cind-l4-wings' || frameId === 'bslt-l4-wings' || frameId === 'slrn-l4-wings' || frameId === 'plag-l4-wings' || frameId === 'rftw-l4-wings' || frameId === 'glac-l4-wings' || frameId === 'morg-l4-wings' || frameId === 'kenj-l4-wings' || frameId === 'thal-l4-wings' || frameId === 'vesp-l4-wings' || frameId === 'kair-l4-wings' || frameId === 'ursa-l4-wings' || frameId === 'rave-l4-wings' || frameId === 'lumi-l4-wings' || frameId === 'vant-l4-wings' || frameId === 'chel-l4-wings' || frameId === 'kits-l4-wings' || frameId === 'arac-l4-wings' || frameId === 'cele-l4-wings' || frameId === 'halv-l4-wings' || frameId === 'sekh-l4-wings' || frameId === 'myce-l4-wings' || frameId === 'neph-l4-wings' || frameId === 'goro-l4-wings' || frameId === 'neri-l4-wings' || frameId === 'vals-l4-wings' || frameId === 'uros-l4-wings' || frameId === 'somn-l4-wings' || frameId === 'antl-l4-wings' || frameId === 'kark-l4-wings' || frameId === 'lili-l4-wings' || frameId === 'vexh-l4-wings' || frameId === 'zafi-l4-wings' || frameId === 'elka-l4-wings') && (() => {
+      {(frameId === 'nyx-l4-wings' || frameId === 'thorn-l4-wings' || frameId === 'kryo-l4-wings' || frameId === 'aure-l4-wings' || frameId === 'vcal-l4-wings' || frameId === 'vwng-l4-wings' || frameId === 'cind-l4-wings' || frameId === 'bslt-l4-wings' || frameId === 'slrn-l4-wings' || frameId === 'plag-l4-wings' || frameId === 'rftw-l4-wings' || frameId === 'glac-l4-wings' || frameId === 'morg-l4-wings' || frameId === 'kenj-l4-wings' || frameId === 'thal-l4-wings' || frameId === 'vesp-l4-wings' || frameId === 'kair-l4-wings' || frameId === 'ursa-l4-wings' || frameId === 'rave-l4-wings' || frameId === 'lumi-l4-wings' || frameId === 'vant-l4-wings' || frameId === 'chel-l4-wings' || frameId === 'kits-l4-wings' || frameId === 'arac-l4-wings' || frameId === 'cele-l4-wings' || frameId === 'halv-l4-wings' || frameId === 'sekh-l4-wings' || frameId === 'myce-l4-wings' || frameId === 'neph-l4-wings' || frameId === 'goro-l4-wings' || frameId === 'neri-l4-wings' || frameId === 'vals-l4-wings' || frameId === 'uros-l4-wings' || frameId === 'somn-l4-wings' || frameId === 'antl-l4-wings' || frameId === 'kark-l4-wings' || frameId === 'lili-l4-wings' || frameId === 'vexh-l4-wings' || frameId === 'zafi-l4-wings' || frameId === 'elka-l4-wings' || frameId === 'bris-l4-wings' || frameId === 'noct-l4-wings' || frameId === 'loko-l4-wings' || frameId === 'aeri-l4-wings' || frameId === 'petr-l4-wings' || frameId === 'medu-l4-wings' || frameId === 'khim-l4-wings' || frameId === 'alar-l4-wings' || frameId === 'vekt-l4-wings' || frameId === 'pris-l4-wings' || frameId === 'nix-l4-wings' || frameId === 'bori-l4-wings' || frameId === 'aeli-l4-wings' || frameId === 'malc-l4-wings' || frameId === 'igni-l4-wings') && (() => {
         const wBg = frameId.startsWith('nyx') ? 'bg-[#e9d5ff]' : frameId.startsWith('thorn') ? 'bg-[#d1fae5]' : frameId.startsWith('kryo') ? 'bg-[#cffafe]' : frameId.startsWith('aure') ? 'bg-[#fef08a]' : frameId.startsWith('vcal') ? 'bg-[#bfdbfe]' : frameId.startsWith('vwng') ? 'bg-[#f3e8ff]' : frameId.startsWith('cind') ? 'bg-[#ffedd5]' : frameId.startsWith('bslt') ? 'bg-[#fef3c7]' : frameId.startsWith('slrn') ? 'bg-[#fefce8]' : frameId.startsWith('rftw') ? 'bg-[#bae6fd]' : frameId.startsWith('glac') ? 'bg-[#cffafe]' : 'bg-[#dcfce7]';
         const gBg = frameId.startsWith('nyx') ? 'bg-[#9333ea]' : frameId.startsWith('thorn') ? 'bg-[#059669]' : frameId.startsWith('kryo') ? 'bg-[#0891b2]' : frameId.startsWith('aure') ? 'bg-[#ca8a04]' : frameId.startsWith('vcal') ? 'bg-[#f43f5e]' : frameId.startsWith('vwng') ? 'bg-[#22d3ee]' : frameId.startsWith('cind') ? 'bg-[#dc2626]' : frameId.startsWith('bslt') ? 'bg-[#f59e0b]' : frameId.startsWith('slrn') ? 'bg-[#38bdf8]' : frameId.startsWith('rftw') ? 'bg-[#38bdf8]' : frameId.startsWith('glac') ? 'bg-[#06b6d4]' : 'bg-[#a3e635]';
         return (
@@ -6280,7 +7136,7 @@ export const FrameShapeSwatch: React.FC<{ frameId: CardFrameId }> = ({ frameId }
           </>
         );
       })()}
-      {(frameId === 'nyx-l5-aegis' || frameId === 'thorn-l5-aegis' || frameId === 'kryo-l5-aegis' || frameId === 'aure-l5-aegis' || frameId === 'vcal-l5-aegis' || frameId === 'vwng-l5-aegis' || frameId === 'cind-l5-aegis' || frameId === 'bslt-l5-aegis' || frameId === 'slrn-l5-aegis' || frameId === 'plag-l5-aegis' || frameId === 'rftw-l5-aegis' || frameId === 'glac-l5-aegis' || frameId === 'morg-l5-aegis' || frameId === 'kenj-l5-aegis' || frameId === 'thal-l5-aegis' || frameId === 'vesp-l5-aegis' || frameId === 'kair-l5-aegis' || frameId === 'ursa-l5-aegis' || frameId === 'rave-l5-aegis' || frameId === 'lumi-l5-aegis' || frameId === 'vant-l5-aegis' || frameId === 'chel-l5-aegis' || frameId === 'kits-l5-aegis' || frameId === 'arac-l5-aegis' || frameId === 'cele-l5-aegis' || frameId === 'halv-l5-aegis' || frameId === 'sekh-l5-aegis' || frameId === 'myce-l5-aegis' || frameId === 'neph-l5-aegis' || frameId === 'goro-l5-aegis' || frameId === 'neri-l5-aegis' || frameId === 'vals-l5-aegis' || frameId === 'uros-l5-aegis' || frameId === 'somn-l5-aegis' || frameId === 'antl-l5-aegis' || frameId === 'kark-l5-aegis' || frameId === 'lili-l5-aegis' || frameId === 'vexh-l5-aegis' || frameId === 'zafi-l5-aegis' || frameId === 'elka-l5-aegis') && (() => {
+      {(frameId === 'nyx-l5-aegis' || frameId === 'thorn-l5-aegis' || frameId === 'kryo-l5-aegis' || frameId === 'aure-l5-aegis' || frameId === 'vcal-l5-aegis' || frameId === 'vwng-l5-aegis' || frameId === 'cind-l5-aegis' || frameId === 'bslt-l5-aegis' || frameId === 'slrn-l5-aegis' || frameId === 'plag-l5-aegis' || frameId === 'rftw-l5-aegis' || frameId === 'glac-l5-aegis' || frameId === 'morg-l5-aegis' || frameId === 'kenj-l5-aegis' || frameId === 'thal-l5-aegis' || frameId === 'vesp-l5-aegis' || frameId === 'kair-l5-aegis' || frameId === 'ursa-l5-aegis' || frameId === 'rave-l5-aegis' || frameId === 'lumi-l5-aegis' || frameId === 'vant-l5-aegis' || frameId === 'chel-l5-aegis' || frameId === 'kits-l5-aegis' || frameId === 'arac-l5-aegis' || frameId === 'cele-l5-aegis' || frameId === 'halv-l5-aegis' || frameId === 'sekh-l5-aegis' || frameId === 'myce-l5-aegis' || frameId === 'neph-l5-aegis' || frameId === 'goro-l5-aegis' || frameId === 'neri-l5-aegis' || frameId === 'vals-l5-aegis' || frameId === 'uros-l5-aegis' || frameId === 'somn-l5-aegis' || frameId === 'antl-l5-aegis' || frameId === 'kark-l5-aegis' || frameId === 'lili-l5-aegis' || frameId === 'vexh-l5-aegis' || frameId === 'zafi-l5-aegis' || frameId === 'elka-l5-aegis' || frameId === 'bris-l5-aegis' || frameId === 'noct-l5-aegis' || frameId === 'loko-l5-aegis' || frameId === 'aeri-l5-aegis' || frameId === 'petr-l5-aegis' || frameId === 'medu-l5-aegis' || frameId === 'khim-l5-aegis' || frameId === 'alar-l5-aegis' || frameId === 'vekt-l5-aegis' || frameId === 'pris-l5-aegis' || frameId === 'nix-l5-aegis' || frameId === 'bori-l5-aegis' || frameId === 'aeli-l5-aegis' || frameId === 'malc-l5-aegis' || frameId === 'igni-l5-aegis') && (() => {
         const aBg = frameId.startsWith('nyx') ? 'bg-[#7e22ce]' : frameId.startsWith('thorn') ? 'bg-[#047857]' : frameId.startsWith('kryo') ? 'bg-[#0e7490]' : frameId.startsWith('aure') ? 'bg-[#a16207]' : frameId.startsWith('vcal') ? 'bg-[#1d4ed8]' : frameId.startsWith('vwng') ? 'bg-[#6b21a8]' : frameId.startsWith('cind') ? 'bg-[#b91c1c]' : frameId.startsWith('bslt') ? 'bg-[#92400e]' : frameId.startsWith('slrn') ? 'bg-[#854d0e]' : frameId.startsWith('rftw') ? 'bg-[#312e81]' : frameId.startsWith('glac') ? 'bg-[#155e75]' : 'bg-[#166534]';
         const bBg = frameId.startsWith('nyx') ? 'bg-[#a855f7]' : frameId.startsWith('thorn') ? 'bg-[#10b981]' : frameId.startsWith('kryo') ? 'bg-[#06b6d4]' : frameId.startsWith('aure') ? 'bg-[#eab308]' : frameId.startsWith('vcal') ? 'bg-[#3b82f6]' : frameId.startsWith('vwng') ? 'bg-[#22d3ee]' : frameId.startsWith('cind') ? 'bg-[#f97316]' : frameId.startsWith('bslt') ? 'bg-[#f59e0b]' : frameId.startsWith('slrn') ? 'bg-[#38bdf8]' : frameId.startsWith('rftw') ? 'bg-[#a855f7]' : frameId.startsWith('glac') ? 'bg-[#f59e0b]' : 'bg-[#4ade80]';
         return (
@@ -6292,7 +7148,7 @@ export const FrameShapeSwatch: React.FC<{ frameId: CardFrameId }> = ({ frameId }
           </>
         );
       })()}
-      {(frameId === 'nyx-l6-apex' || frameId === 'thorn-l6-apex' || frameId === 'kryo-l6-apex' || frameId === 'aure-l6-apex' || frameId === 'vcal-l6-apex' || frameId === 'vwng-l6-apex' || frameId === 'cind-l6-apex' || frameId === 'bslt-l6-apex' || frameId === 'slrn-l6-apex' || frameId === 'plag-l6-apex' || frameId === 'rftw-l6-apex' || frameId === 'glac-l6-apex' || frameId === 'morg-l6-apex' || frameId === 'kenj-l6-apex' || frameId === 'thal-l6-apex' || frameId === 'vesp-l6-apex' || frameId === 'kair-l6-apex' || frameId === 'ursa-l6-apex' || frameId === 'rave-l6-apex' || frameId === 'lumi-l6-apex' || frameId === 'vant-l6-apex' || frameId === 'chel-l6-apex' || frameId === 'kits-l6-apex' || frameId === 'arac-l6-apex' || frameId === 'cele-l6-apex' || frameId === 'halv-l6-apex' || frameId === 'sekh-l6-apex' || frameId === 'myce-l6-apex' || frameId === 'neph-l6-apex' || frameId === 'goro-l6-apex' || frameId === 'neri-l6-apex' || frameId === 'vals-l6-apex' || frameId === 'uros-l6-apex' || frameId === 'somn-l6-apex' || frameId === 'antl-l6-apex' || frameId === 'kark-l6-apex' || frameId === 'lili-l6-apex' || frameId === 'vexh-l6-apex' || frameId === 'zafi-l6-apex' || frameId === 'elka-l6-apex') && (() => {
+      {(frameId === 'nyx-l6-apex' || frameId === 'thorn-l6-apex' || frameId === 'kryo-l6-apex' || frameId === 'aure-l6-apex' || frameId === 'vcal-l6-apex' || frameId === 'vwng-l6-apex' || frameId === 'cind-l6-apex' || frameId === 'bslt-l6-apex' || frameId === 'slrn-l6-apex' || frameId === 'plag-l6-apex' || frameId === 'rftw-l6-apex' || frameId === 'glac-l6-apex' || frameId === 'morg-l6-apex' || frameId === 'kenj-l6-apex' || frameId === 'thal-l6-apex' || frameId === 'vesp-l6-apex' || frameId === 'kair-l6-apex' || frameId === 'ursa-l6-apex' || frameId === 'rave-l6-apex' || frameId === 'lumi-l6-apex' || frameId === 'vant-l6-apex' || frameId === 'chel-l6-apex' || frameId === 'kits-l6-apex' || frameId === 'arac-l6-apex' || frameId === 'cele-l6-apex' || frameId === 'halv-l6-apex' || frameId === 'sekh-l6-apex' || frameId === 'myce-l6-apex' || frameId === 'neph-l6-apex' || frameId === 'goro-l6-apex' || frameId === 'neri-l6-apex' || frameId === 'vals-l6-apex' || frameId === 'uros-l6-apex' || frameId === 'somn-l6-apex' || frameId === 'antl-l6-apex' || frameId === 'kark-l6-apex' || frameId === 'lili-l6-apex' || frameId === 'vexh-l6-apex' || frameId === 'zafi-l6-apex' || frameId === 'elka-l6-apex' || frameId === 'bris-l6-apex' || frameId === 'noct-l6-apex' || frameId === 'loko-l6-apex' || frameId === 'aeri-l6-apex' || frameId === 'petr-l6-apex' || frameId === 'medu-l6-apex' || frameId === 'khim-l6-apex' || frameId === 'alar-l6-apex' || frameId === 'vekt-l6-apex' || frameId === 'pris-l6-apex' || frameId === 'nix-l6-apex' || frameId === 'bori-l6-apex' || frameId === 'aeli-l6-apex' || frameId === 'malc-l6-apex' || frameId === 'igni-l6-apex') && (() => {
         const pBg = frameId.startsWith('nyx') ? 'bg-[#7e22ce]' : frameId.startsWith('thorn') ? 'bg-[#047857]' : frameId.startsWith('kryo') ? 'bg-[#0e7490]' : frameId.startsWith('aure') ? 'bg-[#a16207]' : frameId.startsWith('vcal') ? 'bg-[#1d4ed8]' : frameId.startsWith('vwng') ? 'bg-[#6b21a8]' : frameId.startsWith('cind') ? 'bg-[#991b1b]' : frameId.startsWith('bslt') ? 'bg-[#78350f]' : frameId.startsWith('slrn') ? 'bg-[#854d0e]' : frameId.startsWith('rftw') ? 'bg-[#1e1b4b]' : frameId.startsWith('glac') ? 'bg-[#083344]' : 'bg-[#14532d]';
         const xBg = frameId.startsWith('nyx') ? 'bg-[#c084fc]' : frameId.startsWith('thorn') ? 'bg-[#34d399]' : frameId.startsWith('kryo') ? 'bg-[#22d3ee]' : frameId.startsWith('aure') ? 'bg-[#facc15]' : frameId.startsWith('vcal') ? 'bg-[#f43f5e]' : frameId.startsWith('vwng') ? 'bg-[#22d3ee]' : frameId.startsWith('cind') ? 'bg-[#f97316]' : frameId.startsWith('bslt') ? 'bg-[#f59e0b]' : frameId.startsWith('slrn') ? 'bg-[#38bdf8]' : frameId.startsWith('rftw') ? 'bg-[#c084fc]' : frameId.startsWith('glac') ? 'bg-[#fbbf24]' : 'bg-[#a3e635]';
         return (
