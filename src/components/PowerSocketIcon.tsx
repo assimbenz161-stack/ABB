@@ -1607,7 +1607,79 @@ export const CrestButtonEmblem: React.FC<{
     crestButton === 'chel-l3-shell' ||
     crestButton === 'chel-l4-wings' ||
     crestButton === 'chel-l5-shield' ||
-    crestButton === 'chel-l6-crown';
+    crestButton === 'chel-l6-crown' ||
+    crestButton === 'kits-l3-tails' ||
+    crestButton === 'kits-l4-wings' ||
+    crestButton === 'kits-l5-shield' ||
+    crestButton === 'kits-l6-crown' ||
+    crestButton === 'arac-l3-fangs' ||
+    crestButton === 'arac-l4-wings' ||
+    crestButton === 'arac-l5-shield' ||
+    crestButton === 'arac-l6-crown' ||
+    crestButton === 'cele-l3-horn' ||
+    crestButton === 'cele-l4-wings' ||
+    crestButton === 'cele-l5-shield' ||
+    crestButton === 'cele-l6-crown' ||
+    crestButton === 'halv-l3-axes' ||
+    crestButton === 'halv-l4-wings' ||
+    crestButton === 'halv-l5-shield' ||
+    crestButton === 'halv-l6-crown' ||
+    crestButton === 'sekh-l3-disk' ||
+    crestButton === 'sekh-l4-wings' ||
+    crestButton === 'sekh-l5-shield' ||
+    crestButton === 'sekh-l6-crown' ||
+    crestButton === 'myce-l3-cap' ||
+    crestButton === 'myce-l4-wings' ||
+    crestButton === 'myce-l5-shield' ||
+    crestButton === 'myce-l6-crown' ||
+    crestButton === 'neph-l3-fin' ||
+    crestButton === 'neph-l4-wings' ||
+    crestButton === 'neph-l5-shield' ||
+    crestButton === 'neph-l6-crown' ||
+    crestButton === 'goro-l3-club' ||
+    crestButton === 'goro-l4-wings' ||
+    crestButton === 'goro-l5-shield' ||
+    crestButton === 'goro-l6-crown' ||
+    crestButton === 'neri-l3-trident' ||
+    crestButton === 'neri-l4-wings' ||
+    crestButton === 'neri-l5-shield' ||
+    crestButton === 'neri-l6-crown' ||
+    crestButton === 'vals-l3-gears' ||
+    crestButton === 'vals-l4-wings' ||
+    crestButton === 'vals-l5-shield' ||
+    crestButton === 'vals-l6-crown' ||
+    crestButton === 'uros-l3-coils' ||
+    crestButton === 'uros-l4-wings' ||
+    crestButton === 'uros-l5-shield' ||
+    crestButton === 'uros-l6-crown' ||
+    crestButton === 'somn-l3-net' ||
+    crestButton === 'somn-l4-wings' ||
+    crestButton === 'somn-l5-shield' ||
+    crestButton === 'somn-l6-crown' ||
+    crestButton === 'antl-l3-antlers' ||
+    crestButton === 'antl-l4-wings' ||
+    crestButton === 'antl-l5-shield' ||
+    crestButton === 'antl-l6-crown' ||
+    crestButton === 'kark-l3-claws' ||
+    crestButton === 'kark-l4-wings' ||
+    crestButton === 'kark-l5-shield' ||
+    crestButton === 'kark-l6-crown' ||
+    crestButton === 'lili-l3-hex' ||
+    crestButton === 'lili-l4-wings' ||
+    crestButton === 'lili-l5-shield' ||
+    crestButton === 'lili-l6-crown' ||
+    crestButton === 'vexh-l3-helm' ||
+    crestButton === 'vexh-l4-wings' ||
+    crestButton === 'vexh-l5-shield' ||
+    crestButton === 'vexh-l6-crown' ||
+    crestButton === 'zafi-l3-smoke' ||
+    crestButton === 'zafi-l4-wings' ||
+    crestButton === 'zafi-l5-shield' ||
+    crestButton === 'zafi-l6-crown' ||
+    crestButton === 'elka-l3-antlers' ||
+    crestButton === 'elka-l4-wings' ||
+    crestButton === 'elka-l5-shield' ||
+    crestButton === 'elka-l6-crown';
   const ratio = isWideWinged ? 1.45 : 1.1;
   const width = Math.round(sizePx * ratio);
   const height = sizePx;
@@ -2917,10 +2989,28 @@ export const CrestButtonEmblem: React.FC<{
       case 'rave-l1-gem':
       case 'lumi-l1-gem':
       case 'vant-l1-gem':
-      case 'chel-l1-gem': {
-        const gFill = crestButton.startsWith('nyx') ? '#581c87' : crestButton.startsWith('thorn') ? '#065f46' : crestButton.startsWith('kryo') ? '#155e75' : crestButton.startsWith('aure') ? '#854d0e' : crestButton.startsWith('vcal') ? '#1e3a8a' : crestButton.startsWith('vwng') ? '#4c1d95' : crestButton.startsWith('cind') ? '#9a3412' : crestButton.startsWith('bslt') ? '#78350f' : crestButton.startsWith('slrn') ? '#854d0e' : crestButton.startsWith('rftw') ? '#0c4a6e' : crestButton.startsWith('glac') ? '#155e75' : crestButton.startsWith('morg') ? '#3b0764' : crestButton.startsWith('kenj') ? '#0c2a4d' : crestButton.startsWith('thal') ? '#115e59' : crestButton.startsWith('vesp') ? '#881337' : crestButton.startsWith('kair') ? '#92400e' : crestButton.startsWith('ursa') ? '#14532d' : crestButton.startsWith('rave') ? '#155e75' : crestButton.startsWith('lumi') ? '#854d0e' : crestButton.startsWith('vant') ? '#9a3412' : crestButton.startsWith('chel') ? '#075985' : '#14532d';
-        const gStroke = crestButton.startsWith('nyx') ? '#c084fc' : crestButton.startsWith('thorn') ? '#34d399' : crestButton.startsWith('kryo') ? '#67e8f9' : crestButton.startsWith('aure') ? '#fde047' : crestButton.startsWith('vcal') ? '#60a5fa' : crestButton.startsWith('vwng') ? '#d8b4fe' : crestButton.startsWith('cind') ? '#fb923c' : crestButton.startsWith('bslt') ? '#fbbf24' : crestButton.startsWith('slrn') ? '#fde047' : crestButton.startsWith('rftw') ? '#7dd3fc' : crestButton.startsWith('glac') ? '#67e8f9' : crestButton.startsWith('morg') ? '#c084fc' : crestButton.startsWith('kenj') ? '#7dd3fc' : crestButton.startsWith('thal') ? '#5eead4' : crestButton.startsWith('vesp') ? '#fda4af' : crestButton.startsWith('kair') ? '#fcd34d' : crestButton.startsWith('ursa') ? '#86efac' : crestButton.startsWith('rave') ? '#a5f3fc' : crestButton.startsWith('lumi') ? '#fde68a' : crestButton.startsWith('vant') ? '#fdba74' : crestButton.startsWith('chel') ? '#7dd3fc' : '#4ade80';
-        const gCore = crestButton.startsWith('nyx') ? '#22c55e' : crestButton.startsWith('thorn') ? '#10b981' : crestButton.startsWith('kryo') ? '#22d3ee' : crestButton.startsWith('aure') ? '#facc15' : crestButton.startsWith('vcal') ? '#3b82f6' : crestButton.startsWith('vwng') ? '#c084fc' : crestButton.startsWith('cind') ? '#f97316' : crestButton.startsWith('bslt') ? '#f59e0b' : crestButton.startsWith('slrn') ? '#facc15' : crestButton.startsWith('rftw') ? '#38bdf8' : crestButton.startsWith('glac') ? '#22d3ee' : crestButton.startsWith('morg') ? '#4ade80' : crestButton.startsWith('kenj') ? '#38bdf8' : crestButton.startsWith('thal') ? '#2dd4bf' : crestButton.startsWith('vesp') ? '#e11d48' : crestButton.startsWith('kair') ? '#f59e0b' : crestButton.startsWith('ursa') ? '#22c55e' : crestButton.startsWith('rave') ? '#06b6d4' : crestButton.startsWith('lumi') ? '#eab308' : crestButton.startsWith('vant') ? '#f97316' : crestButton.startsWith('chel') ? '#0284c7' : '#22c55e';
+      case 'chel-l1-gem':
+      case 'kits-l1-gem':
+      case 'arac-l1-gem':
+      case 'cele-l1-gem':
+      case 'halv-l1-gem':
+      case 'sekh-l1-gem':
+      case 'myce-l1-gem':
+      case 'neph-l1-gem':
+      case 'goro-l1-gem':
+      case 'neri-l1-gem':
+      case 'vals-l1-gem':
+      case 'uros-l1-gem':
+      case 'somn-l1-gem':
+      case 'antl-l1-gem':
+      case 'kark-l1-gem':
+      case 'lili-l1-gem':
+      case 'vexh-l1-gem':
+      case 'zafi-l1-gem':
+      case 'elka-l1-gem': {
+        const gFill = crestButton.startsWith('nyx') ? '#581c87' : crestButton.startsWith('thorn') ? '#065f46' : crestButton.startsWith('kryo') ? '#155e75' : crestButton.startsWith('aure') ? '#854d0e' : crestButton.startsWith('vcal') ? '#1e3a8a' : crestButton.startsWith('vwng') ? '#4c1d95' : crestButton.startsWith('cind') ? '#9a3412' : crestButton.startsWith('bslt') ? '#78350f' : crestButton.startsWith('slrn') ? '#854d0e' : crestButton.startsWith('rftw') ? '#0c4a6e' : crestButton.startsWith('glac') ? '#155e75' : crestButton.startsWith('morg') ? '#3b0764' : crestButton.startsWith('kenj') ? '#0c2a4d' : crestButton.startsWith('thal') ? '#115e59' : crestButton.startsWith('vesp') ? '#881337' : crestButton.startsWith('kair') ? '#92400e' : crestButton.startsWith('ursa') ? '#14532d' : crestButton.startsWith('rave') ? '#155e75' : crestButton.startsWith('lumi') ? '#854d0e' : crestButton.startsWith('vant') ? '#9a3412' : crestButton.startsWith('chel') ? '#075985' : crestButton.startsWith('kits') ? '#5b21b6' : crestButton.startsWith('arac') ? '#581c87' : crestButton.startsWith('cele') ? '#b45309' : crestButton.startsWith('halv') ? '#9a3412' : crestButton.startsWith('sekh') ? '#92400e' : crestButton.startsWith('myce') ? '#86198f' : crestButton.startsWith('neph') ? '#3730a3' : crestButton.startsWith('goro') ? '#991b1b' : crestButton.startsWith('neri') ? '#075985' : crestButton.startsWith('vals') ? '#be185d' : crestButton.startsWith('uros') ? '#3f6212' : crestButton.startsWith('somn') ? '#4338ca' : crestButton.startsWith('antl') ? '#7c2d12' : crestButton.startsWith('kark') ? '#155e75' : crestButton.startsWith('lili') ? '#9d174d' : crestButton.startsWith('vexh') ? '#334155' : crestButton.startsWith('zafi') ? '#be123c' : crestButton.startsWith('elka') ? '#14532d' : '#14532d';
+        const gStroke = crestButton.startsWith('nyx') ? '#c084fc' : crestButton.startsWith('thorn') ? '#34d399' : crestButton.startsWith('kryo') ? '#67e8f9' : crestButton.startsWith('aure') ? '#fde047' : crestButton.startsWith('vcal') ? '#60a5fa' : crestButton.startsWith('vwng') ? '#d8b4fe' : crestButton.startsWith('cind') ? '#fb923c' : crestButton.startsWith('bslt') ? '#fbbf24' : crestButton.startsWith('slrn') ? '#fde047' : crestButton.startsWith('rftw') ? '#7dd3fc' : crestButton.startsWith('glac') ? '#67e8f9' : crestButton.startsWith('morg') ? '#c084fc' : crestButton.startsWith('kenj') ? '#7dd3fc' : crestButton.startsWith('thal') ? '#5eead4' : crestButton.startsWith('vesp') ? '#fda4af' : crestButton.startsWith('kair') ? '#fcd34d' : crestButton.startsWith('ursa') ? '#86efac' : crestButton.startsWith('rave') ? '#a5f3fc' : crestButton.startsWith('lumi') ? '#fde68a' : crestButton.startsWith('vant') ? '#fdba74' : crestButton.startsWith('chel') ? '#7dd3fc' : crestButton.startsWith('kits') ? '#c4b5fd' : crestButton.startsWith('arac') ? '#d8b4fe' : crestButton.startsWith('cele') ? '#fde68a' : crestButton.startsWith('halv') ? '#bae6fd' : crestButton.startsWith('sekh') ? '#fcd34d' : crestButton.startsWith('myce') ? '#f0abfc' : crestButton.startsWith('neph') ? '#a5b4fc' : crestButton.startsWith('goro') ? '#fca5a5' : crestButton.startsWith('neri') ? '#7dd3fc' : crestButton.startsWith('vals') ? '#fbcfe8' : crestButton.startsWith('uros') ? '#bef264' : crestButton.startsWith('somn') ? '#c7d2fe' : crestButton.startsWith('antl') ? '#fdba74' : crestButton.startsWith('kark') ? '#a5f3fc' : crestButton.startsWith('lili') ? '#f9a8d4' : crestButton.startsWith('vexh') ? '#cbd5e1' : crestButton.startsWith('zafi') ? '#fecdd3' : crestButton.startsWith('elka') ? '#bbf7d0' : '#4ade80';
+        const gCore = crestButton.startsWith('nyx') ? '#22c55e' : crestButton.startsWith('thorn') ? '#10b981' : crestButton.startsWith('kryo') ? '#22d3ee' : crestButton.startsWith('aure') ? '#facc15' : crestButton.startsWith('vcal') ? '#3b82f6' : crestButton.startsWith('vwng') ? '#c084fc' : crestButton.startsWith('cind') ? '#f97316' : crestButton.startsWith('bslt') ? '#f59e0b' : crestButton.startsWith('slrn') ? '#facc15' : crestButton.startsWith('rftw') ? '#38bdf8' : crestButton.startsWith('glac') ? '#22d3ee' : crestButton.startsWith('morg') ? '#4ade80' : crestButton.startsWith('kenj') ? '#38bdf8' : crestButton.startsWith('thal') ? '#2dd4bf' : crestButton.startsWith('vesp') ? '#e11d48' : crestButton.startsWith('kair') ? '#f59e0b' : crestButton.startsWith('ursa') ? '#22c55e' : crestButton.startsWith('rave') ? '#06b6d4' : crestButton.startsWith('lumi') ? '#eab308' : crestButton.startsWith('vant') ? '#f97316' : crestButton.startsWith('chel') ? '#0284c7' : crestButton.startsWith('kits') ? '#8b5cf6' : crestButton.startsWith('arac') ? '#a855f7' : crestButton.startsWith('cele') ? '#fbbf24' : crestButton.startsWith('halv') ? '#ea580c' : crestButton.startsWith('sekh') ? '#d97706' : crestButton.startsWith('myce') ? '#d946ef' : crestButton.startsWith('neph') ? '#6366f1' : crestButton.startsWith('goro') ? '#dc2626' : crestButton.startsWith('neri') ? '#0ea5e9' : crestButton.startsWith('vals') ? '#f472b6' : crestButton.startsWith('uros') ? '#65a30d' : crestButton.startsWith('somn') ? '#818cf8' : crestButton.startsWith('antl') ? '#c2410c' : crestButton.startsWith('kark') ? '#22d3ee' : crestButton.startsWith('lili') ? '#db2777' : crestButton.startsWith('vexh') ? '#64748b' : crestButton.startsWith('zafi') ? '#fb7185' : crestButton.startsWith('elka') ? '#16a34a' : '#22c55e';
         return (
           <svg viewBox="0 0 44 40" className="w-full h-full">
             <polygon points="22,4 36,15 31,34 13,34 8,15" fill={gFill} stroke={gStroke} strokeWidth="2.1" strokeLinejoin="round" />
@@ -2949,10 +3039,28 @@ export const CrestButtonEmblem: React.FC<{
       case 'rave-l2-hex':
       case 'lumi-l2-hex':
       case 'vant-l2-hex':
-      case 'chel-l2-hex': {
-        const hFill = crestButton.startsWith('nyx') ? '#2e1065' : crestButton.startsWith('thorn') ? '#022c22' : crestButton.startsWith('kryo') ? '#083344' : crestButton.startsWith('aure') ? '#422006' : crestButton.startsWith('vcal') ? '#0f172a' : crestButton.startsWith('vwng') ? '#1e0b3b' : crestButton.startsWith('cind') ? '#3b0f06' : crestButton.startsWith('bslt') ? '#291204' : crestButton.startsWith('slrn') ? '#2e1904' : crestButton.startsWith('rftw') ? '#091529' : crestButton.startsWith('glac') ? '#082f49' : crestButton.startsWith('morg') ? '#1e0b3b' : crestButton.startsWith('kenj') ? '#0c2a4d' : crestButton.startsWith('thal') ? '#042f2e' : crestButton.startsWith('vesp') ? '#450a0a' : crestButton.startsWith('kair') ? '#451a03' : crestButton.startsWith('ursa') ? '#052e16' : crestButton.startsWith('rave') ? '#083344' : crestButton.startsWith('lumi') ? '#422006' : crestButton.startsWith('vant') ? '#431407' : crestButton.startsWith('chel') ? '#082f49' : '#05210e';
-        const hStroke = crestButton.startsWith('nyx') ? '#d8b4fe' : crestButton.startsWith('thorn') ? '#6ee7b7' : crestButton.startsWith('kryo') ? '#67e8f9' : crestButton.startsWith('aure') ? '#fde047' : crestButton.startsWith('vcal') ? '#93c5fd' : crestButton.startsWith('vwng') ? '#e9d5ff' : crestButton.startsWith('cind') ? '#fdba74' : crestButton.startsWith('bslt') ? '#fcd34d' : crestButton.startsWith('slrn') ? '#fef08a' : crestButton.startsWith('rftw') ? '#7dd3fc' : crestButton.startsWith('glac') ? '#a5f3fc' : crestButton.startsWith('morg') ? '#d8b4fe' : crestButton.startsWith('kenj') ? '#7dd3fc' : crestButton.startsWith('thal') ? '#5eead4' : crestButton.startsWith('vesp') ? '#fda4af' : crestButton.startsWith('kair') ? '#fcd34d' : crestButton.startsWith('ursa') ? '#86efac' : crestButton.startsWith('rave') ? '#a5f3fc' : crestButton.startsWith('lumi') ? '#fde68a' : crestButton.startsWith('vant') ? '#fdba74' : crestButton.startsWith('chel') ? '#7dd3fc' : '#86efac';
-        const hCore = crestButton.startsWith('nyx') ? '#9333ea' : crestButton.startsWith('thorn') ? '#059669' : crestButton.startsWith('kryo') ? '#0891b2' : crestButton.startsWith('aure') ? '#ca8a04' : crestButton.startsWith('vcal') ? '#2563eb' : crestButton.startsWith('vwng') ? '#7e22ce' : crestButton.startsWith('cind') ? '#ea580c' : crestButton.startsWith('bslt') ? '#d97706' : crestButton.startsWith('slrn') ? '#eab308' : crestButton.startsWith('rftw') ? '#0284c7' : crestButton.startsWith('glac') ? '#0891b2' : crestButton.startsWith('morg') ? '#22c55e' : crestButton.startsWith('kenj') ? '#0284c7' : crestButton.startsWith('thal') ? '#2dd4bf' : crestButton.startsWith('vesp') ? '#e11d48' : crestButton.startsWith('kair') ? '#f59e0b' : crestButton.startsWith('ursa') ? '#22c55e' : crestButton.startsWith('rave') ? '#06b6d4' : crestButton.startsWith('lumi') ? '#eab308' : crestButton.startsWith('vant') ? '#f97316' : crestButton.startsWith('chel') ? '#0284c7' : '#16a34a';
+      case 'chel-l2-hex':
+      case 'kits-l2-hex':
+      case 'arac-l2-hex':
+      case 'cele-l2-hex':
+      case 'halv-l2-hex':
+      case 'sekh-l2-hex':
+      case 'myce-l2-hex':
+      case 'neph-l2-hex':
+      case 'goro-l2-hex':
+      case 'neri-l2-hex':
+      case 'vals-l2-hex':
+      case 'uros-l2-hex':
+      case 'somn-l2-hex':
+      case 'antl-l2-hex':
+      case 'kark-l2-hex':
+      case 'lili-l2-hex':
+      case 'vexh-l2-hex':
+      case 'zafi-l2-hex':
+      case 'elka-l2-hex': {
+        const hFill = crestButton.startsWith('nyx') ? '#2e1065' : crestButton.startsWith('thorn') ? '#022c22' : crestButton.startsWith('kryo') ? '#083344' : crestButton.startsWith('aure') ? '#422006' : crestButton.startsWith('vcal') ? '#0f172a' : crestButton.startsWith('vwng') ? '#1e0b3b' : crestButton.startsWith('cind') ? '#3b0f06' : crestButton.startsWith('bslt') ? '#291204' : crestButton.startsWith('slrn') ? '#2e1904' : crestButton.startsWith('rftw') ? '#091529' : crestButton.startsWith('glac') ? '#082f49' : crestButton.startsWith('morg') ? '#1e0b3b' : crestButton.startsWith('kenj') ? '#0c2a4d' : crestButton.startsWith('thal') ? '#042f2e' : crestButton.startsWith('vesp') ? '#450a0a' : crestButton.startsWith('kair') ? '#451a03' : crestButton.startsWith('ursa') ? '#052e16' : crestButton.startsWith('rave') ? '#083344' : crestButton.startsWith('lumi') ? '#422006' : crestButton.startsWith('vant') ? '#431407' : crestButton.startsWith('chel') ? '#082f49' : crestButton.startsWith('kits') ? '#2e1065' : crestButton.startsWith('arac') ? '#2e1065' : crestButton.startsWith('cele') ? '#451a03' : crestButton.startsWith('halv') ? '#431407' : crestButton.startsWith('sekh') ? '#451a03' : crestButton.startsWith('myce') ? '#4a044e' : crestButton.startsWith('neph') ? '#1e1b4b' : crestButton.startsWith('goro') ? '#450a0a' : crestButton.startsWith('neri') ? '#082f49' : crestButton.startsWith('vals') ? '#500724' : crestButton.startsWith('uros') ? '#1a2e05' : crestButton.startsWith('somn') ? '#1e1b4b' : crestButton.startsWith('antl') ? '#431407' : crestButton.startsWith('kark') ? '#083344' : crestButton.startsWith('lili') ? '#500724' : crestButton.startsWith('vexh') ? '#0f172a' : crestButton.startsWith('zafi') ? '#4c0519' : crestButton.startsWith('elka') ? '#052e16' : '#05210e';
+        const hStroke = crestButton.startsWith('nyx') ? '#d8b4fe' : crestButton.startsWith('thorn') ? '#6ee7b7' : crestButton.startsWith('kryo') ? '#67e8f9' : crestButton.startsWith('aure') ? '#fde047' : crestButton.startsWith('vcal') ? '#93c5fd' : crestButton.startsWith('vwng') ? '#e9d5ff' : crestButton.startsWith('cind') ? '#fdba74' : crestButton.startsWith('bslt') ? '#fcd34d' : crestButton.startsWith('slrn') ? '#fef08a' : crestButton.startsWith('rftw') ? '#7dd3fc' : crestButton.startsWith('glac') ? '#a5f3fc' : crestButton.startsWith('morg') ? '#d8b4fe' : crestButton.startsWith('kenj') ? '#7dd3fc' : crestButton.startsWith('thal') ? '#5eead4' : crestButton.startsWith('vesp') ? '#fda4af' : crestButton.startsWith('kair') ? '#fcd34d' : crestButton.startsWith('ursa') ? '#86efac' : crestButton.startsWith('rave') ? '#a5f3fc' : crestButton.startsWith('lumi') ? '#fde68a' : crestButton.startsWith('vant') ? '#fdba74' : crestButton.startsWith('chel') ? '#7dd3fc' : crestButton.startsWith('kits') ? '#c4b5fd' : crestButton.startsWith('arac') ? '#d8b4fe' : crestButton.startsWith('cele') ? '#fde68a' : crestButton.startsWith('halv') ? '#bae6fd' : crestButton.startsWith('sekh') ? '#fcd34d' : crestButton.startsWith('myce') ? '#f0abfc' : crestButton.startsWith('neph') ? '#a5b4fc' : crestButton.startsWith('goro') ? '#fca5a5' : crestButton.startsWith('neri') ? '#7dd3fc' : crestButton.startsWith('vals') ? '#fbcfe8' : crestButton.startsWith('uros') ? '#bef264' : crestButton.startsWith('somn') ? '#c7d2fe' : crestButton.startsWith('antl') ? '#fdba74' : crestButton.startsWith('kark') ? '#a5f3fc' : crestButton.startsWith('lili') ? '#f9a8d4' : crestButton.startsWith('vexh') ? '#cbd5e1' : crestButton.startsWith('zafi') ? '#fecdd3' : crestButton.startsWith('elka') ? '#bbf7d0' : '#86efac';
+        const hCore = crestButton.startsWith('nyx') ? '#9333ea' : crestButton.startsWith('thorn') ? '#059669' : crestButton.startsWith('kryo') ? '#0891b2' : crestButton.startsWith('aure') ? '#ca8a04' : crestButton.startsWith('vcal') ? '#2563eb' : crestButton.startsWith('vwng') ? '#7e22ce' : crestButton.startsWith('cind') ? '#ea580c' : crestButton.startsWith('bslt') ? '#d97706' : crestButton.startsWith('slrn') ? '#eab308' : crestButton.startsWith('rftw') ? '#0284c7' : crestButton.startsWith('glac') ? '#0891b2' : crestButton.startsWith('morg') ? '#22c55e' : crestButton.startsWith('kenj') ? '#0284c7' : crestButton.startsWith('thal') ? '#2dd4bf' : crestButton.startsWith('vesp') ? '#e11d48' : crestButton.startsWith('kair') ? '#f59e0b' : crestButton.startsWith('ursa') ? '#22c55e' : crestButton.startsWith('rave') ? '#06b6d4' : crestButton.startsWith('lumi') ? '#eab308' : crestButton.startsWith('vant') ? '#f97316' : crestButton.startsWith('chel') ? '#0284c7' : crestButton.startsWith('kits') ? '#8b5cf6' : crestButton.startsWith('arac') ? '#a855f7' : crestButton.startsWith('cele') ? '#fbbf24' : crestButton.startsWith('halv') ? '#ea580c' : crestButton.startsWith('sekh') ? '#d97706' : crestButton.startsWith('myce') ? '#d946ef' : crestButton.startsWith('neph') ? '#6366f1' : crestButton.startsWith('goro') ? '#dc2626' : crestButton.startsWith('neri') ? '#0ea5e9' : crestButton.startsWith('vals') ? '#f472b6' : crestButton.startsWith('uros') ? '#65a30d' : crestButton.startsWith('somn') ? '#818cf8' : crestButton.startsWith('antl') ? '#c2410c' : crestButton.startsWith('kark') ? '#22d3ee' : crestButton.startsWith('lili') ? '#db2777' : crestButton.startsWith('vexh') ? '#64748b' : crestButton.startsWith('zafi') ? '#fb7185' : crestButton.startsWith('elka') ? '#16a34a' : '#16a34a';
         return (
           <svg viewBox="0 0 44 40" className="w-full h-full">
             <polygon points="22,3 37,11 37,29 22,37 7,29 7,11" fill={hFill} stroke={hStroke} strokeWidth="2.1" strokeLinejoin="round" />
@@ -2981,10 +3089,28 @@ export const CrestButtonEmblem: React.FC<{
       case 'rave-l3-cutlasses':
       case 'lumi-l3-lanterns':
       case 'vant-l3-bolts':
-      case 'chel-l3-shell': {
-        const tFill = crestButton.startsWith('nyx') ? '#7e22ce' : crestButton.startsWith('thorn') ? '#059669' : crestButton.startsWith('kryo') ? '#0891b2' : crestButton.startsWith('aure') ? '#ca8a04' : crestButton.startsWith('vcal') ? '#2563eb' : crestButton.startsWith('vwng') ? '#6b21a8' : crestButton.startsWith('cind') ? '#dc2626' : crestButton.startsWith('bslt') ? '#b45309' : crestButton.startsWith('slrn') ? '#ca8a04' : crestButton.startsWith('rftw') ? '#0284c7' : crestButton.startsWith('glac') ? '#0891b2' : crestButton.startsWith('morg') ? '#7e22ce' : crestButton.startsWith('kenj') ? '#0369a1' : crestButton.startsWith('thal') ? '#115e59' : crestButton.startsWith('vesp') ? '#881337' : crestButton.startsWith('kair') ? '#92400e' : crestButton.startsWith('ursa') ? '#14532d' : crestButton.startsWith('rave') ? '#155e75' : crestButton.startsWith('lumi') ? '#854d0e' : crestButton.startsWith('vant') ? '#9a3412' : crestButton.startsWith('chel') ? '#075985' : '#15803d';
-        const tCore = crestButton.startsWith('nyx') ? '#2e1065' : crestButton.startsWith('thorn') ? '#022c22' : crestButton.startsWith('kryo') ? '#083344' : crestButton.startsWith('aure') ? '#422006' : crestButton.startsWith('vcal') ? '#0f172a' : crestButton.startsWith('vwng') ? '#1e0b3b' : crestButton.startsWith('cind') ? '#450a0a' : crestButton.startsWith('bslt') ? '#451a03' : crestButton.startsWith('slrn') ? '#422006' : crestButton.startsWith('rftw') ? '#0f172a' : crestButton.startsWith('glac') ? '#083344' : crestButton.startsWith('morg') ? '#02170a' : crestButton.startsWith('kenj') ? '#082f49' : crestButton.startsWith('thal') ? '#042f2e' : crestButton.startsWith('vesp') ? '#450a0a' : crestButton.startsWith('kair') ? '#451a03' : crestButton.startsWith('ursa') ? '#052e16' : crestButton.startsWith('rave') ? '#083344' : crestButton.startsWith('lumi') ? '#422006' : crestButton.startsWith('vant') ? '#431407' : crestButton.startsWith('chel') ? '#082f49' : '#052e16';
-        const tStroke = crestButton.startsWith('nyx') ? '#e9d5ff' : crestButton.startsWith('thorn') ? '#a7f3d0' : crestButton.startsWith('kryo') ? '#a5f3fc' : crestButton.startsWith('aure') ? '#fef08a' : crestButton.startsWith('vcal') ? '#bfdbfe' : crestButton.startsWith('vwng') ? '#f3e8ff' : crestButton.startsWith('cind') ? '#fed7aa' : crestButton.startsWith('bslt') ? '#fde68a' : crestButton.startsWith('slrn') ? '#fef9c3' : crestButton.startsWith('rftw') ? '#bae6fd' : crestButton.startsWith('glac') ? '#cffafe' : crestButton.startsWith('morg') ? '#e9d5ff' : crestButton.startsWith('kenj') ? '#bae6fd' : crestButton.startsWith('thal') ? '#5eead4' : crestButton.startsWith('vesp') ? '#fda4af' : crestButton.startsWith('kair') ? '#fcd34d' : crestButton.startsWith('ursa') ? '#86efac' : crestButton.startsWith('rave') ? '#a5f3fc' : crestButton.startsWith('lumi') ? '#fde68a' : crestButton.startsWith('vant') ? '#fdba74' : crestButton.startsWith('chel') ? '#7dd3fc' : '#bbf7d0';
+      case 'chel-l3-shell':
+      case 'kits-l3-tails':
+      case 'arac-l3-fangs':
+      case 'cele-l3-horn':
+      case 'halv-l3-axes':
+      case 'sekh-l3-disk':
+      case 'myce-l3-cap':
+      case 'neph-l3-fin':
+      case 'goro-l3-club':
+      case 'neri-l3-trident':
+      case 'vals-l3-gears':
+      case 'uros-l3-coils':
+      case 'somn-l3-net':
+      case 'antl-l3-antlers':
+      case 'kark-l3-claws':
+      case 'lili-l3-hex':
+      case 'vexh-l3-helm':
+      case 'zafi-l3-smoke':
+      case 'elka-l3-antlers': {
+        const tFill = crestButton.startsWith('nyx') ? '#7e22ce' : crestButton.startsWith('thorn') ? '#059669' : crestButton.startsWith('kryo') ? '#0891b2' : crestButton.startsWith('aure') ? '#ca8a04' : crestButton.startsWith('vcal') ? '#2563eb' : crestButton.startsWith('vwng') ? '#6b21a8' : crestButton.startsWith('cind') ? '#dc2626' : crestButton.startsWith('bslt') ? '#b45309' : crestButton.startsWith('slrn') ? '#ca8a04' : crestButton.startsWith('rftw') ? '#0284c7' : crestButton.startsWith('glac') ? '#0891b2' : crestButton.startsWith('morg') ? '#7e22ce' : crestButton.startsWith('kenj') ? '#0369a1' : crestButton.startsWith('thal') ? '#115e59' : crestButton.startsWith('vesp') ? '#881337' : crestButton.startsWith('kair') ? '#92400e' : crestButton.startsWith('ursa') ? '#14532d' : crestButton.startsWith('rave') ? '#155e75' : crestButton.startsWith('lumi') ? '#854d0e' : crestButton.startsWith('vant') ? '#9a3412' : crestButton.startsWith('chel') ? '#075985' : crestButton.startsWith('kits') ? '#5b21b6' : crestButton.startsWith('arac') ? '#581c87' : crestButton.startsWith('cele') ? '#b45309' : crestButton.startsWith('halv') ? '#9a3412' : crestButton.startsWith('sekh') ? '#92400e' : crestButton.startsWith('myce') ? '#86198f' : crestButton.startsWith('neph') ? '#3730a3' : crestButton.startsWith('goro') ? '#991b1b' : crestButton.startsWith('neri') ? '#075985' : crestButton.startsWith('vals') ? '#be185d' : crestButton.startsWith('uros') ? '#3f6212' : crestButton.startsWith('somn') ? '#4338ca' : crestButton.startsWith('antl') ? '#7c2d12' : crestButton.startsWith('kark') ? '#155e75' : crestButton.startsWith('lili') ? '#9d174d' : crestButton.startsWith('vexh') ? '#334155' : crestButton.startsWith('zafi') ? '#be123c' : crestButton.startsWith('elka') ? '#14532d' : '#15803d';
+        const tCore = crestButton.startsWith('nyx') ? '#2e1065' : crestButton.startsWith('thorn') ? '#022c22' : crestButton.startsWith('kryo') ? '#083344' : crestButton.startsWith('aure') ? '#422006' : crestButton.startsWith('vcal') ? '#0f172a' : crestButton.startsWith('vwng') ? '#1e0b3b' : crestButton.startsWith('cind') ? '#450a0a' : crestButton.startsWith('bslt') ? '#451a03' : crestButton.startsWith('slrn') ? '#422006' : crestButton.startsWith('rftw') ? '#0f172a' : crestButton.startsWith('glac') ? '#083344' : crestButton.startsWith('morg') ? '#02170a' : crestButton.startsWith('kenj') ? '#082f49' : crestButton.startsWith('thal') ? '#042f2e' : crestButton.startsWith('vesp') ? '#450a0a' : crestButton.startsWith('kair') ? '#451a03' : crestButton.startsWith('ursa') ? '#052e16' : crestButton.startsWith('rave') ? '#083344' : crestButton.startsWith('lumi') ? '#422006' : crestButton.startsWith('vant') ? '#431407' : crestButton.startsWith('chel') ? '#082f49' : crestButton.startsWith('kits') ? '#2e1065' : crestButton.startsWith('arac') ? '#2e1065' : crestButton.startsWith('cele') ? '#451a03' : crestButton.startsWith('halv') ? '#431407' : crestButton.startsWith('sekh') ? '#451a03' : crestButton.startsWith('myce') ? '#4a044e' : crestButton.startsWith('neph') ? '#1e1b4b' : crestButton.startsWith('goro') ? '#450a0a' : crestButton.startsWith('neri') ? '#082f49' : crestButton.startsWith('vals') ? '#500724' : crestButton.startsWith('uros') ? '#1a2e05' : crestButton.startsWith('somn') ? '#1e1b4b' : crestButton.startsWith('antl') ? '#431407' : crestButton.startsWith('kark') ? '#083344' : crestButton.startsWith('lili') ? '#500724' : crestButton.startsWith('vexh') ? '#0f172a' : crestButton.startsWith('zafi') ? '#4c0519' : crestButton.startsWith('elka') ? '#052e16' : '#052e16';
+        const tStroke = crestButton.startsWith('nyx') ? '#e9d5ff' : crestButton.startsWith('thorn') ? '#a7f3d0' : crestButton.startsWith('kryo') ? '#a5f3fc' : crestButton.startsWith('aure') ? '#fef08a' : crestButton.startsWith('vcal') ? '#bfdbfe' : crestButton.startsWith('vwng') ? '#f3e8ff' : crestButton.startsWith('cind') ? '#fed7aa' : crestButton.startsWith('bslt') ? '#fde68a' : crestButton.startsWith('slrn') ? '#fef9c3' : crestButton.startsWith('rftw') ? '#bae6fd' : crestButton.startsWith('glac') ? '#cffafe' : crestButton.startsWith('morg') ? '#e9d5ff' : crestButton.startsWith('kenj') ? '#bae6fd' : crestButton.startsWith('thal') ? '#5eead4' : crestButton.startsWith('vesp') ? '#fda4af' : crestButton.startsWith('kair') ? '#fcd34d' : crestButton.startsWith('ursa') ? '#86efac' : crestButton.startsWith('rave') ? '#a5f3fc' : crestButton.startsWith('lumi') ? '#fde68a' : crestButton.startsWith('vant') ? '#fdba74' : crestButton.startsWith('chel') ? '#7dd3fc' : crestButton.startsWith('kits') ? '#c4b5fd' : crestButton.startsWith('arac') ? '#d8b4fe' : crestButton.startsWith('cele') ? '#fde68a' : crestButton.startsWith('halv') ? '#bae6fd' : crestButton.startsWith('sekh') ? '#fcd34d' : crestButton.startsWith('myce') ? '#f0abfc' : crestButton.startsWith('neph') ? '#a5b4fc' : crestButton.startsWith('goro') ? '#fca5a5' : crestButton.startsWith('neri') ? '#7dd3fc' : crestButton.startsWith('vals') ? '#fbcfe8' : crestButton.startsWith('uros') ? '#bef264' : crestButton.startsWith('somn') ? '#c7d2fe' : crestButton.startsWith('antl') ? '#fdba74' : crestButton.startsWith('kark') ? '#a5f3fc' : crestButton.startsWith('lili') ? '#f9a8d4' : crestButton.startsWith('vexh') ? '#cbd5e1' : crestButton.startsWith('zafi') ? '#fecdd3' : crestButton.startsWith('elka') ? '#bbf7d0' : '#bbf7d0';
         return (
           <svg viewBox="0 0 64 40" className="w-full h-full">
             <path d="M10 30L22 7l7 5-13 21z" fill={tFill} stroke={tStroke} strokeWidth="1.4" />
@@ -3015,11 +3141,29 @@ export const CrestButtonEmblem: React.FC<{
       case 'rave-l4-wings':
       case 'lumi-l4-wings':
       case 'vant-l4-wings':
-      case 'chel-l4-wings': {
-        const wFill = crestButton.startsWith('nyx') ? '#6b21a8' : crestButton.startsWith('thorn') ? '#047857' : crestButton.startsWith('kryo') ? '#0e7490' : crestButton.startsWith('aure') ? '#a16207' : crestButton.startsWith('vcal') ? '#1d4ed8' : crestButton.startsWith('vwng') ? '#7e22ce' : crestButton.startsWith('cind') ? '#c2410c' : crestButton.startsWith('bslt') ? '#b45309' : crestButton.startsWith('slrn') ? '#ca8a04' : crestButton.startsWith('rftw') ? '#1d4ed8' : crestButton.startsWith('glac') ? '#0e7490' : crestButton.startsWith('morg') ? '#6b21a8' : crestButton.startsWith('kenj') ? '#075985' : crestButton.startsWith('thal') ? '#115e59' : crestButton.startsWith('vesp') ? '#881337' : crestButton.startsWith('kair') ? '#92400e' : crestButton.startsWith('ursa') ? '#14532d' : crestButton.startsWith('rave') ? '#155e75' : crestButton.startsWith('lumi') ? '#854d0e' : crestButton.startsWith('vant') ? '#9a3412' : crestButton.startsWith('chel') ? '#075985' : '#15803d';
-        const wCore = crestButton.startsWith('nyx') ? '#2e1065' : crestButton.startsWith('thorn') ? '#022c22' : crestButton.startsWith('kryo') ? '#083344' : crestButton.startsWith('aure') ? '#422006' : crestButton.startsWith('vcal') ? '#0f172a' : crestButton.startsWith('vwng') ? '#1e0b3b' : crestButton.startsWith('cind') ? '#450a0a' : crestButton.startsWith('bslt') ? '#451a03' : crestButton.startsWith('slrn') ? '#422006' : crestButton.startsWith('rftw') ? '#0f172a' : crestButton.startsWith('glac') ? '#082f49' : crestButton.startsWith('morg') ? '#02170a' : crestButton.startsWith('kenj') ? '#082f49' : crestButton.startsWith('thal') ? '#042f2e' : crestButton.startsWith('vesp') ? '#450a0a' : crestButton.startsWith('kair') ? '#451a03' : crestButton.startsWith('ursa') ? '#052e16' : crestButton.startsWith('rave') ? '#083344' : crestButton.startsWith('lumi') ? '#422006' : crestButton.startsWith('vant') ? '#431407' : crestButton.startsWith('chel') ? '#082f49' : '#052e16';
-        const wStroke = crestButton.startsWith('nyx') ? '#f3e8ff' : crestButton.startsWith('thorn') ? '#d1fae5' : crestButton.startsWith('kryo') ? '#cffafe' : crestButton.startsWith('aure') ? '#fef9c3' : crestButton.startsWith('vcal') ? '#dbeafe' : crestButton.startsWith('vwng') ? '#f3e8ff' : crestButton.startsWith('cind') ? '#ffedd5' : crestButton.startsWith('bslt') ? '#fef3c7' : crestButton.startsWith('slrn') ? '#fefce8' : crestButton.startsWith('rftw') ? '#e0f2fe' : crestButton.startsWith('glac') ? '#e0f2fe' : crestButton.startsWith('morg') ? '#f3e8ff' : crestButton.startsWith('kenj') ? '#e0f2fe' : crestButton.startsWith('thal') ? '#5eead4' : crestButton.startsWith('vesp') ? '#fda4af' : crestButton.startsWith('kair') ? '#fcd34d' : crestButton.startsWith('ursa') ? '#86efac' : crestButton.startsWith('rave') ? '#a5f3fc' : crestButton.startsWith('lumi') ? '#fde68a' : crestButton.startsWith('vant') ? '#fdba74' : crestButton.startsWith('chel') ? '#7dd3fc' : '#dcfce7';
-        const wGem = crestButton.startsWith('nyx') ? '#22c55e' : crestButton.startsWith('thorn') ? '#34d399' : crestButton.startsWith('kryo') ? '#22d3ee' : crestButton.startsWith('aure') ? '#facc15' : crestButton.startsWith('vcal') ? '#f43f5e' : crestButton.startsWith('vwng') ? '#22d3ee' : crestButton.startsWith('cind') ? '#dc2626' : crestButton.startsWith('bslt') ? '#f59e0b' : crestButton.startsWith('slrn') ? '#38bdf8' : crestButton.startsWith('rftw') ? '#38bdf8' : crestButton.startsWith('glac') ? '#22d3ee' : crestButton.startsWith('morg') ? '#4ade80' : crestButton.startsWith('kenj') ? '#facc15' : crestButton.startsWith('thal') ? '#facc15' : crestButton.startsWith('vesp') ? '#fecdd3' : crestButton.startsWith('kair') ? '#fff7ed' : crestButton.startsWith('ursa') ? '#f59e0b' : crestButton.startsWith('rave') ? '#facc15' : crestButton.startsWith('lumi') ? '#fef9c3' : crestButton.startsWith('vant') ? '#fde68a' : crestButton.startsWith('chel') ? '#4ade80' : '#a3e635';
+      case 'chel-l4-wings':
+      case 'kits-l4-wings':
+      case 'arac-l4-wings':
+      case 'cele-l4-wings':
+      case 'halv-l4-wings':
+      case 'sekh-l4-wings':
+      case 'myce-l4-wings':
+      case 'neph-l4-wings':
+      case 'goro-l4-wings':
+      case 'neri-l4-wings':
+      case 'vals-l4-wings':
+      case 'uros-l4-wings':
+      case 'somn-l4-wings':
+      case 'antl-l4-wings':
+      case 'kark-l4-wings':
+      case 'lili-l4-wings':
+      case 'vexh-l4-wings':
+      case 'zafi-l4-wings':
+      case 'elka-l4-wings': {
+        const wFill = crestButton.startsWith('nyx') ? '#6b21a8' : crestButton.startsWith('thorn') ? '#047857' : crestButton.startsWith('kryo') ? '#0e7490' : crestButton.startsWith('aure') ? '#a16207' : crestButton.startsWith('vcal') ? '#1d4ed8' : crestButton.startsWith('vwng') ? '#7e22ce' : crestButton.startsWith('cind') ? '#c2410c' : crestButton.startsWith('bslt') ? '#b45309' : crestButton.startsWith('slrn') ? '#ca8a04' : crestButton.startsWith('rftw') ? '#1d4ed8' : crestButton.startsWith('glac') ? '#0e7490' : crestButton.startsWith('morg') ? '#6b21a8' : crestButton.startsWith('kenj') ? '#075985' : crestButton.startsWith('thal') ? '#115e59' : crestButton.startsWith('vesp') ? '#881337' : crestButton.startsWith('kair') ? '#92400e' : crestButton.startsWith('ursa') ? '#14532d' : crestButton.startsWith('rave') ? '#155e75' : crestButton.startsWith('lumi') ? '#854d0e' : crestButton.startsWith('vant') ? '#9a3412' : crestButton.startsWith('chel') ? '#075985' : crestButton.startsWith('kits') ? '#5b21b6' : crestButton.startsWith('arac') ? '#581c87' : crestButton.startsWith('cele') ? '#b45309' : crestButton.startsWith('halv') ? '#9a3412' : crestButton.startsWith('sekh') ? '#92400e' : crestButton.startsWith('myce') ? '#86198f' : crestButton.startsWith('neph') ? '#3730a3' : crestButton.startsWith('goro') ? '#991b1b' : crestButton.startsWith('neri') ? '#075985' : crestButton.startsWith('vals') ? '#be185d' : crestButton.startsWith('uros') ? '#3f6212' : crestButton.startsWith('somn') ? '#4338ca' : crestButton.startsWith('antl') ? '#7c2d12' : crestButton.startsWith('kark') ? '#155e75' : crestButton.startsWith('lili') ? '#9d174d' : crestButton.startsWith('vexh') ? '#334155' : crestButton.startsWith('zafi') ? '#be123c' : crestButton.startsWith('elka') ? '#14532d' : '#15803d';
+        const wCore = crestButton.startsWith('nyx') ? '#2e1065' : crestButton.startsWith('thorn') ? '#022c22' : crestButton.startsWith('kryo') ? '#083344' : crestButton.startsWith('aure') ? '#422006' : crestButton.startsWith('vcal') ? '#0f172a' : crestButton.startsWith('vwng') ? '#1e0b3b' : crestButton.startsWith('cind') ? '#450a0a' : crestButton.startsWith('bslt') ? '#451a03' : crestButton.startsWith('slrn') ? '#422006' : crestButton.startsWith('rftw') ? '#0f172a' : crestButton.startsWith('glac') ? '#082f49' : crestButton.startsWith('morg') ? '#02170a' : crestButton.startsWith('kenj') ? '#082f49' : crestButton.startsWith('thal') ? '#042f2e' : crestButton.startsWith('vesp') ? '#450a0a' : crestButton.startsWith('kair') ? '#451a03' : crestButton.startsWith('ursa') ? '#052e16' : crestButton.startsWith('rave') ? '#083344' : crestButton.startsWith('lumi') ? '#422006' : crestButton.startsWith('vant') ? '#431407' : crestButton.startsWith('chel') ? '#082f49' : crestButton.startsWith('kits') ? '#2e1065' : crestButton.startsWith('arac') ? '#2e1065' : crestButton.startsWith('cele') ? '#451a03' : crestButton.startsWith('halv') ? '#431407' : crestButton.startsWith('sekh') ? '#451a03' : crestButton.startsWith('myce') ? '#4a044e' : crestButton.startsWith('neph') ? '#1e1b4b' : crestButton.startsWith('goro') ? '#450a0a' : crestButton.startsWith('neri') ? '#082f49' : crestButton.startsWith('vals') ? '#500724' : crestButton.startsWith('uros') ? '#1a2e05' : crestButton.startsWith('somn') ? '#1e1b4b' : crestButton.startsWith('antl') ? '#431407' : crestButton.startsWith('kark') ? '#083344' : crestButton.startsWith('lili') ? '#500724' : crestButton.startsWith('vexh') ? '#0f172a' : crestButton.startsWith('zafi') ? '#4c0519' : crestButton.startsWith('elka') ? '#052e16' : '#052e16';
+        const wStroke = crestButton.startsWith('nyx') ? '#f3e8ff' : crestButton.startsWith('thorn') ? '#d1fae5' : crestButton.startsWith('kryo') ? '#cffafe' : crestButton.startsWith('aure') ? '#fef9c3' : crestButton.startsWith('vcal') ? '#dbeafe' : crestButton.startsWith('vwng') ? '#f3e8ff' : crestButton.startsWith('cind') ? '#ffedd5' : crestButton.startsWith('bslt') ? '#fef3c7' : crestButton.startsWith('slrn') ? '#fefce8' : crestButton.startsWith('rftw') ? '#e0f2fe' : crestButton.startsWith('glac') ? '#e0f2fe' : crestButton.startsWith('morg') ? '#f3e8ff' : crestButton.startsWith('kenj') ? '#e0f2fe' : crestButton.startsWith('thal') ? '#5eead4' : crestButton.startsWith('vesp') ? '#fda4af' : crestButton.startsWith('kair') ? '#fcd34d' : crestButton.startsWith('ursa') ? '#86efac' : crestButton.startsWith('rave') ? '#a5f3fc' : crestButton.startsWith('lumi') ? '#fde68a' : crestButton.startsWith('vant') ? '#fdba74' : crestButton.startsWith('chel') ? '#7dd3fc' : crestButton.startsWith('kits') ? '#c4b5fd' : crestButton.startsWith('arac') ? '#d8b4fe' : crestButton.startsWith('cele') ? '#fde68a' : crestButton.startsWith('halv') ? '#bae6fd' : crestButton.startsWith('sekh') ? '#fcd34d' : crestButton.startsWith('myce') ? '#f0abfc' : crestButton.startsWith('neph') ? '#a5b4fc' : crestButton.startsWith('goro') ? '#fca5a5' : crestButton.startsWith('neri') ? '#7dd3fc' : crestButton.startsWith('vals') ? '#fbcfe8' : crestButton.startsWith('uros') ? '#bef264' : crestButton.startsWith('somn') ? '#c7d2fe' : crestButton.startsWith('antl') ? '#fdba74' : crestButton.startsWith('kark') ? '#a5f3fc' : crestButton.startsWith('lili') ? '#f9a8d4' : crestButton.startsWith('vexh') ? '#cbd5e1' : crestButton.startsWith('zafi') ? '#fecdd3' : crestButton.startsWith('elka') ? '#bbf7d0' : '#dcfce7';
+        const wGem = crestButton.startsWith('nyx') ? '#22c55e' : crestButton.startsWith('thorn') ? '#34d399' : crestButton.startsWith('kryo') ? '#22d3ee' : crestButton.startsWith('aure') ? '#facc15' : crestButton.startsWith('vcal') ? '#f43f5e' : crestButton.startsWith('vwng') ? '#22d3ee' : crestButton.startsWith('cind') ? '#dc2626' : crestButton.startsWith('bslt') ? '#f59e0b' : crestButton.startsWith('slrn') ? '#38bdf8' : crestButton.startsWith('rftw') ? '#38bdf8' : crestButton.startsWith('glac') ? '#22d3ee' : crestButton.startsWith('morg') ? '#4ade80' : crestButton.startsWith('kenj') ? '#facc15' : crestButton.startsWith('thal') ? '#facc15' : crestButton.startsWith('vesp') ? '#fecdd3' : crestButton.startsWith('kair') ? '#fff7ed' : crestButton.startsWith('ursa') ? '#f59e0b' : crestButton.startsWith('rave') ? '#facc15' : crestButton.startsWith('lumi') ? '#fef9c3' : crestButton.startsWith('vant') ? '#fde68a' : crestButton.startsWith('chel') ? '#4ade80' : crestButton.startsWith('kits') ? '#fde047' : crestButton.startsWith('arac') ? '#84cc16' : crestButton.startsWith('cele') ? '#7dd3fc' : crestButton.startsWith('halv') ? '#38bdf8' : crestButton.startsWith('sekh') ? '#2dd4bf' : crestButton.startsWith('myce') ? '#a3e635' : crestButton.startsWith('neph') ? '#f9a8d4' : crestButton.startsWith('goro') ? '#f59e0b' : crestButton.startsWith('neri') ? '#facc15' : crestButton.startsWith('vals') ? '#fbbf24' : crestButton.startsWith('uros') ? '#f97316' : crestButton.startsWith('somn') ? '#fde68a' : crestButton.startsWith('antl') ? '#5eead4' : crestButton.startsWith('kark') ? '#facc15' : crestButton.startsWith('lili') ? '#fb923c' : crestButton.startsWith('vexh') ? '#a855f7' : crestButton.startsWith('zafi') ? '#2dd4bf' : crestButton.startsWith('elka') ? '#fbbf24' : '#a3e635';
         return (
           <svg viewBox="0 0 64 40" className="w-full h-full">
             <path d="M25 18L3 6l5 8-3 4 11 4-2 4 12 1z" fill={wFill} stroke={wStroke} strokeWidth="1.4" strokeLinejoin="round" />
@@ -3050,10 +3194,28 @@ export const CrestButtonEmblem: React.FC<{
       case 'rave-l5-shield':
       case 'lumi-l5-shield':
       case 'vant-l5-shield':
-      case 'chel-l5-shield': {
-        const sFill = crestButton.startsWith('nyx') ? '#581c87' : crestButton.startsWith('thorn') ? '#065f46' : crestButton.startsWith('kryo') ? '#155e75' : crestButton.startsWith('aure') ? '#854d0e' : crestButton.startsWith('vcal') ? '#1e3a8a' : crestButton.startsWith('vwng') ? '#6b21a8' : crestButton.startsWith('cind') ? '#b91c1c' : crestButton.startsWith('bslt') ? '#92400e' : crestButton.startsWith('slrn') ? '#854d0e' : crestButton.startsWith('rftw') ? '#312e81' : crestButton.startsWith('glac') ? '#155e75' : crestButton.startsWith('morg') ? '#14532d' : crestButton.startsWith('kenj') ? '#155e75' : crestButton.startsWith('thal') ? '#115e59' : crestButton.startsWith('vesp') ? '#881337' : crestButton.startsWith('kair') ? '#92400e' : crestButton.startsWith('ursa') ? '#14532d' : crestButton.startsWith('rave') ? '#155e75' : crestButton.startsWith('lumi') ? '#854d0e' : crestButton.startsWith('vant') ? '#9a3412' : crestButton.startsWith('chel') ? '#075985' : '#166534';
-        const sCore = crestButton.startsWith('nyx') ? '#2e1065' : crestButton.startsWith('thorn') ? '#022c22' : crestButton.startsWith('kryo') ? '#083344' : crestButton.startsWith('aure') ? '#422006' : crestButton.startsWith('vcal') ? '#0f172a' : crestButton.startsWith('vwng') ? '#1e0b3b' : crestButton.startsWith('cind') ? '#450a0a' : crestButton.startsWith('bslt') ? '#451a03' : crestButton.startsWith('slrn') ? '#422006' : crestButton.startsWith('rftw') ? '#090d1f' : crestButton.startsWith('glac') ? '#082f49' : crestButton.startsWith('morg') ? '#02170a' : crestButton.startsWith('kenj') ? '#04101f' : crestButton.startsWith('thal') ? '#042f2e' : crestButton.startsWith('vesp') ? '#450a0a' : crestButton.startsWith('kair') ? '#451a03' : crestButton.startsWith('ursa') ? '#052e16' : crestButton.startsWith('rave') ? '#083344' : crestButton.startsWith('lumi') ? '#422006' : crestButton.startsWith('vant') ? '#431407' : crestButton.startsWith('chel') ? '#082f49' : '#052e16';
-        const sGem = crestButton.startsWith('nyx') ? '#a855f7' : crestButton.startsWith('thorn') ? '#10b981' : crestButton.startsWith('kryo') ? '#06b6d4' : crestButton.startsWith('aure') ? '#eab308' : crestButton.startsWith('vcal') ? '#3b82f6' : crestButton.startsWith('vwng') ? '#22d3ee' : crestButton.startsWith('cind') ? '#f97316' : crestButton.startsWith('bslt') ? '#f59e0b' : crestButton.startsWith('slrn') ? '#38bdf8' : crestButton.startsWith('rftw') ? '#c084fc' : crestButton.startsWith('glac') ? '#fbbf24' : crestButton.startsWith('morg') ? '#22c55e' : crestButton.startsWith('kenj') ? '#38bdf8' : crestButton.startsWith('thal') ? '#facc15' : crestButton.startsWith('vesp') ? '#fecdd3' : crestButton.startsWith('kair') ? '#fff7ed' : crestButton.startsWith('ursa') ? '#f59e0b' : crestButton.startsWith('rave') ? '#facc15' : crestButton.startsWith('lumi') ? '#fef9c3' : crestButton.startsWith('vant') ? '#fde68a' : crestButton.startsWith('chel') ? '#4ade80' : '#4ade80';
+      case 'chel-l5-shield':
+      case 'kits-l5-shield':
+      case 'arac-l5-shield':
+      case 'cele-l5-shield':
+      case 'halv-l5-shield':
+      case 'sekh-l5-shield':
+      case 'myce-l5-shield':
+      case 'neph-l5-shield':
+      case 'goro-l5-shield':
+      case 'neri-l5-shield':
+      case 'vals-l5-shield':
+      case 'uros-l5-shield':
+      case 'somn-l5-shield':
+      case 'antl-l5-shield':
+      case 'kark-l5-shield':
+      case 'lili-l5-shield':
+      case 'vexh-l5-shield':
+      case 'zafi-l5-shield':
+      case 'elka-l5-shield': {
+        const sFill = crestButton.startsWith('nyx') ? '#581c87' : crestButton.startsWith('thorn') ? '#065f46' : crestButton.startsWith('kryo') ? '#155e75' : crestButton.startsWith('aure') ? '#854d0e' : crestButton.startsWith('vcal') ? '#1e3a8a' : crestButton.startsWith('vwng') ? '#6b21a8' : crestButton.startsWith('cind') ? '#b91c1c' : crestButton.startsWith('bslt') ? '#92400e' : crestButton.startsWith('slrn') ? '#854d0e' : crestButton.startsWith('rftw') ? '#312e81' : crestButton.startsWith('glac') ? '#155e75' : crestButton.startsWith('morg') ? '#14532d' : crestButton.startsWith('kenj') ? '#155e75' : crestButton.startsWith('thal') ? '#115e59' : crestButton.startsWith('vesp') ? '#881337' : crestButton.startsWith('kair') ? '#92400e' : crestButton.startsWith('ursa') ? '#14532d' : crestButton.startsWith('rave') ? '#155e75' : crestButton.startsWith('lumi') ? '#854d0e' : crestButton.startsWith('vant') ? '#9a3412' : crestButton.startsWith('chel') ? '#075985' : crestButton.startsWith('kits') ? '#5b21b6' : crestButton.startsWith('arac') ? '#581c87' : crestButton.startsWith('cele') ? '#b45309' : crestButton.startsWith('halv') ? '#9a3412' : crestButton.startsWith('sekh') ? '#92400e' : crestButton.startsWith('myce') ? '#86198f' : crestButton.startsWith('neph') ? '#3730a3' : crestButton.startsWith('goro') ? '#991b1b' : crestButton.startsWith('neri') ? '#075985' : crestButton.startsWith('vals') ? '#be185d' : crestButton.startsWith('uros') ? '#3f6212' : crestButton.startsWith('somn') ? '#4338ca' : crestButton.startsWith('antl') ? '#7c2d12' : crestButton.startsWith('kark') ? '#155e75' : crestButton.startsWith('lili') ? '#9d174d' : crestButton.startsWith('vexh') ? '#334155' : crestButton.startsWith('zafi') ? '#be123c' : crestButton.startsWith('elka') ? '#14532d' : '#166534';
+        const sCore = crestButton.startsWith('nyx') ? '#2e1065' : crestButton.startsWith('thorn') ? '#022c22' : crestButton.startsWith('kryo') ? '#083344' : crestButton.startsWith('aure') ? '#422006' : crestButton.startsWith('vcal') ? '#0f172a' : crestButton.startsWith('vwng') ? '#1e0b3b' : crestButton.startsWith('cind') ? '#450a0a' : crestButton.startsWith('bslt') ? '#451a03' : crestButton.startsWith('slrn') ? '#422006' : crestButton.startsWith('rftw') ? '#090d1f' : crestButton.startsWith('glac') ? '#082f49' : crestButton.startsWith('morg') ? '#02170a' : crestButton.startsWith('kenj') ? '#04101f' : crestButton.startsWith('thal') ? '#042f2e' : crestButton.startsWith('vesp') ? '#450a0a' : crestButton.startsWith('kair') ? '#451a03' : crestButton.startsWith('ursa') ? '#052e16' : crestButton.startsWith('rave') ? '#083344' : crestButton.startsWith('lumi') ? '#422006' : crestButton.startsWith('vant') ? '#431407' : crestButton.startsWith('chel') ? '#082f49' : crestButton.startsWith('kits') ? '#2e1065' : crestButton.startsWith('arac') ? '#2e1065' : crestButton.startsWith('cele') ? '#451a03' : crestButton.startsWith('halv') ? '#431407' : crestButton.startsWith('sekh') ? '#451a03' : crestButton.startsWith('myce') ? '#4a044e' : crestButton.startsWith('neph') ? '#1e1b4b' : crestButton.startsWith('goro') ? '#450a0a' : crestButton.startsWith('neri') ? '#082f49' : crestButton.startsWith('vals') ? '#500724' : crestButton.startsWith('uros') ? '#1a2e05' : crestButton.startsWith('somn') ? '#1e1b4b' : crestButton.startsWith('antl') ? '#431407' : crestButton.startsWith('kark') ? '#083344' : crestButton.startsWith('lili') ? '#500724' : crestButton.startsWith('vexh') ? '#0f172a' : crestButton.startsWith('zafi') ? '#4c0519' : crestButton.startsWith('elka') ? '#052e16' : '#052e16';
+        const sGem = crestButton.startsWith('nyx') ? '#a855f7' : crestButton.startsWith('thorn') ? '#10b981' : crestButton.startsWith('kryo') ? '#06b6d4' : crestButton.startsWith('aure') ? '#eab308' : crestButton.startsWith('vcal') ? '#3b82f6' : crestButton.startsWith('vwng') ? '#22d3ee' : crestButton.startsWith('cind') ? '#f97316' : crestButton.startsWith('bslt') ? '#f59e0b' : crestButton.startsWith('slrn') ? '#38bdf8' : crestButton.startsWith('rftw') ? '#c084fc' : crestButton.startsWith('glac') ? '#fbbf24' : crestButton.startsWith('morg') ? '#22c55e' : crestButton.startsWith('kenj') ? '#38bdf8' : crestButton.startsWith('thal') ? '#facc15' : crestButton.startsWith('vesp') ? '#fecdd3' : crestButton.startsWith('kair') ? '#fff7ed' : crestButton.startsWith('ursa') ? '#f59e0b' : crestButton.startsWith('rave') ? '#facc15' : crestButton.startsWith('lumi') ? '#fef9c3' : crestButton.startsWith('vant') ? '#fde68a' : crestButton.startsWith('chel') ? '#4ade80' : crestButton.startsWith('kits') ? '#fde047' : crestButton.startsWith('arac') ? '#84cc16' : crestButton.startsWith('cele') ? '#7dd3fc' : crestButton.startsWith('halv') ? '#38bdf8' : crestButton.startsWith('sekh') ? '#2dd4bf' : crestButton.startsWith('myce') ? '#a3e635' : crestButton.startsWith('neph') ? '#f9a8d4' : crestButton.startsWith('goro') ? '#f59e0b' : crestButton.startsWith('neri') ? '#facc15' : crestButton.startsWith('vals') ? '#fbbf24' : crestButton.startsWith('uros') ? '#f97316' : crestButton.startsWith('somn') ? '#fde68a' : crestButton.startsWith('antl') ? '#5eead4' : crestButton.startsWith('kark') ? '#facc15' : crestButton.startsWith('lili') ? '#fb923c' : crestButton.startsWith('vexh') ? '#a855f7' : crestButton.startsWith('zafi') ? '#2dd4bf' : crestButton.startsWith('elka') ? '#fbbf24' : '#4ade80';
         return (
           <svg viewBox="0 0 64 40" className="w-full h-full">
             <path d="M22 14L4 7l4 8-4 4 10 3-2 5 13 3.5z" fill={sFill} stroke="#ffffff" strokeWidth="1.4" strokeLinejoin="round" />
@@ -3084,9 +3246,27 @@ export const CrestButtonEmblem: React.FC<{
       case 'rave-l6-crown':
       case 'lumi-l6-crown':
       case 'vant-l6-crown':
-      case 'chel-l6-crown': {
-        const cBg = crestButton.startsWith('nyx') ? '#2e1065' : crestButton.startsWith('thorn') ? '#022c22' : crestButton.startsWith('kryo') ? '#083344' : crestButton.startsWith('aure') ? '#422006' : crestButton.startsWith('vcal') ? '#0f172a' : crestButton.startsWith('vwng') ? '#1e0b3b' : crestButton.startsWith('cind') ? '#450a0a' : crestButton.startsWith('bslt') ? '#451a03' : crestButton.startsWith('slrn') ? '#422006' : crestButton.startsWith('rftw') ? '#1e1b4b' : crestButton.startsWith('glac') ? '#082f49' : crestButton.startsWith('morg') ? '#170529' : crestButton.startsWith('kenj') ? '#04101f' : crestButton.startsWith('thal') ? '#042f2e' : crestButton.startsWith('vesp') ? '#450a0a' : crestButton.startsWith('kair') ? '#451a03' : crestButton.startsWith('ursa') ? '#052e16' : crestButton.startsWith('rave') ? '#083344' : crestButton.startsWith('lumi') ? '#422006' : crestButton.startsWith('vant') ? '#431407' : crestButton.startsWith('chel') ? '#082f49' : '#052e16';
-        const cMid = crestButton.startsWith('nyx') ? '#9333ea' : crestButton.startsWith('thorn') ? '#059669' : crestButton.startsWith('kryo') ? '#0891b2' : crestButton.startsWith('aure') ? '#ca8a04' : crestButton.startsWith('vcal') ? '#2563eb' : crestButton.startsWith('vwng') ? '#7e22ce' : crestButton.startsWith('cind') ? '#dc2626' : crestButton.startsWith('bslt') ? '#d97706' : crestButton.startsWith('slrn') ? '#eab308' : crestButton.startsWith('rftw') ? '#0284c7' : crestButton.startsWith('glac') ? '#0891b2' : crestButton.startsWith('morg') ? '#16a34a' : crestButton.startsWith('kenj') ? '#0284c7' : crestButton.startsWith('thal') ? '#2dd4bf' : crestButton.startsWith('vesp') ? '#e11d48' : crestButton.startsWith('kair') ? '#f59e0b' : crestButton.startsWith('ursa') ? '#22c55e' : crestButton.startsWith('rave') ? '#06b6d4' : crestButton.startsWith('lumi') ? '#eab308' : crestButton.startsWith('vant') ? '#f97316' : crestButton.startsWith('chel') ? '#0284c7' : '#16a34a';
+      case 'chel-l6-crown':
+      case 'kits-l6-crown':
+      case 'arac-l6-crown':
+      case 'cele-l6-crown':
+      case 'halv-l6-crown':
+      case 'sekh-l6-crown':
+      case 'myce-l6-crown':
+      case 'neph-l6-crown':
+      case 'goro-l6-crown':
+      case 'neri-l6-crown':
+      case 'vals-l6-crown':
+      case 'uros-l6-crown':
+      case 'somn-l6-crown':
+      case 'antl-l6-crown':
+      case 'kark-l6-crown':
+      case 'lili-l6-crown':
+      case 'vexh-l6-crown':
+      case 'zafi-l6-crown':
+      case 'elka-l6-crown': {
+        const cBg = crestButton.startsWith('nyx') ? '#2e1065' : crestButton.startsWith('thorn') ? '#022c22' : crestButton.startsWith('kryo') ? '#083344' : crestButton.startsWith('aure') ? '#422006' : crestButton.startsWith('vcal') ? '#0f172a' : crestButton.startsWith('vwng') ? '#1e0b3b' : crestButton.startsWith('cind') ? '#450a0a' : crestButton.startsWith('bslt') ? '#451a03' : crestButton.startsWith('slrn') ? '#422006' : crestButton.startsWith('rftw') ? '#1e1b4b' : crestButton.startsWith('glac') ? '#082f49' : crestButton.startsWith('morg') ? '#170529' : crestButton.startsWith('kenj') ? '#04101f' : crestButton.startsWith('thal') ? '#042f2e' : crestButton.startsWith('vesp') ? '#450a0a' : crestButton.startsWith('kair') ? '#451a03' : crestButton.startsWith('ursa') ? '#052e16' : crestButton.startsWith('rave') ? '#083344' : crestButton.startsWith('lumi') ? '#422006' : crestButton.startsWith('vant') ? '#431407' : crestButton.startsWith('chel') ? '#082f49' : crestButton.startsWith('kits') ? '#2e1065' : crestButton.startsWith('arac') ? '#2e1065' : crestButton.startsWith('cele') ? '#451a03' : crestButton.startsWith('halv') ? '#431407' : crestButton.startsWith('sekh') ? '#451a03' : crestButton.startsWith('myce') ? '#4a044e' : crestButton.startsWith('neph') ? '#1e1b4b' : crestButton.startsWith('goro') ? '#450a0a' : crestButton.startsWith('neri') ? '#082f49' : crestButton.startsWith('vals') ? '#500724' : crestButton.startsWith('uros') ? '#1a2e05' : crestButton.startsWith('somn') ? '#1e1b4b' : crestButton.startsWith('antl') ? '#431407' : crestButton.startsWith('kark') ? '#083344' : crestButton.startsWith('lili') ? '#500724' : crestButton.startsWith('vexh') ? '#0f172a' : crestButton.startsWith('zafi') ? '#4c0519' : crestButton.startsWith('elka') ? '#052e16' : '#052e16';
+        const cMid = crestButton.startsWith('nyx') ? '#9333ea' : crestButton.startsWith('thorn') ? '#059669' : crestButton.startsWith('kryo') ? '#0891b2' : crestButton.startsWith('aure') ? '#ca8a04' : crestButton.startsWith('vcal') ? '#2563eb' : crestButton.startsWith('vwng') ? '#7e22ce' : crestButton.startsWith('cind') ? '#dc2626' : crestButton.startsWith('bslt') ? '#d97706' : crestButton.startsWith('slrn') ? '#eab308' : crestButton.startsWith('rftw') ? '#0284c7' : crestButton.startsWith('glac') ? '#0891b2' : crestButton.startsWith('morg') ? '#16a34a' : crestButton.startsWith('kenj') ? '#0284c7' : crestButton.startsWith('thal') ? '#2dd4bf' : crestButton.startsWith('vesp') ? '#e11d48' : crestButton.startsWith('kair') ? '#f59e0b' : crestButton.startsWith('ursa') ? '#22c55e' : crestButton.startsWith('rave') ? '#06b6d4' : crestButton.startsWith('lumi') ? '#eab308' : crestButton.startsWith('vant') ? '#f97316' : crestButton.startsWith('chel') ? '#0284c7' : crestButton.startsWith('kits') ? '#8b5cf6' : crestButton.startsWith('arac') ? '#a855f7' : crestButton.startsWith('cele') ? '#fbbf24' : crestButton.startsWith('halv') ? '#ea580c' : crestButton.startsWith('sekh') ? '#d97706' : crestButton.startsWith('myce') ? '#d946ef' : crestButton.startsWith('neph') ? '#6366f1' : crestButton.startsWith('goro') ? '#dc2626' : crestButton.startsWith('neri') ? '#0ea5e9' : crestButton.startsWith('vals') ? '#f472b6' : crestButton.startsWith('uros') ? '#65a30d' : crestButton.startsWith('somn') ? '#818cf8' : crestButton.startsWith('antl') ? '#c2410c' : crestButton.startsWith('kark') ? '#22d3ee' : crestButton.startsWith('lili') ? '#db2777' : crestButton.startsWith('vexh') ? '#64748b' : crestButton.startsWith('zafi') ? '#fb7185' : crestButton.startsWith('elka') ? '#16a34a' : '#16a34a';
         return (
           <svg viewBox="0 0 64 44" className="w-full h-full">
             <polygon points="32,2 37,12 49,5 45,17 61,15 47,25 53,35 38,32 32,42 26,32 11,35 17,25 3,15 19,17 15,5 27,12" fill={cBg} stroke="#ffffff" strokeWidth="1.5" strokeLinejoin="round" />
@@ -3595,7 +3775,25 @@ export const PowerBadgeVisual: React.FC<{
     shape === 'rave-gem' ||
     shape === 'lumi-gem' ||
     shape === 'vant-gem' ||
-    shape === 'chel-gem'
+    shape === 'chel-gem' ||
+    shape === 'kits-gem' ||
+    shape === 'arac-gem' ||
+    shape === 'cele-gem' ||
+    shape === 'halv-gem' ||
+    shape === 'sekh-gem' ||
+    shape === 'myce-gem' ||
+    shape === 'neph-gem' ||
+    shape === 'goro-gem' ||
+    shape === 'neri-gem' ||
+    shape === 'vals-gem' ||
+    shape === 'uros-gem' ||
+    shape === 'somn-gem' ||
+    shape === 'antl-gem' ||
+    shape === 'kark-gem' ||
+    shape === 'lili-gem' ||
+    shape === 'vexh-gem' ||
+    shape === 'zafi-gem' ||
+    shape === 'elka-gem'
   ) {
     return (
       <div
@@ -3657,7 +3855,25 @@ export const PowerBadgeVisual: React.FC<{
     shape === 'rave-hex' ||
     shape === 'lumi-hex' ||
     shape === 'vant-hex' ||
-    shape === 'chel-hex'
+    shape === 'chel-hex' ||
+    shape === 'kits-hex' ||
+    shape === 'arac-hex' ||
+    shape === 'cele-hex' ||
+    shape === 'halv-hex' ||
+    shape === 'sekh-hex' ||
+    shape === 'myce-hex' ||
+    shape === 'neph-hex' ||
+    shape === 'goro-hex' ||
+    shape === 'neri-hex' ||
+    shape === 'vals-hex' ||
+    shape === 'uros-hex' ||
+    shape === 'somn-hex' ||
+    shape === 'antl-hex' ||
+    shape === 'kark-hex' ||
+    shape === 'lili-hex' ||
+    shape === 'vexh-hex' ||
+    shape === 'zafi-hex' ||
+    shape === 'elka-hex'
   ) {
     const hexClip = 'polygon(50% 0%, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%)';
     return (
@@ -3721,7 +3937,25 @@ export const PowerBadgeVisual: React.FC<{
     shape === 'rave-gear' ||
     shape === 'lumi-gear' ||
     shape === 'vant-gear' ||
-    shape === 'chel-gear'
+    shape === 'chel-gear' ||
+    shape === 'kits-gear' ||
+    shape === 'arac-gear' ||
+    shape === 'cele-gear' ||
+    shape === 'halv-gear' ||
+    shape === 'sekh-gear' ||
+    shape === 'myce-gear' ||
+    shape === 'neph-gear' ||
+    shape === 'goro-gear' ||
+    shape === 'neri-gear' ||
+    shape === 'vals-gear' ||
+    shape === 'uros-gear' ||
+    shape === 'somn-gear' ||
+    shape === 'antl-gear' ||
+    shape === 'kark-gear' ||
+    shape === 'lili-gear' ||
+    shape === 'vexh-gear' ||
+    shape === 'zafi-gear' ||
+    shape === 'elka-gear'
   ) {
     const gearTheme =
       shape === 'rftw-gear'
@@ -3748,6 +3982,42 @@ export const PowerBadgeVisual: React.FC<{
         ? { outer: '#9a3412', stroke: '#fdba74', inner: '#2c0d04', ring: '#f97316' }
         : shape === 'chel-gear'
         ? { outer: '#0c4a6e', stroke: '#7dd3fc', inner: '#041e2e', ring: '#0284c7' }
+        : shape === 'kits-gear'
+        ? { outer: '#5b21b6', stroke: '#c4b5fd', inner: '#1e1033', ring: '#8b5cf6' }
+        : shape === 'arac-gear'
+        ? { outer: '#581c87', stroke: '#d8b4fe', inner: '#17052b', ring: '#a855f7' }
+        : shape === 'cele-gear'
+        ? { outer: '#b45309', stroke: '#fde68a', inner: '#2b1503', ring: '#fbbf24' }
+        : shape === 'halv-gear'
+        ? { outer: '#7c2d12', stroke: '#bae6fd', inner: '#220a03', ring: '#ea580c' }
+        : shape === 'sekh-gear'
+        ? { outer: '#92400e', stroke: '#fcd34d', inner: '#2e1904', ring: '#d97706' }
+        : shape === 'myce-gear'
+        ? { outer: '#86198f', stroke: '#f0abfc', inner: '#2a0a2e', ring: '#d946ef' }
+        : shape === 'neph-gear'
+        ? { outer: '#3730a3', stroke: '#a5b4fc', inner: '#0d0b2e', ring: '#6366f1' }
+        : shape === 'goro-gear'
+        ? { outer: '#991b1b', stroke: '#fca5a5', inner: '#2a0505', ring: '#dc2626' }
+        : shape === 'neri-gear'
+        ? { outer: '#075985', stroke: '#7dd3fc', inner: '#041e33', ring: '#0ea5e9' }
+        : shape === 'vals-gear'
+        ? { outer: '#be185d', stroke: '#fbcfe8', inner: '#33061c', ring: '#f472b6' }
+        : shape === 'uros-gear'
+        ? { outer: '#3f6212', stroke: '#bef264', inner: '#1a2e05', ring: '#65a30d' }
+        : shape === 'somn-gear'
+        ? { outer: '#4338ca', stroke: '#c7d2fe', inner: '#141036', ring: '#818cf8' }
+        : shape === 'antl-gear'
+        ? { outer: '#7c2d12', stroke: '#fdba74', inner: '#220a03', ring: '#c2410c' }
+        : shape === 'kark-gear'
+        ? { outer: '#155e75', stroke: '#a5f3fc', inner: '#04252e', ring: '#22d3ee' }
+        : shape === 'lili-gear'
+        ? { outer: '#9d174d', stroke: '#f9a8d4', inner: '#2e0714', ring: '#db2777' }
+        : shape === 'vexh-gear'
+        ? { outer: '#334155', stroke: '#cbd5e1', inner: '#0f172a', ring: '#64748b' }
+        : shape === 'zafi-gear'
+        ? { outer: '#be123c', stroke: '#fecdd3', inner: '#2a060f', ring: '#fb7185' }
+        : shape === 'elka-gear'
+        ? { outer: '#14532d', stroke: '#bbf7d0', inner: '#052e16', ring: '#16a34a' }
         : shape === 'vwng-gear'
         ? { outer: '#1e0b3b', stroke: '#f3e8ff', inner: '#0f0521', ring: '#c084fc' }
         : shape === 'cind-gear'
@@ -3862,7 +4132,25 @@ export const PowerBadgeVisual: React.FC<{
     shape === 'rave-wing' ||
     shape === 'lumi-wing' ||
     shape === 'vant-wing' ||
-    shape === 'chel-wing'
+    shape === 'chel-wing' ||
+    shape === 'kits-wing' ||
+    shape === 'arac-wing' ||
+    shape === 'cele-wing' ||
+    shape === 'halv-wing' ||
+    shape === 'sekh-wing' ||
+    shape === 'myce-wing' ||
+    shape === 'neph-wing' ||
+    shape === 'goro-wing' ||
+    shape === 'neri-wing' ||
+    shape === 'vals-wing' ||
+    shape === 'uros-wing' ||
+    shape === 'somn-wing' ||
+    shape === 'antl-wing' ||
+    shape === 'kark-wing' ||
+    shape === 'lili-wing' ||
+    shape === 'vexh-wing' ||
+    shape === 'zafi-wing' ||
+    shape === 'elka-wing'
   ) {
     const wingTheme =
       shape === 'rftw-wing'
@@ -3889,6 +4177,42 @@ export const PowerBadgeVisual: React.FC<{
         ? { wing: '#9a3412', stroke: '#fdba74', core: '#2c0d04', ring: '#fbbf24' }
         : shape === 'chel-wing'
         ? { wing: '#0c4a6e', stroke: '#7dd3fc', core: '#041e2e', ring: '#4ade80' }
+        : shape === 'kits-wing'
+        ? { wing: '#5b21b6', stroke: '#c4b5fd', core: '#1e1033', ring: '#fde047' }
+        : shape === 'arac-wing'
+        ? { wing: '#581c87', stroke: '#d8b4fe', core: '#17052b', ring: '#84cc16' }
+        : shape === 'cele-wing'
+        ? { wing: '#b45309', stroke: '#fde68a', core: '#2b1503', ring: '#7dd3fc' }
+        : shape === 'halv-wing'
+        ? { wing: '#7c2d12', stroke: '#bae6fd', core: '#220a03', ring: '#38bdf8' }
+        : shape === 'sekh-wing'
+        ? { wing: '#92400e', stroke: '#fcd34d', core: '#2e1904', ring: '#2dd4bf' }
+        : shape === 'myce-wing'
+        ? { wing: '#86198f', stroke: '#f0abfc', core: '#2a0a2e', ring: '#a3e635' }
+        : shape === 'neph-wing'
+        ? { wing: '#3730a3', stroke: '#a5b4fc', core: '#0d0b2e', ring: '#f9a8d4' }
+        : shape === 'goro-wing'
+        ? { wing: '#991b1b', stroke: '#fca5a5', core: '#2a0505', ring: '#f59e0b' }
+        : shape === 'neri-wing'
+        ? { wing: '#075985', stroke: '#7dd3fc', core: '#041e33', ring: '#facc15' }
+        : shape === 'vals-wing'
+        ? { wing: '#be185d', stroke: '#fbcfe8', core: '#33061c', ring: '#fbbf24' }
+        : shape === 'uros-wing'
+        ? { wing: '#3f6212', stroke: '#bef264', core: '#1a2e05', ring: '#f97316' }
+        : shape === 'somn-wing'
+        ? { wing: '#4338ca', stroke: '#c7d2fe', core: '#141036', ring: '#fde68a' }
+        : shape === 'antl-wing'
+        ? { wing: '#7c2d12', stroke: '#fdba74', core: '#220a03', ring: '#5eead4' }
+        : shape === 'kark-wing'
+        ? { wing: '#155e75', stroke: '#a5f3fc', core: '#04252e', ring: '#facc15' }
+        : shape === 'lili-wing'
+        ? { wing: '#9d174d', stroke: '#f9a8d4', core: '#2e0714', ring: '#fb923c' }
+        : shape === 'vexh-wing'
+        ? { wing: '#334155', stroke: '#cbd5e1', core: '#0f172a', ring: '#a855f7' }
+        : shape === 'zafi-wing'
+        ? { wing: '#be123c', stroke: '#fecdd3', core: '#2a060f', ring: '#2dd4bf' }
+        : shape === 'elka-wing'
+        ? { wing: '#14532d', stroke: '#bbf7d0', core: '#052e16', ring: '#fbbf24' }
         : shape === 'vwng-wing'
         ? { wing: '#1e0b3b', stroke: '#f3e8ff', core: '#0f0521', ring: '#22d3ee' }
         : shape === 'cind-wing'
@@ -4001,7 +4325,25 @@ export const PowerBadgeVisual: React.FC<{
     shape === 'rave-shield' ||
     shape === 'lumi-shield' ||
     shape === 'vant-shield' ||
-    shape === 'chel-shield'
+    shape === 'chel-shield' ||
+    shape === 'kits-shield' ||
+    shape === 'arac-shield' ||
+    shape === 'cele-shield' ||
+    shape === 'halv-shield' ||
+    shape === 'sekh-shield' ||
+    shape === 'myce-shield' ||
+    shape === 'neph-shield' ||
+    shape === 'goro-shield' ||
+    shape === 'neri-shield' ||
+    shape === 'vals-shield' ||
+    shape === 'uros-shield' ||
+    shape === 'somn-shield' ||
+    shape === 'antl-shield' ||
+    shape === 'kark-shield' ||
+    shape === 'lili-shield' ||
+    shape === 'vexh-shield' ||
+    shape === 'zafi-shield' ||
+    shape === 'elka-shield'
   ) {
     const shieldTheme =
       shape === 'rftw-shield'
@@ -4028,6 +4370,42 @@ export const PowerBadgeVisual: React.FC<{
         ? { outer: '#9a3412', stroke: '#fdba74', inner: '#2c0d04', trim: '#f97316' }
         : shape === 'chel-shield'
         ? { outer: '#075985', stroke: '#7dd3fc', inner: '#041e2e', trim: '#0284c7' }
+        : shape === 'kits-shield'
+        ? { outer: '#5b21b6', stroke: '#c4b5fd', inner: '#1e1033', trim: '#8b5cf6' }
+        : shape === 'arac-shield'
+        ? { outer: '#581c87', stroke: '#d8b4fe', inner: '#17052b', trim: '#a855f7' }
+        : shape === 'cele-shield'
+        ? { outer: '#b45309', stroke: '#fde68a', inner: '#2b1503', trim: '#fbbf24' }
+        : shape === 'halv-shield'
+        ? { outer: '#9a3412', stroke: '#bae6fd', inner: '#220a03', trim: '#ea580c' }
+        : shape === 'sekh-shield'
+        ? { outer: '#92400e', stroke: '#fcd34d', inner: '#2e1904', trim: '#d97706' }
+        : shape === 'myce-shield'
+        ? { outer: '#86198f', stroke: '#f0abfc', inner: '#2a0a2e', trim: '#d946ef' }
+        : shape === 'neph-shield'
+        ? { outer: '#3730a3', stroke: '#a5b4fc', inner: '#0d0b2e', trim: '#6366f1' }
+        : shape === 'goro-shield'
+        ? { outer: '#991b1b', stroke: '#fca5a5', inner: '#2a0505', trim: '#dc2626' }
+        : shape === 'neri-shield'
+        ? { outer: '#075985', stroke: '#7dd3fc', inner: '#041e33', trim: '#0ea5e9' }
+        : shape === 'vals-shield'
+        ? { outer: '#be185d', stroke: '#fbcfe8', inner: '#33061c', trim: '#f472b6' }
+        : shape === 'uros-shield'
+        ? { outer: '#3f6212', stroke: '#bef264', inner: '#1a2e05', trim: '#65a30d' }
+        : shape === 'somn-shield'
+        ? { outer: '#4338ca', stroke: '#c7d2fe', inner: '#141036', trim: '#818cf8' }
+        : shape === 'antl-shield'
+        ? { outer: '#7c2d12', stroke: '#fdba74', inner: '#220a03', trim: '#c2410c' }
+        : shape === 'kark-shield'
+        ? { outer: '#155e75', stroke: '#a5f3fc', inner: '#04252e', trim: '#22d3ee' }
+        : shape === 'lili-shield'
+        ? { outer: '#9d174d', stroke: '#f9a8d4', inner: '#2e0714', trim: '#db2777' }
+        : shape === 'vexh-shield'
+        ? { outer: '#334155', stroke: '#cbd5e1', inner: '#0f172a', trim: '#64748b' }
+        : shape === 'zafi-shield'
+        ? { outer: '#be123c', stroke: '#fecdd3', inner: '#2a060f', trim: '#fb7185' }
+        : shape === 'elka-shield'
+        ? { outer: '#14532d', stroke: '#bbf7d0', inner: '#052e16', trim: '#16a34a' }
         : shape === 'vwng-shield'
         ? { outer: '#1e0b3b', stroke: '#a5f3fc', inner: '#0f0521', trim: '#7e22ce' }
         : shape === 'cind-shield'
@@ -4138,7 +4516,25 @@ export const PowerBadgeVisual: React.FC<{
     shape === 'rave-star' ||
     shape === 'lumi-star' ||
     shape === 'vant-star' ||
-    shape === 'chel-star'
+    shape === 'chel-star' ||
+    shape === 'kits-star' ||
+    shape === 'arac-star' ||
+    shape === 'cele-star' ||
+    shape === 'halv-star' ||
+    shape === 'sekh-star' ||
+    shape === 'myce-star' ||
+    shape === 'neph-star' ||
+    shape === 'goro-star' ||
+    shape === 'neri-star' ||
+    shape === 'vals-star' ||
+    shape === 'uros-star' ||
+    shape === 'somn-star' ||
+    shape === 'antl-star' ||
+    shape === 'kark-star' ||
+    shape === 'lili-star' ||
+    shape === 'vexh-star' ||
+    shape === 'zafi-star' ||
+    shape === 'elka-star'
   ) {
     const starTheme =
       shape === 'rftw-star'
@@ -4165,6 +4561,42 @@ export const PowerBadgeVisual: React.FC<{
         ? { rays: '#9a3412', stroke: '#ffffff', core: '#2c0d04', ring: '#fbbf24' }
         : shape === 'chel-star'
         ? { rays: '#0c4a6e', stroke: '#ffffff', core: '#041e2e', ring: '#4ade80' }
+        : shape === 'kits-star'
+        ? { rays: '#5b21b6', stroke: '#ffffff', core: '#1e1033', ring: '#fde047' }
+        : shape === 'arac-star'
+        ? { rays: '#581c87', stroke: '#ffffff', core: '#17052b', ring: '#84cc16' }
+        : shape === 'cele-star'
+        ? { rays: '#b45309', stroke: '#ffffff', core: '#2b1503', ring: '#7dd3fc' }
+        : shape === 'halv-star'
+        ? { rays: '#7c2d12', stroke: '#ffffff', core: '#220a03', ring: '#38bdf8' }
+        : shape === 'sekh-star'
+        ? { rays: '#92400e', stroke: '#ffffff', core: '#2e1904', ring: '#2dd4bf' }
+        : shape === 'myce-star'
+        ? { rays: '#86198f', stroke: '#ffffff', core: '#2a0a2e', ring: '#a3e635' }
+        : shape === 'neph-star'
+        ? { rays: '#3730a3', stroke: '#ffffff', core: '#0d0b2e', ring: '#f9a8d4' }
+        : shape === 'goro-star'
+        ? { rays: '#991b1b', stroke: '#ffffff', core: '#2a0505', ring: '#f59e0b' }
+        : shape === 'neri-star'
+        ? { rays: '#075985', stroke: '#ffffff', core: '#041e33', ring: '#facc15' }
+        : shape === 'vals-star'
+        ? { rays: '#be185d', stroke: '#ffffff', core: '#33061c', ring: '#fbbf24' }
+        : shape === 'uros-star'
+        ? { rays: '#3f6212', stroke: '#ffffff', core: '#1a2e05', ring: '#f97316' }
+        : shape === 'somn-star'
+        ? { rays: '#4338ca', stroke: '#ffffff', core: '#141036', ring: '#fde68a' }
+        : shape === 'antl-star'
+        ? { rays: '#7c2d12', stroke: '#ffffff', core: '#220a03', ring: '#5eead4' }
+        : shape === 'kark-star'
+        ? { rays: '#155e75', stroke: '#ffffff', core: '#04252e', ring: '#facc15' }
+        : shape === 'lili-star'
+        ? { rays: '#9d174d', stroke: '#ffffff', core: '#2e0714', ring: '#fb923c' }
+        : shape === 'vexh-star'
+        ? { rays: '#334155', stroke: '#ffffff', core: '#0f172a', ring: '#a855f7' }
+        : shape === 'zafi-star'
+        ? { rays: '#be123c', stroke: '#ffffff', core: '#2a060f', ring: '#2dd4bf' }
+        : shape === 'elka-star'
+        ? { rays: '#14532d', stroke: '#ffffff', core: '#052e16', ring: '#fbbf24' }
         : shape === 'vwng-star'
         ? { rays: '#1e0b3b', stroke: '#ffffff', core: '#0f0521', ring: '#22d3ee' }
         : shape === 'cind-star'
