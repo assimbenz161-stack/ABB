@@ -2410,6 +2410,14 @@ export interface CardData {
   customAttackStripUrl?: string;
   /** Frame count in customAttackStripUrl (default 6). */
   customAttackFrameCount?: number;
+  /** Multi-row 2D atlas column count for extended Infinity Extract Y sheets. */
+  customAttackCols?: number;
+  /** Multi-row 2D atlas row count for extended Infinity Extract Y sheets. */
+  customAttackRows?: number;
+  /** Optional transparent WebM alpha video URL exported from Movie Studio for attack playback. */
+  customAttackWebmUrl?: string;
+  /** Optional UV & cinema shader FX configuration for this attack sequence. */
+  customAttackUvFx?: ExtractYUvFxConfig;
   /** When true, a custom-movie-gif hides and replaces the static card art during strike (Extract Y mode). */
   customAttackReplacesCard?: boolean;
   /** Custom attack overlay width % relative to the card slot (default 145). */
@@ -2432,6 +2440,14 @@ export interface CardData {
   customSummonStripUrl?: string;
   /** Frame count in customSummonStripUrl (default 6). */
   customSummonFrameCount?: number;
+  /** Multi-row 2D atlas column count for extended Infinity Extract Y summon sheets. */
+  customSummonCols?: number;
+  /** Multi-row 2D atlas row count for extended Infinity Extract Y summon sheets. */
+  customSummonRows?: number;
+  /** Optional transparent WebM alpha video URL exported from Movie Studio for summon playback. */
+  customSummonWebmUrl?: string;
+  /** Optional UV & cinema shader FX configuration for this summon sequence. */
+  customSummonUvFx?: ExtractYUvFxConfig;
   /** When true, custom summon sequence replaces the static card shell during emergence. */
   customSummonReplacesCard?: boolean;
   /** Custom summon overlay width % relative to the card slot. */
@@ -2454,6 +2470,14 @@ export interface CardData {
   customAbilityStripUrl?: string;
   /** Frame count in customAbilityStripUrl (default 6). */
   customAbilityFrameCount?: number;
+  /** Multi-row 2D atlas column count for extended Infinity Extract Y ability sheets. */
+  customAbilityCols?: number;
+  /** Multi-row 2D atlas row count for extended Infinity Extract Y ability sheets. */
+  customAbilityRows?: number;
+  /** Optional transparent WebM alpha video URL exported from Movie Studio for ability playback. */
+  customAbilityWebmUrl?: string;
+  /** Optional UV & cinema shader FX configuration for this ability sequence. */
+  customAbilityUvFx?: ExtractYUvFxConfig;
   /** When true, custom ability sequence replaces static card art while activating. */
   customAbilityReplacesCard?: boolean;
   /** Custom ability overlay width % relative to the card slot. */
@@ -2466,9 +2490,31 @@ export interface CardData {
   customAbilityCenterTopPct?: number;
 }
 
+export interface ExtractYUvFxConfig {
+  /** UV plasma ripple / lens wave intensity (0 to 1). */
+  uvWaveIntensity: number;
+  /** Rim-light bloom / edge luminance halo (0 to 1). */
+  rimBloom: number;
+  /** Optical motion-smear crossfade trail (0 to 1). */
+  motionSmear: number;
+  /** Subtle chromatic aberration around high-energy strikes (0 to 1). */
+  chromaticEdge: number;
+  /** Edge spill suppression / black fringe cleaner (0 to 1). */
+  spillSuppression: number;
+}
+
+export type ExtractYExportFormat =
+  | 'webp'
+  | 'webm'
+  | 'mp4'
+  | 'atlas-webp'
+  | 'atlas-png'
+  | 'gif';
+
 export type CardAttackSequenceId =
   | 'none'
   | 'terrabane-hammer-strike'
+  | 'terrabane-hammer-infinity-12'
   | 'terrabane-lvl1-xxv-breakout-strike'
   | 'terrabane-lvl2-monolith-quake'
   | 'terrabane-lvl2-basalt-cleave'
@@ -2481,6 +2527,8 @@ export type CardSummonSequenceId =
   | 'none'
   | 'terrabane-summon-rise'
   | 'malakor-summon-erupt'
+  | 'frostveil-summon-rift'
+  | 'voltreaver-summon-surge'
   | 'custom-movie-summon';
 
 export type CardAbilitySequenceId =
@@ -2491,7 +2539,7 @@ export type CardAbilitySequenceId =
 export interface ExtractYPreset {
   id: string;
   name: string;
-  characterKey: 'malakor' | 'terrabane';
+  characterKey: 'malakor' | 'terrabane' | 'frostveil' | 'voltreaver';
   mode: 'summon' | 'ability' | 'attack';
   vfxCategory: BattlefieldVfxCategoryId;
   vfxIntensity: number;
@@ -2524,6 +2572,10 @@ export interface CharacterAbilityPreset {
   customAbilityGifUrl?: string;
   customAbilityStripUrl?: string;
   customAbilityFrameCount?: number;
+  customAbilityCols?: number;
+  customAbilityRows?: number;
+  customAbilityWebmUrl?: string;
+  customAbilityUvFx?: ExtractYUvFxConfig;
   customAbilityReplacesCard?: boolean;
   customAbilityBoxWidthPct?: number;
   customAbilityBoxHeightPct?: number;
@@ -2535,6 +2587,10 @@ export interface CharacterAbilityPreset {
   customSummonGifUrl?: string;
   customSummonStripUrl?: string;
   customSummonFrameCount?: number;
+  customSummonCols?: number;
+  customSummonRows?: number;
+  customSummonWebmUrl?: string;
+  customSummonUvFx?: ExtractYUvFxConfig;
   customSummonReplacesCard?: boolean;
   customSummonBoxWidthPct?: number;
   customSummonBoxHeightPct?: number;
@@ -2546,6 +2602,10 @@ export interface CharacterAbilityPreset {
   customAttackGifUrl?: string;
   customAttackStripUrl?: string;
   customAttackFrameCount?: number;
+  customAttackCols?: number;
+  customAttackRows?: number;
+  customAttackWebmUrl?: string;
+  customAttackUvFx?: ExtractYUvFxConfig;
   customAttackReplacesCard?: boolean;
   customAttackBoxWidthPct?: number;
   customAttackBoxHeightPct?: number;
@@ -2967,8 +3027,57 @@ export interface GameSettings {
   disableRarityEffectButton?: boolean;
   /** High-fidelity 3D WebGPU / WebGL2 rendering & shader pipeline settings (configured in Advanced Options). */
   advancedGraphics?: AdvancedGraphicsSettings;
+  /** Real-time Arena Explore camera, atmosphere, shadow, UV shader & UI inspector settings. */
+  arenaExplore?: ArenaExploreSettings;
   /** Open/closed state of each collapsible Options block, saved by block id. */
   optionsSectionsOpen: Record<string, boolean>;
+}
+
+export interface ArenaExploreSettings {
+  /** 3D camera distance along Z axis (16 to 34, default 24). */
+  cameraDistance: number;
+  /** 3D camera vertical tilt pitch in degrees (-25 to 25, default 0). */
+  cameraPitchDeg: number;
+  /** 3D camera horizontal orbit yaw in degrees (-25 to 25, default 0). */
+  cameraYawDeg: number;
+  /** 3D camera field of view in degrees (24 to 56, default 36). */
+  cameraFov: number;
+  /** Cursor parallax responsiveness multiplier (0.0 to 2.0, default 1.0). */
+  parallaxStrength: number;
+  /** Arena backdrop texture brightness multiplier (0.25 to 1.6, default 1.0). */
+  backdropBrightness: number;
+  /** Arena edge radial vignette darkness opacity (0.0 to 1.0, default 0.74). */
+  vignetteOpacity: number;
+  /** Arena 3D torch light & halo glow intensity multiplier (0.0 to 2.0, default 1.0). */
+  torchIntensity: number;
+  /** Enable or disable atmospheric wall torch glows on the arena. */
+  showTorchGlows: boolean;
+  /** Enable or disable the glowing molten center lane divider. */
+  showCenterDivider: boolean;
+  /** Enable or disable the 3D rune ring & obsidian medallion halo. */
+  showMedallionHalo: boolean;
+  /** Ambient 3D floating ember/dust emission rate (0.0 to 2.0, default 1.0). */
+  ambientEmberRate: number;
+  /** Enable or disable tabletop card contact shadows. */
+  showCardShadows: boolean;
+  /** Tabletop card shadow opacity (0.0 to 1.0, default 0.72). */
+  cardShadowOpacity: number;
+  /** Enable or disable field card hover zoom response. */
+  hoverZoomEnabled: boolean;
+  /** UV wave & heat-shimmer shader distortion strength (0.0 to 2.0, default 0.65). */
+  uvDistortionStrength: number;
+  /** UV procedural edge rim glow strength (0.0 to 2.0, default 1.0). */
+  uvRimGlow: number;
+  /** Show the live 3D/2D targeting arc spline during Strike Mode. */
+  showTargetingSpline: boolean;
+  /** Show crisp target lock diamond indicators on valid Strike Mode targets. */
+  showTargetIndicators: boolean;
+  /** Show expected damage and LETHAL forecast readout on hovered valid targets. */
+  showTargetDamagePreview: boolean;
+  /** Show left/right Deck & Graveyard stone piles on the battle mat. */
+  showSidePiles: boolean;
+  /** Show the top Explain & Battle Status banner. */
+  showExplainBanner: boolean;
 }
 
 export type GraphicsQualityPreset = 'low' | 'medium' | 'high' | 'ultra' | 'max';

@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Heart, Home, LogOut, Maximize2, Minimize2, Play, RotateCcw, Settings, Skull, Swords, Trophy, X, Zap } from 'lucide-react';
+import { Compass, Heart, Home, LogOut, Maximize2, Minimize2, Play, RotateCcw, Settings, Skull, Swords, Trophy, X, Zap } from 'lucide-react';
 import type {
+  ArenaExploreSettings,
+  BattleBoardUnit,
   BattleGridSnapshot,
   CardData,
   CardWheelSlot,
@@ -39,9 +41,12 @@ import {
 } from '../game/targetImpactVisuals';
 import {
   DEFAULT_ADVANCED_GRAPHICS,
+  DEFAULT_ARENA_EXPLORE,
+  clampNumber,
   formatCombatAttackBanner,
   formatStatDisplay,
   formatWheelAbilityBanner,
+  getElementalMultiplier,
   getExplainBannerText,
 } from '../game/cardLogic';
 import { getCardStyleSpec } from '../game/cardForgeStyles';
@@ -106,6 +111,7 @@ interface TacticalBattleViewProps {
   targetImpacts?: TargetImpactsMap;
   onExitToMenu: () => void;
   onOpenSettings: () => void;
+  onUpdateSettings?: (next: GameSettings) => void;
   onGameStateChange: (state: 'playing' | 'paused' | 'gameover') => void;
 }
 
@@ -206,9 +212,21 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
   targetImpacts: targetImpactsProp,
   onExitToMenu,
   onOpenSettings,
+  onUpdateSettings,
   onGameStateChange,
 }) => {
   const activeTargetImpacts = targetImpactsProp ?? loadPersistedTargetImpacts();
+  const [arenaExploreOpen, setArenaExploreOpen] = useState(false);
+  const arenaExplore = settings.arenaExplore ?? DEFAULT_ARENA_EXPLORE;
+  const updateArenaExplore = useCallback(
+    (patch: Partial<ArenaExploreSettings>) => {
+      onUpdateSettings?.({
+        ...settings,
+        arenaExplore: { ...arenaExplore, ...patch },
+      });
+    },
+    [arenaExplore, onUpdateSettings, settings]
+  );
   const [grid, setGrid] = useState<BattleGridState>(() =>
     createInitialBattleGridState(
       allCards,
@@ -3020,6 +3038,28 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
     : null;
   const selectedTargetColor = getTargetColor(selectedAttackerUnit);
   const selectedIsHealer = selectedActiveMode === 'heal' || selectedActiveMode === 'shield';
+  const computeStrikeForecast = (
+    targetUnit: BattleBoardUnit,
+    targetSlotIndex: number
+  ): { damage: number; lethal: boolean } | null => {
+    if (phase !== 'player' || !selectedAttackerUnit || selectedAttackerUnit.hasAttacked) {
+      return null;
+    }
+    const mode = selectedActiveMode ?? 'strike';
+    const elemMult = getElementalMultiplier(selectedAttackerUnit.card.element, targetUnit.card.element);
+    const rawBase = Math.round(selectedAttackerUnit.attack * 0.62 * elemMult);
+    const modeFactor =
+      mode === 'lightning' ? 1.15 : mode === 'heal' ? 0.85 : mode === 'shield' ? 0.9 : 1;
+    const damage = clampNumber(Math.round(rawBase * modeFactor), 6, 560);
+    const isProtected =
+      Boolean(settings.heroesNeverDie) &&
+      (targetUnit.isCommander || targetSlotIndex === 4) &&
+      settings.heroesNeverDieScope === 'both';
+    return {
+      damage,
+      lethal: !isProtected && damage >= targetUnit.currentHealth,
+    };
+  };
   const draggingBoardUnit =
     dragSource?.type === 'board' ? grid.playerBoard[dragSource.slot] : null;
   const activeHandIndexForSummon =
@@ -3090,13 +3130,13 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
         src={arenaBgSrc}
         alt="Underground Cavern Tactical Battlefield"
         referrerPolicy="no-referrer"
-        className="pointer-events-none fixed inset-0 w-full h-full object-cover"
+        className="pointer-events-none fixed inset-0 w-full h-full object-cover transition-[filter] duration-150"
+        style={{ filter: `brightness(${arenaExplore.backdropBrightness})` }}
       />
       <div
         className="pointer-events-none fixed inset-0"
         style={{
-          background:
-            'radial-gradient(circle at 50% 48%, rgba(8,10,14,0.12) 0%, rgba(7,8,11,0.74) 100%)',
+          background: `radial-gradient(circle at 50% 48%, rgba(8,10,14,0.10) 0%, rgba(7,8,11,${arenaExplore.vignetteOpacity.toFixed(2)}) 100%)`,
         }}
       />
 
@@ -3113,21 +3153,27 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
       )}
 
       {/* Atmospheric Cavern Torchlight Rim Glows */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed -left-16 top-[22%] w-64 h-64 rounded-full blur-2xl animate-torch-flicker"
-        style={{
-          background: 'radial-gradient(circle, rgba(249,115,22,0.34) 0%, transparent 70%)',
-        }}
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed -right-16 top-[22%] w-64 h-64 rounded-full blur-2xl animate-torch-flicker"
-        style={{
-          animationDelay: '1.3s',
-          background: 'radial-gradient(circle, rgba(249,115,22,0.34) 0%, transparent 70%)',
-        }}
-      />
+      {arenaExplore.showTorchGlows && (
+        <>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none fixed -left-16 top-[22%] w-64 h-64 rounded-full blur-2xl animate-torch-flicker"
+            style={{
+              opacity: Math.min(1, arenaExplore.torchIntensity),
+              background: 'radial-gradient(circle, rgba(249,115,22,0.34) 0%, transparent 70%)',
+            }}
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none fixed -right-16 top-[22%] w-64 h-64 rounded-full blur-2xl animate-torch-flicker"
+            style={{
+              opacity: Math.min(1, arenaExplore.torchIntensity),
+              animationDelay: '1.3s',
+              background: 'radial-gradient(circle, rgba(249,115,22,0.34) 0%, transparent 70%)',
+            }}
+          />
+        </>
+      )}
 
       {/* WebGPU / WebGL2 3D Arena, TSL Card Shaders & GPU Particle Engine */}
       {enable3dPipeline && (
@@ -3162,7 +3208,7 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
       <BattleVfxCanvas ref={canvasVfxRef} />
 
 
-      {/* Discreet Top-Right Return-To-Menu Edge Hot-Zone (auto-shows/hides on hover) */}
+      {/* Top-Right Field Utility Buttons (Matte Grey, Always Visible) */}
       <div className="fixed top-0 right-0 w-12 z-50 flex flex-col items-end justify-start p-1.5 gap-1.5">
         <button
           type="button"
@@ -3174,7 +3220,7 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
           }}
           aria-label="Return to Main Menu"
           title="Return to Main Menu (Esc for Pause)"
-          className="w-7 h-7 rounded-md flex items-center justify-center bg-[#1c1612]/90 border border-[#8a6a3e]/85 text-[#e7cf9e] opacity-25 md:opacity-15 hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-200 cursor-pointer shadow-lg"
+          className="w-7 h-7 rounded-md flex items-center justify-center bg-[#23272e]/95 border border-[#565d6a] text-[#d6dbe4] hover:bg-[#313640] hover:border-[#8e96a6] hover:text-white opacity-100 transition-colors duration-150 cursor-pointer shadow-lg"
         >
           <LogOut className="w-3.5 h-3.5" />
         </button>
@@ -3188,7 +3234,7 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
           }}
           aria-label="Open Settings"
           title="Open Settings"
-          className="w-7 h-7 rounded-md flex items-center justify-center bg-[#1c1612]/90 border border-[#8a6a3e]/85 text-[#e7cf9e] opacity-25 md:opacity-15 hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-200 cursor-pointer shadow-lg"
+          className="w-7 h-7 rounded-md flex items-center justify-center bg-[#23272e]/95 border border-[#565d6a] text-[#d6dbe4] hover:bg-[#313640] hover:border-[#8e96a6] hover:text-white opacity-100 transition-colors duration-150 cursor-pointer shadow-lg"
         >
           <Settings className="w-3.5 h-3.5" />
         </button>
@@ -3202,7 +3248,7 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
           }}
           aria-label="Restart Match"
           title="Restart Match"
-          className="w-7 h-7 rounded-md flex items-center justify-center bg-[#1c1612]/90 border border-[#8a6a3e]/85 text-[#e7cf9e] opacity-25 md:opacity-15 hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-200 cursor-pointer shadow-lg"
+          className="w-7 h-7 rounded-md flex items-center justify-center bg-[#23272e]/95 border border-[#565d6a] text-[#d6dbe4] hover:bg-[#313640] hover:border-[#8e96a6] hover:text-white opacity-100 transition-colors duration-150 cursor-pointer shadow-lg"
         >
           <RotateCcw className="w-3.5 h-3.5" />
         </button>
@@ -3216,7 +3262,7 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
           }}
           aria-label={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
           title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
-          className="w-7 h-7 rounded-md flex items-center justify-center bg-[#1c1612]/90 border border-[#8a6a3e]/85 text-[#e7cf9e] opacity-25 md:opacity-15 hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-200 cursor-pointer shadow-lg"
+          className="w-7 h-7 rounded-md flex items-center justify-center bg-[#23272e]/95 border border-[#565d6a] text-[#d6dbe4] hover:bg-[#313640] hover:border-[#8e96a6] hover:text-white opacity-100 transition-colors duration-150 cursor-pointer shadow-lg"
         >
           {isFullscreen ? (
             <Minimize2 className="w-3.5 h-3.5" />
@@ -3224,11 +3270,230 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
             <Maximize2 className="w-3.5 h-3.5" />
           )}
         </button>
+        {onUpdateSettings && (
+          <button
+            type="button"
+            tabIndex={-1}
+            data-testid="arena-explore-toggle"
+            onClick={(e) => {
+              e.currentTarget.blur();
+              soundEngine.playClick();
+              setArenaExploreOpen((v) => !v);
+            }}
+            aria-label="Arena Explore Controls"
+            aria-expanded={arenaExploreOpen}
+            title="Arena Explore — Live Camera, Shadows, Shaders & HUD Layers"
+            className={`w-7 h-7 rounded-md flex items-center justify-center border opacity-100 transition-colors duration-150 cursor-pointer shadow-lg ${
+              arenaExploreOpen
+                ? 'bg-[#3c424f] border-[#a4adb9] text-white'
+                : 'bg-[#23272e]/95 border-[#565d6a] text-[#d6dbe4] hover:bg-[#313640] hover:border-[#8e96a6] hover:text-white'
+            }`}
+          >
+            <Compass className="w-3.5 h-3.5" />
+          </button>
+        )}
       </div>
+
+      {/* Live Arena Explore Inspector Drawer */}
+      {arenaExploreOpen && onUpdateSettings && (
+        <aside
+          data-testid="arena-explore-drawer"
+          aria-label="Arena Explore Live Inspector"
+          className="fixed top-2 right-11 z-[72] w-[320px] sm:w-[360px] max-h-[82dvh] overflow-y-auto fantasy-panel rounded-lg p-3.5 space-y-3 shadow-[0_18px_46px_rgba(0,0,0,0.95)] border border-amber-500/45"
+        >
+          <div className="flex items-center justify-between gap-2 border-b border-[#4b3a26] pb-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <Compass className="w-4 h-4 text-amber-300 shrink-0" />
+              <span className="font-display text-xs font-bold tracking-wider text-[#f3cf88] truncate">
+                ARENA EXPLORE
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playToggle(false);
+                  onUpdateSettings({ ...settings, arenaExplore: { ...DEFAULT_ARENA_EXPLORE } });
+                }}
+                className="px-2 py-1 rounded border border-[#6e563a] bg-[#2a2420] text-[9.5px] font-display font-bold tracking-wider text-[#d9ccb4] hover:border-amber-400 cursor-pointer"
+              >
+                RESET
+              </button>
+              <button
+                type="button"
+                onClick={() => setArenaExploreOpen(false)}
+                aria-label="Close Arena Explore"
+                className="p-1 rounded border border-[#5a442e] bg-[#181310] text-[#c8b99f] hover:text-amber-200 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+
+          {/* Stage Presets */}
+          <div className="grid grid-cols-2 gap-1.5">
+            {(
+              [
+                {
+                  id: 'default',
+                  label: 'DEFAULT CINEMA',
+                  patch: { ...DEFAULT_ARENA_EXPLORE },
+                },
+                {
+                  id: 'tactical',
+                  label: 'TACTICAL CLEAN',
+                  patch: {
+                    ...DEFAULT_ARENA_EXPLORE,
+                    cameraPitchDeg: 0,
+                    cameraYawDeg: 0,
+                    cameraFov: 35,
+                    parallaxStrength: 0.35,
+                    showTorchGlows: false,
+                    showMedallionHalo: false,
+                    ambientEmberRate: 0.2,
+                    cardShadowOpacity: 0.45,
+                    uvDistortionStrength: 0.25,
+                    uvRimGlow: 0.65,
+                  },
+                },
+                {
+                  id: 'minimal',
+                  label: 'MINIMAL FOG',
+                  patch: {
+                    ...DEFAULT_ARENA_EXPLORE,
+                    backdropBrightness: 0.68,
+                    vignetteOpacity: 0.88,
+                    showTorchGlows: false,
+                    showCenterDivider: false,
+                    showMedallionHalo: false,
+                    ambientEmberRate: 0.4,
+                    showSidePiles: false,
+                  },
+                },
+                {
+                  id: 'showcase',
+                  label: 'TRAILER SHOWCASE',
+                  patch: {
+                    ...DEFAULT_ARENA_EXPLORE,
+                    cameraDistance: 21,
+                    cameraPitchDeg: 10,
+                    cameraYawDeg: -6,
+                    cameraFov: 40,
+                    parallaxStrength: 1.5,
+                    backdropBrightness: 1.15,
+                    vignetteOpacity: 0.65,
+                    torchIntensity: 1.65,
+                    ambientEmberRate: 1.75,
+                    cardShadowOpacity: 0.85,
+                    uvDistortionStrength: 1.35,
+                    uvRimGlow: 1.65,
+                  },
+                },
+              ] as const
+            ).map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  onUpdateSettings({ ...settings, arenaExplore: preset.patch });
+                }}
+                className="px-2 py-1.5 rounded border border-[#5a442e] bg-[#181310] hover:border-amber-400/80 text-[9.5px] font-display font-bold tracking-wider text-[#e9d8b8] cursor-pointer text-center"
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Continuous Camera, Atmosphere & Shader Sliders */}
+          <div className="space-y-2 border-t border-[#4b3a26] pt-2">
+            {[
+              { key: 'cameraDistance', label: 'CAMERA DISTANCE', min: 16, max: 34, step: 0.5, unit: 'm' },
+              { key: 'cameraPitchDeg', label: 'CAMERA PITCH', min: -25, max: 25, step: 1, unit: '°' },
+              { key: 'cameraYawDeg', label: 'CAMERA YAW', min: -25, max: 25, step: 1, unit: '°' },
+              { key: 'cameraFov', label: 'CAMERA FOV', min: 24, max: 56, step: 1, unit: '°' },
+              { key: 'parallaxStrength', label: 'PARALLAX DEPTH', min: 0, max: 2, step: 0.05, unit: 'x' },
+              { key: 'backdropBrightness', label: 'CAVERN BRIGHTNESS', min: 0.25, max: 1.6, step: 0.05, unit: 'x' },
+              { key: 'vignetteOpacity', label: 'VIGNETTE DEPTH', min: 0, max: 1, step: 0.02, unit: '%' },
+              { key: 'torchIntensity', label: 'TORCH GLOW', min: 0, max: 2, step: 0.05, unit: 'x' },
+              { key: 'ambientEmberRate', label: 'EMBER RATE', min: 0, max: 2, step: 0.05, unit: 'x' },
+              { key: 'cardShadowOpacity', label: 'CARD SHADOWS', min: 0, max: 1, step: 0.02, unit: '%' },
+              { key: 'uvDistortionStrength', label: 'UV WAVE SHADER', min: 0, max: 2, step: 0.05, unit: 'x' },
+              { key: 'uvRimGlow', label: 'UV RIM BLOOM', min: 0, max: 2, step: 0.05, unit: 'x' },
+            ].map((slider) => {
+              const val = arenaExplore[slider.key as keyof ArenaExploreSettings] as number;
+              const pct = ((val - slider.min) / (slider.max - slider.min)) * 100;
+              const labelVal = slider.unit === '%' ? `${Math.round(val * 100)}%` : `${val}${slider.unit}`;
+              return (
+                <div key={slider.key} className="space-y-0.5">
+                  <div className="flex items-center justify-between text-[10px]">
+                    <span className="font-semibold text-[#d9ccb4]">{slider.label}</span>
+                    <span className="font-mono-nums font-bold text-amber-200 tabular-nums">
+                      {labelVal}
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={slider.min}
+                    max={slider.max}
+                    step={slider.step}
+                    value={val}
+                    onChange={(e) =>
+                      updateArenaExplore({ [slider.key]: Number(e.target.value) } as Partial<ArenaExploreSettings>)
+                    }
+                    aria-label={slider.label}
+                    className="fantasy-slider w-full cursor-pointer"
+                    style={{
+                      background: `linear-gradient(90deg, #e59a34 ${pct}%, #14100d ${pct}%)`,
+                    }}
+                  />
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Enable/Disable Feature Toggles */}
+          <div className="grid grid-cols-2 gap-1.5 border-t border-[#4b3a26] pt-2">
+            {[
+              { key: 'showTorchGlows', label: 'TORCH GLOWS' },
+              { key: 'showCenterDivider', label: 'CENTER DIVIDER' },
+              { key: 'showMedallionHalo', label: '3D RUNE HALO' },
+              { key: 'showCardShadows', label: 'CARD SHADOWS' },
+              { key: 'hoverZoomEnabled', label: 'HOVER ZOOM' },
+              { key: 'showTargetingSpline', label: 'TARGET SPLINE' },
+              { key: 'showTargetIndicators', label: 'LOCK BRACKETS' },
+              { key: 'showTargetDamagePreview', label: 'DMG FORECAST' },
+              { key: 'showSidePiles', label: 'DECK / GY PILES' },
+              { key: 'showExplainBanner', label: 'STATUS BANNER' },
+            ].map((toggle) => {
+              const active = Boolean(arenaExplore[toggle.key as keyof ArenaExploreSettings]);
+              return (
+                <button
+                  key={toggle.key}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => {
+                    soundEngine.playToggle(!active);
+                    updateArenaExplore({ [toggle.key]: !active } as Partial<ArenaExploreSettings>);
+                  }}
+                  className={`px-2 py-1.5 rounded border font-display text-[9px] font-bold tracking-wider flex items-center justify-between gap-1 cursor-pointer transition-colors ${
+                    active
+                      ? 'bg-emerald-950/60 border-emerald-400/70 text-emerald-200'
+                      : 'bg-[#181310] border-[#4b3a26] text-[#9b8c74] hover:border-[#7c5d39]'
+                  }`}
+                >
+                  <span className="truncate">{toggle.label}</span>
+                  <span>{active ? 'ON' : 'OFF'}</span>
+                </button>
+              );
+            })}
+          </div>
+        </aside>
+      )}
 
       {/* TOP EDGE & TOP ROW: Enemy Deck | Turn Banner overlapping Enemy Hand | Enemy Graveyard */}
       <header className="relative z-30 pt-1 pl-2.5 pr-10 md:px-6 flex items-start justify-between gap-2 shrink-0" style={{ contain: 'layout' }}>
-        <div className="hidden md:flex flex-col items-start gap-1">
+        <div className={`hidden md:flex flex-col items-start gap-1 transition-opacity duration-150 ${arenaExplore.showSidePiles ? '' : 'opacity-0 pointer-events-none'}`}>
           <div ref={enemyDeckRef} data-testid="enemy-deck" className="flex">
             <DeckPileWidget
               side="enemy"
@@ -3331,7 +3596,9 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
             return (
               <div
                 data-testid="explain-text-banner"
-                className={`relative z-20 -mb-1.5 sm:-mb-2.5 transition-all duration-150 select-none ${styleConf.container}`}
+                className={`relative z-20 -mb-1.5 sm:-mb-2.5 transition-all duration-150 select-none ${styleConf.container} ${
+                  arenaExplore.showExplainBanner ? '' : 'opacity-0 pointer-events-none'
+                }`}
               >
                 <h1
                   data-testid="battle-mode-turn-banner"
@@ -3370,7 +3637,7 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
           </div>
         </div>
 
-        <div className="hidden md:flex">
+        <div className={`hidden md:flex transition-opacity duration-150 ${arenaExplore.showSidePiles ? '' : 'opacity-0 pointer-events-none'}`}>
           <GraveyardPileWidget
             side="enemy"
             count={grid.enemyGraveyard.length}
@@ -3440,6 +3707,12 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
                   isSpent={unit.hasAttacked}
                   isDraggingActive={isDraggingActive}
                   hideBaseCardFor3D={is3dCardsActive && is3dSceneActive}
+                  showCardShadows={arenaExplore.showCardShadows}
+                  cardShadowOpacity={arenaExplore.cardShadowOpacity}
+                  showTargetIndicators={arenaExplore.showTargetIndicators}
+                  showTargetDamagePreview={arenaExplore.showTargetDamagePreview}
+                  targetDamageForecast={computeStrikeForecast(unit, idx)}
+                  hoverZoomEnabled={arenaExplore.hoverZoomEnabled}
                   animState={
                     heroRevealActive && idx === 4
                       ? 'summon'
@@ -3552,7 +3825,9 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
           <div
             data-testid="arena-center-divider"
             aria-hidden="true"
-            className="relative w-full max-w-[1320px] h-6 sm:h-7 flex items-center justify-center pointer-events-none select-none"
+            className={`relative w-full max-w-[1320px] h-6 sm:h-7 flex items-center justify-center pointer-events-none select-none transition-opacity duration-150 ${
+              arenaExplore.showCenterDivider ? '' : 'opacity-0'
+            }`}
           >
             {/* Cracked Stone Horizon Ledge & Glowing Runic Seam */}
             <div
@@ -3633,6 +3908,11 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
                   }
                   isDraggingActive={isDraggingActive}
                   hideBaseCardFor3D={is3dCardsActive && is3dSceneActive}
+                  showCardShadows={arenaExplore.showCardShadows}
+                  cardShadowOpacity={arenaExplore.cardShadowOpacity}
+                  showTargetIndicators={arenaExplore.showTargetIndicators}
+                  showTargetDamagePreview={arenaExplore.showTargetDamagePreview}
+                  hoverZoomEnabled={arenaExplore.hoverZoomEnabled}
                   draggable={phase === 'player' && !isPaused && !resultSnapshot}
                   onDragStart={(e) => {
                     closeHoverImmediately();
@@ -3762,11 +4042,6 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
                   ref={(el) => {
                     playerSlotRefs.current[idx] = el;
                   }}
-                  className={
-                    handDrag?.hoverSlot === idx
-                      ? 'rounded-[10px] ring-2 ring-amber-300 shadow-[0_0_24px_rgba(251,191,36,0.85)]'
-                      : undefined
-                  }
                 >
                   <EmptyBoardSlot
                     slotNumber={idx + 1}
@@ -3950,7 +4225,7 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
         </div>
 
         {/* Desktop Bottom-Left: Player Deck + Subtle Non-Blocking Status Hint */}
-        <div className="hidden md:flex flex-col items-start gap-1.5 min-w-0">
+        <div className={`hidden md:flex flex-col items-start gap-1.5 min-w-0 transition-opacity duration-150 ${arenaExplore.showSidePiles ? '' : 'opacity-0 pointer-events-none'}`}>
           <div className="pointer-events-none w-full max-w-[270px] px-2.5 py-0.5 rounded bg-[#14100e]/85 border border-[#5e4a31]/80 text-[10px] font-medium text-[#dfd0b4] truncate shadow">
             {combatLog}
           </div>
@@ -4177,14 +4452,16 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
               {phase === 'enemy' ? 'Enemy Acting...' : 'End Turn'}
             </button>
           </div>
-          <GraveyardPileWidget
-            side="player"
-            count={grid.playerGraveyard.length}
-            cachedArtMap={cachedArtMap}
-            pulse={graveyardPulse.player}
-            onClick={() => setInspectGraveyard('player')}
-            scale={settings.graveyardScale}
-          />
+          <div className={`transition-opacity duration-150 ${arenaExplore.showSidePiles ? '' : 'opacity-0 pointer-events-none'}`}>
+            <GraveyardPileWidget
+              side="player"
+              count={grid.playerGraveyard.length}
+              cachedArtMap={cachedArtMap}
+              pulse={graveyardPulse.player}
+              onClick={() => setInspectGraveyard('player')}
+              scale={settings.graveyardScale}
+            />
+          </div>
         </div>
       </footer>
 

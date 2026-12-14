@@ -23,10 +23,12 @@ import {
   Shield,
   Cpu,
   ArrowLeft,
+  Compass,
 } from 'lucide-react';
-import type { BackupCategoryId, FullGameBackupFile, GameSettings } from '../types/game';
+import type { ArenaExploreSettings, BackupCategoryId, FullGameBackupFile, GameSettings } from '../types/game';
 import {
   DEFAULT_ADVANCED_GRAPHICS,
+  DEFAULT_ARENA_EXPLORE,
   DEFAULT_OPTIONS_SECTIONS_OPEN,
   DEFAULT_SETTINGS,
   sanitizeSettings,
@@ -119,6 +121,7 @@ export const OPTIONS_SECTION_INDEX: { id: string; title: string; category: strin
   { id: 'fade-options', title: 'FADE OPTIONS', category: 'cat-display', keywords: 'fade preview hand field timing opacity' },
   { id: 'card-display', title: 'CARD TEXT & EFFECT BUTTON', category: 'cat-display', keywords: 'card text subtitle disable subtitle hide subtitle name hand field rarity gem crest effect button overlay terrabane text field card scale hover spent attacked acted disable hover scale' },
   { id: 'explain-banner', title: 'EXPLAIN BANNER & SCROLL WHEEL', category: 'cat-display', keywords: 'explain banner scroll wheel wheel side shape nameplate hover banner text' },
+  { id: 'arena-explore', title: 'ARENA EXPLORE · CAMERA, SHADERS & STAGE LAYERS', category: 'cat-display', keywords: 'arena explore camera pitch yaw fov distance parallax backdrop brightness vignette torch shadows uv shader divider piles banner targeting spline damage forecast zoom' },
   { id: 'speed-draw-card', title: 'SPEED DRAW CARD', category: 'cat-speed', keywords: 'speed draw card hand spread timing animation' },
   { id: 'ai-control-speed', title: 'AI CONTROL SPEED', category: 'cat-speed', keywords: 'ai control speed delay summon attack turn enemy' },
   { id: 'battle-start-intro', title: 'BATTLE START INTRO', category: 'cat-speed', keywords: 'battle start intro hero alert speed portrait' },
@@ -2427,6 +2430,128 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
                 </div>
               </div>
             )}
+          </OptionsSection>
+
+          {/* ARENA EXPLORE Section */}
+          <OptionsSection
+            title="ARENA EXPLORE · CAMERA, SHADERS & STAGE LAYERS"
+            icon={<Compass className="w-4 h-4 text-amber-300" />}
+            isOpen={isSectionOpen('arena-explore')}
+            hidden={!sectionMatchesSearch('arena-explore')}
+            onToggle={() => handleToggleSection('arena-explore')}
+          >
+            {(() => {
+              const explore = settings.arenaExplore ?? DEFAULT_ARENA_EXPLORE;
+              const patchExplore = (patch: Partial<ArenaExploreSettings>) =>
+                onUpdateSettings({
+                  ...settings,
+                  arenaExplore: { ...explore, ...patch },
+                });
+              return (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[10px] leading-relaxed text-[#a99a82]">
+                      Enable, disable, or tune every visual layer in the battlefield arena: camera orbit, UV shaders, contact shadows, torch atmosphere, and Strike Mode helpers.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playToggle(false);
+                        onUpdateSettings({ ...settings, arenaExplore: { ...DEFAULT_ARENA_EXPLORE } });
+                      }}
+                      className="shrink-0 px-2 py-1 rounded border border-[#6e563a] bg-[#2a2420] text-[10px] font-display font-bold tracking-wider text-[#d9ccb4] hover:border-amber-400 cursor-pointer"
+                    >
+                      RESET
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {[
+                      { key: 'cameraDistance', label: 'CAMERA DISTANCE', min: 16, max: 34, step: 0.5, unit: 'm' },
+                      { key: 'cameraPitchDeg', label: 'CAMERA PITCH', min: -25, max: 25, step: 1, unit: '°' },
+                      { key: 'cameraYawDeg', label: 'CAMERA YAW', min: -25, max: 25, step: 1, unit: '°' },
+                      { key: 'cameraFov', label: 'CAMERA FOV', min: 24, max: 56, step: 1, unit: '°' },
+                      { key: 'parallaxStrength', label: 'CURSOR PARALLAX', min: 0, max: 2, step: 0.05, unit: 'x' },
+                      { key: 'backdropBrightness', label: 'CAVERN BRIGHTNESS', min: 0.25, max: 1.6, step: 0.05, unit: 'x' },
+                      { key: 'vignetteOpacity', label: 'VIGNETTE DEPTH', min: 0, max: 1, step: 0.02, unit: '%' },
+                      { key: 'torchIntensity', label: 'TORCH GLOW INTENSITY', min: 0, max: 2, step: 0.05, unit: 'x' },
+                      { key: 'ambientEmberRate', label: 'AMBIENT EMBER RATE', min: 0, max: 2, step: 0.05, unit: 'x' },
+                      { key: 'cardShadowOpacity', label: 'CARD SHADOW OPACITY', min: 0, max: 1, step: 0.02, unit: '%' },
+                      { key: 'uvDistortionStrength', label: 'UV WAVE SHADER', min: 0, max: 2, step: 0.05, unit: 'x' },
+                      { key: 'uvRimGlow', label: 'UV RIM BLOOM', min: 0, max: 2, step: 0.05, unit: 'x' },
+                    ].map((slider) => {
+                      const val = explore[slider.key as keyof ArenaExploreSettings] as number;
+                      const pct = ((val - slider.min) / (slider.max - slider.min)) * 100;
+                      const displayVal =
+                        slider.unit === '%' ? `${Math.round(val * 100)}%` : `${val}${slider.unit}`;
+                      return (
+                        <div key={slider.key} className="space-y-1">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[10px] font-semibold tracking-wide text-[#d9ccb4]">
+                              {slider.label}
+                            </span>
+                            <span className="font-mono-nums text-[10px] font-bold text-amber-200 tabular-nums">
+                              {displayVal}
+                            </span>
+                          </div>
+                          <input
+                            type="range"
+                            min={slider.min}
+                            max={slider.max}
+                            step={slider.step}
+                            value={val}
+                            onChange={(e) =>
+                              patchExplore({ [slider.key]: Number(e.target.value) } as Partial<ArenaExploreSettings>)
+                            }
+                            aria-label={slider.label}
+                            className="fantasy-slider w-full cursor-pointer"
+                            style={{
+                              background: `linear-gradient(90deg, #e59a34 ${pct}%, #14100d ${pct}%)`,
+                            }}
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="pt-2 border-t border-[#4b3a26] grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                    {[
+                      { key: 'showTorchGlows', label: 'TORCH GLOWS' },
+                      { key: 'showCenterDivider', label: 'CENTER DIVIDER' },
+                      { key: 'showMedallionHalo', label: '3D RUNE HALO' },
+                      { key: 'showCardShadows', label: 'CARD SHADOWS' },
+                      { key: 'hoverZoomEnabled', label: 'HOVER ZOOM' },
+                      { key: 'showTargetingSpline', label: 'TARGET SPLINE' },
+                      { key: 'showTargetIndicators', label: 'LOCK BRACKETS' },
+                      { key: 'showTargetDamagePreview', label: 'DAMAGE PREVIEW' },
+                      { key: 'showSidePiles', label: 'DECK / GY PILES' },
+                      { key: 'showExplainBanner', label: 'STATUS BANNER' },
+                    ].map((toggle) => {
+                      const active = Boolean(explore[toggle.key as keyof ArenaExploreSettings]);
+                      return (
+                        <button
+                          key={toggle.key}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => {
+                            soundEngine.playToggle(!active);
+                            patchExplore({ [toggle.key]: !active } as Partial<ArenaExploreSettings>);
+                          }}
+                          className={`px-2 py-1.5 rounded border text-left font-display text-[9.5px] font-bold tracking-wider flex items-center justify-between gap-1.5 cursor-pointer transition-colors ${
+                            active
+                              ? 'bg-emerald-950/60 border-emerald-400/70 text-emerald-200'
+                              : 'bg-[#181310] border-[#4b3a26] text-[#9b8c74] hover:border-[#7c5d39]'
+                          }`}
+                        >
+                          <span className="truncate">{toggle.label}</span>
+                          <span>{active ? 'ON' : 'OFF'}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })()}
           </OptionsSection>
 
           {/* STORE ALL DATA Section (placed right under ADMIN) */}

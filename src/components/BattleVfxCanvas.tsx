@@ -46,7 +46,8 @@ export interface BattleVfxHandle {
     fromY?: number,
     toX?: number,
     toY?: number,
-    color?: string
+    color?: string,
+    showTipReticle?: boolean
   ) => void;
 }
 
@@ -193,7 +194,8 @@ export const BattleVfxCanvas = forwardRef<BattleVfxHandle, BattleVfxCanvasProps>
     toX: number;
     toY: number;
     color: string;
-  }>({ active: false, fromX: 0, fromY: 0, toX: 0, toY: 0, color: '#fbbf24' });
+    showTipReticle: boolean;
+  }>({ active: false, fromX: 0, fromY: 0, toX: 0, toY: 0, color: '#fbbf24', showTipReticle: true });
   const particlesRef = useRef<Particle[]>(
     Array.from({ length: POOL_SIZE }, () => ({
       active: false,
@@ -445,7 +447,7 @@ export const BattleVfxCanvas = forwardRef<BattleVfxHandle, BattleVfxCanvasProps>
       startLoopRef.current?.();
     },
 
-    setTargetingSpline(active, fromX = 0, fromY = 0, toX = 0, toY = 0, color = '#fbbf24') {
+    setTargetingSpline(active, fromX = 0, fromY = 0, toX = 0, toY = 0, color = '#fbbf24', showTipReticle = true) {
       splineRef.current.active = active;
       if (active) {
         splineRef.current.fromX = fromX;
@@ -453,6 +455,7 @@ export const BattleVfxCanvas = forwardRef<BattleVfxHandle, BattleVfxCanvasProps>
         splineRef.current.toX = toX;
         splineRef.current.toY = toY;
         splineRef.current.color = color;
+        splineRef.current.showTipReticle = showTipReticle;
         startLoopRef.current?.();
       }
     },
@@ -671,7 +674,7 @@ export const BattleVfxCanvas = forwardRef<BattleVfxHandle, BattleVfxCanvasProps>
         }
       }
 
-      // 2c. Tactile 3D-synced Targeting Spline & Rotating Rune Reticle
+      // 2c. Foreground Targeting Spline & Crisp Tactical Arrow/Diamond Tip (always z-[55] above cards)
       const spline = splineRef.current;
       if (spline.active) {
         const cx = (spline.fromX + spline.toX) * 0.5;
@@ -680,34 +683,54 @@ export const BattleVfxCanvas = forwardRef<BattleVfxHandle, BattleVfxCanvasProps>
         ctx.save();
         ctx.lineCap = 'round';
         ctx.setLineDash([12, 8]);
-        ctx.lineDashOffset = -tSec * 48;
-        ctx.globalAlpha = 0.42;
+        ctx.lineDashOffset = -tSec * 52;
+        ctx.globalAlpha = 0.45;
         ctx.strokeStyle = spline.color;
-        ctx.lineWidth = 8;
+        ctx.lineWidth = 7;
         ctx.beginPath();
         ctx.moveTo(spline.fromX, spline.fromY);
         ctx.quadraticCurveTo(cx, cy, spline.toX, spline.toY);
         ctx.stroke();
 
-        ctx.globalAlpha = 0.92;
-        ctx.strokeStyle = '#fff7d6';
-        ctx.lineWidth = 2.4;
+        ctx.globalAlpha = 0.95;
+        ctx.strokeStyle = '#fff9e6';
+        ctx.lineWidth = 2.2;
         ctx.stroke();
         ctx.setLineDash([]);
 
-        // Rotating dual targeting reticle at cursor/slot tip
+        // Tangent angle at t=1 for directional spear/diamond tip
+        const tanX = spline.toX - cx;
+        const tanY = spline.toY - cy;
+        const tipAngle = Math.atan2(tanY, tanX);
+
         ctx.translate(spline.toX, spline.toY);
-        ctx.rotate(tSec * 2.2);
+        if (spline.showTipReticle !== false) {
+          // Precision crosshair diamond + four crisp ticks (never a muddy behind-card ring)
+          ctx.save();
+          ctx.rotate(tSec * 1.1);
+          ctx.strokeStyle = spline.color;
+          ctx.lineWidth = 2;
+          const r = 14 + Math.sin(tSec * 6) * 1.5;
+          ctx.beginPath();
+          ctx.moveTo(0, -r);
+          ctx.lineTo(r, 0);
+          ctx.lineTo(0, r);
+          ctx.lineTo(-r, 0);
+          ctx.closePath();
+          ctx.stroke();
+          ctx.restore();
+        }
+        ctx.rotate(tipAngle);
+        ctx.fillStyle = '#ffffff';
         ctx.strokeStyle = spline.color;
-        ctx.lineWidth = 2.6;
+        ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.arc(0, 0, 22, 0, Math.PI * 1.4);
-        ctx.stroke();
-        ctx.rotate(-tSec * 4.4);
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 1.8;
-        ctx.beginPath();
-        ctx.arc(0, 0, 14, 0, Math.PI * 1.15);
+        ctx.moveTo(8, 0);
+        ctx.lineTo(-7, -6);
+        ctx.lineTo(-4, 0);
+        ctx.lineTo(-7, 6);
+        ctx.closePath();
+        ctx.fill();
         ctx.stroke();
         ctx.restore();
       }
@@ -1100,7 +1123,7 @@ export const BattleVfxCanvas = forwardRef<BattleVfxHandle, BattleVfxCanvasProps>
         className ??
         (contained
           ? 'absolute inset-0 w-full h-full pointer-events-none z-30'
-          : 'fixed inset-0 w-full h-full pointer-events-none z-40')
+          : 'fixed inset-0 w-full h-full pointer-events-none z-[55]')
       }
     />
   );

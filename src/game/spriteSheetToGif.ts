@@ -1,3 +1,5 @@
+import type { ExtractYUvFxConfig } from '../types/game';
+
 export interface CutoutOptions {
   cutBlack: boolean;
   cutWhite: boolean;
@@ -8,6 +10,14 @@ export interface CutoutOptions {
   /** Remove tiny isolated border/caption speckles left near frame edges after flood-cut. */
   cleanupSpeckles?: boolean;
 }
+
+export const DEFAULT_EXTRACT_Y_UV_FX: ExtractYUvFxConfig = {
+  uvWaveIntensity: 0.35,
+  rimBloom: 0.45,
+  motionSmear: 0.3,
+  chromaticEdge: 0.2,
+  spillSuppression: 0.55,
+};
 
 export const DEFAULT_CUTOUT_OPTIONS: CutoutOptions = {
   cutBlack: true,
@@ -304,22 +314,177 @@ export function cropRgbaBuffer(
 }
 
 /**
- * Generates intermediate blended tween frames based on `smoothness` (0 - 100)
- * using premultiplied alpha smoothstep interpolation so transparent edges stay clean.
+ * Computes coarse block-matching 2D motion vectors (dx, dy) between two RGBA frames on an 8x8 block grid.
+ * Uses luminance + alpha SAD matching with zero-motion preference so backgrounds stay rock-solid.
+ */
+function estimateBlockMotionField(
+  a: Uint8ClampedArray,
+  b: Uint8ClampedArray,
+  width: number,
+  height: number,
+  blockSize = 8,
+  searchRadius = 5
+): { vx: Float32Array; vy: Float32Array; bw: number; bh: number; blockSize: number } {
+  const bw = Math.max(1, Math.ceil(width / blockSize));
+  const bh = Math.max(1, Math.ceil(height / blockSize));
+  const vx = new Float32Array(bw * bh);
+  const vy = new Float32Array(bw * bh);
+
+  const luma = (buf: Uint8ClampedArray, px: number, py: number) => {
+    const cx = px < 0 ? 0 : px >= width ? width - 1 : px;
+    const cy = py < 0 ? 0 : py >= height ? height - 1 : py;
+    const i = (cy * width + cx) * 4;
+    return buf[i] * 0.3 + buf[i + 1] * 0.59 + buf[i + 2] * 0.11;
+  };
+
+  for (let by = 0; by < bh; by++) {
+    const y0 = by * blockSize;
+    for (let bx = 0; bx < bw; bx++) {
+      const x0 = bx * blockSize;
+      // Skip transparent or flat static blocks quickly
+      let alphaSum = 0;
+      let zeroSad = 0;
+      for (let dy = 0; dy < blockSize && y0 + dy < height; dy += 2) {
+        for (let dx = 0; dx < blockSize && x0 + dx < width; dx += 2) {
+          const i = ((y0 + dy) * width + (x0 + dx)) * 4;
+          alphaSum += a[i + 3] + b[i + 3];
+          zeroSad += Math.abs(luma(a, x0 + dx, y0 + dy) - luma(b, x0 + dx, y0 + dy));
+          zeroSad += Math.abs(a[i + 3] - b[i + 3]) * 0.5;
+        }
+      }
+      if (alphaSum < 64 || zeroSad < 45) continue;
+
+      let bestDx = 0;
+      let bestDy = 0;
+      let bestCost = zeroSad;
+
+      for (let sy = -searchRadius; sy <= searchRadius; sy += 2) {
+        for (let sx = -searchRadius; sx <= searchRadius; sx += 2) {
+          if (sx === 0 && sy === 0) continue;
+          let cost = (Math.abs(sx) + Math.abs(sy)) * 3.5; // slight zero-motion regularization
+          for (let dy = 0; dy < blockSize && y0 + dy < height; dy += 2) {
+            for (let dx = 0; dx < blockSize && x0 + dx < width; dx += 2) {
+              const px = x0 + dx;
+              const py = y0 + dy;
+              const qx = px + sx;
+              const qy = py + sy;
+              const cx = qx < 0 ? 0 : qx >= width ? width - 1 : qx;
+              const cy = qy < 0 ? 0 : qy >= height ? height - 1 : qy;
+              const bi = (cy * width + cx) * 4;
+              const ai = (py * width + px) * 4;
+              cost += Math.abs(luma(a, px, py) - luma(b, qx, qy)) + Math.abs(a[ai + 3] - b[bi + 3]) * 0.5;
+              if (cost >= bestCost) break;
+            }
+            if (cost >= bestCost) break;
+          }
+          if (cost < bestCost * 0.94) {
+            bestCost = cost;
+            bestDx = sx;
+            bestDy = sy;
+          }
+        }
+      }
+
+      const bIdx = by * bw + bx;
+      vx[bIdx] = bestDx;
+      vy[bIdx] = bestDy;
+    }
+  }
+
+  // Smooth the block vector field with a 3x3 average so limbs deform cleanly
+  const svx = new Float32Array(bw * bh);
+  const svy = new Float32Array(bw * bh);
+  for (let by = 0; by < bh; by++) {
+    for (let bx = 0; bx < bw; bx++) {
+      let sx = 0;
+      let sy = 0;
+      let cnt = 0;
+      for (let oy = -1; oy <= 1; oy++) {
+        const ny = by + oy;
+        if (ny < 0 || ny >= bh) continue;
+        for (let ox = -1; ox <= 1; ox++) {
+          const nx = bx + ox;
+          if (nx < 0 || nx >= bw) continue;
+          const k = ny * bw + nx;
+          sx += vx[k];
+          sy += vy[k];
+          cnt++;
+        }
+      }
+      const dst = by * bw + bx;
+      svx[dst] = sx / Math.max(1, cnt);
+      svy[dst] = sy / Math.max(1, cnt);
+    }
+  }
+
+  return { vx: svx, vy: svy, bw, bh, blockSize };
+}
+
+function sampleBilinearRgba(
+  buf: Uint8ClampedArray,
+  width: number,
+  height: number,
+  fx: number,
+  fy: number,
+  out: [number, number, number, number]
+): void {
+  const cx = fx < 0 ? 0 : fx > width - 1 ? width - 1 : fx;
+  const cy = fy < 0 ? 0 : fy > height - 1 ? height - 1 : fy;
+  const x0 = Math.floor(cx);
+  const y0 = Math.floor(cy);
+  const x1 = x0 + 1 < width ? x0 + 1 : x0;
+  const y1 = y0 + 1 < height ? y0 + 1 : y0;
+  const wx = cx - x0;
+  const wy = cy - y0;
+
+  const i00 = (y0 * width + x0) * 4;
+  const i10 = (y0 * width + x1) * 4;
+  const i01 = (y1 * width + x0) * 4;
+  const i11 = (y1 * width + x1) * 4;
+
+  const w00 = (1 - wx) * (1 - wy);
+  const w10 = wx * (1 - wy);
+  const w01 = (1 - wx) * wy;
+  const w11 = wx * wy;
+
+  out[0] = buf[i00] * w00 + buf[i10] * w10 + buf[i01] * w01 + buf[i11] * w11;
+  out[1] = buf[i00 + 1] * w00 + buf[i10 + 1] * w10 + buf[i01 + 1] * w01 + buf[i11 + 1] * w11;
+  out[2] = buf[i00 + 2] * w00 + buf[i10 + 2] * w10 + buf[i01 + 2] * w01 + buf[i11 + 2] * w11;
+  out[3] = buf[i00 + 3] * w00 + buf[i10 + 3] * w10 + buf[i01 + 3] * w01 + buf[i11 + 3] * w11;
+}
+
+/**
+ * Generates intermediate motion-compensated frames using optical-flow block advection + premultiplied alpha blending.
+ * Scales 6- or 12-frame sheets smoothly up to 24–60+ frames without ghosting.
  */
 export function interpolateRgbaFrames(
   frames: Uint8ClampedArray[],
   smoothness: number,
-  loop = true
+  loop = true,
+  options?: { width?: number; height?: number; targetTotalFrames?: number }
 ): Uint8ClampedArray[] {
   if (frames.length <= 1) return frames;
   const clampedSmooth = Math.max(0, Math.min(100, smoothness));
-  if (clampedSmooth <= 15) return frames;
+  const requestedTweens =
+    options?.targetTotalFrames && options.targetTotalFrames > frames.length
+      ? Math.max(1, Math.min(7, Math.ceil(options.targetTotalFrames / frames.length) - 1))
+      : clampedSmooth <= 15
+        ? 0
+        : clampedSmooth >= 95
+          ? 3
+          : clampedSmooth >= 70
+            ? 2
+            : 1;
+  if (requestedTweens <= 0) return frames;
 
-  const tweenCount = clampedSmooth >= 95 ? 3 : clampedSmooth >= 70 ? 2 : 1;
+  const width = options?.width ?? 0;
+  const height = options?.height ?? 0;
+  const canOpticalWarp = width >= 16 && height >= 16 && frames[0].length === width * height * 4;
   const useSmoothstep = clampedSmooth >= 50;
   const result: Uint8ClampedArray[] = [];
   const pairCount = loop ? frames.length : frames.length - 1;
+  const sA: [number, number, number, number] = [0, 0, 0, 0];
+  const sB: [number, number, number, number] = [0, 0, 0, 0];
 
   for (let i = 0; i < frames.length; i++) {
     const a = frames[i];
@@ -327,34 +492,119 @@ export function interpolateRgbaFrames(
     if (i >= pairCount) continue;
 
     const b = frames[(i + 1) % frames.length];
-    for (let step = 1; step <= tweenCount; step++) {
-      const linearT = step / (tweenCount + 1);
+    const flow = canOpticalWarp ? estimateBlockMotionField(a, b, width, height) : null;
+
+    for (let step = 1; step <= requestedTweens; step++) {
+      const linearT = step / (requestedTweens + 1);
       const t = useSmoothstep ? linearT * linearT * (3 - 2 * linearT) : linearT;
       const blend = new Uint8ClampedArray(a.length);
-      for (let p = 0; p < a.length; p += 4) {
-        const alpha1 = a[p + 3] / 255;
-        const alpha2 = b[p + 3] / 255;
-        const outA = alpha1 * (1 - t) + alpha2 * t;
-        if (outA <= 0.005) {
-          blend[p] = 0;
-          blend[p + 1] = 0;
-          blend[p + 2] = 0;
-          blend[p + 3] = 0;
-          continue;
+
+      if (flow) {
+        const { vx, vy, bw, bh, blockSize } = flow;
+        for (let y = 0; y < height; y++) {
+          const by = Math.min(bh - 1, Math.floor(y / blockSize));
+          for (let x = 0; x < width; x++) {
+            const bx = Math.min(bw - 1, Math.floor(x / blockSize));
+            const bIdx = by * bw + bx;
+            const mvx = vx[bIdx];
+            const mvy = vy[bIdx];
+            // Advect A backward along motion by t and B forward by (1 - t)
+            sampleBilinearRgba(a, width, height, x - mvx * t, y - mvy * t, sA);
+            sampleBilinearRgba(b, width, height, x + mvx * (1 - t), y + mvy * (1 - t), sB);
+
+            const alpha1 = sA[3] / 255;
+            const alpha2 = sB[3] / 255;
+            const outA = alpha1 * (1 - t) + alpha2 * t;
+            const p = (y * width + x) * 4;
+            if (outA <= 0.005) {
+              blend[p] = 0;
+              blend[p + 1] = 0;
+              blend[p + 2] = 0;
+              blend[p + 3] = 0;
+              continue;
+            }
+            const pr = sA[0] * alpha1 * (1 - t) + sB[0] * alpha2 * t;
+            const pg = sA[1] * alpha1 * (1 - t) + sB[1] * alpha2 * t;
+            const pb = sA[2] * alpha1 * (1 - t) + sB[2] * alpha2 * t;
+            blend[p] = Math.min(255, Math.round(pr / outA));
+            blend[p + 1] = Math.min(255, Math.round(pg / outA));
+            blend[p + 2] = Math.min(255, Math.round(pb / outA));
+            blend[p + 3] = Math.min(255, Math.round(outA * 255));
+          }
         }
-        const pr = a[p] * alpha1 * (1 - t) + b[p] * alpha2 * t;
-        const pg = a[p + 1] * alpha1 * (1 - t) + b[p + 1] * alpha2 * t;
-        const pb = a[p + 2] * alpha1 * (1 - t) + b[p + 2] * alpha2 * t;
-        blend[p] = Math.min(255, Math.round(pr / outA));
-        blend[p + 1] = Math.min(255, Math.round(pg / outA));
-        blend[p + 2] = Math.min(255, Math.round(pb / outA));
-        blend[p + 3] = Math.min(255, Math.round(outA * 255));
+      } else {
+        for (let p = 0; p < a.length; p += 4) {
+          const alpha1 = a[p + 3] / 255;
+          const alpha2 = b[p + 3] / 255;
+          const outA = alpha1 * (1 - t) + alpha2 * t;
+          if (outA <= 0.005) {
+            blend[p] = 0;
+            blend[p + 1] = 0;
+            blend[p + 2] = 0;
+            blend[p + 3] = 0;
+            continue;
+          }
+          const pr = a[p] * alpha1 * (1 - t) + b[p] * alpha2 * t;
+          const pg = a[p + 1] * alpha1 * (1 - t) + b[p + 1] * alpha2 * t;
+          const pb = a[p + 2] * alpha1 * (1 - t) + b[p + 2] * alpha2 * t;
+          blend[p] = Math.min(255, Math.round(pr / outA));
+          blend[p + 1] = Math.min(255, Math.round(pg / outA));
+          blend[p + 2] = Math.min(255, Math.round(pb / outA));
+          blend[p + 3] = Math.min(255, Math.round(outA * 255));
+        }
       }
       result.push(blend);
     }
   }
 
   return result;
+}
+
+/**
+ * Upscales keyframe count (e.g. 6 or 12 frames -> 24, 36, 48, or 60 fluid frames) using optical-flow motion synthesis
+ * and returns ready-to-edit SlicedSheetFrame objects with PNG previews.
+ */
+export function synthesizeOpticalFlowFrames(options: {
+  frames: SlicedSheetFrame[];
+  targetTotalFrames: number;
+  loop?: boolean;
+}): SlicedSheetFrame[] {
+  const { frames, targetTotalFrames, loop = true } = options;
+  if (frames.length <= 1 || targetTotalFrames <= frames.length) return frames;
+
+  const width = frames[0].width;
+  const height = frames[0].height;
+  const synthesized = interpolateRgbaFrames(
+    frames.map((f) => f.rgba),
+    96,
+    loop,
+    { width, height, targetTotalFrames }
+  );
+
+  // Sample or return exact targetTotalFrames count when possible
+  const canvas = typeof document !== 'undefined' ? document.createElement('canvas') : null;
+  const ctx = canvas ? canvas.getContext('2d') : null;
+  if (canvas) {
+    canvas.width = width;
+    canvas.height = height;
+  }
+
+  return synthesized.map((rgba, idx) => {
+    let previewDataUrl = '';
+    if (canvas && ctx) {
+      const imgData = ctx.createImageData(width, height);
+      imgData.data.set(rgba);
+      ctx.putImageData(imgData, 0, 0);
+      previewDataUrl = canvas.toDataURL('image/png');
+    }
+    return {
+      index: idx,
+      width,
+      height,
+      rgba,
+      previewDataUrl,
+    };
+  });
 }
 
 const TRANSPARENT_INDEX = 255;
@@ -785,6 +1035,92 @@ export function sliceImageToTransparentFrames(
 }
 
 /**
+ * Computes an optimal 2D atlas grid (cols x rows) so Infinity Extract Y sequences
+ * of any frame count remain safely under browser/GPU texture dimension ceilings.
+ */
+export function computeAtlasGrid(
+  frameCount: number,
+  frameWidth: number,
+  frameHeight: number,
+  maxTextureDim = 4096
+): { cols: number; rows: number; width: number; height: number } {
+  const safeCount = Math.max(1, Math.round(frameCount));
+  const fw = Math.max(1, Math.round(frameWidth));
+  const fh = Math.max(1, Math.round(frameHeight));
+  const maxColsFit = Math.max(1, Math.floor(maxTextureDim / fw));
+
+  // Keep short sequences (<= 8 frames) as single-row strips if they fit cleanly.
+  if (safeCount <= 8 && safeCount * fw <= maxTextureDim) {
+    return { cols: safeCount, rows: 1, width: safeCount * fw, height: fh };
+  }
+
+  const idealCols = Math.ceil(Math.sqrt((safeCount * fh) / fw));
+  const cols = Math.max(1, Math.min(safeCount, maxColsFit, Math.max(2, idealCols)));
+  const rows = Math.max(1, Math.ceil(safeCount / cols));
+  return {
+    cols,
+    rows,
+    width: cols * fw,
+    height: rows * fh,
+  };
+}
+
+/**
+ * Packs any number of RGBA frames into a 2D (cols x rows) transparent PNG/WebP atlas data URL.
+ */
+export function framesToAtlasDataUrl(
+  frames: { width: number; height: number; rgba: Uint8ClampedArray }[],
+  requestedCols?: number,
+  requestedRows?: number,
+  mimeType: 'image/png' | 'image/webp' = 'image/webp',
+  quality = 0.92
+): {
+  dataUrl: string;
+  cols: number;
+  rows: number;
+  width: number;
+  height: number;
+  frameCount: number;
+} {
+  if (frames.length === 0 || typeof document === 'undefined') {
+    return { dataUrl: '', cols: 1, rows: 1, width: 0, height: 0, frameCount: 0 };
+  }
+  const fw = frames[0].width;
+  const fh = frames[0].height;
+  const autoGrid = computeAtlasGrid(frames.length, fw, fh);
+  const cols = requestedCols && requestedCols >= 1 ? Math.round(requestedCols) : autoGrid.cols;
+  const rows =
+    requestedRows && requestedRows >= 1
+      ? Math.round(requestedRows)
+      : Math.max(1, Math.ceil(frames.length / cols));
+
+  const atlas = document.createElement('canvas');
+  atlas.width = cols * fw;
+  atlas.height = rows * fh;
+  const ctx = atlas.getContext('2d');
+  if (!ctx) {
+    return { dataUrl: '', cols, rows, width: atlas.width, height: atlas.height, frameCount: frames.length };
+  }
+
+  frames.forEach((frame, i) => {
+    const col = i % cols;
+    const row = Math.floor(i / cols);
+    const imgData = ctx.createImageData(frame.width, frame.height);
+    imgData.data.set(frame.rgba);
+    ctx.putImageData(imgData, col * fw, row * fh);
+  });
+
+  return {
+    dataUrl: atlas.toDataURL(mimeType, quality),
+    cols,
+    rows,
+    width: atlas.width,
+    height: atlas.height,
+    frameCount: frames.length,
+  };
+}
+
+/**
  * Packs RGBA frames horizontally into a single transparent PNG or WebP sprite strip data URL
  * for ultra-smooth variable-speed rAF cross-fade playback on cards in battle.
  */
@@ -809,6 +1145,83 @@ export function framesToHorizontalStripDataUrl(
   });
 
   return strip.toDataURL(mimeType, quality);
+}
+
+/**
+ * Applies UV cinema post-processing to an RGBA frame:
+ * - Spill suppression / de-fringing on semi-transparent borders
+ * - Rim-light edge luminance boost
+ * - Subtle UV heat-wave displacement for dark-fantasy kinetic energy
+ */
+export function applyExtractYCinemaPass(
+  rgba: Uint8ClampedArray,
+  width: number,
+  height: number,
+  uvFx: Partial<ExtractYUvFxConfig>,
+  phase = 0
+): Uint8ClampedArray {
+  const spill = Math.max(0, Math.min(1, uvFx.spillSuppression ?? 0));
+  const rim = Math.max(0, Math.min(1, uvFx.rimBloom ?? 0));
+  const wave = Math.max(0, Math.min(1, uvFx.uvWaveIntensity ?? 0));
+  const chroma = Math.max(0, Math.min(1, uvFx.chromaticEdge ?? 0));
+
+  if (spill <= 0.01 && rim <= 0.01 && wave <= 0.01 && chroma <= 0.01) {
+    return rgba;
+  }
+
+  const out = new Uint8ClampedArray(rgba.length);
+  const twoPi = Math.PI * 2;
+  const maxShiftX = wave * 3.5;
+
+  for (let y = 0; y < height; y++) {
+    const ny = y / Math.max(1, height - 1);
+    const waveShift =
+      wave > 0.01 ? Math.sin(ny * twoPi * 2.2 + phase * twoPi) * maxShiftX : 0;
+
+    for (let x = 0; x < width; x++) {
+      const srcX = Math.max(0, Math.min(width - 1, Math.round(x + waveShift)));
+      const srcIdx = (y * width + srcX) * 4;
+      const dstIdx = (y * width + x) * 4;
+
+      let r = rgba[srcIdx];
+      let g = rgba[srcIdx + 1];
+      let b = rgba[srcIdx + 2];
+      const a = rgba[srcIdx + 3];
+
+      if (a > 0) {
+        if (chroma > 0.02 && a < 245) {
+          const rx = Math.max(0, Math.min(width - 1, srcX + Math.round(chroma * 2)));
+          const bx = Math.max(0, Math.min(width - 1, srcX - Math.round(chroma * 2)));
+          r = rgba[(y * width + rx) * 4];
+          b = rgba[(y * width + bx) * 4 + 2];
+        }
+
+        // Spill suppression removes dark border contamination at semi-transparent edges
+        if (spill > 0.01 && a < 235) {
+          const edgeRatio = 1 - a / 255;
+          const lift = 1 + spill * 0.42 * edgeRatio;
+          r = Math.min(255, Math.round(r * lift));
+          g = Math.min(255, Math.round(g * lift));
+          b = Math.min(255, Math.round(b * lift));
+        }
+
+        // Rim-light highlight around outer silhouette edges
+        if (rim > 0.01 && a >= 24 && a <= 230) {
+          const rimBoost = rim * 38 * (1 - Math.abs(a - 128) / 128);
+          r = Math.min(255, Math.round(r + rimBoost * 1.05));
+          g = Math.min(255, Math.round(g + rimBoost * 0.85));
+          b = Math.min(255, Math.round(b + rimBoost * 0.55));
+        }
+      }
+
+      out[dstIdx] = r;
+      out[dstIdx + 1] = g;
+      out[dstIdx + 2] = b;
+      out[dstIdx + 3] = a;
+    }
+  }
+
+  return out;
 }
 
 function decodeBase64ToBytes(b64: string): Uint8Array {
@@ -1027,6 +1440,8 @@ export function webpBytesToDataUrl(bytes: Uint8Array): string {
 export interface ExtractYWebpPackage {
   animatedWebpUrl: string;
   webpStripUrl: string;
+  cols: number;
+  rows: number;
   animatedWebpBytes: Uint8Array | null;
   frameCount: number;
   tweenedCount: number;
@@ -1036,7 +1451,7 @@ export interface ExtractYWebpPackage {
 
 /**
  * Encodes sliced RGBA Extract Y frames directly into a true-color transparent Animated WebP
- * plus a compact horizontal WebP RGBA strip for 60fps canvas compositing (replaces legacy GIF).
+ * plus a compact horizontal/2D multi-row WebP RGBA atlas for 60fps canvas compositing.
  */
 export function encodeExtractYWebpPackage(options: {
   frames: { width: number; height: number; rgba: Uint8ClampedArray }[];
@@ -1044,6 +1459,7 @@ export function encodeExtractYWebpPackage(options: {
   frameDurationMs?: number;
   quality?: number;
   loop?: boolean;
+  uvFx?: Partial<ExtractYUvFxConfig>;
 }): ExtractYWebpPackage | null {
   const {
     frames,
@@ -1051,13 +1467,20 @@ export function encodeExtractYWebpPackage(options: {
     frameDurationMs = 150,
     quality = 0.92,
     loop = true,
+    uvFx,
   } = options;
   if (frames.length === 0) return null;
 
   const width = frames[0].width;
   const height = frames[0].height;
-  const rawBuffers = frames.map((f) => f.rgba);
-  const smoothBuffers = interpolateRgbaFrames(rawBuffers, smoothness, loop);
+  const processedFrames = uvFx
+    ? frames.map((f, idx) => ({
+        ...f,
+        rgba: applyExtractYCinemaPass(f.rgba, f.width, f.height, uvFx, idx / Math.max(1, frames.length)),
+      }))
+    : frames;
+  const rawBuffers = processedFrames.map((f) => f.rgba);
+  const smoothBuffers = interpolateRgbaFrames(rawBuffers, smoothness, loop, { width, height });
   const tweenMultiplier = Math.max(1, smoothBuffers.length / Math.max(1, rawBuffers.length));
   const scaledFrameMs = Math.max(24, Math.round(frameDurationMs / tweenMultiplier));
 
@@ -1070,12 +1493,15 @@ export function encodeExtractYWebpPackage(options: {
     loop,
   });
 
-  const webpStripUrl = framesToHorizontalStripDataUrl(frames, 'image/webp', quality);
+  const atlas = framesToAtlasDataUrl(processedFrames, undefined, undefined, 'image/webp', quality);
+  const webpStripUrl = atlas.dataUrl;
   const animatedWebpUrl = webpBytes ? webpBytesToDataUrl(webpBytes) : webpStripUrl;
 
   return {
     animatedWebpUrl,
     webpStripUrl,
+    cols: atlas.cols,
+    rows: atlas.rows,
     animatedWebpBytes: webpBytes,
     frameCount: frames.length,
     tweenedCount: smoothBuffers.length,
@@ -1083,4 +1509,229 @@ export function encodeExtractYWebpPackage(options: {
     height,
   };
 }
+
+/**
+ * Samples frames from an uploaded or bundled video (.webm / .mp4 / .mov) into RGBA frames
+ * with optional Extract Y background cutout so videos join the same Infinity timeline.
+ */
+export async function extractFramesFromVideoFile(
+  fileOrUrl: File | string,
+  options?: {
+    maxFrames?: number;
+    maxFrameDim?: number;
+    fps?: number;
+    cutout?: CutoutOptions;
+  }
+): Promise<SlicedSheetFrame[]> {
+  if (typeof document === 'undefined') return [];
+  const maxFrames = Math.max(2, Math.min(120, options?.maxFrames ?? 60));
+  const maxDim = Math.max(64, Math.min(720, options?.maxFrameDim ?? 440));
+  const cutoutOpts = options?.cutout;
+
+  const isFile = typeof fileOrUrl !== 'string';
+  const objectUrl = isFile ? URL.createObjectURL(fileOrUrl) : fileOrUrl;
+
+  const video = document.createElement('video');
+  video.muted = true;
+  video.playsInline = true;
+  video.crossOrigin = 'anonymous';
+  video.preload = 'auto';
+  video.src = objectUrl;
+
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const onLoaded = () => {
+        cleanup();
+        resolve();
+      };
+      const onErr = () => {
+        cleanup();
+        reject(new Error('Failed to decode video metadata.'));
+      };
+      const cleanup = () => {
+        video.removeEventListener('loadeddata', onLoaded);
+        video.removeEventListener('error', onErr);
+      };
+      video.addEventListener('loadeddata', onLoaded);
+      video.addEventListener('error', onErr);
+    });
+
+    const duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 2.0;
+    const vw = video.videoWidth || 440;
+    const vh = video.videoHeight || 440;
+    const scale = Math.min(1, maxDim / Math.max(vw, vh));
+    const outW = Math.max(16, Math.round(vw * scale));
+    const outH = Math.max(16, Math.round(vh * scale));
+
+    const targetFps = Math.max(4, Math.min(60, options?.fps ?? 24));
+    const sampleCount = Math.max(2, Math.min(maxFrames, Math.round(duration * targetFps)));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = outW;
+    canvas.height = outH;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return [];
+
+    const extracted: SlicedSheetFrame[] = [];
+    for (let i = 0; i < sampleCount; i++) {
+      const t = sampleCount === 1 ? 0 : (i / Math.max(1, sampleCount - 1)) * Math.max(0.02, duration - 0.02);
+      await new Promise<void>((resolve) => {
+        const onSeeked = () => {
+          video.removeEventListener('seeked', onSeeked);
+          resolve();
+        };
+        video.addEventListener('seeked', onSeeked);
+        video.currentTime = t;
+      });
+      ctx.clearRect(0, 0, outW, outH);
+      ctx.drawImage(video, 0, 0, outW, outH);
+      const raw = ctx.getImageData(0, 0, outW, outH).data;
+      const processed = cutoutOpts ? cutoutRgbaBackground(raw, outW, outH, cutoutOpts) : new Uint8ClampedArray(raw);
+      const imgData = ctx.createImageData(outW, outH);
+      imgData.data.set(processed);
+      ctx.putImageData(imgData, 0, 0);
+      extracted.push({
+        index: i,
+        width: outW,
+        height: outH,
+        rgba: processed,
+        previewDataUrl: canvas.toDataURL('image/png'),
+      });
+    }
+    return extracted;
+  } finally {
+    if (isFile) {
+      URL.revokeObjectURL(objectUrl);
+    }
+  }
+}
+
+export interface VideoExportResult {
+  blob: Blob;
+  url: string;
+  mimeType: string;
+  extension: 'webm' | 'mp4';
+}
+
+/**
+ * Records smoothstep-interpolated RGBA frames to either WebM (with VP9/VP8 alpha support)
+ * or MP4 (when MediaRecorder supports MP4 muxing in the browser, otherwise falls back cleanly to WebM).
+ */
+export async function encodeRgbaFramesToVideoBlob(options: {
+  width: number;
+  height: number;
+  frames: { width: number; height: number; rgba: Uint8ClampedArray }[];
+  frameDurationMs: number;
+  format: 'webm' | 'mp4';
+  smoothness?: number;
+  loops?: number;
+  uvFx?: Partial<ExtractYUvFxConfig>;
+}): Promise<VideoExportResult | null> {
+  if (typeof document === 'undefined' || typeof MediaRecorder === 'undefined') return null;
+  const {
+    width,
+    height,
+    frames,
+    frameDurationMs,
+    format,
+    smoothness = 75,
+    loops = 2,
+    uvFx,
+  } = options;
+  if (frames.length === 0 || width <= 0 || height <= 0) return null;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  if (typeof canvas.captureStream !== 'function') return null;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  const candidateTypes =
+    format === 'mp4'
+      ? ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm']
+      : ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+  const mimeType = candidateTypes.find((t) => MediaRecorder.isTypeSupported(t)) ?? 'video/webm';
+  const extension: 'webm' | 'mp4' = mimeType.includes('mp4') ? 'mp4' : 'webm';
+
+  const processed = uvFx
+    ? frames.map((f, idx) => applyExtractYCinemaPass(f.rgba, width, height, uvFx, idx / Math.max(1, frames.length)))
+    : frames.map((f) => f.rgba);
+  const targetVideoFrames = Math.max(24, frames.length * (smoothness >= 75 ? 3 : 2));
+  const smooth = interpolateRgbaFrames(processed, smoothness, true, {
+    width,
+    height,
+    targetTotalFrames: targetVideoFrames,
+  });
+
+  const totalLoopMs = Math.max(420, frames.length * frameDurationMs);
+  const perFrameMs = Math.max(16, Math.round(totalLoopMs / Math.max(1, smooth.length)));
+
+  const stream = canvas.captureStream(60);
+  const recorder = new MediaRecorder(stream, {
+    mimeType,
+    videoBitsPerSecond: 6_000_000,
+  });
+  const chunks: BlobPart[] = [];
+  recorder.ondataavailable = (ev) => {
+    if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+  };
+
+  return new Promise<VideoExportResult>((resolve) => {
+    recorder.onstop = () => {
+      const blob = new Blob(chunks, { type: mimeType });
+      resolve({
+        blob,
+        url: URL.createObjectURL(blob),
+        mimeType,
+        extension,
+      });
+    };
+
+    recorder.start();
+    let step = 0;
+    const totalSteps = smooth.length * Math.max(1, loops);
+    const timer = window.setInterval(() => {
+      if (step >= totalSteps) {
+        window.clearInterval(timer);
+        if (recorder.state !== 'inactive') recorder.stop();
+        return;
+      }
+      const frameRgba = smooth[step % smooth.length];
+      ctx.clearRect(0, 0, width, height);
+      const imgData = ctx.createImageData(width, height);
+      imgData.data.set(frameRgba);
+      ctx.putImageData(imgData, 0, 0);
+      step++;
+    }, perFrameMs);
+  });
+}
+
+export function buildAtlasManifestJson(options: {
+  name: string;
+  frameCount: number;
+  cols: number;
+  rows: number;
+  frameWidth: number;
+  frameHeight: number;
+  durationMs: number;
+  uvFx?: Partial<ExtractYUvFxConfig>;
+}): string {
+  return JSON.stringify(
+    {
+      name: options.name,
+      engine: 'abyssal-extract-y-infinity',
+      frameCount: options.frameCount,
+      cols: options.cols,
+      rows: options.rows,
+      frameWidth: options.frameWidth,
+      frameHeight: options.frameHeight,
+      durationMs: options.durationMs,
+      uvFx: options.uvFx ?? DEFAULT_EXTRACT_Y_UV_FX,
+    },
+    null,
+    2
+  );
+}
+
 

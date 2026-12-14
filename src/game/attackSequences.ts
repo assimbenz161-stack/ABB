@@ -4,6 +4,7 @@ import type {
   CardData,
   CardSummonSequenceId,
   ExtractYPreset,
+  ExtractYUvFxConfig,
 } from '../types/game';
 import { DEFAULT_CUTOUT_OPTIONS, type SheetSliceParams } from './spriteSheetToGif';
 
@@ -14,6 +15,33 @@ export const TERRABANE_ATTACK_RGBA_SHEET_URL =
   '/assets/aistudio/terrabane_hammer_strike_rgba_sheet.webp';
 
 export const TERRABANE_ATTACK_SHEET_URL = '/assets/aistudio/image_158a0444.png';
+
+/** 12-Frame 3-Sheet Terrabane Hammer Infinity Strike (4x3 2D atlas + WebP + WebM). */
+export const TERRABANE_INFINITY_12_ID = 'terrabane-hammer-infinity-12' as const;
+export const TERRABANE_INFINITY_12_GIF_URL = '/assets/aistudio/terrabane_infinity_12_clean.webp';
+export const TERRABANE_INFINITY_12_RGBA_SHEET_URL =
+  '/assets/aistudio/terrabane_infinity_12_rgba_sheet.webp';
+export const TERRABANE_INFINITY_12_WEBM_URL = '/assets/aistudio/terrabane_infinity_12_clean.webm';
+export const TERRABANE_INFINITY_12_RAW_SHEETS = [
+  {
+    label: 'Sheet 1 · Frames 1–4 (Stance & Lift)',
+    url: '/assets/aistudio/ad6c37d8-d0f3-4867-8bc0-0db1580c8a43_fe67f9fe.webp',
+    cols: 2,
+    rows: 2,
+  },
+  {
+    label: 'Sheet 2 · Frames 5–8 (Swing & Impact)',
+    url: '/assets/aistudio/Gemini_Generated_Image_22owb822owb822ow_e43161a3.jpeg',
+    cols: 2,
+    rows: 2,
+  },
+  {
+    label: 'Sheet 3 · Frames 9–12 (Shockwave & Recovery)',
+    url: '/assets/aistudio/Gemini_Generated_Image_22owb822owb822ow__1__1b54eeef.jpeg',
+    cols: 2,
+    rows: 2,
+  },
+] as const;
 
 /** Sheet XXV breakout strike (Terrabane LVL 1): frame-preserved character-exit animation. */
 export const TERRABANE_XXV_BREAKOUT_ID = 'terrabane-lvl1-xxv-breakout-strike' as const;
@@ -47,6 +75,24 @@ export const MALAKOR_SUMMON_RGBA_SHEET_URL =
 
 export const MALAKOR_SUMMON_SHEET_URL =
   '/assets/aistudio/malakor_summon_sheet.jpg';
+
+export const FROSTVEIL_SUMMON_GIF_URL =
+  '/assets/aistudio/frostveil_summon_clean.webp';
+
+export const FROSTVEIL_SUMMON_RGBA_SHEET_URL =
+  '/assets/aistudio/frostveil_summon_rgba_sheet.webp';
+
+export const FROSTVEIL_SUMMON_SHEET_URL =
+  '/assets/aistudio/frostveil_summon_sheet.jpg';
+
+export const VOLTREAVER_SUMMON_GIF_URL =
+  '/assets/aistudio/voltreaver_summon_clean.webp';
+
+export const VOLTREAVER_SUMMON_RGBA_SHEET_URL =
+  '/assets/aistudio/voltreaver_summon_rgba_sheet.webp';
+
+export const VOLTREAVER_SUMMON_SHEET_URL =
+  '/assets/aistudio/voltreaver_summon_sheet.jpg';
 
 export const TERRABANE_ABILITY_DRAW_GIF_URL =
   '/assets/aistudio/terrabane_ability_draw_clean.webp';
@@ -93,7 +139,7 @@ export function clampAttackSmoothness(value: number | undefined | null): number 
 }
 
 export interface CardAttackStageMeta {
-  stageNumber: 1 | 2 | 3 | 4 | 5 | 6;
+  stageNumber: number;
   frameLabel: string;
   stageTitle: string;
   description: string;
@@ -101,7 +147,7 @@ export interface CardAttackStageMeta {
   bgSize: string;
   /** CSS background-position to center this frame from the 6-panel sheet. */
   bgPosition: string;
-  /** CSS background-position in the clean 6x1 RGBA sprite strip (backgroundSize: 600% 100%). */
+  /** CSS background-position in the clean RGBA sprite atlas. */
   rgbaStripPosition: string;
 }
 
@@ -112,6 +158,9 @@ export interface CardAttackSequenceMeta {
   gifUrl: string | null;
   rgbaStripUrl: string | null;
   sheetUrl: string | null;
+  webmUrl?: string | null;
+  cols?: number;
+  rows?: number;
   durationMs: number;
   boxWidthPct: number;
   boxHeightPct: number;
@@ -407,12 +456,52 @@ export const CARD_ATTACK_SEQUENCE_OPTIONS: CardAttackSequenceMeta[] = [
     gifUrl: TERRABANE_ATTACK_GIF_URL,
     rgbaStripUrl: TERRABANE_ATTACK_RGBA_SHEET_URL,
     sheetUrl: TERRABANE_ATTACK_SHEET_URL,
+    cols: 6,
+    rows: 1,
     durationMs: 1520,
     boxWidthPct: 231,
     boxHeightPct: 116,
     centerLeftPct: '50.1%',
     centerTopPct: '47.8%',
     stages: TERRABANE_ATTACK_STAGES,
+  },
+  {
+    id: TERRABANE_INFINITY_12_ID,
+    label: 'TERRABANE INFINITY 12-FRAME STRIKE',
+    subtitle: '3-Sheet Chained 12-Stage Stone Shockwave (4×3 Atlas + WebP + WebM)',
+    gifUrl: TERRABANE_INFINITY_12_GIF_URL,
+    rgbaStripUrl: TERRABANE_INFINITY_12_RGBA_SHEET_URL,
+    sheetUrl: TERRABANE_INFINITY_12_RAW_SHEETS[0].url,
+    webmUrl: TERRABANE_INFINITY_12_WEBM_URL,
+    cols: 4,
+    rows: 3,
+    durationMs: 2150,
+    boxWidthPct: 155,
+    boxHeightPct: 122,
+    centerLeftPct: '50%',
+    centerTopPct: '48.5%',
+    stages: Array.from({ length: 12 }, (_, idx) => ({
+      stageNumber: idx + 1,
+      frameLabel: `FRAME ${idx + 1}`,
+      stageTitle: [
+        'INITIAL STANCE',
+        'WIND-UP PREP',
+        'HAMMER LIFT',
+        'OVERHEAD RAISE',
+        'POWERFUL SWING',
+        'MID-SWING ARC',
+        'HEAVY STRIKE',
+        'STONE SHOCKWAVE',
+        'SHOCKWAVE PEAK',
+        'DUST SETTLE',
+        'HAMMER RECOVERY',
+        'RETURN STANCE',
+      ][idx] ?? `STAGE ${idx + 1}`,
+      description: `Infinity Sheet Stage ${idx + 1} of 12`,
+      bgSize: '400% 300%',
+      bgPosition: `${((idx % 4) / 3) * 100}% ${(Math.floor(idx / 4) / 2) * 100}%`,
+      rgbaStripPosition: `${((idx % 4) / 3) * 100}% ${(Math.floor(idx / 4) / 2) * 100}%`,
+    })),
   },
   {
     // LVL 1 Sheet XXV breakout (ADD, not replace): character cutouts over the live card —
@@ -424,6 +513,8 @@ export const CARD_ATTACK_SEQUENCE_OPTIONS: CardAttackSequenceMeta[] = [
     gifUrl: TERRABANE_XXV_BREAKOUT_GIF_URL,
     rgbaStripUrl: TERRABANE_XXV_BREAKOUT_RGBA_SHEET_URL,
     sheetUrl: TERRABANE_XXV_BREAKOUT_SHEET_URL,
+    cols: 6,
+    rows: 1,
     durationMs: 1560,
     boxWidthPct: 215,
     boxHeightPct: 150,
@@ -538,6 +629,7 @@ export function resolveCardAttackSequenceId(
   if (
     card.attackSequence === 'none' ||
     card.attackSequence === 'terrabane-hammer-strike' ||
+    card.attackSequence === TERRABANE_INFINITY_12_ID ||
     card.attackSequence === TERRABANE_XXV_BREAKOUT_ID ||
     card.attackSequence === TERRABANE_LVL2_MONOLITH_QUAKE_ID ||
     card.attackSequence === TERRABANE_LVL2_BASALT_CLEAVE_ID ||
@@ -601,17 +693,18 @@ function sequenceCardIs(card: NonNullable<SequenceCardLike>, base: string): bool
 }
 
 /**
- * Per-character Extract Y sequences: a card only offers its own character's strike
- * arts (Terrabane LVL 1 → Hammer; Terrabane LVL 2+ → Quake/Cleave; Malakor LVL 1 →
- * Caldera), plus 'none', its custom movie sequence when it has one, and whatever
- * sequence is currently equipped (so existing assignments stay visible/removable).
+ * Per-character Extract Y sequences: a card offers its own character's strike arts
+ * plus 'none', custom movie sequence, and whatever sequence is currently equipped.
  */
 export function attackSequenceIdsForCard(card: SequenceCardLike): CardAttackSequenceId[] {
   if (!card) return ['none'];
   const ids: CardAttackSequenceId[] = ['none'];
   if (sequenceCardIs(card, 'terrabane')) {
-    if (sequenceCardLevel(card) <= 1) ids.push('terrabane-hammer-strike', TERRABANE_XXV_BREAKOUT_ID);
-    else ids.push(TERRABANE_LVL2_MONOLITH_QUAKE_ID, TERRABANE_LVL2_BASALT_CLEAVE_ID);
+    if (sequenceCardLevel(card) <= 1) {
+      ids.push('terrabane-hammer-strike', TERRABANE_INFINITY_12_ID, TERRABANE_XXV_BREAKOUT_ID);
+    } else {
+      ids.push(TERRABANE_LVL2_MONOLITH_QUAKE_ID, TERRABANE_LVL2_BASALT_CLEAVE_ID);
+    }
   }
   if (sequenceCardIs(card, 'malakor') && sequenceCardLevel(card) <= 1) {
     ids.push('malakor-caldera-strike');
@@ -633,6 +726,8 @@ export function summonSequenceIdsForCard(card: SequenceCardLike): CardSummonSequ
   const ids: CardSummonSequenceId[] = ['none'];
   if (sequenceCardIs(card, 'terrabane')) ids.push('terrabane-summon-rise');
   if (sequenceCardIs(card, 'malakor') && sequenceCardLevel(card) <= 1) ids.push('malakor-summon-erupt');
+  if (sequenceCardIs(card, 'frostveil') && sequenceCardLevel(card) <= 1) ids.push('frostveil-summon-rift');
+  if (sequenceCardIs(card, 'voltreaver') && sequenceCardLevel(card) <= 1) ids.push('voltreaver-summon-surge');
   if (
     (card.customSummonGifUrl || card.customSummonStripUrl || card.summonSequence === 'custom-movie-summon') &&
     !ids.includes('custom-movie-summon')
@@ -693,7 +788,11 @@ export interface CardAttackPlaybackSpec {
   lungeEasing: string;
   stripUrl: string | null;
   frameCount: number;
+  cols: number;
+  rows: number;
   gifUrl: string | null;
+  webmUrl: string | null;
+  uvFx?: ExtractYUvFxConfig;
   replacesStaticCard: boolean;
   boxWidthPct: number;
   boxHeightPct: number;
@@ -715,6 +814,10 @@ export function resolveCardAttackPlayback(
             | 'customAttackGifUrl'
             | 'customAttackStripUrl'
             | 'customAttackFrameCount'
+            | 'customAttackCols'
+            | 'customAttackRows'
+            | 'customAttackWebmUrl'
+            | 'customAttackUvFx'
             | 'customAttackReplacesCard'
             | 'customAttackBoxWidthPct'
             | 'customAttackBoxHeightPct'
@@ -750,6 +853,7 @@ export function resolveCardAttackPlayback(
   ) {
     const seqSpec = cardAttackSequenceSpec(sequenceId);
     const durationMs = Math.max(400, Math.round(seqSpec.durationMs / speed));
+    const fc = card?.customAttackStripUrl && card?.customAttackFrameCount ? Math.max(1, Math.min(512, Math.round(card.customAttackFrameCount))) : 1;
     return {
       sequenceId,
       speed,
@@ -758,8 +862,12 @@ export function resolveCardAttackPlayback(
       lungeDurationMs: durationMs,
       lungeEasing: smoothness >= 60 ? 'cubic-bezier(0.2, 0.9, 0.35, 1)' : 'cubic-bezier(0.16, 1, 0.3, 1)',
       stripUrl: card?.customAttackStripUrl ?? seqSpec.rgbaStripUrl,
-      frameCount: card?.customAttackStripUrl && card?.customAttackFrameCount ? Math.max(1, Math.min(32, Math.round(card.customAttackFrameCount))) : 1,
+      frameCount: fc,
+      cols: card?.customAttackCols ?? fc,
+      rows: card?.customAttackRows ?? 1,
       gifUrl: card?.customAttackGifUrl ?? null,
+      webmUrl: card?.customAttackWebmUrl ?? null,
+      uvFx: card?.customAttackUvFx,
       replacesStaticCard: typeof card?.customAttackReplacesCard === 'boolean' ? card.customAttackReplacesCard : false, // Critical: preserves Terrabane LVL 2 Granite Sentinel card!
       boxWidthPct: typeof card?.customAttackBoxWidthPct === 'number' ? Math.round(card.customAttackBoxWidthPct) : seqSpec.boxWidthPct,
       boxHeightPct: typeof card?.customAttackBoxHeightPct === 'number' ? Math.round(card.customAttackBoxHeightPct) : seqSpec.boxHeightPct,
@@ -770,12 +878,16 @@ export function resolveCardAttackPlayback(
 
   if (
     sequenceId === 'terrabane-hammer-strike' ||
+    sequenceId === TERRABANE_INFINITY_12_ID ||
     sequenceId === TERRABANE_XXV_BREAKOUT_ID ||
     sequenceId === 'malakor-caldera-strike'
   ) {
     const seqSpec = cardAttackSequenceSpec(sequenceId);
     const durationMs = Math.max(420, Math.round(seqSpec.durationMs / speed));
     const hasCustomStrip = Boolean(card?.customAttackStripUrl);
+    const frameCount = hasCustomStrip && typeof card?.customAttackFrameCount === 'number'
+      ? Math.max(1, Math.min(512, Math.round(card.customAttackFrameCount)))
+      : Math.max(1, seqSpec.stages.length || 6);
     return {
       sequenceId,
       speed,
@@ -784,17 +896,14 @@ export function resolveCardAttackPlayback(
       lungeDurationMs: durationMs,
       lungeEasing,
       stripUrl: card?.customAttackStripUrl ?? seqSpec.rgbaStripUrl,
-      frameCount: hasCustomStrip && typeof card?.customAttackFrameCount === 'number'
-        ? Math.max(1, Math.min(32, Math.round(card.customAttackFrameCount)))
-        : Math.max(1, seqSpec.stages.length || 6),
+      frameCount,
+      cols: hasCustomStrip ? (card?.customAttackCols ?? frameCount) : (seqSpec.cols ?? frameCount),
+      rows: hasCustomStrip ? (card?.customAttackRows ?? 1) : (seqSpec.rows ?? 1),
       gifUrl: card?.customAttackGifUrl ?? seqSpec.gifUrl,
-      // Sheet XXV breakout NEVER replaces the card unless overridden: frame stays identical, character exits & returns.
-      replacesStaticCard:
-        typeof card?.customAttackReplacesCard === 'boolean'
-          ? card.customAttackReplacesCard
-          : sequenceId === TERRABANE_XXV_BREAKOUT_ID
-            ? false
-            : !isEvolvedTier,
+      webmUrl: card?.customAttackWebmUrl ?? seqSpec.webmUrl ?? null,
+      uvFx: card?.customAttackUvFx,
+      // Strict Extract Y Card Preservation: card frame stays 1:1 unless explicitly replaced in Studio
+      replacesStaticCard: Boolean(card?.customAttackReplacesCard),
       boxWidthPct: typeof card?.customAttackBoxWidthPct === 'number' ? Math.round(card.customAttackBoxWidthPct) : seqSpec.boxWidthPct,
       boxHeightPct: typeof card?.customAttackBoxHeightPct === 'number' ? Math.round(card.customAttackBoxHeightPct) : seqSpec.boxHeightPct,
       centerLeftPct: typeof card?.customAttackCenterLeftPct === 'number' ? `${card.customAttackCenterLeftPct}%` : seqSpec.centerLeftPct,
@@ -803,9 +912,11 @@ export function resolveCardAttackPlayback(
   }
 
   if (sequenceId === 'custom-movie-gif' && (card?.customAttackStripUrl || card?.customAttackGifUrl)) {
-    const frameCount = Math.max(1, Math.min(32, Math.round(card?.customAttackFrameCount ?? 6)));
-    const baseMs = Math.max(600, frameCount * 220);
+    const frameCount = Math.max(1, Math.min(512, Math.round(card?.customAttackFrameCount ?? 6)));
+    const baseMs = Math.max(600, frameCount * 190);
     const durationMs = Math.max(360, Math.round(baseMs / speed));
+    const cols = card?.customAttackCols ? Math.max(1, Math.round(card.customAttackCols)) : frameCount;
+    const rows = card?.customAttackRows ? Math.max(1, Math.round(card.customAttackRows)) : Math.max(1, Math.ceil(frameCount / cols));
     return {
       sequenceId,
       speed,
@@ -815,7 +926,11 @@ export function resolveCardAttackPlayback(
       lungeEasing,
       stripUrl: card?.customAttackStripUrl ?? null,
       frameCount,
+      cols,
+      rows,
       gifUrl: card?.customAttackGifUrl ?? null,
+      webmUrl: card?.customAttackWebmUrl ?? null,
+      uvFx: card?.customAttackUvFx,
       replacesStaticCard: Boolean(card?.customAttackReplacesCard),
       boxWidthPct: Math.round(card?.customAttackBoxWidthPct ?? 145),
       boxHeightPct: Math.round(card?.customAttackBoxHeightPct ?? 145),
@@ -833,7 +948,10 @@ export function resolveCardAttackPlayback(
     lungeEasing,
     stripUrl: null,
     frameCount: 0,
+    cols: 1,
+    rows: 1,
     gifUrl: null,
+    webmUrl: null,
     replacesStaticCard: false,
     boxWidthPct: 100,
     boxHeightPct: 100,
@@ -851,6 +969,8 @@ export interface CardSummonSequenceMeta {
   gifUrl: string | null;
   rgbaStripUrl: string | null;
   sheetUrl: string | null;
+  cols?: number;
+  rows?: number;
   durationMs: number;
   boxWidthPct: number;
   boxHeightPct: number;
@@ -860,8 +980,12 @@ export interface CardSummonSequenceMeta {
 }
 
 export interface ExtractYSummonExamplePreset {
-  id: 'terrabane-summon-rise' | 'malakor-summon-erupt';
-  characterKey: 'terrabane' | 'malakor';
+  id:
+    | 'terrabane-summon-rise'
+    | 'malakor-summon-erupt'
+    | 'frostveil-summon-rift'
+    | 'voltreaver-summon-surge';
+  characterKey: 'terrabane' | 'malakor' | 'frostveil' | 'voltreaver';
   title: string;
   subtitle: string;
   badge: string;
@@ -992,6 +1116,120 @@ export const MALAKOR_SUMMON_STAGES: CardAttackStageMeta[] = [
   },
 ];
 
+export const FROSTVEIL_SUMMON_STAGES: CardAttackStageMeta[] = [
+  {
+    stageNumber: 1,
+    frameLabel: 'STAGE 1',
+    stageTitle: 'GLACIAL RIFT OPENING',
+    description: 'An arcane ice-blue cryo ring fractures open directly over the stone slot.',
+    bgSize: '200% 300%',
+    bgPosition: '0% 0%',
+    rgbaStripPosition: '0% 0%',
+  },
+  {
+    stageNumber: 2,
+    frameLabel: 'STAGE 2',
+    stageTitle: 'CRYSTAL SPIRE FORGE',
+    description: 'Jagged frost shards rise around the perimeter to crystallize the sapphire frame.',
+    bgSize: '200% 300%',
+    bgPosition: '100% 0%',
+    rgbaStripPosition: '20% 0%',
+  },
+  {
+    stageNumber: 3,
+    frameLabel: 'STAGE 3',
+    stageTitle: 'CRYO VORTEX CONDENSATION',
+    description: 'Frostveil LVL 1 forms inside a swirling azure mist and crystalline halo.',
+    bgSize: '200% 300%',
+    bgPosition: '0% 50%',
+    rgbaStripPosition: '40% 0%',
+  },
+  {
+    stageNumber: 4,
+    frameLabel: 'STAGE 4',
+    stageTitle: 'FROSTBLADE EMERGENCE',
+    description: 'The cryo knight steps forward past the icy card border with frostblade drawn.',
+    bgSize: '200% 300%',
+    bgPosition: '100% 50%',
+    rgbaStripPosition: '60% 0%',
+  },
+  {
+    stageNumber: 5,
+    frameLabel: 'STAGE 5',
+    stageTitle: 'SHARDLOCK SHOCKWAVE',
+    description: 'Freezing cyan crystals burst outward to anchor the card onto the battlefield.',
+    bgSize: '200% 300%',
+    bgPosition: '0% 100%',
+    rgbaStripPosition: '80% 0%',
+  },
+  {
+    stageNumber: 6,
+    frameLabel: 'STAGE 6',
+    stageTitle: 'GLACIAL GUARD LOCKED',
+    description: 'Rime mist clears cleanly into the crisp static Frostveil LVL 1 card.',
+    bgSize: '200% 300%',
+    bgPosition: '100% 100%',
+    rgbaStripPosition: '100% 0%',
+  },
+];
+
+export const VOLTREAVER_SUMMON_STAGES: CardAttackStageMeta[] = [
+  {
+    stageNumber: 1,
+    frameLabel: 'STAGE 1',
+    stageTitle: 'STORM CONDUIT RIFT',
+    description: 'High-voltage lightning rings crack open over the summoned battlefield slot.',
+    bgSize: '200% 300%',
+    bgPosition: '0% 0%',
+    rgbaStripPosition: '0% 0%',
+  },
+  {
+    stageNumber: 2,
+    frameLabel: 'STAGE 2',
+    stageTitle: 'ARC COIL MATERIALIZATION',
+    description: 'Crackling storm arcs trace out the dark steel border from top to bottom.',
+    bgSize: '200% 300%',
+    bgPosition: '100% 0%',
+    rgbaStripPosition: '20% 0%',
+  },
+  {
+    stageNumber: 3,
+    frameLabel: 'STAGE 3',
+    stageTitle: 'PLASMA SURGE CORE',
+    description: 'Voltreaver LVL 1 materializes inside an electric cyan-violet cyclone.',
+    bgSize: '200% 300%',
+    bgPosition: '0% 50%',
+    rgbaStripPosition: '40% 0%',
+  },
+  {
+    stageNumber: 4,
+    frameLabel: 'STAGE 4',
+    stageTitle: 'TEMPEST BREAKOUT',
+    description: 'Lightning bolts leap out of the card corners as the storm knight lands.',
+    bgSize: '200% 300%',
+    bgPosition: '100% 50%',
+    rgbaStripPosition: '60% 0%',
+  },
+  {
+    stageNumber: 5,
+    frameLabel: 'STAGE 5',
+    stageTitle: 'THUNDERCLAP ANCHOR',
+    description: 'Radial plasma arcs ground the unit sharply into the tactical row.',
+    bgSize: '200% 300%',
+    bgPosition: '0% 100%',
+    rgbaStripPosition: '80% 0%',
+  },
+  {
+    stageNumber: 6,
+    frameLabel: 'STAGE 6',
+    stageTitle: 'CONDUIT GUARD LOCKED',
+    description: 'Static arcs fade cleanly into the crisp Voltreaver LVL 1 card frame.',
+    bgSize: '200% 300%',
+    bgPosition: '100% 100%',
+    rgbaStripPosition: '100% 0%',
+  },
+];
+
 export const CARD_SUMMON_SEQUENCE_OPTIONS: CardSummonSequenceMeta[] = [
   {
     id: 'none',
@@ -1010,10 +1248,12 @@ export const CARD_SUMMON_SEQUENCE_OPTIONS: CardSummonSequenceMeta[] = [
   {
     id: 'terrabane-summon-rise',
     label: 'TERRABANE EARTH VORTEX',
-    subtitle: 'HD 60fps 6-Stage Extract Y Earth Vortex & Monolith Summon',
+    subtitle: 'HD 60fps 6-Stage Extract Y Earth Vortex & Monolith Summon (LVL 1)',
     gifUrl: TERRABANE_SUMMON_GIF_URL,
     rgbaStripUrl: TERRABANE_SUMMON_RGBA_SHEET_URL,
     sheetUrl: TERRABANE_SUMMON_SHEET_URL,
+    cols: 6,
+    rows: 1,
     durationMs: 1620,
     boxWidthPct: 219,
     boxHeightPct: 146,
@@ -1024,16 +1264,50 @@ export const CARD_SUMMON_SEQUENCE_OPTIONS: CardSummonSequenceMeta[] = [
   {
     id: 'malakor-summon-erupt',
     label: 'MALAKOR CALDERA ERUPTION',
-    subtitle: 'HD 60fps 6-Stage Extract Y Molten Caldera Portal Summon',
+    subtitle: 'HD 60fps 6-Stage Extract Y Molten Caldera Portal Summon (LVL 1)',
     gifUrl: MALAKOR_SUMMON_GIF_URL,
     rgbaStripUrl: MALAKOR_SUMMON_RGBA_SHEET_URL,
     sheetUrl: MALAKOR_SUMMON_SHEET_URL,
+    cols: 6,
+    rows: 1,
     durationMs: 1620,
     boxWidthPct: 219,
     boxHeightPct: 146,
     centerLeftPct: '57.5%',
     centerTopPct: '43.6%',
     stages: MALAKOR_SUMMON_STAGES,
+  },
+  {
+    id: 'frostveil-summon-rift',
+    label: 'FROSTVEIL GLACIAL RIFT',
+    subtitle: 'HD 60fps 6-Stage Extract Y Cryo Rift & Shard Emergence (LVL 1)',
+    gifUrl: FROSTVEIL_SUMMON_GIF_URL,
+    rgbaStripUrl: FROSTVEIL_SUMMON_RGBA_SHEET_URL,
+    sheetUrl: FROSTVEIL_SUMMON_SHEET_URL,
+    cols: 6,
+    rows: 1,
+    durationMs: 1600,
+    boxWidthPct: 205,
+    boxHeightPct: 142,
+    centerLeftPct: '50%',
+    centerTopPct: '46%',
+    stages: FROSTVEIL_SUMMON_STAGES,
+  },
+  {
+    id: 'voltreaver-summon-surge',
+    label: 'VOLTREAVER STORM CONDUIT',
+    subtitle: 'HD 60fps 6-Stage Extract Y Plasma Storm Portal Emergence (LVL 1)',
+    gifUrl: VOLTREAVER_SUMMON_GIF_URL,
+    rgbaStripUrl: VOLTREAVER_SUMMON_RGBA_SHEET_URL,
+    sheetUrl: VOLTREAVER_SUMMON_SHEET_URL,
+    cols: 6,
+    rows: 1,
+    durationMs: 1580,
+    boxWidthPct: 205,
+    boxHeightPct: 142,
+    centerLeftPct: '50%',
+    centerTopPct: '46%',
+    stages: VOLTREAVER_SUMMON_STAGES,
   },
   {
     id: 'custom-movie-summon',
@@ -1055,10 +1329,10 @@ export const SUMMON_EXTRACT_Y_PRESETS: ExtractYSummonExamplePreset[] = [
   {
     id: 'malakor-summon-erupt',
     characterKey: 'malakor',
-    title: 'MALAKOR CALDERA PORTAL SUMMON',
+    title: 'MALAKOR LVL 1 CALDERA SUMMON',
     subtitle:
       'HD 60fps volcanic rift opening, hellfire frame forging, molten ring materialization & twin-maul arrival onto the board.',
-    badge: 'HD VIDEO SUMMON · MALAKOR V1',
+    badge: 'LVL 1 SUMMON #1 · MALAKOR',
     gifUrl: MALAKOR_SUMMON_GIF_URL,
     rgbaStripUrl: MALAKOR_SUMMON_RGBA_SHEET_URL,
     sheetUrl: MALAKOR_SUMMON_SHEET_URL,
@@ -1100,10 +1374,10 @@ export const SUMMON_EXTRACT_Y_PRESETS: ExtractYSummonExamplePreset[] = [
   {
     id: 'terrabane-summon-rise',
     characterKey: 'terrabane',
-    title: 'TERRABANE EARTH VORTEX SUMMON',
+    title: 'TERRABANE LVL 1 EARTH VORTEX',
     subtitle:
       'HD 60fps golden runic earth fissure, rising basalt monolith pillar, sandstorm condensation & shockwave arrival.',
-    badge: 'HD VIDEO SUMMON · TERRABANE',
+    badge: 'LVL 1 SUMMON #2 · TERRABANE',
     gifUrl: TERRABANE_SUMMON_GIF_URL,
     rgbaStripUrl: TERRABANE_SUMMON_RGBA_SHEET_URL,
     sheetUrl: TERRABANE_SUMMON_SHEET_URL,
@@ -1142,6 +1416,96 @@ export const SUMMON_EXTRACT_Y_PRESETS: ExtractYSummonExamplePreset[] = [
       'SETTLED BATTLE STANCE',
     ],
   },
+  {
+    id: 'frostveil-summon-rift',
+    characterKey: 'frostveil',
+    title: 'FROSTVEIL LVL 1 GLACIAL RIFT',
+    subtitle:
+      'HD 60fps cryo vortex ring, sapphire ice shard condensation, frostblade emergence & glacial shockwave arrival.',
+    badge: 'LVL 1 SUMMON #3 · FROSTVEIL',
+    gifUrl: FROSTVEIL_SUMMON_GIF_URL,
+    rgbaStripUrl: FROSTVEIL_SUMMON_RGBA_SHEET_URL,
+    sheetUrl: FROSTVEIL_SUMMON_SHEET_URL,
+    boxWidthPct: 205,
+    boxHeightPct: 142,
+    centerLeftPct: 50,
+    centerTopPct: 46,
+    recommendedSpeed: 1.0,
+    recommendedSmoothness: 88,
+    slicerPreset: {
+      cols: 2,
+      rows: 3,
+      maxFrameDim: 440,
+      sheetTopPct: 1.5,
+      sheetBottomPct: 2,
+      sheetLeftPct: 0,
+      sheetRightPct: 0,
+      topTrimPct: 1,
+      bottomTrimPct: 1,
+      sideTrimPct: 2,
+      autoCropBounds: true,
+      cutout: {
+        cutBlack: true,
+        cutWhite: false,
+        tolerance: 18,
+        feather: 60,
+        cleanupSpeckles: true,
+      },
+    },
+    stageTitles: [
+      'GLACIAL RIFT OPENING',
+      'CRYSTAL SPIRE FORGE',
+      'CRYO VORTEX CONDENSATION',
+      'FROSTBLADE EMERGENCE',
+      'SHARDLOCK SHOCKWAVE',
+      'GLACIAL GUARD LOCKED',
+    ],
+  },
+  {
+    id: 'voltreaver-summon-surge',
+    characterKey: 'voltreaver',
+    title: 'VOLTREAVER LVL 1 STORM CONDUIT',
+    subtitle:
+      'HD 60fps plasma arc portal, electric coil formation, tempest breakout & thunderclap anchor onto the row.',
+    badge: 'LVL 1 SUMMON #4 · VOLTREAVER',
+    gifUrl: VOLTREAVER_SUMMON_GIF_URL,
+    rgbaStripUrl: VOLTREAVER_SUMMON_RGBA_SHEET_URL,
+    sheetUrl: VOLTREAVER_SUMMON_SHEET_URL,
+    boxWidthPct: 205,
+    boxHeightPct: 142,
+    centerLeftPct: 50,
+    centerTopPct: 46,
+    recommendedSpeed: 1.0,
+    recommendedSmoothness: 88,
+    slicerPreset: {
+      cols: 2,
+      rows: 3,
+      maxFrameDim: 440,
+      sheetTopPct: 1.5,
+      sheetBottomPct: 2,
+      sheetLeftPct: 0,
+      sheetRightPct: 0,
+      topTrimPct: 1,
+      bottomTrimPct: 1,
+      sideTrimPct: 2,
+      autoCropBounds: true,
+      cutout: {
+        cutBlack: true,
+        cutWhite: false,
+        tolerance: 18,
+        feather: 60,
+        cleanupSpeckles: true,
+      },
+    },
+    stageTitles: [
+      'STORM CONDUIT RIFT',
+      'ARC COIL MATERIALIZATION',
+      'PLASMA SURGE CORE',
+      'TEMPEST BREAKOUT',
+      'THUNDERCLAP ANCHOR',
+      'CONDUIT GUARD LOCKED',
+    ],
+  },
 ];
 
 export function defaultSummonSequenceForCard(
@@ -1162,6 +1526,20 @@ export function defaultSummonSequenceForCard(
   ) {
     return 'malakor-summon-erupt';
   }
+  if (
+    card.id === 'card-frostveil-lvl1' ||
+    card.artKey === 'frostveil-initiate' ||
+    card.name?.toUpperCase() === 'FROSTVEIL LVL 1'
+  ) {
+    return 'frostveil-summon-rift';
+  }
+  if (
+    card.id === 'card-voltreaver-lvl1' ||
+    card.artKey === 'voltreaver-squire' ||
+    card.name?.toUpperCase() === 'VOLTREAVER LVL 1'
+  ) {
+    return 'voltreaver-summon-surge';
+  }
   return 'none';
 }
 
@@ -1181,7 +1559,9 @@ export function resolveCardSummonSequenceId(
   if (
     card.summonSequence === 'none' ||
     card.summonSequence === 'terrabane-summon-rise' ||
-    card.summonSequence === 'malakor-summon-erupt'
+    card.summonSequence === 'malakor-summon-erupt' ||
+    card.summonSequence === 'frostveil-summon-rift' ||
+    card.summonSequence === 'voltreaver-summon-surge'
   ) {
     return card.summonSequence;
   }
@@ -1207,7 +1587,11 @@ export interface CardSummonPlaybackSpec {
   durationMs: number;
   stripUrl: string | null;
   frameCount: number;
+  cols: number;
+  rows: number;
   gifUrl: string | null;
+  webmUrl: string | null;
+  uvFx?: ExtractYUvFxConfig;
   replacesStaticCard: boolean;
   boxWidthPct: number;
   boxHeightPct: number;
@@ -1229,6 +1613,10 @@ export function resolveCardSummonPlayback(
             | 'customSummonGifUrl'
             | 'customSummonStripUrl'
             | 'customSummonFrameCount'
+            | 'customSummonCols'
+            | 'customSummonRows'
+            | 'customSummonWebmUrl'
+            | 'customSummonUvFx'
             | 'customSummonReplacesCard'
             | 'customSummonBoxWidthPct'
             | 'customSummonBoxHeightPct'
@@ -1245,21 +1633,31 @@ export function resolveCardSummonPlayback(
     card?.summonSmoothness ?? DEFAULT_CARD_SUMMON_SMOOTHNESS
   );
 
-  if (sequenceId === 'terrabane-summon-rise' || sequenceId === 'malakor-summon-erupt') {
+  if (
+    sequenceId === 'terrabane-summon-rise' ||
+    sequenceId === 'malakor-summon-erupt' ||
+    sequenceId === 'frostveil-summon-rift' ||
+    sequenceId === 'voltreaver-summon-surge'
+  ) {
     const seqSpec = cardSummonSequenceSpec(sequenceId);
     const durationMs = Math.max(480, Math.round(seqSpec.durationMs / speed));
     const hasCustomStrip = Boolean(card?.customSummonStripUrl);
+    const frameCount = hasCustomStrip && typeof card?.customSummonFrameCount === 'number'
+      ? Math.max(1, Math.min(512, Math.round(card.customSummonFrameCount)))
+      : Math.max(1, seqSpec.stages.length || 6);
     return {
       sequenceId,
       speed,
       smoothness,
       durationMs,
       stripUrl: card?.customSummonStripUrl ?? seqSpec.rgbaStripUrl,
-      frameCount: hasCustomStrip && typeof card?.customSummonFrameCount === 'number'
-        ? Math.max(1, Math.min(32, Math.round(card.customSummonFrameCount)))
-        : Math.max(1, seqSpec.stages.length || 6),
+      frameCount,
+      cols: hasCustomStrip ? (card?.customSummonCols ?? frameCount) : (seqSpec.cols ?? frameCount),
+      rows: hasCustomStrip ? (card?.customSummonRows ?? 1) : (seqSpec.rows ?? 1),
       gifUrl: card?.customSummonGifUrl ?? seqSpec.gifUrl,
-      replacesStaticCard: typeof card?.customSummonReplacesCard === 'boolean' ? card.customSummonReplacesCard : true,
+      webmUrl: card?.customSummonWebmUrl ?? null,
+      uvFx: card?.customSummonUvFx,
+      replacesStaticCard: Boolean(card?.customSummonReplacesCard),
       boxWidthPct: typeof card?.customSummonBoxWidthPct === 'number' ? Math.round(card.customSummonBoxWidthPct) : seqSpec.boxWidthPct,
       boxHeightPct: typeof card?.customSummonBoxHeightPct === 'number' ? Math.round(card.customSummonBoxHeightPct) : seqSpec.boxHeightPct,
       centerLeftPct: typeof card?.customSummonCenterLeftPct === 'number' ? `${card.customSummonCenterLeftPct}%` : seqSpec.centerLeftPct,
@@ -1267,10 +1665,12 @@ export function resolveCardSummonPlayback(
     };
   }
 
-  if (sequenceId === 'custom-movie-summon' && (card?.customSummonStripUrl || card?.customSummonGifUrl)) {
-    const frameCount = Math.max(1, Math.min(32, Math.round(card?.customSummonFrameCount ?? 6)));
-    const baseMs = Math.max(700, frameCount * 240);
+  if (sequenceId === 'custom-movie-summon' && (card?.customSummonStripUrl || card?.customSummonGifUrl || card?.customSummonWebmUrl)) {
+    const frameCount = Math.max(1, Math.min(512, Math.round(card?.customSummonFrameCount ?? 6)));
+    const baseMs = Math.max(700, frameCount * 210);
     const durationMs = Math.max(420, Math.round(baseMs / speed));
+    const cols = card?.customSummonCols ? Math.max(1, Math.round(card.customSummonCols)) : frameCount;
+    const rows = card?.customSummonRows ? Math.max(1, Math.round(card.customSummonRows)) : Math.max(1, Math.ceil(frameCount / cols));
     return {
       sequenceId,
       speed,
@@ -1278,12 +1678,16 @@ export function resolveCardSummonPlayback(
       durationMs,
       stripUrl: card?.customSummonStripUrl ?? null,
       frameCount,
+      cols,
+      rows,
       gifUrl: card?.customSummonGifUrl ?? null,
-      replacesStaticCard: card?.customSummonReplacesCard ?? true,
-      boxWidthPct: Math.round(card?.customSummonBoxWidthPct ?? 219),
-      boxHeightPct: Math.round(card?.customSummonBoxHeightPct ?? 146),
-      centerLeftPct: `${card?.customSummonCenterLeftPct ?? 57.5}%`,
-      centerTopPct: `${card?.customSummonCenterTopPct ?? 43.6}%`,
+      webmUrl: card?.customSummonWebmUrl ?? null,
+      uvFx: card?.customSummonUvFx,
+      replacesStaticCard: Boolean(card?.customSummonReplacesCard),
+      boxWidthPct: Math.round(card?.customSummonBoxWidthPct ?? 100),
+      boxHeightPct: Math.round(card?.customSummonBoxHeightPct ?? 100),
+      centerLeftPct: `${card?.customSummonCenterLeftPct ?? 50}%`,
+      centerTopPct: `${card?.customSummonCenterTopPct ?? 50}%`,
     };
   }
 
@@ -1294,7 +1698,10 @@ export function resolveCardSummonPlayback(
     durationMs: 700,
     stripUrl: null,
     frameCount: 0,
+    cols: 1,
+    rows: 1,
     gifUrl: null,
+    webmUrl: null,
     replacesStaticCard: false,
     boxWidthPct: 100,
     boxHeightPct: 100,
@@ -1541,7 +1948,11 @@ export interface CardAbilityPlaybackSpec {
   durationMs: number;
   stripUrl: string | null;
   frameCount: number;
+  cols: number;
+  rows: number;
   gifUrl: string | null;
+  webmUrl: string | null;
+  uvFx?: ExtractYUvFxConfig;
   replacesStaticCard: boolean;
   boxWidthPct: number;
   boxHeightPct: number;
@@ -1563,6 +1974,10 @@ export function resolveCardAbilityPlayback(
             | 'customAbilityGifUrl'
             | 'customAbilityStripUrl'
             | 'customAbilityFrameCount'
+            | 'customAbilityCols'
+            | 'customAbilityRows'
+            | 'customAbilityWebmUrl'
+            | 'customAbilityUvFx'
             | 'customAbilityReplacesCard'
             | 'customAbilityBoxWidthPct'
             | 'customAbilityBoxHeightPct'
@@ -1583,17 +1998,22 @@ export function resolveCardAbilityPlayback(
     const seqSpec = cardAbilitySequenceSpec(sequenceId);
     const durationMs = Math.max(460, Math.round(seqSpec.durationMs / speed));
     const hasCustomStrip = Boolean(card?.customAbilityStripUrl);
+    const frameCount = hasCustomStrip && typeof card?.customAbilityFrameCount === 'number'
+      ? Math.max(1, Math.min(512, Math.round(card.customAbilityFrameCount)))
+      : Math.max(1, seqSpec.stages.length || 6);
     return {
       sequenceId,
       speed,
       smoothness,
       durationMs,
       stripUrl: card?.customAbilityStripUrl ?? seqSpec.rgbaStripUrl,
-      frameCount: hasCustomStrip && typeof card?.customAbilityFrameCount === 'number'
-        ? Math.max(1, Math.min(32, Math.round(card.customAbilityFrameCount)))
-        : Math.max(1, seqSpec.stages.length || 6),
+      frameCount,
+      cols: hasCustomStrip ? (card?.customAbilityCols ?? frameCount) : frameCount,
+      rows: hasCustomStrip ? (card?.customAbilityRows ?? 1) : 1,
       gifUrl: card?.customAbilityGifUrl ?? seqSpec.gifUrl,
-      replacesStaticCard: typeof card?.customAbilityReplacesCard === 'boolean' ? card.customAbilityReplacesCard : true,
+      webmUrl: card?.customAbilityWebmUrl ?? null,
+      uvFx: card?.customAbilityUvFx,
+      replacesStaticCard: Boolean(card?.customAbilityReplacesCard),
       boxWidthPct: typeof card?.customAbilityBoxWidthPct === 'number' ? Math.round(card.customAbilityBoxWidthPct) : seqSpec.boxWidthPct,
       boxHeightPct: typeof card?.customAbilityBoxHeightPct === 'number' ? Math.round(card.customAbilityBoxHeightPct) : seqSpec.boxHeightPct,
       centerLeftPct: typeof card?.customAbilityCenterLeftPct === 'number' ? `${card.customAbilityCenterLeftPct}%` : seqSpec.centerLeftPct,
@@ -1601,10 +2021,12 @@ export function resolveCardAbilityPlayback(
     };
   }
 
-  if (sequenceId === 'custom-movie-ability' && (card?.customAbilityStripUrl || card?.customAbilityGifUrl)) {
-    const frameCount = Math.max(1, Math.min(32, Math.round(card?.customAbilityFrameCount ?? 6)));
-    const baseMs = Math.max(660, frameCount * 240);
+  if (sequenceId === 'custom-movie-ability' && (card?.customAbilityStripUrl || card?.customAbilityGifUrl || card?.customAbilityWebmUrl)) {
+    const frameCount = Math.max(1, Math.min(512, Math.round(card?.customAbilityFrameCount ?? 6)));
+    const baseMs = Math.max(660, frameCount * 210);
     const durationMs = Math.max(400, Math.round(baseMs / speed));
+    const cols = card?.customAbilityCols ? Math.max(1, Math.round(card.customAbilityCols)) : frameCount;
+    const rows = card?.customAbilityRows ? Math.max(1, Math.round(card.customAbilityRows)) : Math.max(1, Math.ceil(frameCount / cols));
     return {
       sequenceId,
       speed,
@@ -1612,10 +2034,14 @@ export function resolveCardAbilityPlayback(
       durationMs,
       stripUrl: card?.customAbilityStripUrl ?? null,
       frameCount,
+      cols,
+      rows,
       gifUrl: card?.customAbilityGifUrl ?? null,
-      replacesStaticCard: card?.customAbilityReplacesCard ?? true,
-      boxWidthPct: Math.round(card?.customAbilityBoxWidthPct ?? 145),
-      boxHeightPct: Math.round(card?.customAbilityBoxHeightPct ?? 120),
+      webmUrl: card?.customAbilityWebmUrl ?? null,
+      uvFx: card?.customAbilityUvFx,
+      replacesStaticCard: Boolean(card?.customAbilityReplacesCard),
+      boxWidthPct: Math.round(card?.customAbilityBoxWidthPct ?? 100),
+      boxHeightPct: Math.round(card?.customAbilityBoxHeightPct ?? 100),
       centerLeftPct: `${card?.customAbilityCenterLeftPct ?? 50}%`,
       centerTopPct: `${card?.customAbilityCenterTopPct ?? 50}%`,
     };
@@ -1628,7 +2054,10 @@ export function resolveCardAbilityPlayback(
     durationMs: 650,
     stripUrl: null,
     frameCount: 0,
+    cols: 1,
+    rows: 1,
     gifUrl: null,
+    webmUrl: null,
     replacesStaticCard: false,
     boxWidthPct: 100,
     boxHeightPct: 100,
@@ -1782,6 +2211,63 @@ export const BUILTIN_EXTRACT_Y_PRESETS: ExtractYPreset[] = [
     isBuiltIn: true,
   },
   {
+    id: 'builtin-terrabane-infinity-12',
+    name: 'Terrabane LVL 1 (3-Sheet 12-Frame Infinity Strike)',
+    characterKey: 'terrabane',
+    mode: 'attack',
+    vfxCategory: 'effect-impact',
+    vfxIntensity: 1.1,
+    vfxSpeed: 1.0,
+    vfxColorPreset: 'magma',
+    attackSequence: TERRABANE_INFINITY_12_ID,
+    attackSpeed: 1.0,
+    attackSmoothness: 88,
+    summonSequence: 'terrabane-summon-rise',
+    summonSpeed: 1.0,
+    summonSmoothness: DEFAULT_CARD_SUMMON_SMOOTHNESS,
+    abilitySequence: 'terrabane-ability-draw',
+    abilitySpeed: 1.0,
+    abilitySmoothness: DEFAULT_CARD_ABILITY_SMOOTHNESS,
+    updatedAt: 0,
+    isBuiltIn: true,
+  },
+  {
+    id: 'builtin-frostveil-default',
+    name: 'Frostveil LVL 1 (Cryo Rift Summon)',
+    characterKey: 'frostveil',
+    mode: 'summon',
+    vfxCategory: 'summoning-effect',
+    vfxIntensity: 1.0,
+    vfxSpeed: 1.0,
+    vfxColorPreset: 'frost',
+    attackSequence: 'none',
+    attackSpeed: 1.0,
+    attackSmoothness: 75,
+    summonSequence: 'frostveil-summon-rift',
+    summonSpeed: 1.0,
+    summonSmoothness: DEFAULT_CARD_SUMMON_SMOOTHNESS,
+    updatedAt: 0,
+    isBuiltIn: true,
+  },
+  {
+    id: 'builtin-voltreaver-default',
+    name: 'Voltreaver LVL 1 (Storm Conduit Summon)',
+    characterKey: 'voltreaver',
+    mode: 'summon',
+    vfxCategory: 'summoning-effect',
+    vfxIntensity: 1.0,
+    vfxSpeed: 1.0,
+    vfxColorPreset: 'frost',
+    attackSequence: 'none',
+    attackSpeed: 1.0,
+    attackSmoothness: 75,
+    summonSequence: 'voltreaver-summon-surge',
+    summonSpeed: 1.0,
+    summonSmoothness: DEFAULT_CARD_SUMMON_SMOOTHNESS,
+    updatedAt: 0,
+    isBuiltIn: true,
+  },
+  {
     id: 'builtin-terrabane-draw-ability',
     name: 'Terrabane Draw 1 Card (Slot 2 Extract Y)',
     characterKey: 'terrabane',
@@ -1868,7 +2354,11 @@ export interface MovieEditorPresetSeed {
   sheetUrl: string | null;
   stripUrl: string | null;
   gifUrl: string | null;
+  webmUrl?: string | null;
+  uvFx?: ExtractYUvFxConfig;
   frameCount: number;
+  cols?: number;
+  rows?: number;
   durationMs: number;
   replacesCard: boolean;
   boxWidthPct: number;
@@ -1902,10 +2392,12 @@ function parsePctNumber(raw: string | undefined, fallback: number): number {
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
-function buildHorizontalStripSliceParams(frameCount: number): SheetSliceParams {
+function buildHorizontalStripSliceParams(frameCount: number, cols?: number, rows?: number): SheetSliceParams {
+  const safeCols = cols && cols >= 1 ? cols : Math.max(1, Math.min(12, Math.round(frameCount)));
+  const safeRows = rows && rows >= 1 ? rows : 1;
   return {
-    cols: Math.max(1, Math.min(12, Math.round(frameCount))),
-    rows: 1,
+    cols: safeCols,
+    rows: safeRows,
     maxFrameDim: 448,
     sheetTopPct: 0,
     sheetBottomPct: 0,
@@ -1949,6 +2441,8 @@ export function resolveMovieEditorPresetForSequence(
       : card.customSummonStripUrl && card.customSummonFrameCount
         ? Math.max(1, card.customSummonFrameCount)
         : Math.max(1, meta.stages.length || 6);
+    const cols = card.customSummonCols ?? meta.cols ?? frameCount;
+    const rows = card.customSummonRows ?? meta.rows ?? 1;
     const rawSheetUrl = isCustom ? null : preset?.sheetUrl ?? meta.sheetUrl;
     const sheetUrl = rawSheetUrl ?? stripUrl ?? gifUrl;
 
@@ -1960,9 +2454,13 @@ export function resolveMovieEditorPresetForSequence(
       sheetUrl,
       stripUrl,
       gifUrl,
+      webmUrl: card.customSummonWebmUrl ?? null,
+      uvFx: card.customSummonUvFx,
       frameCount,
+      cols,
+      rows,
       durationMs: meta.durationMs,
-      replacesCard: typeof card.customSummonReplacesCard === 'boolean' ? card.customSummonReplacesCard : true,
+      replacesCard: Boolean(card.customSummonReplacesCard),
       boxWidthPct: card.customSummonBoxWidthPct ?? preset?.boxWidthPct ?? meta.boxWidthPct,
       boxHeightPct: card.customSummonBoxHeightPct ?? preset?.boxHeightPct ?? meta.boxHeightPct,
       centerLeftPct: card.customSummonCenterLeftPct ?? preset?.centerLeftPct ?? parsePctNumber(meta.centerLeftPct, 57.5),
@@ -1974,7 +2472,7 @@ export function resolveMovieEditorPresetForSequence(
       slicerParams: rawSheetUrl && preset?.slicerPreset
         ? { ...preset.slicerPreset, cutout: { ...preset.slicerPreset.cutout } }
         : sheetUrl && !rawSheetUrl
-          ? buildHorizontalStripSliceParams(frameCount)
+          ? buildHorizontalStripSliceParams(frameCount, cols, rows)
           : { ...DEFAULT_WORKSTATION_SLICE, cutout: { ...DEFAULT_WORKSTATION_SLICE.cutout } },
       isCompositeVfxOnly: seqId === 'none',
     };
@@ -1997,6 +2495,8 @@ export function resolveMovieEditorPresetForSequence(
       : card.customAbilityStripUrl && card.customAbilityFrameCount
         ? Math.max(1, card.customAbilityFrameCount)
         : Math.max(1, meta.stages.length || 6);
+    const cols = card.customAbilityCols ?? frameCount;
+    const rows = card.customAbilityRows ?? 1;
     const rawSheetUrl = isCustom ? null : preset?.sheetUrl ?? meta.sheetUrl;
     const sheetUrl = rawSheetUrl ?? stripUrl ?? gifUrl;
 
@@ -2008,9 +2508,13 @@ export function resolveMovieEditorPresetForSequence(
       sheetUrl,
       stripUrl,
       gifUrl,
+      webmUrl: card.customAbilityWebmUrl ?? null,
+      uvFx: card.customAbilityUvFx,
       frameCount,
+      cols,
+      rows,
       durationMs: meta.durationMs,
-      replacesCard: typeof card.customAbilityReplacesCard === 'boolean' ? card.customAbilityReplacesCard : true,
+      replacesCard: Boolean(card.customAbilityReplacesCard),
       boxWidthPct: card.customAbilityBoxWidthPct ?? preset?.boxWidthPct ?? meta.boxWidthPct,
       boxHeightPct: card.customAbilityBoxHeightPct ?? preset?.boxHeightPct ?? meta.boxHeightPct,
       centerLeftPct: card.customAbilityCenterLeftPct ?? preset?.centerLeftPct ?? parsePctNumber(meta.centerLeftPct, 50.8),
@@ -2022,7 +2526,7 @@ export function resolveMovieEditorPresetForSequence(
       slicerParams: rawSheetUrl && preset?.slicerPreset
         ? { ...preset.slicerPreset, cutout: { ...preset.slicerPreset.cutout } }
         : sheetUrl && !rawSheetUrl
-          ? buildHorizontalStripSliceParams(frameCount)
+          ? buildHorizontalStripSliceParams(frameCount, cols, rows)
           : { ...DEFAULT_WORKSTATION_SLICE, cutout: { ...DEFAULT_WORKSTATION_SLICE.cutout } },
       isCompositeVfxOnly: seqId === 'none',
     };
@@ -2038,6 +2542,7 @@ export function resolveMovieEditorPresetForSequence(
   const isCustom = seqId === 'custom-movie-gif';
   const hasCustomMedia = Boolean(card.customAttackStripUrl || card.customAttackGifUrl);
   const isXxvBreakout = seqId === TERRABANE_XXV_BREAKOUT_ID;
+  const isInfinity12 = seqId === TERRABANE_INFINITY_12_ID;
   const isLvl2Vfx =
     seqId === TERRABANE_LVL2_MONOLITH_QUAKE_ID || seqId === TERRABANE_LVL2_BASALT_CLEAVE_ID;
 
@@ -2052,45 +2557,49 @@ export function resolveMovieEditorPresetForSequence(
     : card.customAttackStripUrl && card.customAttackFrameCount
       ? Math.max(1, card.customAttackFrameCount)
       : Math.max(1, meta.stages.length || (isLvl2Vfx ? 1 : 6));
-  const rawSheetUrl = isCustom ? null : malakorPreset?.sheetUrl ?? meta.sheetUrl;
+  const cols = card.customAttackCols ?? meta.cols ?? frameCount;
+  const rows = card.customAttackRows ?? meta.rows ?? 1;
+  const rawSheetUrl = isCustom ? null : isInfinity12 ? meta.rgbaStripUrl : malakorPreset?.sheetUrl ?? meta.sheetUrl;
   const sheetUrl = rawSheetUrl ?? stripUrl ?? gifUrl;
 
   const slicerParams: SheetSliceParams =
     rawSheetUrl && malakorPreset?.slicerPreset
       ? { ...malakorPreset.slicerPreset, cutout: { ...malakorPreset.slicerPreset.cutout } }
-      : rawSheetUrl && seqId === 'terrabane-hammer-strike'
-        ? {
-            cols: 2,
-            rows: 3,
-            maxFrameDim: 448,
-            sheetTopPct: 2,
-            sheetBottomPct: 2,
-            sheetLeftPct: 0,
-            sheetRightPct: 0,
-            topTrimPct: 1,
-            bottomTrimPct: 1,
-            sideTrimPct: 2,
-            autoCropBounds: true,
-            cutout: { cutBlack: true, cutWhite: false, tolerance: 14, feather: 35, cleanupSpeckles: true },
-          }
-        : rawSheetUrl && isXxvBreakout
+      : isInfinity12
+        ? buildHorizontalStripSliceParams(12, 4, 3)
+        : rawSheetUrl && seqId === 'terrabane-hammer-strike'
           ? {
               cols: 2,
               rows: 3,
               maxFrameDim: 448,
-              sheetTopPct: 1,
-              sheetBottomPct: 1,
+              sheetTopPct: 2,
+              sheetBottomPct: 2,
               sheetLeftPct: 0,
               sheetRightPct: 0,
-              topTrimPct: 0,
-              bottomTrimPct: 0,
-              sideTrimPct: 1,
+              topTrimPct: 1,
+              bottomTrimPct: 1,
+              sideTrimPct: 2,
               autoCropBounds: true,
-              cutout: { cutBlack: true, cutWhite: false, tolerance: 8, feather: 30, cleanupSpeckles: true },
+              cutout: { cutBlack: true, cutWhite: false, tolerance: 14, feather: 35, cleanupSpeckles: true },
             }
-          : sheetUrl && !rawSheetUrl
-            ? buildHorizontalStripSliceParams(frameCount)
-            : { ...DEFAULT_WORKSTATION_SLICE, cutout: { ...DEFAULT_WORKSTATION_SLICE.cutout } };
+          : rawSheetUrl && isXxvBreakout
+            ? {
+                cols: 2,
+                rows: 3,
+                maxFrameDim: 448,
+                sheetTopPct: 1,
+                sheetBottomPct: 1,
+                sheetLeftPct: 0,
+                sheetRightPct: 0,
+                topTrimPct: 0,
+                bottomTrimPct: 0,
+                sideTrimPct: 1,
+                autoCropBounds: true,
+                cutout: { cutBlack: true, cutWhite: false, tolerance: 8, feather: 30, cleanupSpeckles: true },
+              }
+            : sheetUrl && !rawSheetUrl
+              ? buildHorizontalStripSliceParams(frameCount, cols, rows)
+              : { ...DEFAULT_WORKSTATION_SLICE, cutout: { ...DEFAULT_WORKSTATION_SLICE.cutout } };
 
   return {
     cardId: card.id,
@@ -2100,14 +2609,13 @@ export function resolveMovieEditorPresetForSequence(
     sheetUrl,
     stripUrl,
     gifUrl,
+    webmUrl: card.customAttackWebmUrl ?? meta.webmUrl ?? null,
+    uvFx: card.customAttackUvFx,
     frameCount,
+    cols,
+    rows,
     durationMs: meta.durationMs,
-    replacesCard:
-      typeof card.customAttackReplacesCard === 'boolean'
-        ? card.customAttackReplacesCard
-        : isXxvBreakout
-          ? false
-          : !isLvl2Vfx,
+    replacesCard: Boolean(card.customAttackReplacesCard),
     boxWidthPct: card.customAttackBoxWidthPct ?? malakorPreset?.boxWidthPct ?? meta.boxWidthPct,
     boxHeightPct: card.customAttackBoxHeightPct ?? malakorPreset?.boxHeightPct ?? meta.boxHeightPct,
     centerLeftPct: card.customAttackCenterLeftPct ?? malakorPreset?.centerLeftPct ?? parsePctNumber(meta.centerLeftPct, 50),

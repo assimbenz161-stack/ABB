@@ -217,6 +217,18 @@ interface BattleCardTileProps {
   prepareThinkingVfx?: boolean;
   /** When true, the 3D WebGPU/WebGL2 engine renders the card mesh while this DOM tile keeps interactive hitboxes & overlays. */
   hideBaseCardFor3D?: boolean;
+  /** Arena Explore: show tabletop contact shadow underneath field cards. */
+  showCardShadows?: boolean;
+  /** Arena Explore: contact shadow opacity (0..1). */
+  cardShadowOpacity?: number;
+  /** Arena Explore: show crisp Strike Mode corner target lock brackets. */
+  showTargetIndicators?: boolean;
+  /** Arena Explore: show hover damage / LETHAL forecast on valid Strike Mode targets. */
+  showTargetDamagePreview?: boolean;
+  /** Expected strike damage and whether the hit is lethal against this target. */
+  targetDamageForecast?: { damage: number; lethal: boolean } | null;
+  /** Arena Explore: enable hover zoom/lift on field cards. */
+  hoverZoomEnabled?: boolean;
 }
 
 export const BattleCardTile: React.FC<BattleCardTileProps> = ({
@@ -297,6 +309,12 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
   turnsSurvived = 0,
   prepareThinkingVfx = false,
   hideBaseCardFor3D = false,
+  showCardShadows = true,
+  cardShadowOpacity = 0.72,
+  showTargetIndicators = true,
+  showTargetDamagePreview = true,
+  targetDamageForecast = null,
+  hoverZoomEnabled = true,
 }) => {
   const localRef = useRef<HTMLDivElement | null>(null);
   const [summonPhase, setSummonPhase] = useState(0);
@@ -390,7 +408,7 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
   // on hover. A spent (already acted) field card never does either — it
   // stays put and costs zero hover re-renders.
   const fieldHoverScaleDisabled =
-    isOnField && (isFieldCardHoverScaleDisabled(displaySettings) || isSpent);
+    isOnField && (isFieldCardHoverScaleDisabled(displaySettings) || isSpent || hoverZoomEnabled === false);
   const handleToggleEffectGuarded = () => {
     if (rarityEffectDisabled) return;
     onToggleEffect?.();
@@ -522,6 +540,73 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
     (Boolean(hideBaseCardFor3D) && !resolvedEffectOpen);
   const activeSequencePlaying =
     attackSequencePlaying || summonSequencePlaying || abilitySequencePlaying;
+
+  const targetBracketColor =
+    targetColor === 'green'
+      ? '#34d399'
+      : targetColor === 'blue'
+      ? '#38bdf8'
+      : targetColor === 'purple'
+      ? '#c084fc'
+      : '#fbbf24';
+
+  const hideTargetBrackets =
+    (attackSequencePlaying && attackPlayback.replacesStaticCard && !attackSequencePaused) ||
+    (summonSequencePlaying && summonPlayback.replacesStaticCard && !summonSequencePaused) ||
+    (abilitySequencePlaying && abilityPlayback.replacesStaticCard && !abilitySequencePaused);
+
+  const targetLockOverlay =
+    isOnField && isValidTarget && showTargetIndicators && !hideTargetBrackets ? (
+      <div
+        aria-hidden="true"
+        data-testid="strike-target-brackets"
+        className="pointer-events-none absolute -inset-[5px] z-[60]"
+        style={{
+          transform: 'translateZ(26px)',
+          filter: 'drop-shadow(0 0 6px rgba(0, 0, 0, 0.96))',
+        }}
+      >
+        <span
+          className="absolute top-0 left-0 w-3.5 h-3.5 border-t-[2.5px] border-l-[2.5px] rounded-tl-[2px]"
+          style={{ borderColor: targetBracketColor }}
+        />
+        <span
+          className="absolute top-0 right-0 w-3.5 h-3.5 border-t-[2.5px] border-r-[2.5px] rounded-tr-[2px]"
+          style={{ borderColor: targetBracketColor }}
+        />
+        <span
+          className="absolute bottom-0 left-0 w-3.5 h-3.5 border-b-[2.5px] border-l-[2.5px] rounded-bl-[2px]"
+          style={{ borderColor: targetBracketColor }}
+        />
+        <span
+          className="absolute bottom-0 right-0 w-3.5 h-3.5 border-b-[2.5px] border-r-[2.5px] rounded-br-[2px]"
+          style={{ borderColor: targetBracketColor }}
+        />
+        {/* Crisp top tactical reticle notch */}
+        <span
+          className="absolute -top-[3px] left-1/2 -translate-x-1/2 w-2.5 h-[2.5px]"
+          style={{ backgroundColor: targetBracketColor }}
+        />
+      </div>
+    ) : null;
+
+  const targetForecastOverlay =
+    isOnField && isValidTarget && showTargetDamagePreview && targetDamageForecast ? (
+      <div
+        aria-hidden="true"
+        data-testid="strike-damage-forecast"
+        className={`pointer-events-none opacity-0 group-hover/field:opacity-100 transition-opacity duration-150 absolute left-1/2 -translate-x-1/2 ${
+          ownerSide === 'enemy' ? '-bottom-6' : '-top-6'
+        } z-[65] px-2 py-0.5 rounded bg-[#110c0a]/95 border font-display text-[9.5px] font-black tracking-wider whitespace-nowrap tabular-nums shadow-[0_6px_16px_rgba(0,0,0,0.92)] ${
+          targetDamageForecast.lethal
+            ? 'border-amber-400 text-amber-300'
+            : 'border-rose-400/75 text-rose-200'
+        }`}
+        style={{ transform: 'translateZ(28px)' }}
+      >
+        {targetDamageForecast.lethal ? `LETHAL · -${targetDamageForecast.damage}` : `-${targetDamageForecast.damage} HP`}
+      </div>
+    ) : null;
 
   const animClass =
     animState === 'hit'
@@ -966,9 +1051,7 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
             : dragOverSelf
             ? 'scale-[1.06] -translate-y-2 z-30 ring-2 ring-amber-300'
             : isValidTarget
-            ? hideBaseCardFor3D && !resolvedEffectOpen
-              ? 'hover:-translate-y-1.5 z-30 transition-all duration-300'
-              : 'hover:-translate-y-1.5 z-30 ring-1 ring-[#c69742]/60 shadow-[0_12px_28px_rgba(0,0,0,0.92),0_0_18px_rgba(198,151,66,0.32)] transition-all duration-300'
+            ? 'hover:-translate-y-1.5 z-30 transition-all duration-300'
             : fieldHoverZoom
             ? 'z-40'
             : fieldHoverScaleDisabled
@@ -980,19 +1063,25 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
         style={{
           width: `${scaledWidth}px`,
           height: `${scaledHeight}px`,
+          borderRadius: styleSpec.outerBorderRadius,
           ...(scrollWheelOpen ? { zIndex: 80 } : {}),
           '--card-lunge-duration': `${attackPlayback.lungeDurationMs}ms`,
           '--card-lunge-ease': attackPlayback.lungeEasing,
           ...(animDurationMs ? { '--card-slam-duration': `${animDurationMs}ms` } : {}),
         } as React.CSSProperties}
       >
-        {/* 3D Tabletop Contact Shadow Plate */}
-        <div
-          aria-hidden="true"
-          className={`pointer-events-none absolute -inset-x-1 -bottom-2 top-3 rounded-[14px] bg-black/70 blur-[7px] -z-10 transition-all duration-150 ${
-            fieldHoverScaleDisabled ? '' : 'group-hover/field:blur-[11px] group-hover/field:translate-y-1.5'
-          } ${hideStaticCardForSequence ? 'opacity-0' : ''}`}
-        />
+        {/* 3D Tabletop Contact Shadow Plate (controlled by Arena Explore shadows & opacity) */}
+        {showCardShadows && (
+          <div
+            aria-hidden="true"
+            className={`pointer-events-none absolute -inset-x-1 -bottom-2 top-3 rounded-[14px] bg-black/75 blur-[7px] -z-10 transition-all duration-150 ${
+              fieldHoverScaleDisabled ? '' : 'group-hover/field:blur-[11px] group-hover/field:translate-y-1.5'
+            } ${hideStaticCardForSequence ? 'opacity-0' : ''}`}
+            style={{
+              opacity: hideStaticCardForSequence ? 0 : Math.max(0, Math.min(1, cardShadowOpacity)),
+            }}
+          />
+        )}
 
         <div
           className="relative isolate w-full h-full rounded-t-[24px] sm:rounded-t-[26px] rounded-b-[11px] p-[3px] transition-transform ease-out"
@@ -1020,16 +1109,16 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
             boxShadow: hideStaticCardForSequence
               ? 'none'
               : fieldHoverZoom
-              ? '0 0 0 2px rgba(253,230,138,0.92), 0 0 34px rgba(253,230,138,0.72), 0 18px 40px rgba(0,0,0,0.94)'
+              ? '0 0 0 2px rgba(253,230,138,0.92), 0 0 34px rgba(253,230,138,0.72), 0 14px 28px rgba(0,0,0,0.9)'
               : dragOverSelf
-              ? '0 0 28px rgba(253,224,71,0.92), 0 6px 0 #1f1711, 0 16px 28px rgba(0,0,0,0.95)'
+              ? '0 0 28px rgba(253,224,71,0.92), 0 6px 0 #1f1711'
               : isSelected
-              ? '0 0 24px rgba(253,224,71,0.88), 0 6px 0 #1f1711, 0 14px 28px rgba(0,0,0,0.94)'
+              ? '0 0 24px rgba(253,224,71,0.88), 0 6px 0 #1f1711'
               : isValidTarget
-              ? '0 0 18px rgba(198,151,66,0.28), 0 6px 0 #1b1510, 0 16px 28px rgba(0,0,0,0.92)'
+              ? `0 0 14px rgba(251,191,36,0.28), 0 5px 0 #1b1510${showCardShadows ? `, 0 12px 22px rgba(0,0,0,${Math.min(0.9, cardShadowOpacity).toFixed(2)})` : ''}`
               : hasCustomFrame
               ? frameSpec.glowShadow
-              : `0 6px 0 #1c1510, 0 0 ${isPlayable ? 24 : 16}px ${baseGlow}, 0 0 22px ${elemGlow}, 0 14px 24px rgba(0,0,0,0.9)`,
+              : `0 6px 0 #1c1510, 0 0 ${isPlayable ? 24 : 16}px ${baseGlow}, 0 0 22px ${elemGlow}${showCardShadows ? `, 0 12px 22px rgba(0,0,0,${Math.min(0.9, cardShadowOpacity).toFixed(2)})` : ''}`,
           }}
         >
           {/* Specular Parallax 3D Sheen */}
@@ -1140,6 +1229,84 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
                 <div
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-0 animate-hit-flash bg-gradient-to-b from-white/75 via-rose-500/65 to-red-700/75 z-20"
+                />
+              )}
+
+              {/* Portrait-locked Extract Y animations (card border, emblem, orb, and ATK/HP footer stay 100% stationary) */}
+              {attackSequencePlaying && !attackPlayback.replacesStaticCard && resolvedAttackSequenceId !== 'terrabane-lvl1-xxv-breakout-strike' && (
+                <CardAttackSequenceOverlay
+                  mode="attack"
+                  sequenceId={resolvedAttackSequenceId}
+                  stageNumber={attackSequenceStage}
+                  paused={attackSequencePaused}
+                  replayKey={attackSequenceReplayKey}
+                  showStageBadge={showAttackSequenceStageBadge}
+                  speed={attackPlayback.speed}
+                  smoothness={attackPlayback.smoothness}
+                  customStripUrl={attackPlayback.stripUrl}
+                  customFrameCount={attackPlayback.frameCount}
+                  customCols={attackPlayback.cols}
+                  customRows={attackPlayback.rows}
+                  customWebmUrl={attackPlayback.webmUrl}
+                  uvFx={attackPlayback.uvFx}
+                  customGifUrl={attackPlayback.gifUrl}
+                  portraitOnly
+                  boxWidthPct={100}
+                  boxHeightPct={100}
+                  centerLeftPct="50%"
+                  centerTopPct="50%"
+                  loop={attackSequenceLoop}
+                />
+              )}
+              {summonSequencePlaying && !summonPlayback.replacesStaticCard && (
+                <CardAttackSequenceOverlay
+                  mode="summon"
+                  sequenceId={resolvedSummonSequenceId}
+                  stageNumber={summonSequenceStage}
+                  paused={summonSequencePaused}
+                  replayKey={summonSequenceReplayKey}
+                  showStageBadge={showSummonSequenceStageBadge}
+                  speed={summonPlayback.speed}
+                  smoothness={summonPlayback.smoothness}
+                  customStripUrl={summonPlayback.stripUrl}
+                  customFrameCount={summonPlayback.frameCount}
+                  customCols={summonPlayback.cols}
+                  customRows={summonPlayback.rows}
+                  customWebmUrl={summonPlayback.webmUrl}
+                  uvFx={summonPlayback.uvFx}
+                  customGifUrl={summonPlayback.gifUrl}
+                  portraitOnly
+                  boxWidthPct={100}
+                  boxHeightPct={100}
+                  centerLeftPct="50%"
+                  centerTopPct="50%"
+                  loop={summonSequenceLoop}
+                  onPhaseChange={setSummonPhase}
+                />
+              )}
+              {abilitySequencePlaying && !abilityPlayback.replacesStaticCard && (
+                <CardAttackSequenceOverlay
+                  mode="ability"
+                  sequenceId={resolvedAbilitySequenceId}
+                  stageNumber={abilitySequenceStage}
+                  paused={abilitySequencePaused}
+                  replayKey={abilitySequenceReplayKey}
+                  showStageBadge={showAbilitySequenceStageBadge}
+                  speed={abilityPlayback.speed}
+                  smoothness={abilityPlayback.smoothness}
+                  customStripUrl={abilityPlayback.stripUrl}
+                  customFrameCount={abilityPlayback.frameCount}
+                  customCols={abilityPlayback.cols}
+                  customRows={abilityPlayback.rows}
+                  customWebmUrl={abilityPlayback.webmUrl}
+                  uvFx={abilityPlayback.uvFx}
+                  customGifUrl={abilityPlayback.gifUrl}
+                  portraitOnly
+                  boxWidthPct={100}
+                  boxHeightPct={100}
+                  centerLeftPct="50%"
+                  centerTopPct="50%"
+                  loop={abilitySequenceLoop}
                 />
               )}
 
@@ -1438,7 +1605,7 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
             />
           ))}
 
-          {attackSequencePlaying && (
+          {attackSequencePlaying && (attackPlayback.replacesStaticCard || resolvedAttackSequenceId === 'terrabane-lvl1-xxv-breakout-strike') && (
             <CardAttackSequenceOverlay
               mode="attack"
               sequenceId={resolvedAttackSequenceId}
@@ -1450,6 +1617,10 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
               smoothness={attackPlayback.smoothness}
               customStripUrl={attackPlayback.stripUrl}
               customFrameCount={attackPlayback.frameCount}
+              customCols={attackPlayback.cols}
+              customRows={attackPlayback.rows}
+              customWebmUrl={attackPlayback.webmUrl}
+              uvFx={attackPlayback.uvFx}
               customGifUrl={attackPlayback.gifUrl}
               boxWidthPct={attackPlayback.boxWidthPct}
               boxHeightPct={attackPlayback.boxHeightPct}
@@ -1461,7 +1632,7 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
             />
           )}
 
-          {summonSequencePlaying && (
+          {summonSequencePlaying && summonPlayback.replacesStaticCard && (
             <CardAttackSequenceOverlay
               mode="summon"
               sequenceId={resolvedSummonSequenceId}
@@ -1473,6 +1644,10 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
               smoothness={summonPlayback.smoothness}
               customStripUrl={summonPlayback.stripUrl}
               customFrameCount={summonPlayback.frameCount}
+              customCols={summonPlayback.cols}
+              customRows={summonPlayback.rows}
+              customWebmUrl={summonPlayback.webmUrl}
+              uvFx={summonPlayback.uvFx}
               customGifUrl={summonPlayback.gifUrl}
               boxWidthPct={summonPlayback.boxWidthPct}
               boxHeightPct={summonPlayback.boxHeightPct}
@@ -1485,7 +1660,7 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
             />
           )}
 
-          {abilitySequencePlaying && (
+          {abilitySequencePlaying && abilityPlayback.replacesStaticCard && (
             <CardAttackSequenceOverlay
               mode="ability"
               sequenceId={resolvedAbilitySequenceId}
@@ -1497,6 +1672,10 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
               smoothness={abilityPlayback.smoothness}
               customStripUrl={abilityPlayback.stripUrl}
               customFrameCount={abilityPlayback.frameCount}
+              customCols={abilityPlayback.cols}
+              customRows={abilityPlayback.rows}
+              customWebmUrl={abilityPlayback.webmUrl}
+              uvFx={abilityPlayback.uvFx}
               customGifUrl={abilityPlayback.gifUrl}
               boxWidthPct={abilityPlayback.boxWidthPct}
               boxHeightPct={abilityPlayback.boxHeightPct}
@@ -1525,6 +1704,8 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
               </div>
             );
           })()}
+          {targetLockOverlay}
+          {targetForecastOverlay}
         </div>
 
         {wheelLayer}
@@ -1572,9 +1753,7 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
           : dragOverSelf
           ? 'scale-[1.06] -translate-y-2 z-30 ring-2 ring-amber-300'
           : isValidTarget
-          ? hideBaseCardFor3D && !resolvedEffectOpen
-            ? 'hover:-translate-y-1.5 z-30 transition-all duration-300'
-            : 'hover:-translate-y-1.5 z-30 ring-1 ring-[#c69742]/60 shadow-[0_12px_28px_rgba(0,0,0,0.92),0_0_18px_rgba(198,151,66,0.32)] transition-all duration-300'
+          ? 'hover:-translate-y-1.5 z-30 transition-all duration-300'
           : isOnField
           ? fieldHoverScaleDisabled
             ? ''
@@ -1610,18 +1789,18 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
           boxShadow: hideStaticCardForSequence
             ? 'none'
             : fieldHoverZoom
-            ? '0 0 0 2px rgba(253,230,138,0.92), 0 0 34px rgba(253,230,138,0.72), 0 18px 40px rgba(0,0,0,0.94)'
+            ? '0 0 0 2px rgba(253,230,138,0.92), 0 0 34px rgba(253,230,138,0.72), 0 14px 28px rgba(0,0,0,0.9)'
             : dragOverSelf
-            ? '0 0 28px rgba(253,224,71,0.92), 0 6px 0 #1c1510, 0 16px 30px rgba(0,0,0,0.95)'
+            ? '0 0 28px rgba(253,224,71,0.92), 0 6px 0 #1c1510'
             : isSelected
-            ? '0 0 26px rgba(253,224,71,0.9), 0 6px 0 #1c1510, 0 16px 30px rgba(0,0,0,0.94)'
+            ? '0 0 26px rgba(253,224,71,0.9), 0 6px 0 #1c1510'
             : isValidTarget
-            ? '0 0 18px rgba(198,151,66,0.28), 0 6px 0 #1b1510, 0 16px 28px rgba(0,0,0,0.92)'
+            ? `0 0 14px rgba(251,191,36,0.28), 0 5px 0 #1b1510${showCardShadows ? `, 0 12px 22px rgba(0,0,0,${Math.min(0.9, cardShadowOpacity).toFixed(2)})` : ''}`
             : hasCustomFrame
             ? frameSpec.glowShadow
             : isCommander || isHero
-            ? `0 6px 0 #1d1510, 0 0 26px ${commanderGlow}, 0 0 32px ${elemGlow}, 0 16px 32px rgba(0,0,0,0.95)`
-            : `0 5px 0 #1a1410, 0 0 ${isPlayable ? 24 : 15}px ${baseGlow}, 0 12px 24px rgba(0,0,0,0.9)`,
+            ? `0 6px 0 #1d1510, 0 0 26px ${commanderGlow}, 0 0 32px ${elemGlow}${showCardShadows ? `, 0 14px 26px rgba(0,0,0,${Math.min(0.95, cardShadowOpacity).toFixed(2)})` : ''}`
+            : `0 5px 0 #1a1410, 0 0 ${isPlayable ? 24 : 15}px ${baseGlow}${showCardShadows ? `, 0 12px 24px rgba(0,0,0,${Math.min(0.9, cardShadowOpacity).toFixed(2)})` : ''}`,
         } as React.CSSProperties}
       >
       {/* 3D Specular Parallax Glare */}
@@ -1745,6 +1924,84 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
             <div
               aria-hidden="true"
               className="pointer-events-none absolute inset-0 animate-hit-flash bg-gradient-to-b from-white/75 via-rose-500/65 to-red-700/75 z-20"
+            />
+          )}
+
+          {/* Portrait-locked Extract Y animations (Hero/Centerpiece frame stays 100% stationary at 1:1 scale) */}
+          {attackSequencePlaying && !attackPlayback.replacesStaticCard && resolvedAttackSequenceId !== 'terrabane-lvl1-xxv-breakout-strike' && (
+            <CardAttackSequenceOverlay
+              mode="attack"
+              sequenceId={resolvedAttackSequenceId}
+              stageNumber={attackSequenceStage}
+              paused={attackSequencePaused}
+              replayKey={attackSequenceReplayKey}
+              showStageBadge={showAttackSequenceStageBadge}
+              speed={attackPlayback.speed}
+              smoothness={attackPlayback.smoothness}
+              customStripUrl={attackPlayback.stripUrl}
+              customFrameCount={attackPlayback.frameCount}
+              customCols={attackPlayback.cols}
+              customRows={attackPlayback.rows}
+              customWebmUrl={attackPlayback.webmUrl}
+              uvFx={attackPlayback.uvFx}
+              customGifUrl={attackPlayback.gifUrl}
+              portraitOnly
+              boxWidthPct={100}
+              boxHeightPct={100}
+              centerLeftPct="50%"
+              centerTopPct="50%"
+              loop={attackSequenceLoop}
+            />
+          )}
+          {summonSequencePlaying && !summonPlayback.replacesStaticCard && (
+            <CardAttackSequenceOverlay
+              mode="summon"
+              sequenceId={resolvedSummonSequenceId}
+              stageNumber={summonSequenceStage}
+              paused={summonSequencePaused}
+              replayKey={summonSequenceReplayKey}
+              showStageBadge={showSummonSequenceStageBadge}
+              speed={summonPlayback.speed}
+              smoothness={summonPlayback.smoothness}
+              customStripUrl={summonPlayback.stripUrl}
+              customFrameCount={summonPlayback.frameCount}
+              customCols={summonPlayback.cols}
+              customRows={summonPlayback.rows}
+              customWebmUrl={summonPlayback.webmUrl}
+              uvFx={summonPlayback.uvFx}
+              customGifUrl={summonPlayback.gifUrl}
+              portraitOnly
+              boxWidthPct={100}
+              boxHeightPct={100}
+              centerLeftPct="50%"
+              centerTopPct="50%"
+              loop={summonSequenceLoop}
+              onPhaseChange={setSummonPhase}
+            />
+          )}
+          {abilitySequencePlaying && !abilityPlayback.replacesStaticCard && (
+            <CardAttackSequenceOverlay
+              mode="ability"
+              sequenceId={resolvedAbilitySequenceId}
+              stageNumber={abilitySequenceStage}
+              paused={abilitySequencePaused}
+              replayKey={abilitySequenceReplayKey}
+              showStageBadge={showAbilitySequenceStageBadge}
+              speed={abilityPlayback.speed}
+              smoothness={abilityPlayback.smoothness}
+              customStripUrl={abilityPlayback.stripUrl}
+              customFrameCount={abilityPlayback.frameCount}
+              customCols={abilityPlayback.cols}
+              customRows={abilityPlayback.rows}
+              customWebmUrl={abilityPlayback.webmUrl}
+              uvFx={abilityPlayback.uvFx}
+              customGifUrl={abilityPlayback.gifUrl}
+              portraitOnly
+              boxWidthPct={100}
+              boxHeightPct={100}
+              centerLeftPct="50%"
+              centerTopPct="50%"
+              loop={abilitySequenceLoop}
             />
           )}
 
@@ -2070,7 +2327,7 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
         />
       ))}
 
-      {attackSequencePlaying && (
+      {attackSequencePlaying && (attackPlayback.replacesStaticCard || resolvedAttackSequenceId === 'terrabane-lvl1-xxv-breakout-strike') && (
         <CardAttackSequenceOverlay
           mode="attack"
           sequenceId={resolvedAttackSequenceId}
@@ -2082,6 +2339,10 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
           smoothness={attackPlayback.smoothness}
           customStripUrl={attackPlayback.stripUrl}
           customFrameCount={attackPlayback.frameCount}
+          customCols={attackPlayback.cols}
+          customRows={attackPlayback.rows}
+          customWebmUrl={attackPlayback.webmUrl}
+          uvFx={attackPlayback.uvFx}
           customGifUrl={attackPlayback.gifUrl}
           boxWidthPct={attackPlayback.boxWidthPct}
           boxHeightPct={attackPlayback.boxHeightPct}
@@ -2093,7 +2354,7 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
         />
       )}
 
-      {summonSequencePlaying && (
+      {summonSequencePlaying && summonPlayback.replacesStaticCard && (
         <CardAttackSequenceOverlay
           mode="summon"
           sequenceId={resolvedSummonSequenceId}
@@ -2105,6 +2366,10 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
           smoothness={summonPlayback.smoothness}
           customStripUrl={summonPlayback.stripUrl}
           customFrameCount={summonPlayback.frameCount}
+          customCols={summonPlayback.cols}
+          customRows={summonPlayback.rows}
+          customWebmUrl={summonPlayback.webmUrl}
+          uvFx={summonPlayback.uvFx}
           customGifUrl={summonPlayback.gifUrl}
           boxWidthPct={summonPlayback.boxWidthPct}
           boxHeightPct={summonPlayback.boxHeightPct}
@@ -2117,7 +2382,7 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
         />
       )}
 
-      {abilitySequencePlaying && (
+      {abilitySequencePlaying && abilityPlayback.replacesStaticCard && (
         <CardAttackSequenceOverlay
           mode="ability"
           sequenceId={resolvedAbilitySequenceId}
@@ -2129,6 +2394,10 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
           smoothness={abilityPlayback.smoothness}
           customStripUrl={abilityPlayback.stripUrl}
           customFrameCount={abilityPlayback.frameCount}
+          customCols={abilityPlayback.cols}
+          customRows={abilityPlayback.rows}
+          customWebmUrl={abilityPlayback.webmUrl}
+          uvFx={abilityPlayback.uvFx}
           customGifUrl={abilityPlayback.gifUrl}
           boxWidthPct={abilityPlayback.boxWidthPct}
           boxHeightPct={abilityPlayback.boxHeightPct}
@@ -2174,6 +2443,8 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
           </span>
         </div>
       )}
+      {targetLockOverlay}
+      {targetForecastOverlay}
     </div>
   );
 };
@@ -2258,13 +2529,18 @@ export const EmptyBoardSlot: React.FC<{
     ? Math.round(BASE_HERO_HEIGHT * heroSlotScale)
     : Math.round(BASE_MONSTER_HEIGHT * monsterSlotScale);
 
+  const isSummonHover = isHot && dropMode !== 'move';
+  const lockColor = isSummonHover ? '#38bdf8' : '#fbbf24';
+
   const innerRune = (
     <div
       className={`relative rounded-[10px] p-1 sm:p-1.5 transition-all duration-100 flex items-center justify-center [transform-style:preserve-3d] shrink-0 ${
-        isHot
-          ? 'bg-gradient-to-b from-[#543c22] to-[#261b10] border-2 border-amber-200 shadow-[0_6px_0_#1c140e,0_0_28px_rgba(253,224,71,0.9),inset_0_2px_12px_rgba(251,191,36,0.35)] -translate-y-1.5 scale-[1.06]'
+        isSummonHover
+          ? 'bg-gradient-to-b from-[#162d42] to-[#0b1622] border-2 border-sky-300 shadow-[0_6px_0_#091420,0_0_22px_rgba(56,189,248,0.58),inset_0_2px_12px_rgba(56,189,248,0.28)] -translate-y-1'
+          : isHot
+          ? 'bg-gradient-to-b from-[#4c3720] to-[#21170e] border-2 border-amber-200 shadow-[0_6px_0_#1c140e,0_0_22px_rgba(251,191,36,0.65),inset_0_2px_12px_rgba(251,191,36,0.3)] -translate-y-1'
           : canInteract
-          ? 'bg-gradient-to-b from-[#342619] to-[#1b140e] border-2 border-amber-300/95 shadow-[0_5px_0_#1a140f,0_0_18px_rgba(251,191,36,0.48),inset_0_4px_14px_rgba(0,0,0,0.85)] hover:-translate-y-1 hover:scale-[1.03]'
+          ? 'bg-gradient-to-b from-[#342619] to-[#1b140e] border-2 border-amber-300/95 shadow-[0_5px_0_#1a140f,0_0_14px_rgba(251,191,36,0.38),inset_0_4px_14px_rgba(0,0,0,0.85)] hover:-translate-y-1'
           : 'bg-gradient-to-b from-[#292019] to-[#130f0c] border-2 border-[#6e5437]/90 shadow-[0_5px_0_#120e0b,inset_0_5px_14px_rgba(0,0,0,0.92),0_10px_18px_rgba(0,0,0,0.78)]'
       }`}
       style={{
@@ -2272,6 +2548,20 @@ export const EmptyBoardSlot: React.FC<{
         height: `${slotHeight}px`,
       } as React.CSSProperties}
     >
+      {/* Unified Foreground Lock Corner Brackets when hovered during Summon/Move */}
+      {isHot && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -inset-[4px] z-30"
+          style={{ filter: 'drop-shadow(0 0 6px rgba(0, 0, 0, 0.95))' }}
+        >
+          <span className="absolute top-0 left-0 w-3.5 h-3.5 border-t-[2.5px] border-l-[2.5px] rounded-tl-[2px]" style={{ borderColor: lockColor }} />
+          <span className="absolute top-0 right-0 w-3.5 h-3.5 border-t-[2.5px] border-r-[2.5px] rounded-tr-[2px]" style={{ borderColor: lockColor }} />
+          <span className="absolute bottom-0 left-0 w-3.5 h-3.5 border-b-[2.5px] border-l-[2.5px] rounded-bl-[2px]" style={{ borderColor: lockColor }} />
+          <span className="absolute bottom-0 right-0 w-3.5 h-3.5 border-b-[2.5px] border-r-[2.5px] rounded-br-[2px]" style={{ borderColor: lockColor }} />
+        </div>
+      )}
+
       {/* Corner Bronze Studs */}
       <span className="pointer-events-none absolute top-1 left-1 w-1 h-1 rounded-full bg-amber-300/70" />
       <span className="pointer-events-none absolute top-1 right-1 w-1 h-1 rounded-full bg-amber-300/70" />
@@ -2279,10 +2569,12 @@ export const EmptyBoardSlot: React.FC<{
       <span className="pointer-events-none absolute bottom-1 right-1 w-1 h-1 rounded-full bg-amber-300/70" />
 
       <div
-        className="w-full h-full rounded-[6px] border border-[#56412b]/90 flex flex-col items-center justify-center gap-1 shadow-[inset_0_3px_12px_rgba(0,0,0,0.92)]"
+        className="w-full h-full rounded-[6px] border flex flex-col items-center justify-center gap-1 shadow-[inset_0_3px_12px_rgba(0,0,0,0.92)]"
         style={{
-          background:
-            'radial-gradient(circle at 50% 45%, rgba(46,36,26,0.72) 0%, rgba(16,13,11,0.92) 85%)',
+          borderColor: isSummonHover ? 'rgba(56,189,248,0.65)' : 'rgba(86,65,43,0.9)',
+          background: isSummonHover
+            ? 'radial-gradient(circle at 50% 45%, rgba(28,68,99,0.72) 0%, rgba(10,18,28,0.94) 85%)'
+            : 'radial-gradient(circle at 50% 45%, rgba(46,36,26,0.72) 0%, rgba(16,13,11,0.92) 85%)',
         }}
       >
         <svg
@@ -2296,13 +2588,13 @@ export const EmptyBoardSlot: React.FC<{
             cy="30"
             r="22"
             fill="none"
-            stroke={canInteract || isHot ? '#fbbf24' : '#967547'}
+            stroke={isSummonHover ? '#38bdf8' : canInteract || isHot ? '#fbbf24' : '#967547'}
             strokeWidth="1.4"
           />
           <polygon
             points="30,8 36,24 52,30 36,36 30,52 24,36 8,30 24,24"
             fill="none"
-            stroke={canInteract || isHot ? '#fde68a' : '#b88f55'}
+            stroke={isSummonHover ? '#bae6fd' : canInteract || isHot ? '#fde68a' : '#b88f55'}
             strokeWidth="1.5"
           />
           <rect
@@ -2311,13 +2603,17 @@ export const EmptyBoardSlot: React.FC<{
             width="26"
             height="26"
             fill="none"
-            stroke={canInteract || isHot ? '#fbbf24' : '#85663b'}
+            stroke={isSummonHover ? '#38bdf8' : canInteract || isHot ? '#fbbf24' : '#85663b'}
             strokeWidth="1.1"
           />
         </svg>
         {(canInteract || isHot) && (
-          <span className="font-display text-[7px] sm:text-[8.5px] font-bold tracking-widest text-amber-200 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
-            {isHot ? (dropMode === 'move' ? 'DROP MOVE' : 'DROP HERE') : dropMode === 'move' ? 'MOVE HERE' : 'SUMMON'}
+          <span
+            className={`font-display text-[7px] sm:text-[8.5px] font-bold tracking-widest drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] ${
+              isSummonHover ? 'text-sky-200' : 'text-amber-200'
+            }`}
+          >
+            {isHot ? (dropMode === 'move' ? 'DROP MOVE' : 'SUMMON HERE') : dropMode === 'move' ? 'MOVE HERE' : 'SUMMON'}
           </span>
         )}
       </div>

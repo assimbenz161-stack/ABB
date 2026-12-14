@@ -135,6 +135,7 @@ interface LibraryAbilitiesAnimationsStudioProps {
   onPresetsChanged?: () => void;
   externalCardSyncKey?: number;
   onEditInMovie?: (payload: Omit<ActionMovieHandoff, 'requestId'>) => void;
+  onTestInArena?: (cardId: string) => void;
 }
 
 type StudioCenterTab = 'ability' | 'extract-y' | 'target-impact';
@@ -263,6 +264,7 @@ export const LibraryAbilitiesAnimationsStudio: React.FC<
   onPresetsChanged,
   externalCardSyncKey = 0,
   onEditInMovie,
+  onTestInArena,
 }) => {
   // ================= STEP 1+2: CHARACTER -> LEVEL (persisted; default Terrabane LVL 1) =================
   const [selectedCardId, setSelectedCardId] = useState<string>(() => {
@@ -1250,7 +1252,22 @@ export const LibraryAbilitiesAnimationsStudio: React.FC<
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          {onTestInArena && selectedCard && (
+            <button
+              type="button"
+              data-testid="action-test-in-arena-btn"
+              onClick={() => {
+                soundEngine.playClick();
+                handleSaveCard();
+                onTestInArena(selectedCard.id);
+              }}
+              className="px-3 py-1.5 rounded-lg font-display text-[10.5px] font-bold tracking-wider inline-flex items-center gap-1.5 cursor-pointer border border-emerald-400/70 bg-emerald-950/70 hover:bg-emerald-900/70 text-emerald-100 whitespace-nowrap"
+            >
+              <Play className="w-3.5 h-3.5 text-emerald-300" />
+              PLAY IN ARENA
+            </button>
+          )}
           <button
             type="button"
             disabled={!selectedCard}
@@ -2574,7 +2591,7 @@ export const LibraryAbilitiesAnimationsStudio: React.FC<
                 <div className="space-y-2 rounded-lg border border-[#4a3a28] bg-[#14110f] p-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-display text-[10px] font-bold tracking-wider text-[#f3cf88]">
-                      6-STAGE SEQUENCE
+                      {activeExtractSpec.stages.length}-STAGE SEQUENCE
                     </span>
                     <div className="flex items-center gap-1.5">
                       <button

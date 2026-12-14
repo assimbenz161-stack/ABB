@@ -25,6 +25,11 @@ import {
   TERRABANE_SUMMON_GIF_URL,
   TERRABANE_SUMMON_RGBA_SHEET_URL,
   TERRABANE_SUMMON_SHEET_URL,
+  TERRABANE_INFINITY_12_GIF_URL,
+  TERRABANE_INFINITY_12_ID,
+  TERRABANE_INFINITY_12_RAW_SHEETS,
+  TERRABANE_INFINITY_12_RGBA_SHEET_URL,
+  TERRABANE_INFINITY_12_WEBM_URL,
   TERRABANE_LVL2_ATTACK_SEQUENCE_IDS,
   TERRABANE_LVL2_BASALT_CLEAVE_ID,
   TERRABANE_LVL2_MONOLITH_QUAKE_ID,
@@ -33,6 +38,14 @@ import {
   TERRABANE_XXV_BREAKOUT_RGBA_SHEET_URL,
   TERRABANE_XXV_BREAKOUT_SHEET_URL,
   TERRABANE_SUMMON_STAGES,
+  FROSTVEIL_SUMMON_GIF_URL,
+  FROSTVEIL_SUMMON_RGBA_SHEET_URL,
+  FROSTVEIL_SUMMON_SHEET_URL,
+  FROSTVEIL_SUMMON_STAGES,
+  VOLTREAVER_SUMMON_GIF_URL,
+  VOLTREAVER_SUMMON_RGBA_SHEET_URL,
+  VOLTREAVER_SUMMON_SHEET_URL,
+  VOLTREAVER_SUMMON_STAGES,
   abilitySequenceIdsForCard,
   attackSequenceIdsForCard,
   attackSequenceOptionsForCard,
@@ -65,6 +78,11 @@ import {
   resolveCardSummonSequenceId,
   saveExtractYPreset,
 } from './attackSequences';
+import {
+  interpolateRgbaFrames,
+  synthesizeOpticalFlowFrames,
+  type SlicedSheetFrame,
+} from './spriteSheetToGif';
 import { SEED_CARDS } from '../data/seedCards';
 
 test('Terrabane attack WebP loop, RGBA strip, and 6-frame sheet assets exist in public assets', () => {
@@ -186,10 +204,11 @@ test('per-character sequence option helpers scope strike arts to the chosen char
   const terrabane2 = SEED_CARDS.find((c) => c.id === 'card-terrabane-lvl2')!;
   const malakor1 = SEED_CARDS.find((c) => c.id === 'card-malakor-lvl1')!;
 
-  // Terrabane LVL 1 sees Hammer + Sheet XXV Breakout (never Malakor caldera), LVL 2 sees Quake+Cleave.
+  // Terrabane LVL 1 sees Hammer + 12-Frame Infinity Strike + Sheet XXV Breakout (never Malakor caldera), LVL 2 sees Quake+Cleave.
   assert.deepEqual(attackSequenceIdsForCard(terrabane1), [
     'none',
     'terrabane-hammer-strike',
+    TERRABANE_INFINITY_12_ID,
     TERRABANE_XXV_BREAKOUT_ID,
   ]);
   assert.deepEqual(attackSequenceIdsForCard(terrabane2), [
@@ -263,13 +282,13 @@ test('resolveCardAttackPlayback computes durations, Extract Y replacement, and c
   const standardPlayback = resolveCardAttackPlayback(terrabane);
   assert.equal(standardPlayback.sequenceId, 'terrabane-hammer-strike');
   assert.equal(standardPlayback.durationMs, 1520);
-  assert.equal(standardPlayback.replacesStaticCard, true);
+  assert.equal(standardPlayback.replacesStaticCard, false);
 
   const malakor1 = SEED_CARDS.find((c) => c.id === 'card-malakor-lvl1')!;
   const malakorPlayback = resolveCardAttackPlayback(malakor1);
   assert.equal(malakorPlayback.sequenceId, 'malakor-caldera-strike');
   assert.equal(malakorPlayback.durationMs, 1480);
-  assert.equal(malakorPlayback.replacesStaticCard, true);
+  assert.equal(malakorPlayback.replacesStaticCard, false);
   assert.equal(malakorPlayback.boxWidthPct, 218);
   assert.equal(malakorPlayback.boxHeightPct, 139);
   assert.equal(malakorPlayback.gifUrl, MALAKOR_ATTACK_GIF_URL);
@@ -400,11 +419,13 @@ test('Terrabane LVL 2 exposes exactly two selectable Extract Y attacks (Quake de
   assert.equal(buildTerrabaneDefaultExtractYCard(lvl2).attackSequence, TERRABANE_LVL2_MONOLITH_QUAKE_ID);
 });
 
-test('Terrabane and Malakor HD Extract Y summon assets exist on disk and expose 6 stages', () => {
-  assert.equal(SUMMON_EXTRACT_Y_PRESETS.length, 2);
+test('All 4 LVL 1 hero HD Extract Y summon assets exist on disk and expose 6 stages', () => {
+  assert.equal(SUMMON_EXTRACT_Y_PRESETS.length, 4);
   assert.equal(TERRABANE_SUMMON_STAGES.length, 6);
   assert.equal(MALAKOR_SUMMON_STAGES.length, 6);
-  assert.ok(CARD_SUMMON_SEQUENCE_OPTIONS.length >= 4);
+  assert.equal(FROSTVEIL_SUMMON_STAGES.length, 6);
+  assert.equal(VOLTREAVER_SUMMON_STAGES.length, 6);
+  assert.ok(CARD_SUMMON_SEQUENCE_OPTIONS.length >= 6);
 
   const assetUrls = [
     TERRABANE_SUMMON_GIF_URL,
@@ -413,6 +434,12 @@ test('Terrabane and Malakor HD Extract Y summon assets exist on disk and expose 
     MALAKOR_SUMMON_GIF_URL,
     MALAKOR_SUMMON_RGBA_SHEET_URL,
     MALAKOR_SUMMON_SHEET_URL,
+    FROSTVEIL_SUMMON_GIF_URL,
+    FROSTVEIL_SUMMON_RGBA_SHEET_URL,
+    FROSTVEIL_SUMMON_SHEET_URL,
+    VOLTREAVER_SUMMON_GIF_URL,
+    VOLTREAVER_SUMMON_RGBA_SHEET_URL,
+    VOLTREAVER_SUMMON_SHEET_URL,
   ];
   for (const url of assetUrls) {
     const absPath = path.join(process.cwd(), 'public', url);
@@ -440,7 +467,7 @@ test('resolveCardSummonSequenceId and resolveCardSummonPlayback support Terraban
   assert.equal(malakorSummonPlayback.sequenceId, 'malakor-summon-erupt');
   assert.equal(malakorSummonPlayback.durationMs, 1620);
   assert.equal(malakorSummonPlayback.smoothness, DEFAULT_CARD_SUMMON_SMOOTHNESS);
-  assert.equal(malakorSummonPlayback.replacesStaticCard, true);
+  assert.equal(malakorSummonPlayback.replacesStaticCard, false);
   assert.equal(malakorSummonPlayback.boxWidthPct, 219);
   assert.equal(malakorSummonPlayback.boxHeightPct, 146);
   assert.equal(malakorSummonPlayback.stripUrl, MALAKOR_SUMMON_RGBA_SHEET_URL);
@@ -466,7 +493,7 @@ test('resolveCardSummonSequenceId and resolveCardSummonPlayback support Terraban
     summonSpeed: 1.5,
   });
   assert.equal(customSummon.sequenceId, 'custom-movie-summon');
-  assert.equal(customSummon.durationMs, 960);
+  assert.equal(customSummon.durationMs, 840);
   assert.equal(customSummon.boxWidthPct, 215);
   assert.equal(customSummon.centerLeftPct, '56%');
   assert.equal(cardSummonSequenceSpec('malakor-summon-erupt').stages.length, 6);
@@ -585,7 +612,7 @@ test('Terrabane Extract Y Draw 1 Card ability WebP assets, stages, and playback 
     abilitySmoothness: DEFAULT_CARD_ABILITY_SMOOTHNESS,
   });
   assert.equal(playback.sequenceId, 'terrabane-ability-draw');
-  assert.equal(playback.replacesStaticCard, true);
+  assert.equal(playback.replacesStaticCard, false);
   assert.equal(playback.frameCount, 6);
   assert.ok(playback.durationMs >= 1000);
   assert.equal(playback.stripUrl, TERRABANE_ABILITY_DRAW_RGBA_SHEET_URL);
@@ -595,3 +622,139 @@ test('Terrabane Extract Y Draw 1 Card ability WebP assets, stages, and playback 
   assert.equal(spec.id, 'terrabane-ability-draw');
   assert.equal(spec.stages.length, 6);
 });
+
+test('Terrabane 12-Frame 3-Sheet Infinity Strike exposes 4x3 2D atlas, WebM, 12 stages, and disk assets', () => {
+  const spec = cardAttackSequenceSpec(TERRABANE_INFINITY_12_ID);
+  assert.equal(spec.id, TERRABANE_INFINITY_12_ID);
+  assert.equal(spec.cols, 4);
+  assert.equal(spec.rows, 3);
+  assert.equal(spec.gifUrl, TERRABANE_INFINITY_12_GIF_URL);
+  assert.equal(spec.rgbaStripUrl, TERRABANE_INFINITY_12_RGBA_SHEET_URL);
+  assert.equal(spec.webmUrl, TERRABANE_INFINITY_12_WEBM_URL);
+  assert.equal(spec.stages.length, 12);
+  assert.equal(TERRABANE_INFINITY_12_RAW_SHEETS.length, 3);
+
+  for (const url of [
+    TERRABANE_INFINITY_12_GIF_URL,
+    TERRABANE_INFINITY_12_RGBA_SHEET_URL,
+    TERRABANE_INFINITY_12_WEBM_URL,
+    ...TERRABANE_INFINITY_12_RAW_SHEETS.map((s) => s.url),
+  ]) {
+    const absPath = path.join(process.cwd(), 'public', url);
+    assert.ok(fs.existsSync(absPath), `Missing Infinity asset at ${absPath}`);
+    assert.ok(fs.statSync(absPath).size > 1000, `Infinity asset ${url} should be non-empty`);
+  }
+
+  const playback = resolveCardAttackPlayback({
+    id: 'card-terrabane-lvl1',
+    attackSequence: TERRABANE_INFINITY_12_ID,
+  });
+  assert.equal(playback.sequenceId, TERRABANE_INFINITY_12_ID);
+  assert.equal(playback.frameCount, 12);
+  assert.equal(playback.cols, 4);
+  assert.equal(playback.rows, 3);
+  assert.equal(playback.webmUrl, TERRABANE_INFINITY_12_WEBM_URL);
+  assert.equal(playback.stripUrl, TERRABANE_INFINITY_12_RGBA_SHEET_URL);
+});
+
+test('Frostveil LVL 1 and Voltreaver LVL 1 default summon sequences and Infinity >32 frame custom 2D atlases resolve', () => {
+  const frostveil1 = SEED_CARDS.find((c) => c.id === 'card-frostveil-lvl1')!;
+  const voltreaver1 = SEED_CARDS.find((c) => c.id === 'card-voltreaver-lvl1')!;
+  assert.ok(frostveil1);
+  assert.ok(voltreaver1);
+  assert.equal(defaultSummonSequenceForCard(frostveil1), 'frostveil-summon-rift');
+  assert.equal(defaultSummonSequenceForCard(voltreaver1), 'voltreaver-summon-surge');
+  assert.equal(resolveCardSummonSequenceId(frostveil1), 'frostveil-summon-rift');
+  assert.equal(resolveCardSummonSequenceId(voltreaver1), 'voltreaver-summon-surge');
+  assert.deepEqual(summonSequenceIdsForCard(frostveil1), ['none', 'frostveil-summon-rift']);
+  assert.deepEqual(summonSequenceIdsForCard(voltreaver1), ['none', 'voltreaver-summon-surge']);
+
+  const frostPlayback = resolveCardSummonPlayback(frostveil1);
+  assert.equal(frostPlayback.sequenceId, 'frostveil-summon-rift');
+  assert.equal(frostPlayback.stripUrl, FROSTVEIL_SUMMON_RGBA_SHEET_URL);
+  assert.equal(frostPlayback.frameCount, 6);
+
+  const voltPlayback = resolveCardSummonPlayback(voltreaver1);
+  assert.equal(voltPlayback.sequenceId, 'voltreaver-summon-surge');
+  assert.equal(voltPlayback.stripUrl, VOLTREAVER_SUMMON_RGBA_SHEET_URL);
+  assert.equal(voltPlayback.frameCount, 6);
+
+  // Custom >32 frame Infinity sequence preserves multi-row grid, WebM URL & UV FX
+  const infinityCustom = resolveCardAttackPlayback({
+    id: 'custom-infinity-hero',
+    attackSequence: 'custom-movie-gif',
+    customAttackStripUrl: 'data:image/webp;base64,ATLAS48',
+    customAttackWebmUrl: 'blob:https://example.com/infinity.webm',
+    customAttackFrameCount: 48,
+    customAttackCols: 8,
+    customAttackRows: 6,
+    customAttackUvFx: {
+      uvWaveIntensity: 0.45,
+      rimBloom: 0.7,
+      motionSmear: 0.35,
+      chromaticEdge: 0.15,
+      spillSuppression: 0.65,
+    },
+  });
+  assert.equal(infinityCustom.frameCount, 48);
+  assert.equal(infinityCustom.cols, 8);
+  assert.equal(infinityCustom.rows, 6);
+  assert.equal(infinityCustom.webmUrl, 'blob:https://example.com/infinity.webm');
+  assert.equal(infinityCustom.uvFx?.rimBloom, 0.7);
+});
+
+test('interpolateRgbaFrames and synthesizeOpticalFlowFrames upscale 12 keyframes to 24 and 48 motion-advected frames', () => {
+  const width = 24;
+  const height = 24;
+  const makeMovingFrame = (cx: number, cy: number): Uint8ClampedArray => {
+    const rgba = new Uint8ClampedArray(width * height * 4);
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const dist = Math.hypot(x - cx, y - cy);
+        if (dist <= 4.2) {
+          const idx = (y * width + x) * 4;
+          rgba[idx] = 240;
+          rgba[idx + 1] = 175;
+          rgba[idx + 2] = 65;
+          rgba[idx + 3] = 255;
+        }
+      }
+    }
+    return rgba;
+  };
+
+  const sourceRaw: Uint8ClampedArray[] = Array.from({ length: 12 }, (_, i) =>
+    makeMovingFrame(5 + i, 12)
+  );
+  const upscaled24 = interpolateRgbaFrames(sourceRaw, 92, true, {
+    width,
+    height,
+    targetTotalFrames: 24,
+  });
+  assert.ok(upscaled24.length >= 24, `Expected >=24 interpolated frames, got ${upscaled24.length}`);
+  for (const buf of upscaled24) {
+    assert.equal(buf.length, width * height * 4);
+  }
+  // Intermediate frame 1 between x=5 and x=6 should contain opaque pixels near x=5..6, y=12
+  const midAlpha = upscaled24[1][(12 * width + 6) * 4 + 3];
+  assert.ok(midAlpha > 100, `Expected opaque advected character pixel at midpoint, got alpha=${midAlpha}`);
+
+  const sheetFrames: SlicedSheetFrame[] = sourceRaw.map((rgba, index) => ({
+    index,
+    width,
+    height,
+    rgba,
+    previewDataUrl: '',
+  }));
+  const synthesized48 = synthesizeOpticalFlowFrames({
+    frames: sheetFrames,
+    targetTotalFrames: 48,
+    loop: true,
+  });
+  assert.ok(synthesized48.length >= 48, `Expected >=48 synthesized frames, got ${synthesized48.length}`);
+  assert.equal(synthesized48[0].width, width);
+  assert.equal(synthesized48[0].height, height);
+  assert.equal(synthesized48[synthesized48.length - 1].index, synthesized48.length - 1);
+});
+
+

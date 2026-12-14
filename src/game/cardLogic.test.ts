@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  DEFAULT_ARENA_EXPLORE,
   DEFAULT_OPTIONS_SECTIONS_OPEN,
   DEFAULT_SETTINGS,
   STORAGE_KEYS,
+  sanitizeArenaExplore,
   applyCharacterAbilityPresetToCard,
   applyCrimsonhornLv5ExtractYExample,
   applyTurnStartStatusTicks,
@@ -3422,4 +3424,52 @@ test('CharacterAbilityPreset preserves Movie custom WebP/strip assets and framin
     }
   }
 });
+
+test('DEFAULT_ARENA_EXPLORE and sanitizeArenaExplore clamp camera, shader, and HUD toggle settings safely', () => {
+  assert.equal(DEFAULT_ARENA_EXPLORE.cameraDistance, 24);
+  assert.equal(DEFAULT_ARENA_EXPLORE.showCardShadows, true);
+  assert.equal(DEFAULT_ARENA_EXPLORE.showTargetIndicators, true);
+  assert.equal(DEFAULT_ARENA_EXPLORE.showTargetDamagePreview, true);
+
+  const clamped = sanitizeArenaExplore({
+    cameraDistance: 999,
+    cameraPitchDeg: -90,
+    cameraYawDeg: 80,
+    cameraFov: 5,
+    parallaxStrength: 10,
+    backdropBrightness: 0.01,
+    vignetteOpacity: 4,
+    torchIntensity: -2,
+    cardShadowOpacity: 3,
+    uvDistortionStrength: 8,
+    uvRimGlow: -1,
+    showCardShadows: false,
+    showTargetingSpline: false,
+    showExplainBanner: false,
+  });
+
+  assert.equal(clamped.cameraDistance, 34);
+  assert.equal(clamped.cameraPitchDeg, -25);
+  assert.equal(clamped.cameraYawDeg, 25);
+  assert.equal(clamped.cameraFov, 24);
+  assert.equal(clamped.parallaxStrength, 2);
+  assert.equal(clamped.backdropBrightness, 0.25);
+  assert.equal(clamped.vignetteOpacity, 1);
+  assert.equal(clamped.torchIntensity, 0);
+  assert.equal(clamped.cardShadowOpacity, 1);
+  assert.equal(clamped.uvDistortionStrength, 2);
+  assert.equal(clamped.uvRimGlow, 0);
+  assert.equal(clamped.showCardShadows, false);
+  assert.equal(clamped.showTargetingSpline, false);
+  assert.equal(clamped.showExplainBanner, false);
+
+  const sanitizedSettings = sanitizeSettings({
+    arenaExplore: { cameraDistance: 28, showSidePiles: false },
+  });
+  assert.ok(sanitizedSettings.arenaExplore);
+  assert.equal(sanitizedSettings.arenaExplore.cameraDistance, 28);
+  assert.equal(sanitizedSettings.arenaExplore.showSidePiles, false);
+  assert.equal(sanitizedSettings.arenaExplore.showMedallionHalo, DEFAULT_ARENA_EXPLORE.showMedallionHalo);
+});
+
 

@@ -6,7 +6,7 @@ import type {
   GameSettings,
 } from '../types/game';
 import { getCardSummonPowerCost, type BattleGridState } from '../game/battleGridLogic';
-import { DEFAULT_ADVANCED_GRAPHICS } from '../game/cardLogic';
+import { DEFAULT_ADVANCED_GRAPHICS, DEFAULT_ARENA_EXPLORE } from '../game/cardLogic';
 import {
   createBattlePipeline,
   getShadowMapResolution,
@@ -266,8 +266,9 @@ export const BattleScene3D = forwardRef<BattleVfxHandle, BattleScene3DProps>((pr
     const h = typeof window !== 'undefined' ? window.innerHeight || 720 : 720;
     viewportRef.current.w = w;
     viewportRef.current.h = h;
-    const camera = new THREE.PerspectiveCamera(CAMERA_FOV, w / h, 0.5, 140);
-    camera.position.set(0, 0, CAMERA_Z);
+    const initExplore = latestPropsRef.current.settings.arenaExplore ?? DEFAULT_ARENA_EXPLORE;
+    const camera = new THREE.PerspectiveCamera(initExplore.cameraFov ?? CAMERA_FOV, w / h, 0.5, 140);
+    camera.position.set(0, 0, initExplore.cameraDistance ?? CAMERA_Z);
     camera.lookAt(0, 0, 0);
     cameraRef.current = camera;
 
@@ -419,6 +420,7 @@ export const BattleScene3D = forwardRef<BattleVfxHandle, BattleScene3DProps>((pr
 
         const p = latestPropsRef.current;
         const g = p.settings.advancedGraphics ?? DEFAULT_ADVANCED_GRAPHICS;
+        const explore = p.settings.arenaExplore ?? DEFAULT_ARENA_EXPLORE;
         const targetFps = g.targetFps;
 
         const elapsedMs = Math.min(80, Math.max(0, now - lastTs));
@@ -436,35 +438,55 @@ export const BattleScene3D = forwardRef<BattleVfxHandle, BattleScene3DProps>((pr
         const dt = Math.max(0.001, elapsedMs / 1000);
         const timeSec = now * 0.001;
 
-        // 1. Update atmospheric lighting, subtle center halo, ambient embers & camera micro-shake
+        // 1. Update atmospheric lighting, subtle center halo, ambient embers, Arena Explore camera & micro-shake
         if (decorRef.current) {
           decorRef.current.group.visible = g.arena3dAtmosphere;
           if (g.arena3dAtmosphere) {
-            const flickerL = 10.5 + Math.sin(timeSec * 5.2) * 1.8 + Math.sin(timeSec * 11.7) * 0.8;
-            const flickerR = 10.5 + Math.cos(timeSec * 4.8) * 1.8 + Math.sin(timeSec * 9.3) * 0.8;
+            const torchActive = explore.showTorchGlows;
+            const torchScale = torchActive ? explore.torchIntensity : 0;
+            const flickerL = (10.5 + Math.sin(timeSec * 5.2) * 1.8 + Math.sin(timeSec * 11.7) * 0.8) * torchScale;
+            const flickerR = (10.5 + Math.cos(timeSec * 4.8) * 1.8 + Math.sin(timeSec * 9.3) * 0.8) * torchScale;
+            decorRef.current.leftTorch.visible = torchActive;
+            decorRef.current.rightTorch.visible = torchActive;
             decorRef.current.leftTorch.intensity = flickerL;
             decorRef.current.rightTorch.intensity = flickerR;
+            decorRef.current.medallionHalo.visible = explore.showMedallionHalo;
             decorRef.current.medallionHalo.rotation.z = timeSec * 0.22;
             const medMat = decorRef.current.medallionHalo.material as THREE.MeshBasicMaterial;
             medMat.opacity = p.selectedAttackerSlot !== null ? 0.28 : 0.1 + Math.sin(timeSec * 2.0) * 0.04;
 
-            if (g.gpuParticles && Math.random() < dt * 7.5 * Math.min(2, g.particleDensity)) {
+            if (g.gpuParticles && explore.ambientEmberRate > 0.01 && Math.random() < dt * 7.5 * Math.min(2, g.particleDensity) * explore.ambientEmberRate) {
               particles.spawnAmbientEmber();
             }
           }
         }
 
+        if (Math.abs(camera.fov - explore.cameraFov) > 0.05) {
+          camera.fov = explore.cameraFov;
+          camera.updateProjectionMatrix();
+        }
+        const pitchRad = THREE.MathUtils.degToRad(explore.cameraPitchDeg);
+        const yawRad = THREE.MathUtils.degToRad(explore.cameraYawDeg);
+        const camDist = explore.cameraDistance || CAMERA_Z;
+        const baseOrbitX = Math.sin(yawRad) * camDist * 0.42;
+        const baseOrbitY = Math.sin(pitchRad) * camDist * 0.42;
+        const baseOrbitZ = Math.max(8, camDist * Math.cos(yawRad * 0.5) * Math.cos(pitchRad * 0.5));
+        const pStrength = explore.parallaxStrength;
+
         if (shakeImpulseRef.current > 0.001) {
           const s = shakeImpulseRef.current;
-          camera.position.x = (Math.random() - 0.5) * s * 0.85 + scratchPointer.current.nx * 0.14;
-          camera.position.y = (Math.random() - 0.5) * s * 0.65 - scratchPointer.current.ny * 0.1;
+          camera.position.x = baseOrbitX + (Math.random() - 0.5) * s * 0.85 + scratchPointer.current.nx * 0.14 * pStrength;
+          camera.position.y = baseOrbitY + (Math.random() - 0.5) * s * 0.65 - scratchPointer.current.ny * 0.1 * pStrength;
+          camera.position.z += (baseOrbitZ - camera.position.z) * Math.min(1, dt * 8);
           shakeImpulseRef.current = Math.max(0, s - dt * 2.4);
         } else {
-          const targetCamX = scratchPointer.current.nx * 0.14;
-          const targetCamY = -scratchPointer.current.ny * 0.1;
-          camera.position.x += (targetCamX - camera.position.x) * Math.min(1, dt * 6);
-          camera.position.y += (targetCamY - camera.position.y) * Math.min(1, dt * 6);
+          const targetCamX = baseOrbitX + scratchPointer.current.nx * 0.14 * pStrength;
+          const targetCamY = baseOrbitY - scratchPointer.current.ny * 0.1 * pStrength;
+          camera.position.x += (targetCamX - camera.position.x) * Math.min(1, dt * 8);
+          camera.position.y += (targetCamY - camera.position.y) * Math.min(1, dt * 8);
+          camera.position.z += (baseOrbitZ - camera.position.z) * Math.min(1, dt * 8);
         }
+        camera.lookAt(0, 0, 0);
 
         // 2. Sync 3D Beveled Card Meshes (skipped completely when disabled so 2D cards stay ultra-fast)
         const activeKeys = activeKeySetRef.current;
@@ -580,7 +602,10 @@ export const BattleScene3D = forwardRef<BattleVfxHandle, BattleScene3DProps>((pr
                 foilEnabled: g.foilIridescence,
                 foilIntensity: g.foilIntensity,
                 edgeGlowEnabled: g.edgeGlowShaders,
-                shadowsEnabled,
+                shadowsEnabled: shadowsEnabled && explore.showCardShadows,
+                cardShadowOpacity: explore.cardShadowOpacity,
+                uvDistortion: explore.uvDistortionStrength,
+                uvRimGlow: explore.uvRimGlow,
               });
             }
           };
@@ -676,7 +701,10 @@ export const BattleScene3D = forwardRef<BattleVfxHandle, BattleScene3DProps>((pr
                 foilEnabled: g.foilIridescence,
                 foilIntensity: g.foilIntensity,
                 edgeGlowEnabled: g.edgeGlowShaders,
-                shadowsEnabled,
+                shadowsEnabled: shadowsEnabled && explore.showCardShadows,
+                cardShadowOpacity: explore.cardShadowOpacity,
+                uvDistortion: explore.uvDistortionStrength,
+                uvRimGlow: explore.uvRimGlow,
               });
             }
           }
@@ -704,7 +732,7 @@ export const BattleScene3D = forwardRef<BattleVfxHandle, BattleScene3DProps>((pr
         let sFromY = 0;
         let sToX = 0;
         let sToY = 0;
-        if (g.handArc3d && p.phase === 'player') {
+        if (g.handArc3d && explore.showTargetingSpline && p.phase === 'player') {
           if (p.handDrag && p.handDrag.hoverSlot !== null) {
             const slotEl = p.playerSlotRefs.current[p.handDrag.hoverSlot];
             if (slotEl) {
@@ -749,20 +777,23 @@ export const BattleScene3D = forwardRef<BattleVfxHandle, BattleScene3DProps>((pr
             }
           }
         }
+        const isHoveringSummonSlot = Boolean(p.handDrag && p.handDrag.hoverSlot !== null);
         particles.updateTargetingSpline(
-          splineActive,
+          false,
           scratchVecA.current,
           scratchVecB.current,
           splineColor,
           timeSec
         );
+        // Always render targeting arc on foreground BattleVfxCanvas (z-[55]) above cards and empty slots
         p.vfxOverlayRef?.current?.setTargetingSpline?.(
           splineActive,
           sFromX,
           sFromY,
           sToX,
           sToY,
-          splineCssColor
+          splineCssColor,
+          !isHoveringSummonSlot
         );
 
         // 4. Update GPU Particles & Render Frame

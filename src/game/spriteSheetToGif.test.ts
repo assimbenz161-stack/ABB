@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DEFAULT_CUTOUT_OPTIONS,
+  applyExtractYCinemaPass,
+  computeAtlasGrid,
   computeUnifiedRgbaBounds,
   cropRgbaBuffer,
   cutoutRgbaBackground,
@@ -234,3 +236,48 @@ test('encodeRgbaFramesToGif produces valid GIF89a binary bytes with transparent 
   const dataUrl = gifBytesToDataUrl(gifBytes);
   assert.ok(dataUrl.startsWith('data:image/gif;base64,R0lGODlh'));
 });
+
+test('computeAtlasGrid packs short strips into 1 row and large Infinity sequences into 2D grids within maxTextureDim', () => {
+  const strip6 = computeAtlasGrid(6, 320, 440, 4096);
+  assert.equal(strip6.cols, 6);
+  assert.equal(strip6.rows, 1);
+  assert.equal(strip6.width, 1920);
+  assert.equal(strip6.height, 440);
+
+  const grid12 = computeAtlasGrid(12, 320, 440, 4096);
+  assert.ok(grid12.cols >= 3 && grid12.rows >= 2);
+  assert.ok(grid12.cols * grid12.rows >= 12);
+  assert.ok(grid12.width <= 4096 && grid12.height <= 4096);
+
+  const grid64 = computeAtlasGrid(64, 320, 440, 4096);
+  assert.ok(grid64.rows >= 6);
+  assert.ok(grid64.cols * grid64.rows >= 64);
+  assert.ok(grid64.width <= 4096);
+});
+
+test('applyExtractYCinemaPass enhances rim edges and preserves fully transparent pixels', () => {
+  const width = 6;
+  const height = 6;
+  const rgba = new Uint8ClampedArray(width * height * 4);
+  // Semi-transparent rim pixel at (2, 2)
+  const rimIdx = (2 * width + 2) * 4;
+  rgba[rimIdx] = 100;
+  rgba[rimIdx + 1] = 80;
+  rgba[rimIdx + 2] = 60;
+  rgba[rimIdx + 3] = 128;
+
+  const processed = applyExtractYCinemaPass(
+    rgba,
+    width,
+    height,
+    { spillSuppression: 0.8, rimBloom: 0.9, uvWaveIntensity: 0, chromaticEdge: 0 },
+    0
+  );
+  // Transparent corner stays alpha 0
+  assert.equal(processed[3], 0);
+  // Semi-transparent rim gets boosted cleanly without overflow
+  assert.ok(processed[rimIdx] > rgba[rimIdx]);
+  assert.ok(processed[rimIdx] <= 255);
+  assert.equal(processed[rimIdx + 3], 128);
+});
+

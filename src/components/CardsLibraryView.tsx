@@ -86,6 +86,8 @@ interface CardsLibraryViewProps {
   /** Persisted continuous Target Impact visual/timing map. */
   targetImpacts?: TargetImpactsMap;
   onUpdateTargetImpacts?: (next: TargetImpactsMap) => void;
+  /** Instant Workstation -> Arena jump to test animations live in battle. */
+  onTestInArena?: (cardId: string) => void;
 }
 
 export type MainCategory = 'art-forge' | 'general';
@@ -161,6 +163,7 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
   initialNavigation,
   targetImpacts: targetImpactsProp,
   onUpdateTargetImpacts,
+  onTestInArena,
 }) => {
   const [mainCategory, setMainCategory] = useState<MainCategory>(
     () => initialNavigation?.mainCategory ?? loadPersistedLibrariesTabs().mainCategory
@@ -815,19 +818,19 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
                         </div>
                         <ul className="text-xs text-[#c8b99f] space-y-2 list-none">
                           <li className="p-2 rounded bg-[#15110d] border border-[#4a3723]">
-                            <strong className="text-amber-300 font-display">Step 1 — 3 Dedicated WebP Animation Channels:</strong>
+                            <strong className="text-amber-300 font-display">Step 1 — 3 Dedicated Channels + 4 LVL 1 Summons:</strong>
                             <p className="mt-0.5 text-[#d6c9b2]">
                               Every card supports up to 3 independent Extract Y channels:
-                              <strong> (1) Summoning-to-Field</strong> (e.g. Malakor Caldera Rift Eruption &amp; Terrabane Earth Vortex),
+                              <strong> (1) Summoning-to-Field</strong> (4 built-in LVL 1 heroes: Malakor Caldera Eruption, Terrabane Earth Vortex, Frostveil Glacial Rift, and Voltreaver Storm Conduit),
                               <strong> (2) Ability Activation</strong> (e.g. Terrabane Runic Draw 1 Card &amp; LVL 2 +20% ATK Fury Surge), and
-                              <strong> (3) Combat Strike</strong> (e.g. Malakor Twin-Maul Volcanic Slam, Terrabane Basalt Hammer Strike, and the new <strong>Terrabane LVL 1 Sheet XXV Breakout Strike</strong> — frame-preserved: only the character moves, exiting the card in 3D and returning, best lossless WebP strip + animated WebP). Frame-breaking channels replace the static card shell during execution with zero ghost cards or red seam artifacts.
+                              <strong> (3) Combat Strike</strong> (6-frame classic strikes, <strong>Terrabane LVL 1 Sheet XXV Breakout</strong>, and the <strong>12-Frame 3-Sheet Infinity Strike</strong> in 4×3 RGBA Atlas + WebM + Animated WebP). Frame-breaking channels replace the static card shell cleanly with zero ghost cards or duplicate floor shadows.
                             </p>
                           </li>
 
                           <li className="p-2 rounded bg-[#15110d] border border-[#4a3723]">
-                            <strong className="text-amber-300 font-display">Step 2 — Fast Magnetic Summoning &amp; Scroll &rarr; Click Wheel (Slots 1–5):</strong>
+                            <strong className="text-amber-300 font-display">Step 2 — Fast Magnetic Summoning, Clean Strike Lock &amp; LETHAL Readout:</strong>
                             <p className="mt-0.5 text-[#d6c9b2]">
-                              Drag any hand card toward your side of the board to snap magnetically into the nearest open slot with zero deadzone waiting. Mouse-wheel scroll over field cards to select <strong>Slot 2 (Draw 1 Card)</strong> or <strong>Slot 3 (Transform / +20% ATK Fury)</strong>, then <strong>click</strong> to unleash its 60fps WebP sequence!
+                              Drag any hand card toward your side of the board to snap magnetically into the nearest open slot. Mouse-wheel scroll over field cards to select <strong>Slot 2 (Draw 1 Card)</strong> or <strong>Slot 3 (Transform / +20% ATK Fury)</strong>, or select Strike Mode for sharp target-lock corner brackets and live hover <code>-HP</code> / <code>LETHAL</code> damage previews with zero duplicate red ground shadows.
                             </p>
                           </li>
 
@@ -839,9 +842,9 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
                           </li>
 
                           <li className="p-2 rounded bg-[#15110d] border border-[#4a3723]">
-                            <strong className="text-amber-300 font-display">Step 4 — Lossless WebP Extract Y Engine &amp; Movie Studio:</strong>
+                            <strong className="text-amber-300 font-display">Step 4 — Infinity Sheet Workstation, UV Cinema Shaders &amp; Best Format Chooser:</strong>
                             <p className="mt-0.5 text-[#d6c9b2]">
-                              All built-in Extract Y strips, animated loops, and 3D VFX overlays now run in native <strong>24-bit Lossless RGBA WebP</strong>. Movie Studio slices sheets up to 512px HD and exports crisp <strong>Animated WebP</strong>, <strong>60fps WebP Strips</strong>, or <strong>WebM Video</strong>. Best-version workflow (Sheet XXV): generate poses on a <strong>pure-black sheet</strong>, extract characters with the <strong>transparent trick</strong> (flood/matte the black + backdrop away), keep the <strong>card frame unchanged</strong> so the character exits in 3D and returns, and <strong>verify in Card Forge FIELD preview</strong> before equipping.
+                              Chain unlimited sprite sheets (up to 512 frames packed into 2D <code>cols × rows</code> RGBA atlases) or extract frames directly from <code>.mp4</code>/<code>.webm</code> video clips. Apply UV wave distortion, rim bloom, motion smear, chromatic edge, and spill suppression, then export via the <strong>Best Format Chooser</strong> (Animated WebP, WebM Alpha, MP4, 2D RGBA Atlas + JSON, or GIF).
                             </p>
                           </li>
 
@@ -853,9 +856,9 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
                           </li>
 
                           <li className="p-2 rounded bg-[#15110d] border border-[#4a3723]">
-                            <strong className="text-amber-300 font-display">Step 6 — Enemy Army Editor, Expanded Options &amp; Cloud Sync:</strong>
+                            <strong className="text-amber-300 font-display">Step 6 — Arena Explore Live Inspector &amp; Game ↔ Workstation Loop:</strong>
                             <p className="mt-0.5 text-[#d6c9b2]">
-                              Switch between <strong>Player Army</strong> and <strong>Enemy Army</strong> in Deck Edit; open Options with every section expanded by default; and sign in with Google to automatically sync cards, both decks, ability presets, and settings across PCs.
+                              Open <strong>ARENA EXPLORE</strong> inside Battle Mode (or Options) to adjust camera distance/pitch/yaw/FOV, shadows, UV glow shaders, torches, dividers, and HUD layers live—and switch seamlessly between <strong>WORKSTATION</strong> and <strong>Test Live in Arena</strong> without rebuilding.
                             </p>
                           </li>
                         </ul>
@@ -885,22 +888,22 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
                           </thead>
                           <tbody className="divide-y divide-[#2d2217]">
                             <tr>
-                              <td className="px-3 py-2 font-semibold text-[#efe2ca]">Heavy monster &amp; attack scenes</td>
-                              <td className="px-3 py-2 text-sky-300 font-semibold">Canvas / WebGL or short WebM/MP4</td>
-                              <td className="px-3 py-2 text-[#b9a78e]">GPU/canvas compositing &amp; compact video compression avoid huge image sequences.</td>
+                              <td className="px-3 py-2 font-semibold text-[#efe2ca]">Infinity sequences (12–512 frames)</td>
+                              <td className="px-3 py-2 text-emerald-300 font-semibold">2D RGBA Atlas (WebP/PNG) + JSON</td>
+                              <td className="px-3 py-2 text-[#b9a78e]">Packs multi-row frames within 4096px GPU ceilings for instant 60fps variable-speed blending.</td>
                             </tr>
                             <tr>
-                              <td className="px-3 py-2 font-semibold text-[#efe2ca]">2D poses, slashes &amp; spell loops</td>
-                              <td className="px-3 py-2 text-emerald-300 font-semibold">Sprite Sheets (WebP/PNG) + Canvas</td>
-                              <td className="px-3 py-2 text-[#b9a78e]">Packs all frames into one texture strip for instant 60fps variable-speed switching.</td>
+                              <td className="px-3 py-2 font-semibold text-[#efe2ca]">Heavy cinema scenes &amp; long VFX</td>
+                              <td className="px-3 py-2 text-sky-300 font-semibold">WebM Alpha / MP4</td>
+                              <td className="px-3 py-2 text-[#b9a78e]">Compact hardware-decoded video streams avoid bloated bitmap arrays on long strikes.</td>
                             </tr>
                             <tr>
                               <td className="px-3 py-2 font-semibold text-[#efe2ca]">Card frames, glow &amp; attack lunges</td>
-                              <td className="px-3 py-2 text-amber-200 font-semibold">Static WebP/PNG + CSS 3D Transforms</td>
-                              <td className="px-3 py-2 text-[#b9a78e]">Moves crisp high-res cards at 60fps without decoding animated bitmaps per card.</td>
+                              <td className="px-3 py-2 text-amber-200 font-semibold">Static WebP/PNG + TSL UV Shaders</td>
+                              <td className="px-3 py-2 text-[#b9a78e]">Moves crisp high-res cards at 60fps with real-time UV wave &amp; rim bloom shaders.</td>
                             </tr>
                             <tr>
-                              <td className="px-3 py-2 font-semibold text-[#efe2ca]">Looping card VFX &amp; exports</td>
+                              <td className="px-3 py-2 font-semibold text-[#efe2ca]">Looping hero summons &amp; exports</td>
                               <td className="px-3 py-2 text-purple-300 font-semibold">Animated WebP (24-bit RGBA)</td>
                               <td className="px-3 py-2 text-[#b9a78e]">Full 24-bit color + smooth 8-bit alpha edges in compact files—zero dithering or palette banding.</td>
                             </tr>
@@ -912,16 +915,16 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
                     <div className="fantasy-inset rounded-lg p-4 space-y-3">
                       <h4 className="font-display text-sm font-bold text-sky-300 flex items-center gap-2">
                         <Layers className="w-4 h-4" />
-                        4. Card Forge &amp; ACTION Studio
+                        4. Card Forge, Infinity Workstation &amp; Arena Explore
                       </h4>
                       <p className="text-xs text-[#d6c9b2] leading-relaxed">
-                        Customize 3D visual styles, scroll wheel rules, and battlefield animations inside <em>Art &amp; Arena Forge &rarr; ACTION</em>:
+                        Customize 3D visual styles, scroll wheel rules, and battlefield animations inside <em>Art &amp; Arena Forge &rarr; ACTION</em> or <em>Movie Studio</em>:
                       </p>
                       <ul className="text-xs text-[#c8b99f] space-y-1.5 list-disc list-inside">
-                        <li><strong>Numbered 1–6 Flow (use a big computer screen):</strong> Step 1 choose character (remembered on restart, default Terrabane LVL 1) → Step 2 choose level → Step 3 choose wheel ability → Step 4 choose attack mode (Attack 1/2 where available, e.g. Terrabane LVL 2) → Step 5 tweak → Step 6 play it on the battlefield-field preview.</li>
-                        <li><strong>Movie Studio WebP Builder (always available):</strong> Slice any sheet → preview/export Animated WebP, WebP Strip or WebM → install on a card. The builder is the first surface in that tab (examples collapsed) with a sticky preview, so it stays usable on a laptop.</li>
+                        <li><strong>Numbered 1–6 Flow (use a big computer screen):</strong> Step 1 choose character (remembered on restart, default Terrabane LVL 1) → Step 2 choose level → Step 3 choose wheel ability → Step 4 choose attack mode (including 12-Frame Infinity Strike &amp; LVL 2 Attack 1/2) → Step 5 tweak → Step 6 play it on the battlefield preview.</li>
+                        <li><strong>Infinity Movie Studio Workstation:</strong> Chain unlimited sheets or video files → grade with UV cinema shaders → export Animated WebP, WebM Alpha, MP4, or 2D RGBA Atlas + JSON → equip &amp; click <strong>Test Live in Arena</strong>.</li>
                         <li><strong>5-Socket Scroll Wheel:</strong> Configure Slot 1 physical strikes and Slots 2–5 customized abilities (such as Terrabane Slot 2 Draw 1 Card and Slot 3 Transformation) with trigger conditions, duration timing, and targeting behavior.</li>
-                        <li><strong>Full Character Presets &amp; Card Forge:</strong> Craft or modify cards, browse portraits cleanly, and load or export Full Character Presets Lv 1–6.</li>
+                        <li><strong>Arena Explore Live Controls:</strong> Toggle shadows, targeting spline, corner brackets, damage forecast, side piles, torches, and camera angles in real time during any match.</li>
                       </ul>
                     </div>
 
@@ -1438,6 +1441,7 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
             externalPresetsSyncKey={externalPresetsSyncKey}
             onPresetsChanged={onPresetsChanged}
             externalCardSyncKey={actionSyncFromMovieKey}
+            onTestInArena={onTestInArena}
             onEditInMovie={(payload) => {
               setMovieHandoff({ ...payload, requestId: Date.now() });
               setArtForgeSubTab('movie');
@@ -1473,6 +1477,7 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
             onUpdateCard={onUpdateCard}
             onPresetsChanged={onPresetsChanged}
             handoff={movieHandoff}
+            onTestInArena={onTestInArena}
             onBackToAction={() => {
               setActionSyncFromMovieKey((k) => k + 1);
               setArtForgeSubTab('abilities-animations');

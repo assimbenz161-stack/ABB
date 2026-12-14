@@ -238,11 +238,18 @@ export class CardMeshPool {
       foilIntensity: number;
       edgeGlowEnabled: boolean;
       shadowsEnabled: boolean;
+      cardShadowOpacity?: number;
+      uvDistortion?: number;
+      uvRimGlow?: number;
     }
   ): void {
-    entry.frameMesh.castShadow = params.shadowsEnabled;
+    const resolvedShadowOpacity = Math.max(0, Math.min(1, params.cardShadowOpacity ?? 0.78));
+    entry.frameMesh.castShadow = params.shadowsEnabled && resolvedShadowOpacity > 0.02;
     entry.frameMesh.receiveShadow = params.shadowsEnabled;
-    entry.shadowMesh.visible = params.shadowsEnabled && !entry.dissolving;
+    entry.shadowMesh.visible = params.shadowsEnabled && resolvedShadowOpacity > 0.01 && !entry.dissolving;
+    if (!entry.dissolving) {
+      entry.shadowMat.opacity = resolvedShadowOpacity;
+    }
 
     if (params.faceDown || !params.card) {
       entry.artMesh.visible = false;
@@ -303,8 +310,10 @@ export class CardMeshPool {
       : RARITY_FRAME_COLOR[card.rarity] ?? 0x3b352f;
     entry.frameMat.uniforms.uFrameColor.value.setHex(frameHex);
 
-    // Parallax depth & subtle Foil iridescence
+    // Parallax depth, Cinema UV shaders & subtle Foil iridescence
     entry.artMat.uniforms.uParallaxDepth.value = params.parallaxDepth;
+    entry.artMat.uniforms.uUvDistortion.value = Math.max(0, Math.min(2, params.uvDistortion ?? 0));
+    entry.artMat.uniforms.uUvRimGlow.value = Math.max(0, Math.min(2, params.uvRimGlow ?? 1));
     const rarityFoilBase =
       card.rarity === 'LEGENDARY'
         ? 0.95

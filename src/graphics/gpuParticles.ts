@@ -393,58 +393,20 @@ export class GpuParticleSystem {
   }
 
   public updateTargetingSpline(
-    active: boolean,
-    from: THREE.Vector3,
-    to: THREE.Vector3,
-    colorHex: number,
-    timeSec: number
+    _active: boolean,
+    _from: THREE.Vector3,
+    _to: THREE.Vector3,
+    _colorHex: number,
+    _timeSec: number
   ): void {
-    if (!active) {
-      if (this.splineWasVisible) {
-        this.splineDots.visible = false;
-        this.reticleMesh.visible = false;
-        this.reticleInnerMesh.visible = false;
-        this.splineWasVisible = false;
-      }
-      return;
+    // Targeting splines and target-lock reticles now render exclusively on the foreground
+    // BattleVfxCanvas (z-[55]) and card foreground layers so they never slip behind cards or empty slots.
+    if (this.splineWasVisible || this.splineDots.visible || this.reticleMesh.visible || this.reticleInnerMesh.visible) {
+      this.splineDots.visible = false;
+      this.reticleMesh.visible = false;
+      this.reticleInnerMesh.visible = false;
+      this.splineWasVisible = false;
     }
-
-    this.splineWasVisible = true;
-    this.splineDots.visible = true;
-    this.reticleMesh.visible = true;
-    this.reticleInnerMesh.visible = true;
-
-    this.splineDotMat.color.setHex(colorHex);
-    this.reticleMesh.material.color.setHex(colorHex);
-    this.reticleInnerMesh.material.color.setHex(colorHex);
-
-    const midX = (from.x + to.x) * 0.5;
-    const midY = (from.y + to.y) * 0.5;
-    const midZ = Math.max(from.z, to.z) + 2.4;
-
-    for (let i = 0; i < this.splineCount; i++) {
-      const rawT = ((i / this.splineCount) + (timeSec * 0.65) % (1 / this.splineCount)) % 1;
-      const mt = 1 - rawT;
-      const x = mt * mt * from.x + 2 * mt * rawT * midX + rawT * rawT * to.x;
-      const y = mt * mt * from.y + 2 * mt * rawT * midY + rawT * rawT * to.y;
-      const z = mt * mt * from.z + 2 * mt * rawT * midZ + rawT * rawT * to.z;
-      const s = 0.65 + Math.sin(rawT * Math.PI) * 0.75;
-      this.dummy.position.set(x, y, z);
-      this.dummy.rotation.set(0, 0, 0);
-      this.dummy.scale.setScalar(s);
-      this.dummy.updateMatrix();
-      this.splineDots.setMatrixAt(i, this.dummy.matrix);
-    }
-    this.splineDots.instanceMatrix.needsUpdate = true;
-
-    this.reticleMesh.position.set(to.x, to.y, to.z + 0.14);
-    this.reticleMesh.rotation.z = timeSec * 1.4;
-    const pulse = 1 + Math.sin(timeSec * 5.2) * 0.08;
-    this.reticleMesh.scale.setScalar(pulse);
-
-    this.reticleInnerMesh.position.set(to.x, to.y, to.z + 0.16);
-    this.reticleInnerMesh.rotation.z = -timeSec * 2.1;
-    this.reticleInnerMesh.scale.setScalar(1.05 - (pulse - 1));
   }
 
   public update(dt: number, camera: THREE.Camera): void {

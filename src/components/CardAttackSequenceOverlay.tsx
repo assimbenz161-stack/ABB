@@ -4,6 +4,7 @@ import type {
   CardAbilitySequenceId,
   CardAttackSequenceId,
   CardSummonSequenceId,
+  ExtractYUvFxConfig,
 } from '../types/game';
 import {
   cardAbilitySequenceSpec,
@@ -11,11 +12,15 @@ import {
   cardSummonSequenceSpec,
   clampAttackSmoothness,
   clampAttackSpeed,
+  FROSTVEIL_SUMMON_RGBA_SHEET_URL,
   MALAKOR_ATTACK_RGBA_SHEET_URL,
   MALAKOR_SUMMON_RGBA_SHEET_URL,
   TERRABANE_ABILITY_DRAW_RGBA_SHEET_URL,
   TERRABANE_ATTACK_RGBA_SHEET_URL,
+  TERRABANE_INFINITY_12_ID,
+  TERRABANE_INFINITY_12_RGBA_SHEET_URL,
   TERRABANE_SUMMON_RGBA_SHEET_URL,
+  VOLTREAVER_SUMMON_RGBA_SHEET_URL,
 } from '../game/attackSequences';
 
 const SEQUENCE_IMAGE_CACHE = new Map<string, HTMLImageElement>();
@@ -34,10 +39,13 @@ export function preloadSequenceImage(url: string | null | undefined): HTMLImageE
 if (typeof window !== 'undefined') {
   [
     TERRABANE_ATTACK_RGBA_SHEET_URL,
+    TERRABANE_INFINITY_12_RGBA_SHEET_URL,
     TERRABANE_SUMMON_RGBA_SHEET_URL,
     TERRABANE_ABILITY_DRAW_RGBA_SHEET_URL,
     MALAKOR_ATTACK_RGBA_SHEET_URL,
     MALAKOR_SUMMON_RGBA_SHEET_URL,
+    FROSTVEIL_SUMMON_RGBA_SHEET_URL,
+    VOLTREAVER_SUMMON_RGBA_SHEET_URL,
   ].forEach((url) => {
     preloadSequenceImage(url);
   });
@@ -63,10 +71,18 @@ interface CardAttackSequenceOverlayProps {
   speed?: number;
   /** Per-card frame-blending smoothness (0 - 100). */
   smoothness?: number;
-  /** Custom horizontal RGBA/WebP sprite strip URL (from Movie Studio). */
+  /** Custom horizontal or 2D RGBA/WebP sprite atlas URL (from Movie Studio). */
   customStripUrl?: string | null;
   /** Frame count inside customStripUrl. */
   customFrameCount?: number;
+  /** 2D multi-row atlas column count (defaults to customFrameCount for single-row strips). */
+  customCols?: number;
+  /** 2D multi-row atlas row count (defaults to 1). */
+  customRows?: number;
+  /** Optional transparent WebM alpha video URL. */
+  customWebmUrl?: string | null;
+  /** Optional UV & cinema shader FX configuration. */
+  uvFx?: ExtractYUvFxConfig | null;
   /** Custom transparent Animated WebP URL (preferred over legacy GIF). */
   customWebpUrl?: string | null;
   /** Legacy fallback animated URL (accepts Animated WebP or GIF data URLs). */
@@ -86,12 +102,23 @@ interface CardAttackSequenceOverlayProps {
   /** Viewport bounding rect of the host card for portal alignment over 3D rows. */
   anchorRect?: DOMRect | null;
   usePortal?: boolean;
+  /** Lock rendering cleanly inside the stationary card portrait aperture (card border/chrome stay 1:1). */
+  portraitOnly?: boolean;
 }
 
 function isBuiltInSummonId(
   id: ExtractYSequenceId
-): id is 'terrabane-summon-rise' | 'malakor-summon-erupt' {
-  return id === 'terrabane-summon-rise' || id === 'malakor-summon-erupt';
+): id is
+  | 'terrabane-summon-rise'
+  | 'malakor-summon-erupt'
+  | 'frostveil-summon-rift'
+  | 'voltreaver-summon-surge' {
+  return (
+    id === 'terrabane-summon-rise' ||
+    id === 'malakor-summon-erupt' ||
+    id === 'frostveil-summon-rift' ||
+    id === 'voltreaver-summon-surge'
+  );
 }
 
 function isBuiltInAbilityId(id: ExtractYSequenceId): id is 'terrabane-ability-draw' {
@@ -102,6 +129,7 @@ function isBuiltInAttackId(
   id: ExtractYSequenceId
 ): id is
   | 'terrabane-hammer-strike'
+  | 'terrabane-hammer-infinity-12'
   | 'terrabane-lvl1-xxv-breakout-strike'
   | 'terrabane-lvl2-monolith-quake'
   | 'terrabane-lvl2-basalt-cleave'
@@ -109,6 +137,7 @@ function isBuiltInAttackId(
   | 'malakor-caldera-strike' {
   return (
     id === 'terrabane-hammer-strike' ||
+    id === TERRABANE_INFINITY_12_ID ||
     id === 'terrabane-lvl1-xxv-breakout-strike' ||
     id === 'terrabane-lvl2-monolith-quake' ||
     id === 'terrabane-lvl2-basalt-cleave' ||
@@ -139,6 +168,10 @@ export const CardAttackSequenceOverlay: React.FC<CardAttackSequenceOverlayProps>
   smoothness,
   customStripUrl,
   customFrameCount,
+  customCols,
+  customRows,
+  customWebmUrl,
+  uvFx,
   customWebpUrl,
   customGifUrl,
   boxWidthPct: propBoxWidthPct,
@@ -149,6 +182,7 @@ export const CardAttackSequenceOverlay: React.FC<CardAttackSequenceOverlayProps>
   onPhaseChange,
   anchorRect = null,
   usePortal = false,
+  portraitOnly = false,
   } = props;
   const isSummonMode =
     mode === 'summon' || isBuiltInSummonId(sequenceId) || sequenceId === 'custom-movie-summon';
@@ -183,12 +217,20 @@ export const CardAttackSequenceOverlay: React.FC<CardAttackSequenceOverlayProps>
     ? resolvedAnimatedFallback
     : resolvedAnimatedFallback ?? activeSpec.gifUrl;
   const frameCount = isCustomSequence
-    ? Math.max(1, Math.min(32, customFrameCount ?? 6))
+    ? Math.max(1, Math.min(512, customFrameCount ?? 6))
     : customStripUrl && typeof customFrameCount === 'number'
-      ? Math.max(1, Math.min(32, customFrameCount))
+      ? Math.max(1, Math.min(512, customFrameCount))
       : Math.max(1, activeSpec.stages.length || 6);
+  const atlasCols = Math.max(
+    1,
+    customCols ?? (!customStripUrl && 'cols' in activeSpec && activeSpec.cols ? activeSpec.cols : frameCount)
+  );
+  const atlasRows = Math.max(
+    1,
+    customRows ?? (!customStripUrl && 'rows' in activeSpec && activeSpec.rows ? activeSpec.rows : Math.ceil(frameCount / atlasCols))
+  );
   const baseDurationMs = isCustomSequence
-    ? Math.max(640, frameCount * (isSummonMode ? 245 : isAbilityMode ? 240 : 220))
+    ? Math.max(640, frameCount * (isSummonMode ? 210 : isAbilityMode ? 210 : 190))
     : activeSpec.durationMs;
   const durationMs = Math.max(360, Math.round(baseDurationMs / resolvedSpeed));
 
@@ -217,13 +259,26 @@ export const CardAttackSequenceOverlay: React.FC<CardAttackSequenceOverlayProps>
   const onPhaseChangeRef = useRef(onPhaseChange);
   onPhaseChangeRef.current = onPhaseChange;
 
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [videoFailed, setVideoFailed] = useState(false);
+  const videoSrc = isCustomSequence ? customWebmUrl ?? null : null;
+  useEffect(() => {
+    setVideoFailed(false);
+  }, [videoSrc, replayKey]);
+  const useVideoElement = Boolean(videoSrc && !frozenStage && !videoFailed);
+
   // LVL 2 composite attacks render layered textures (not a sliced sprite strip)
   const useCanvasVideo =
-    Boolean(stripImg && stripImg.naturalWidth > 0) && !isLvl2CompositeAttackId(sequenceId);
+    !useVideoElement &&
+    Boolean(stripImg && stripImg.naturalWidth > 0) &&
+    !isLvl2CompositeAttackId(sequenceId);
 
   const liveRenderRef = useRef({
     stripImg,
     frameCount,
+    atlasCols,
+    atlasRows,
+    uvFx,
     frozenStage,
     resolvedSmoothness,
     isSummonMode,
@@ -231,10 +286,14 @@ export const CardAttackSequenceOverlay: React.FC<CardAttackSequenceOverlayProps>
     sequenceId,
     loop,
     paused,
+    portraitOnly,
   });
   liveRenderRef.current = {
     stripImg,
     frameCount,
+    atlasCols,
+    atlasRows,
+    uvFx,
     frozenStage,
     resolvedSmoothness,
     isSummonMode,
@@ -242,7 +301,20 @@ export const CardAttackSequenceOverlay: React.FC<CardAttackSequenceOverlayProps>
     sequenceId,
     loop,
     paused,
+    portraitOnly,
   };
+
+  useEffect(() => {
+    const vid = videoRef.current;
+    if (!vid || !useVideoElement) return;
+    vid.playbackRate = resolvedSpeed;
+    if (paused) {
+      vid.pause();
+    } else {
+      vid.currentTime = 0;
+      void vid.play().catch(() => {});
+    }
+  }, [useVideoElement, videoSrc, resolvedSpeed, paused, replayKey]);
 
   // Preload RGBA sprite strip from shared cache for instant frame-0 60-240fps video compositing
   useEffect(() => {
@@ -279,6 +351,9 @@ export const CardAttackSequenceOverlay: React.FC<CardAttackSequenceOverlayProps>
     const {
       stripImg: img,
       frameCount: fCount,
+      atlasCols: cols,
+      atlasRows: rows,
+      uvFx: fx,
       frozenStage: stage,
       resolvedSmoothness: smooth,
       isSummonMode: summonMode,
@@ -286,6 +361,7 @@ export const CardAttackSequenceOverlay: React.FC<CardAttackSequenceOverlayProps>
       sequenceId: seqId,
       loop: isLoop,
       paused: isPaused,
+      portraitOnly: isPortraitLocked,
     } = liveRenderRef.current;
     if (!canvas || !img || !img.naturalWidth || !img.naturalHeight) return;
 
@@ -300,8 +376,10 @@ export const CardAttackSequenceOverlay: React.FC<CardAttackSequenceOverlayProps>
     }
     if (!ctx) return;
 
-    const srcCellW = img.naturalWidth / fCount;
-    const srcCellH = img.naturalHeight;
+    const safeCols = Math.max(1, cols);
+    const safeRows = Math.max(1, rows);
+    const srcCellW = img.naturalWidth / safeCols;
+    const srcCellH = img.naturalHeight / safeRows;
     const dpr = typeof window !== 'undefined' ? Math.min(2, window.devicePixelRatio || 1) : 1;
     const targetW = Math.max(1, Math.round(canvas.clientWidth * dpr) || Math.round(srcCellW));
     const targetH = Math.max(1, Math.round(canvas.clientHeight * dpr) || Math.round(srcCellH));
@@ -314,25 +392,37 @@ export const CardAttackSequenceOverlay: React.FC<CardAttackSequenceOverlayProps>
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
 
-    const drawStage = (frameIdx: number, alpha: number, extraScale = 1, offsetY = 0) => {
+    const drawStage = (frameIdx: number, alpha: number, extraScale = 1, offsetY = 0, offsetX = 0) => {
       if (alpha <= 0.005) return;
+      const col = frameIdx % safeCols;
+      const row = Math.min(safeRows - 1, Math.floor(frameIdx / safeCols));
+      const baseSx = col * srcCellW;
+      const baseSy = row * srcCellH;
+      let sx = baseSx;
+      let sy = baseSy;
+      let sw = srcCellW;
+      let sh = srcCellH;
+
+      // In portraitOnly mode, crop source cleanly to cover the target portrait aspect without distorting or shrinking
+      if (isPortraitLocked && targetW > 0 && targetH > 0) {
+        const targetAspect = targetW / targetH;
+        const srcAspect = srcCellW / Math.max(1, srcCellH);
+        if (srcAspect > targetAspect) {
+          sw = srcCellH * targetAspect;
+          sx = baseSx + (srcCellW - sw) * 0.5;
+        } else if (srcAspect < targetAspect) {
+          sh = srcCellW / targetAspect;
+          sy = baseSy + (srcCellH - sh) * 0.5;
+        }
+      }
+
       ctx!.save();
       ctx!.globalAlpha = Math.max(0, Math.min(1, alpha));
       const dw = targetW * extraScale;
       const dh = targetH * extraScale;
-      const dx = (targetW - dw) * 0.5;
+      const dx = (targetW - dw) * 0.5 + offsetX * targetW;
       const dy = (targetH - dh) * 0.5 + offsetY * targetH;
-      ctx!.drawImage(
-        img,
-        frameIdx * srcCellW,
-        0,
-        srcCellW,
-        srcCellH,
-        dx,
-        dy,
-        dw,
-        dh
-      );
+      ctx!.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
       ctx!.restore();
     };
 
@@ -365,40 +455,53 @@ export const CardAttackSequenceOverlay: React.FC<CardAttackSequenceOverlayProps>
     }
 
     const activeImpactPulse =
-      floatFrame >= 1.5 && floatFrame <= 4.6
-        ? Math.sin(((floatFrame - 1.5) / 3.1) * Math.PI)
+      floatFrame >= 1.5 && floatFrame <= Math.max(4.6, fCount * 0.78)
+        ? Math.sin(((floatFrame - 1.5) / Math.max(2.0, fCount * 0.78 - 1.5)) * Math.PI)
         : 0;
     const isBreakoutStrike = seqId === 'terrabane-lvl1-xxv-breakout-strike';
+    const uvRippleX = fx?.uvWaveIntensity
+      ? Math.sin(easedPhase * Math.PI * 6) * fx.uvWaveIntensity * 0.008 * activeImpactPulse
+      : 0;
     const kineticScale =
-      smooth >= 40
-        ? summonMode
-          ? 0.96 + Math.min(1, easedPhase * 1.15) * 0.04 + activeImpactPulse * 0.025
-          : isBreakoutStrike
-            ? 1 + activeImpactPulse * 0.13
-            : 1 + activeImpactPulse * 0.028
-        : 1;
+      isPortraitLocked
+        ? 1
+        : smooth >= 40
+          ? summonMode
+            ? 0.96 + Math.min(1, easedPhase * 1.15) * 0.04 + activeImpactPulse * 0.025
+            : isBreakoutStrike
+              ? 1 + activeImpactPulse * 0.13
+              : 1 + activeImpactPulse * 0.028
+          : 1;
     const kineticOffsetY =
-      smooth >= 40 && summonMode
-        ? (1 - Math.min(1, easedPhase * 1.25)) * 0.022
-        : isBreakoutStrike && smooth >= 40
-          ? -activeImpactPulse * 0.045
-          : 0;
+      isPortraitLocked
+        ? 0
+        : smooth >= 40 && summonMode
+          ? (1 - Math.min(1, easedPhase * 1.25)) * 0.022
+          : isBreakoutStrike && smooth >= 40
+            ? -activeImpactPulse * 0.045
+            : 0;
+
+    // Optional optical motion-smear trail ghost from previous frame
+    if ((fx?.motionSmear ?? 0) > 0.08 && currIdx > 0) {
+      drawStage(currIdx - 1, (fx!.motionSmear ?? 0) * 0.22, kineticScale * 1.01, kineticOffsetY, -uvRippleX);
+    }
 
     if (blendWeight > 0 && currIdx !== nextIdx) {
       const incomingA = Math.pow(blendWeight, 0.72);
       const outgoingA = 1 - Math.pow(blendWeight, 1.8);
-      drawStage(currIdx, outgoingA, kineticScale, kineticOffsetY);
-      drawStage(nextIdx, incomingA, kineticScale, kineticOffsetY);
+      drawStage(currIdx, outgoingA, kineticScale, kineticOffsetY, uvRippleX);
+      drawStage(nextIdx, incomingA, kineticScale, kineticOffsetY, uvRippleX);
     } else {
-      drawStage(currIdx, 1, kineticScale, kineticOffsetY);
+      drawStage(currIdx, 1, kineticScale, kineticOffsetY, uvRippleX);
     }
 
-    if (smooth >= 50 && activeImpactPulse > 0.15) {
+    const rimBoost = fx?.rimBloom ?? 0;
+    if ((smooth >= 50 && activeImpactPulse > 0.15) || rimBoost > 0.2) {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = activeImpactPulse * (abilityMode ? 0.2 : 0.14);
+      ctx.globalAlpha = Math.min(0.32, activeImpactPulse * (abilityMode ? 0.18 : 0.12) + rimBoost * 0.12);
       const glowFrame = blendWeight > 0.5 ? nextIdx : currIdx;
-      ctx.drawImage(img, glowFrame * srcCellW, 0, srcCellW, srcCellH, 0, 0, targetW, targetH);
+      drawStage(glowFrame, 1, kineticScale, kineticOffsetY, 0);
       ctx.restore();
     }
 
@@ -454,7 +557,7 @@ export const CardAttackSequenceOverlay: React.FC<CardAttackSequenceOverlayProps>
   useEffect(() => {
     if (!useCanvasVideo) return;
     drawStripFrameAtPhase(playPhase);
-  }, [useCanvasVideo, stripImg, frameCount, frozenStage, resolvedSmoothness, isSummonMode, isAbilityMode]);
+  }, [useCanvasVideo, stripImg, frameCount, atlasCols, atlasRows, frozenStage, resolvedSmoothness, isSummonMode, isAbilityMode]);
 
   // Fallback phase calculations used only by CSS strip / LVL2 composite renderers
   const span = loop ? frameCount : Math.max(1, frameCount - 1);
@@ -475,18 +578,23 @@ export const CardAttackSequenceOverlay: React.FC<CardAttackSequenceOverlayProps>
     }
   }
 
-  if (sequenceId === 'none' || (!stripUrl && !gifUrl)) {
+  if (sequenceId === 'none' || (!stripUrl && !gifUrl && !videoSrc)) {
     return null;
   }
 
-  const boxWidthPct = Math.round((propBoxWidthPct ?? activeSpec.boxWidthPct) * scale);
-  const boxHeightPct = Math.round((propBoxHeightPct ?? activeSpec.boxHeightPct) * scale);
-  const centerLeftPct = propCenterLeftPct ?? activeSpec.centerLeftPct;
-  const centerTopPct = propCenterTopPct ?? activeSpec.centerTopPct;
+  const boxWidthPct = portraitOnly ? 100 : Math.round((propBoxWidthPct ?? activeSpec.boxWidthPct) * scale);
+  const boxHeightPct = portraitOnly ? 100 : Math.round((propBoxHeightPct ?? activeSpec.boxHeightPct) * scale);
+  const centerLeftPct = portraitOnly ? '50%' : propCenterLeftPct ?? activeSpec.centerLeftPct;
+  const centerTopPct = portraitOnly ? '50%' : propCenterTopPct ?? activeSpec.centerTopPct;
 
-  const posForIndex = (idx: number) =>
-    frameCount <= 1 ? '0% 0%' : `${(idx / (frameCount - 1)) * 100}% 0%`;
-  const stripBgSize = `${frameCount * 100}% 100%`;
+  const posForIndex = (idx: number) => {
+    const c = idx % atlasCols;
+    const r = Math.min(atlasRows - 1, Math.floor(idx / atlasCols));
+    const px = atlasCols <= 1 ? 0 : (c / (atlasCols - 1)) * 100;
+    const py = atlasRows <= 1 ? 0 : (r / (atlasRows - 1)) * 100;
+    return `${px}% ${py}%`;
+  };
+  const stripBgSize = `${atlasCols * 100}% ${atlasRows * 100}%`;
 
   const baseOpacity = blendWeight > 0 ? 1 - Math.pow(blendWeight, 2.2) : 1;
   const topOpacity = blendWeight > 0 ? Math.pow(blendWeight, 0.55) : 0;
@@ -504,7 +612,10 @@ export const CardAttackSequenceOverlay: React.FC<CardAttackSequenceOverlayProps>
       aria-hidden="true"
       data-testid="card-attack-sequence-overlay"
       data-sequence-mode={isSummonMode ? 'summon' : isAbilityMode ? 'ability' : 'attack'}
-      className="pointer-events-none absolute z-50 flex items-center justify-center"
+      data-portrait-locked={portraitOnly ? 'true' : 'false'}
+      className={`pointer-events-none absolute flex items-center justify-center ${
+        portraitOnly ? 'z-[15] inset-0 overflow-hidden' : 'z-50'
+      }`}
       style={{
         left: centerLeftPct,
         top: centerTopPct,
@@ -512,7 +623,7 @@ export const CardAttackSequenceOverlay: React.FC<CardAttackSequenceOverlayProps>
         height: `${boxHeightPct}%`,
         transform: 'translate(-50%, -50%)',
         opacity: containerOpacity,
-        filter: 'drop-shadow(0 8px 18px rgba(0, 0, 0, 0.72))',
+        ...(portraitOnly ? {} : { filter: 'drop-shadow(0 8px 18px rgba(0, 0, 0, 0.72))' }),
       }}
     >
       <div className="relative w-full h-full">
@@ -525,7 +636,21 @@ export const CardAttackSequenceOverlay: React.FC<CardAttackSequenceOverlayProps>
           </span>
         )}
 
-        {useCanvasVideo ? (
+        {useVideoElement && videoSrc ? (
+          <video
+            key={`${videoSrc}-${String(replayKey ?? '')}`}
+            ref={videoRef}
+            src={videoSrc}
+            autoPlay={!paused}
+            loop={loop}
+            muted
+            playsInline
+            onError={() => setVideoFailed(true)}
+            className={`w-full h-full block select-none ${
+              portraitOnly ? 'object-cover' : 'object-contain'
+            }`}
+          />
+        ) : useCanvasVideo ? (
           <canvas
             ref={canvasRef}
             className="w-full h-full block select-none"
@@ -706,7 +831,7 @@ export const CardAttackSequenceOverlay: React.FC<CardAttackSequenceOverlayProps>
 });
 
 interface AttackSequenceFrameThumbProps {
-  stageNumber: 1 | 2 | 3 | 4 | 5 | 6;
+  stageNumber: number;
   sequenceId?: ExtractYSequenceId;
   className?: string;
 }

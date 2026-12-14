@@ -22,6 +22,8 @@ import type {
   CardAttackSequenceId,
   CardData,
   CardSummonSequenceId,
+  ExtractYExportFormat,
+  ExtractYUvFxConfig,
 } from '../types/game';
 import { BattleCardTile } from './BattleCardTile';
 import { CardAttackSequenceOverlay } from './CardAttackSequenceOverlay';
@@ -35,6 +37,11 @@ import {
   MALAKOR_ATTACK_EXAMPLES,
   SUMMON_EXTRACT_Y_PRESETS,
   TERRABANE_ATTACK_SHEET_URL,
+  TERRABANE_INFINITY_12_GIF_URL,
+  TERRABANE_INFINITY_12_ID,
+  TERRABANE_INFINITY_12_RAW_SHEETS,
+  TERRABANE_INFINITY_12_RGBA_SHEET_URL,
+  TERRABANE_INFINITY_12_WEBM_URL,
   type ActionMovieHandoff,
   type ExtractYAbilityExamplePreset,
   type ExtractYSummonExamplePreset,
@@ -56,9 +63,18 @@ import {
 } from '../game/attackSequences';
 import {
   DEFAULT_CUTOUT_OPTIONS,
+  DEFAULT_EXTRACT_Y_UV_FX,
+  buildAtlasManifestJson,
+  computeAtlasGrid,
   encodeExtractYWebpPackage,
+  encodeRgbaFramesToGif,
+  encodeRgbaFramesToVideoBlob,
+  extractFramesFromVideoFile,
+  framesToAtlasDataUrl,
   framesToHorizontalStripDataUrl,
+  gifBytesToDataUrl,
   sliceImageToTransparentFrames,
+  synthesizeOpticalFlowFrames,
   type CutoutOptions,
   type SlicedSheetFrame,
 } from '../game/spriteSheetToGif';
@@ -75,19 +91,33 @@ interface LibraryMovieStudioProps {
   onPresetsChanged?: () => void;
   handoff?: ActionMovieHandoff | null;
   onBackToAction?: () => void;
+  onTestInArena?: (cardId: string) => void;
 }
 
 const GRID_PRESETS: { label: string; cols: number; rows: number }[] = [
+  { label: '2 × 2', cols: 2, rows: 2 },
   { label: '2 × 3', cols: 2, rows: 3 },
   { label: '3 × 2', cols: 3, rows: 2 },
   { label: '4 × 2', cols: 4, rows: 2 },
-  { label: '6 × 1', cols: 6, rows: 1 },
+  { label: '4 × 3', cols: 4, rows: 3 },
 ];
 
 const HD_RESOLUTION_OPTIONS: { label: string; dim: number }[] = [
   { label: '260px SD', dim: 260 },
   { label: '440px HD', dim: 440 },
   { label: '512px ULTRA', dim: 512 },
+];
+
+const FORMAT_CHOICES: {
+  id: ExtractYExportFormat;
+  label: string;
+  hint: string;
+}[] = [
+  { id: 'webp', label: 'WEBP (RGBA)', hint: 'Best transparency + crisp 24-bit battle sprites' },
+  { id: 'webm', label: 'WEBM ALPHA', hint: '60fps VP9/VP8 streaming video' },
+  { id: 'mp4', label: 'MP4 VIDEO', hint: 'Social/editor export (WebM fallback if unsupported)' },
+  { id: 'atlas-webp', label: '2D ATLAS + JSON', hint: 'Multi-row sprite atlas + manifest' },
+  { id: 'gif', label: 'GIF', hint: 'Legacy universal preview loop' },
 ];
 
 export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
@@ -97,6 +127,7 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
   onPresetsChanged,
   handoff = null,
   onBackToAction,
+  onTestInArena,
 }) => {
   // ---------------- Part A: HD Sprite Sheet Slicer, 60fps Video Preview & WebP Converter ----------------
   const [sheetSrc, setSheetSrc] = useState<string>(SUMMON_EXTRACT_Y_PRESETS[0].sheetUrl);
@@ -152,7 +183,7 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
 
   // Extract Y card-replacement & alignment options (live-synced between Panel 2 and Panel 3)
   const [installRole, setInstallRole] = useState<'summon' | 'attack' | 'ability'>('summon');
-  const [customReplacesCard, setCustomReplacesCard] = useState<boolean>(true);
+  const [customReplacesCard, setCustomReplacesCard] = useState<boolean>(false);
   const [customBoxWidthPct, setCustomBoxWidthPct] = useState<number>(
     SUMMON_EXTRACT_Y_PRESETS[0].boxWidthPct
   );
@@ -168,11 +199,19 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
 
   const [convertedWebpUrl, setConvertedWebpUrl] = useState<string | null>(null);
   const [convertedStripUrl, setConvertedStripUrl] = useState<string | null>(null);
+  const [convertedAtlasCols, setConvertedAtlasCols] = useState<number>(6);
+  const [convertedAtlasRows, setConvertedAtlasRows] = useState<number>(1);
   const [convertedWebmUrl, setConvertedWebmUrl] = useState<string | null>(null);
+  const [convertedMp4Url, setConvertedMp4Url] = useState<string | null>(null);
+  const [convertedGifUrl, setConvertedGifUrl] = useState<string | null>(null);
+  const [convertedManifestUrl, setConvertedManifestUrl] = useState<string | null>(null);
+  const [exportFormat, setExportFormat] = useState<ExtractYExportFormat>('webp');
+  const [uvFx, setUvFx] = useState<ExtractYUvFxConfig>({ ...DEFAULT_EXTRACT_Y_UV_FX });
   const [convertedFrameCount, setConvertedFrameCount] = useState<number>(0);
   const [convertedWebpByteSize, setConvertedWebpByteSize] = useState<number>(0);
   const [convertingBusy, setConvertingBusy] = useState<boolean>(false);
   const [recordingWebmBusy, setRecordingWebmBusy] = useState<boolean>(false);
+  const [infinityModeActive, setInfinityModeActive] = useState<boolean>(false);
   const [movieNotice, setMovieNotice] = useState<string | null>(null);
   const [movieError, setMovieError] = useState<string | null>(null);
 
@@ -189,6 +228,7 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
   const cachedFrameCanvasesRef = useRef<HTMLCanvasElement[]>([]);
   const sheetEditedRef = useRef<boolean>(false);
   const hasFreshBakeRef = useRef<boolean>(false);
+  const skipNextAutoSliceRef = useRef<boolean>(false);
 
   const markSheetModified = () => {
     sheetEditedRef.current = true;
@@ -197,6 +237,9 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
     setConvertedWebpUrl(null);
     setConvertedStripUrl(null);
     setConvertedWebmUrl(null);
+    setConvertedMp4Url(null);
+    setConvertedGifUrl(null);
+    setConvertedManifestUrl(null);
     setConvertedWebpByteSize(0);
     setPreviewRenderMode('video');
     setCardSaveNotice(null);
@@ -252,12 +295,17 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
       setEnabledIndices([]);
       return;
     }
+    if (skipNextAutoSliceRef.current) {
+      skipNextAutoSliceRef.current = false;
+      return;
+    }
     let cancelled = false;
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => {
       if (cancelled) return;
       loadedImgRef.current = img;
+      setInfinityModeActive(false);
       setSheetNaturalRatio(
         (img.naturalWidth || img.width || 3) / Math.max(1, img.naturalHeight || img.height || 4)
       );
@@ -290,7 +338,7 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
   }, [sheetSrc]);
 
   useEffect(() => {
-    if (!loadedImgRef.current) return;
+    if (!loadedImgRef.current || infinityModeActive) return;
     resliceImage(
       loadedImgRef.current,
       cols,
@@ -329,12 +377,26 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
     [slicedFrames, enabledIndices]
   );
 
-  const liveCroppedStripUrl = useMemo(() => {
+  const atlasGrid = useMemo(() => {
+    const fw = activeFrames[0]?.width ?? 320;
+    const fh = activeFrames[0]?.height ?? 320;
+    return computeAtlasGrid(Math.max(1, activeFrames.length), fw, fh);
+  }, [activeFrames]);
+
+  const liveCroppedAtlas = useMemo(() => {
     if (!sheetModified || activeFrames.length === 0 || typeof document === 'undefined') {
       return null;
     }
-    return framesToHorizontalStripDataUrl(activeFrames, 'image/webp', 0.9) || null;
+    if (activeFrames.length > 8) {
+      const packed = framesToAtlasDataUrl(activeFrames, undefined, undefined, 'image/webp', 0.9);
+      return packed.dataUrl
+        ? { url: packed.dataUrl, cols: packed.cols, rows: packed.rows }
+        : null;
+    }
+    const strip = framesToHorizontalStripDataUrl(activeFrames, 'image/webp', 0.9);
+    return strip ? { url: strip, cols: activeFrames.length, rows: 1 } : null;
   }, [sheetModified, activeFrames]);
+  const liveCroppedStripUrl = liveCroppedAtlas?.url ?? null;
 
   // Build reusable offscreen canvases for zero-alloc 60fps smoothstep preview & WebM recording
   useEffect(() => {
@@ -451,21 +513,332 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
     return () => cancelAnimationFrame(rafId);
   }, [activeFrames, gifPlaying, gifSpeed, gifSmoothness, previewRenderMode, convertedWebpUrl]);
 
-  const handleUploadSheet = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const loadImageFromUrl = (url: string): Promise<HTMLImageElement> =>
+    new Promise((resolve, reject) => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error(`Failed to load image: ${url}`));
+      img.src = url;
+    });
+
+  const readFileAsDataUrl = (file: File): Promise<string> =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () =>
+        typeof reader.result === 'string'
+          ? resolve(reader.result)
+          : reject(new Error(`Failed to read file: ${file.name}`));
+      reader.onerror = () => reject(new Error(`Failed to read file: ${file.name}`));
+      reader.readAsDataURL(file);
+    });
+
+  const blobToDataUrl = (blob: Blob): Promise<string> =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () =>
+        typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Blob conversion failed'));
+      reader.onerror = () => reject(new Error('Blob conversion failed'));
+      reader.readAsDataURL(blob);
+    });
+
+  const handleUploadSheet = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []).sort((a, b) =>
+      a.name.localeCompare(b.name, undefined, { numeric: true })
+    );
+    e.target.value = '';
+    if (files.length === 0) return;
+
+    if (files.length === 1) {
+      const file = files[0];
+      try {
+        const dataUrl = await readFileAsDataUrl(file);
+        soundEngine.playCardOverlay();
+        setInfinityModeActive(false);
+        markSheetModified();
+        setSheetName(file.name.replace(/\.[^.]+$/, '') || 'Custom Sheet');
+        setSheetSrc(dataUrl);
+        setMovieNotice(`Loaded "${file.name}" into HD sheet slicer.`);
+      } catch {
+        setMovieError(`Could not read image "${file.name}".`);
+      }
+      return;
+    }
+
+    // Batch import multiple sprite sheets into one continuous Infinity sequence
+    try {
+      setSlicingBusy(true);
+      setMovieError(null);
+      const collected: SlicedSheetFrame[] = [];
+      let firstUrl = '';
+      for (const file of files) {
+        const dataUrl = await readFileAsDataUrl(file);
+        if (!firstUrl) firstUrl = dataUrl;
+        const img = await loadImageFromUrl(dataUrl);
+        const sliced = sliceImageToTransparentFrames(img, {
+          cols,
+          rows,
+          maxFrameDim,
+          sheetTopPct,
+          sheetBottomPct,
+          sheetLeftPct,
+          sheetRightPct,
+          topTrimPct,
+          bottomTrimPct,
+          leftTrimPct,
+          rightTrimPct,
+          autoCropBounds,
+          cutout,
+        });
+        collected.push(...sliced);
+      }
+      if (collected.length === 0) {
+        setMovieError('Selected sheets yielded 0 frames.');
+        return;
+      }
+      const reindexed = collected.map((f, i) => ({ ...f, index: i }));
+      soundEngine.playCardOverlay();
+      skipNextAutoSliceRef.current = true;
+      setInfinityModeActive(true);
+      markSheetModified();
+      setSheetSrc(firstUrl);
+      setSlicedFrames(reindexed);
+      setEnabledIndices(reindexed.map((f) => f.index));
+      setSheetName(`${files[0].name.replace(/\.[^.]+$/, '')} (+${files.length - 1} sheets · ${reindexed.length}f)`);
+      setMovieNotice(
+        `Chained ${files.length} sheets into ${reindexed.length} frames! Use TRIM CARD BORDER if cells include card chrome, or click 24F–60F to smooth.`
+      );
+    } catch {
+      setMovieError('Could not batch-slice selected sprite sheets.');
+    } finally {
+      setSlicingBusy(false);
+    }
+  };
+
+  const handleAppendSheet = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []).sort((a, b) =>
+      a.name.localeCompare(b.name, undefined, { numeric: true })
+    );
+    e.target.value = '';
+    if (files.length === 0) return;
+
+    try {
+      setSlicingBusy(true);
+      setMovieError(null);
+      const appended: SlicedSheetFrame[] = [];
+      for (const file of files) {
+        const dataUrl = await readFileAsDataUrl(file);
+        const img = await loadImageFromUrl(dataUrl);
+        const sliced = sliceImageToTransparentFrames(img, {
+          cols,
+          rows,
+          maxFrameDim,
+          sheetTopPct,
+          sheetBottomPct,
+          sheetLeftPct,
+          sheetRightPct,
+          topTrimPct,
+          bottomTrimPct,
+          leftTrimPct,
+          rightTrimPct,
+          autoCropBounds,
+          cutout,
+        });
+        appended.push(...sliced);
+      }
+      if (appended.length === 0) {
+        setMovieError('No frames could be sliced from appended sheet(s).');
+        return;
+      }
+      soundEngine.playCardOverlay();
+      setInfinityModeActive(true);
+      markSheetModified();
+      setSlicedFrames((prev) => {
+        const base = [...prev, ...appended];
+        const reindexed = base.map((frame, i) => ({ ...frame, index: i }));
+        setEnabledIndices(reindexed.map((f) => f.index));
+        return reindexed;
+      });
+      setSheetName((n) => `${n} + ${appended.length}f`);
+      setMovieNotice(`Appended ${appended.length} frames from ${files.length} sheet(s) to Infinity Queue!`);
+    } catch {
+      setMovieError('Could not append sprite sheet frames.');
+    } finally {
+      setSlicingBusy(false);
+    }
+  };
+
+  const handleImportVideoFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        soundEngine.playCardOverlay();
-        markSheetModified();
-        setSheetName(file.name.replace(/\.[^.]+$/, '') || 'Custom Sheet');
-        setSheetSrc(reader.result);
-        setMovieNotice(`Loaded "${file.name}" into HD sheet slicer.`);
+    soundEngine.playClick();
+    setSlicingBusy(true);
+    setMovieError(null);
+    try {
+      const sampled = await extractFramesFromVideoFile(file, {
+        maxFrames: 60,
+        maxFrameDim,
+        fps: 24,
+        cutout,
+      });
+      if (sampled.length === 0) {
+        throw new Error('Video yielded 0 sampled frames.');
       }
-    };
-    reader.readAsDataURL(file);
+      setInfinityModeActive(true);
+      markSheetModified();
+      setSlicedFrames((prev) => {
+        const shouldAppend = prev.length > 0 && infinityModeActive;
+        const combined = shouldAppend ? [...prev, ...sampled] : sampled;
+        const reindexed = combined.map((frame, i) => ({ ...frame, index: i }));
+        setEnabledIndices(reindexed.map((f) => f.index));
+        return reindexed;
+      });
+      setSheetName(file.name.replace(/\.[^.]+$/, '') || 'Video Clip');
+      setMovieNotice(`Sampled ${sampled.length} fluid frames (24fps) from "${file.name}" into Extract Y timeline.`);
+      soundEngine.playCardOverlay();
+    } catch (err) {
+      setMovieError(err instanceof Error ? err.message : 'Failed to extract frames from video.');
+    } finally {
+      setSlicingBusy(false);
+    }
+  };
+
+  const handleApplyCardBorderTrimPreset = () => {
+    soundEngine.playClick();
+    markSheetModified();
+    setSheetTopPct(1);
+    setSheetBottomPct(2);
+    setSheetLeftPct(1);
+    setSheetRightPct(1);
+    setTopTrimPct(15);
+    setBottomTrimPct(26);
+    setLeftTrimPct(11);
+    setRightTrimPct(11);
+    setAutoCropBounds(false);
+    setCustomReplacesCard(false);
+    setMovieNotice('Applied Portrait Trim preset (strips outer card frame & captions; keeps moving art 1:1 inside card).');
+  };
+
+  const handleSynthesizeOpticalFlowTarget = (targetTotalFrames: number) => {
+    if (activeFrames.length < 2) {
+      setMovieError('Need at least 2 active frames to synthesize intermediate motion.');
+      return;
+    }
+    soundEngine.playCardOverlay();
+    setSlicingBusy(true);
+    setMovieError(null);
+    window.setTimeout(() => {
+      try {
+        const synthesized = synthesizeOpticalFlowFrames({
+          frames: activeFrames,
+          targetTotalFrames,
+          loop: true,
+        });
+        setInfinityModeActive(true);
+        markSheetModified();
+        setSlicedFrames(synthesized);
+        setEnabledIndices(synthesized.map((f) => f.index));
+        setGifSmoothness(Math.max(gifSmoothness, 92));
+        setMovieNotice(
+          `Synthesized ${activeFrames.length}f → ${synthesized.length}f using optical-flow motion estimation!`
+        );
+      } catch {
+        setMovieError('Optical-flow frame synthesis failed.');
+      } finally {
+        setSlicingBusy(false);
+      }
+    }, 16);
+  };
+
+  const handleLoadTerrabaneInfinity12Demo = async () => {
+    soundEngine.playClick();
+    setSlicingBusy(true);
+    setMovieError(null);
+    try {
+      const collected: SlicedSheetFrame[] = [];
+      for (const sheetMeta of TERRABANE_INFINITY_12_RAW_SHEETS) {
+        const img = await loadImageFromUrl(sheetMeta.url);
+        const sliced = sliceImageToTransparentFrames(img, {
+          cols: sheetMeta.cols,
+          rows: sheetMeta.rows,
+          maxFrameDim: 440,
+          sheetTopPct: 0,
+          sheetBottomPct: 4,
+          sheetLeftPct: 0,
+          sheetRightPct: 0,
+          topTrimPct: 4,
+          bottomTrimPct: 12,
+          leftTrimPct: 3,
+          rightTrimPct: 3,
+          autoCropBounds: true,
+          cutout: {
+            cutBlack: true,
+            cutWhite: false,
+            tolerance: 36,
+            feather: 32,
+            cleanupSpeckles: true,
+          },
+        });
+        collected.push(...sliced);
+      }
+      const reindexed = collected.map((f, idx) => ({ ...f, index: idx }));
+      skipNextAutoSliceRef.current = true;
+      setInfinityModeActive(true);
+      setSheetSrc(TERRABANE_INFINITY_12_RAW_SHEETS[0].url);
+      setSheetName('Terrabane 3-Sheet Infinity Strike (12 Frames)');
+      setCols(4);
+      setRows(3);
+      setSlicedFrames(reindexed);
+      setEnabledIndices(reindexed.map((f) => f.index));
+
+      if (terrabaneV1Card) setSelectedCardId(terrabaneV1Card.id);
+      setInstallRole('attack');
+      setCardSeqId(TERRABANE_INFINITY_12_ID);
+      setGifSpeed(1.0);
+      setGifSmoothness(85);
+      setCustomReplacesCard(false);
+      setCustomBoxWidthPct(162);
+      setCustomBoxHeightPct(122);
+      setCustomCenterLeftPct(50);
+      setCustomCenterTopPct(48);
+
+      hasFreshBakeRef.current = true;
+      sheetEditedRef.current = false;
+      setSheetModified(false);
+      setConvertedWebpUrl(TERRABANE_INFINITY_12_GIF_URL);
+      setConvertedStripUrl(TERRABANE_INFINITY_12_RGBA_SHEET_URL);
+      setConvertedAtlasCols(4);
+      setConvertedAtlasRows(3);
+      setConvertedFrameCount(reindexed.length || 12);
+      setConvertedWebmUrl(TERRABANE_INFINITY_12_WEBM_URL);
+      setPreviewRenderMode('video');
+      soundEngine.playCardOverlay();
+      setMovieNotice(
+        `Chained all 3 Terrabane sheets into ${reindexed.length} Infinity Frames (4×3 RGBA Atlas + WebP + WebM)!`
+      );
+    } catch {
+      setMovieError('Failed to load Terrabane 3-Sheet Infinity demo assets.');
+    } finally {
+      setSlicingBusy(false);
+    }
+  };
+
+  const handleDuplicateHoldFrame = (frameIndex: number) => {
+    soundEngine.playClick();
+    setInfinityModeActive(true);
+    markSheetModified();
+    setSlicedFrames((prev) => {
+      const pos = prev.findIndex((f) => f.index === frameIndex);
+      if (pos < 0) return prev;
+      const clone = { ...prev[pos] };
+      const next = [...prev.slice(0, pos + 1), clone, ...prev.slice(pos + 1)].map((f, i) => ({
+        ...f,
+        index: i,
+      }));
+      setEnabledIndices(next.map((f) => f.index));
+      return next;
+    });
   };
 
   const handleLoadMalakorSheet = (example: MalakorAttackExamplePreset) => {
@@ -489,7 +862,7 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
     setCutout({ ...p.cutout });
     setGifSpeed(example.recommendedSpeed);
     setGifSmoothness(example.recommendedSmoothness);
-    setCustomReplacesCard(true);
+    setCustomReplacesCard(false);
     setCustomBoxWidthPct(example.boxWidthPct);
     setCustomBoxHeightPct(example.boxHeightPct);
     setCustomCenterLeftPct(example.centerLeftPct);
@@ -519,7 +892,7 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
     setCutout({ ...p.cutout });
     setGifSpeed(preset.recommendedSpeed);
     setGifSmoothness(preset.recommendedSmoothness);
-    setCustomReplacesCard(true);
+    setCustomReplacesCard(false);
     setCustomBoxWidthPct(preset.boxWidthPct);
     setCustomBoxHeightPct(preset.boxHeightPct);
     setCustomCenterLeftPct(preset.centerLeftPct);
@@ -549,7 +922,7 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
     setCutout({ ...p.cutout });
     setGifSpeed(preset.recommendedSpeed);
     setGifSmoothness(preset.recommendedSmoothness);
-    setCustomReplacesCard(true);
+    setCustomReplacesCard(false);
     setCustomBoxWidthPct(preset.boxWidthPct);
     setCustomBoxHeightPct(preset.boxHeightPct);
     setCustomCenterLeftPct(preset.centerLeftPct);
@@ -576,7 +949,7 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
     setRightTrimPct(2);
     setAutoCropBounds(false);
     setCutout(DEFAULT_CUTOUT_OPTIONS);
-    setCustomReplacesCard(true);
+    setCustomReplacesCard(false);
     setCustomBoxWidthPct(231);
     setCustomBoxHeightPct(116);
     setCustomCenterLeftPct(50.1);
@@ -604,96 +977,172 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
     setCardSaveNotice(null);
   };
 
-  const handleBuildExtractYWebpPackage = () => {
+  const handleBuildExtractYWebpPackage = async () => {
     if (activeFrames.length === 0) return;
     soundEngine.playClick();
     setConvertingBusy(true);
     setMovieError(null);
 
-    window.setTimeout(() => {
-      try {
-        const frameDurationMs = Math.max(40, Math.round(245 / Math.max(0.25, gifSpeed)));
-        const pkg = encodeExtractYWebpPackage({
+    try {
+      const frameDurationMs = Math.max(40, Math.round(245 / Math.max(0.25, gifSpeed)));
+      const fw = activeFrames[0].width;
+      const fh = activeFrames[0].height;
+
+      if (exportFormat === 'webm' || exportFormat === 'mp4') {
+        setRecordingWebmBusy(true);
+        const res = await encodeRgbaFramesToVideoBlob({
+          width: fw,
+          height: fh,
           frames: activeFrames,
           frameDurationMs,
+          format: exportFormat,
           smoothness: gifSmoothness,
-          quality: 0.92,
-          loop: true,
-        });
-
-        if (!pkg) {
-          throw new Error('No animation frames available to package into WebP.');
-        }
-
-        hasFreshBakeRef.current = true;
-        sheetEditedRef.current = false;
-        setSheetModified(false);
-        setConvertedWebpUrl(pkg.animatedWebpUrl);
-        setConvertedStripUrl(pkg.webpStripUrl);
-        setConvertedFrameCount(pkg.frameCount);
-        setConvertedWebpByteSize(pkg.animatedWebpBytes?.byteLength ?? 0);
-        if (pkg.animatedWebpUrl) {
-          setPreviewRenderMode('webp');
-        }
-        soundEngine.playCardOverlay();
-        const webpNote = pkg.animatedWebpBytes
-          ? `${Math.round(pkg.animatedWebpBytes.byteLength / 1024)} KB 24-bit Animated WebP + `
-          : '';
-        setMovieNotice(
-          `Built ${activeFrames[0].width}×${activeFrames[0].height} ${webpNote}60fps WebP RGBA Strip (${pkg.tweenedCount} tween frames).`
-        );
-      } catch (err) {
-        setMovieError(err instanceof Error ? err.message : 'Failed to encode Extract Y WebP assets.');
-      } finally {
-        setConvertingBusy(false);
-      }
-    }, 10);
-  };
-
-  const handleExportWebmVideo = () => {
-    const canvas = videoPreviewCanvasRef.current;
-    if (!canvas || activeFrames.length === 0) return;
-    if (typeof MediaRecorder === 'undefined' || typeof canvas.captureStream !== 'function') {
-      setMovieError('WebM recording is not supported in this browser; download Animated WebP or the WebP Strip instead.');
-      return;
-    }
-    soundEngine.playClick();
-    setRecordingWebmBusy(true);
-    setPreviewRenderMode('video');
-    setGifPlaying(true);
-
-    try {
-      const stream = canvas.captureStream(60);
-      const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
-        ? 'video/webm;codecs=vp9'
-        : 'video/webm';
-      const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 4_500_000 });
-      const chunks: BlobPart[] = [];
-      recorder.ondataavailable = (ev) => {
-        if (ev.data && ev.data.size > 0) chunks.push(ev.data);
-      };
-      recorder.onstop = () => {
-        const blob = new Blob(chunks, { type: mimeType });
-        const url = URL.createObjectURL(blob);
-        setConvertedWebmUrl((prev) => {
-          if (prev) URL.revokeObjectURL(prev);
-          return url;
+          loops: 2,
+          uvFx,
         });
         setRecordingWebmBusy(false);
-        soundEngine.playCardOverlay();
-        setMovieNotice(`Recorded crisp 60fps HD WebM Video (${Math.round(blob.size / 1024)} KB).`);
-      };
-      const loopMs = Math.max(
-        600,
-        Math.round((activeFrames.length * 245) / Math.max(0.25, gifSpeed))
+        if (!res) {
+          throw new Error('Browser video encoder unavailable; switch Format to WEBP (RGBA) or 2D ATLAS.');
+        }
+        const persistentVideoUrl =
+          res.blob.size <= 4 * 1024 * 1024 ? await blobToDataUrl(res.blob) : res.url;
+        if (res.blob.size <= 4 * 1024 * 1024) {
+          URL.revokeObjectURL(res.url);
+        }
+        if (res.extension === 'mp4') {
+          setConvertedMp4Url((prev) => {
+            if (prev && prev.startsWith('blob:')) URL.revokeObjectURL(prev);
+            return persistentVideoUrl;
+          });
+          setConvertedWebmUrl((prev) => {
+            if (prev && prev.startsWith('blob:')) URL.revokeObjectURL(prev);
+            return persistentVideoUrl;
+          });
+        } else {
+          setConvertedWebmUrl((prev) => {
+            if (prev && prev.startsWith('blob:')) URL.revokeObjectURL(prev);
+            return persistentVideoUrl;
+          });
+        }
+      }
+
+      if (exportFormat === 'gif') {
+        const gifBytes = encodeRgbaFramesToGif({
+          width: fw,
+          height: fh,
+          frames: activeFrames.map((f) => f.rgba),
+          delayCs: Math.max(3, Math.round(frameDurationMs / 10)),
+          loop: true,
+        });
+        const gifUrl = gifBytesToDataUrl(gifBytes);
+        setConvertedGifUrl(gifUrl);
+      }
+
+      const pkg = encodeExtractYWebpPackage({
+        frames: activeFrames,
+        frameDurationMs,
+        smoothness: gifSmoothness,
+        quality: 0.92,
+        loop: true,
+        uvFx,
+      });
+
+      if (!pkg) {
+        throw new Error('No animation frames available to package.');
+      }
+
+      const manifestJson = buildAtlasManifestJson({
+        name: sheetName,
+        frameCount: pkg.frameCount,
+        cols: pkg.cols,
+        rows: pkg.rows,
+        frameWidth: pkg.width,
+        frameHeight: pkg.height,
+        durationMs: pkg.frameCount * frameDurationMs,
+        uvFx,
+      });
+      const manifestBlob = new Blob([manifestJson], { type: 'application/json' });
+      const manifestUrl = URL.createObjectURL(manifestBlob);
+      setConvertedManifestUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return manifestUrl;
+      });
+
+      hasFreshBakeRef.current = true;
+      sheetEditedRef.current = false;
+      setSheetModified(false);
+      setConvertedWebpUrl(pkg.animatedWebpUrl);
+      setConvertedStripUrl(pkg.webpStripUrl);
+      setConvertedAtlasCols(pkg.cols);
+      setConvertedAtlasRows(pkg.rows);
+      setConvertedFrameCount(pkg.frameCount);
+      setConvertedWebpByteSize(pkg.animatedWebpBytes?.byteLength ?? 0);
+      if (pkg.animatedWebpUrl && exportFormat === 'webp') {
+        setPreviewRenderMode('webp');
+      }
+      soundEngine.playCardOverlay();
+      const webpNote = pkg.animatedWebpBytes
+        ? `${Math.round(pkg.animatedWebpBytes.byteLength / 1024)} KB Animated WebP + `
+        : '';
+      setMovieNotice(
+        `Built ${fw}×${fh} ${webpNote}${pkg.cols}×${pkg.rows} Atlas (${pkg.frameCount}f · ${pkg.tweenedCount} tweened · ${exportFormat.toUpperCase()} ready).`
       );
-      recorder.start();
-      window.setTimeout(() => {
-        if (recorder.state !== 'inactive') recorder.stop();
-      }, loopMs * 2 + 120);
-    } catch {
+    } catch (err) {
+      setMovieError(err instanceof Error ? err.message : 'Failed to encode Extract Y package.');
+    } finally {
+      setConvertingBusy(false);
       setRecordingWebmBusy(false);
-      setMovieError('Could not capture WebM video stream in this browser.');
+    }
+  };
+
+  const handleExportWebmVideo = async () => {
+    if (activeFrames.length === 0) return;
+    soundEngine.playClick();
+    setRecordingWebmBusy(true);
+    setMovieError(null);
+    try {
+      const frameDurationMs = Math.max(40, Math.round(245 / Math.max(0.25, gifSpeed)));
+      const res = await encodeRgbaFramesToVideoBlob({
+        width: activeFrames[0].width,
+        height: activeFrames[0].height,
+        frames: activeFrames,
+        frameDurationMs,
+        format: exportFormat === 'mp4' ? 'mp4' : 'webm',
+        smoothness: gifSmoothness,
+        loops: 2,
+        uvFx,
+      });
+      if (!res) {
+        throw new Error('Video recording is not supported in this browser.');
+      }
+      const persistentVideoUrl =
+        res.blob.size <= 4 * 1024 * 1024 ? await blobToDataUrl(res.blob) : res.url;
+      if (res.blob.size <= 4 * 1024 * 1024) {
+        URL.revokeObjectURL(res.url);
+      }
+      if (res.extension === 'mp4') {
+        setConvertedMp4Url((prev) => {
+          if (prev && prev.startsWith('blob:')) URL.revokeObjectURL(prev);
+          return persistentVideoUrl;
+        });
+        setConvertedWebmUrl((prev) => {
+          if (prev && prev.startsWith('blob:')) URL.revokeObjectURL(prev);
+          return persistentVideoUrl;
+        });
+      } else {
+        setConvertedWebmUrl((prev) => {
+          if (prev && prev.startsWith('blob:')) URL.revokeObjectURL(prev);
+          return persistentVideoUrl;
+        });
+      }
+      soundEngine.playCardOverlay();
+      setMovieNotice(
+        `Created 60fps ${res.extension.toUpperCase()} Video (${Math.round(res.blob.size / 1024)} KB) — ready to Set onto ${selectedCard?.name ?? 'card'}!`
+      );
+    } catch (err) {
+      setMovieError(err instanceof Error ? err.message : 'Could not capture video stream.');
+    } finally {
+      setRecordingWebmBusy(false);
     }
   };
 
@@ -706,6 +1155,16 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
   const terrabaneV1Card = useMemo(
     () =>
       cards.find((c) => c.id === 'card-terrabane-lvl1' || c.artKey === 'terrabane-lvl1') ?? null,
+    [cards]
+  );
+  const frostveilV1Card = useMemo(
+    () =>
+      cards.find((c) => c.id === 'card-frostveil-lvl1' || c.artKey === 'frostveil-initiate') ?? null,
+    [cards]
+  );
+  const voltreaverV1Card = useMemo(
+    () =>
+      cards.find((c) => c.id === 'card-voltreaver-lvl1' || c.artKey === 'voltreaver-squire') ?? null,
     [cards]
   );
 
@@ -816,15 +1275,25 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
 
     setConvertedWebpUrl(seed.gifUrl);
     setConvertedStripUrl(seed.stripUrl);
+    setConvertedAtlasCols(seed.cols ?? seed.slicerParams.cols);
+    setConvertedAtlasRows(seed.rows ?? seed.slicerParams.rows);
     setConvertedFrameCount(seed.frameCount);
-    setConvertedWebmUrl(null);
+    setConvertedWebmUrl(seed.webmUrl ?? null);
+    setConvertedMp4Url(null);
+    setConvertedGifUrl(null);
+    setConvertedManifestUrl(null);
     setConvertedWebpByteSize(0);
+    if (seed.uvFx) {
+      setUvFx({ ...DEFAULT_EXTRACT_Y_UV_FX, ...seed.uvFx });
+    }
     setPreviewRenderMode(seed.sheetUrl ? 'video' : seed.gifUrl ? 'webp' : 'video');
 
     if (seed.sheetUrl) {
+      setInfinityModeActive(false);
       setSheetName(`${targetCard.name} · ${seed.sequenceLabel}`);
       setSheetSrc(seed.sheetUrl);
     } else {
+      setInfinityModeActive(false);
       setSheetName(`${targetCard.name} · ${seed.sequenceLabel}`);
       setSheetSrc('');
       loadedImgRef.current = null;
@@ -919,7 +1388,7 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
       customAttackGifUrl: useBuiltInTwinMaul ? undefined : example.gifUrl,
       customAttackStripUrl: useBuiltInTwinMaul ? undefined : example.rgbaStripUrl,
       customAttackFrameCount: useBuiltInTwinMaul ? undefined : 6,
-      customAttackReplacesCard: useBuiltInTwinMaul ? undefined : true,
+      customAttackReplacesCard: false,
       customAttackBoxWidthPct: useBuiltInTwinMaul ? undefined : example.boxWidthPct,
       customAttackBoxHeightPct: useBuiltInTwinMaul ? undefined : example.boxHeightPct,
       customAttackCenterLeftPct: useBuiltInTwinMaul ? undefined : example.centerLeftPct,
@@ -934,7 +1403,7 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
     setCardSeqId(nextSeq);
     setCardSpeed(updated.attackSpeed ?? 1.0);
     setCardSmoothness(updated.attackSmoothness ?? 75);
-    setCustomReplacesCard(true);
+    setCustomReplacesCard(false);
     setCustomBoxWidthPct(example.boxWidthPct);
     setCustomBoxHeightPct(example.boxHeightPct);
     setCustomCenterLeftPct(example.centerLeftPct);
@@ -953,7 +1422,11 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
     const targetCard =
       preset.characterKey === 'malakor'
         ? malakorV1Card ?? selectedCard
-        : terrabaneV1Card ?? selectedCard;
+        : preset.characterKey === 'frostveil'
+          ? frostveilV1Card ?? selectedCard
+          : preset.characterKey === 'voltreaver'
+            ? voltreaverV1Card ?? selectedCard
+            : terrabaneV1Card ?? selectedCard;
     if (!targetCard) return;
     soundEngine.playCardOverlay();
     const updated: CardData = {
@@ -964,11 +1437,14 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
       customSummonGifUrl: undefined,
       customSummonStripUrl: undefined,
       customSummonFrameCount: undefined,
+      customSummonCols: undefined,
+      customSummonRows: undefined,
       customSummonReplacesCard: undefined,
       customSummonBoxWidthPct: undefined,
       customSummonBoxHeightPct: undefined,
       customSummonCenterLeftPct: undefined,
       customSummonCenterTopPct: undefined,
+      customSummonUvFx: { ...uvFx },
     };
     onUpdateCard?.(updated);
     upsertAutoSavedCharacterPreset(updated);
@@ -1097,6 +1573,12 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
       liveStrip && activeFrames.length > 0
         ? activeFrames.length
         : convertedFrameCount || undefined;
+    const liveCols = convertedStripUrl
+      ? convertedAtlasCols
+      : liveCroppedAtlas?.cols ?? undefined;
+    const liveRows = convertedStripUrl
+      ? convertedAtlasRows
+      : liveCroppedAtlas?.rows ?? undefined;
     const hasCustomEditedOrBaked = Boolean(
       sheetModified || hasFreshBakeRef.current || liveCroppedStripUrl
     );
@@ -1131,6 +1613,20 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
             ? liveFrameCnt ?? selectedCard.customAttackFrameCount
             : selectedCard.customAttackFrameCount
           : selectedCard.customAttackFrameCount,
+      customAttackCols:
+        cardTuneRole === 'attack'
+          ? liveCols ?? selectedCard.customAttackCols
+          : selectedCard.customAttackCols,
+      customAttackRows:
+        cardTuneRole === 'attack'
+          ? liveRows ?? selectedCard.customAttackRows
+          : selectedCard.customAttackRows,
+      customAttackWebmUrl:
+        cardTuneRole === 'attack'
+          ? convertedWebmUrl ?? selectedCard.customAttackWebmUrl
+          : selectedCard.customAttackWebmUrl,
+      customAttackUvFx:
+        cardTuneRole === 'attack' ? uvFx : selectedCard.customAttackUvFx,
       customAttackReplacesCard:
         cardTuneRole === 'attack' ? customReplacesCard : selectedCard.customAttackReplacesCard,
       customAttackBoxWidthPct:
@@ -1160,6 +1656,20 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
             ? liveFrameCnt ?? selectedCard.customSummonFrameCount
             : selectedCard.customSummonFrameCount
           : selectedCard.customSummonFrameCount,
+      customSummonCols:
+        cardTuneRole === 'summon'
+          ? liveCols ?? selectedCard.customSummonCols
+          : selectedCard.customSummonCols,
+      customSummonRows:
+        cardTuneRole === 'summon'
+          ? liveRows ?? selectedCard.customSummonRows
+          : selectedCard.customSummonRows,
+      customSummonWebmUrl:
+        cardTuneRole === 'summon'
+          ? convertedWebmUrl ?? selectedCard.customSummonWebmUrl
+          : selectedCard.customSummonWebmUrl,
+      customSummonUvFx:
+        cardTuneRole === 'summon' ? uvFx : selectedCard.customSummonUvFx,
       customSummonReplacesCard:
         cardTuneRole === 'summon' ? customReplacesCard : selectedCard.customSummonReplacesCard,
       customSummonBoxWidthPct:
@@ -1189,6 +1699,20 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
             ? liveFrameCnt ?? selectedCard.customAbilityFrameCount
             : selectedCard.customAbilityFrameCount
           : selectedCard.customAbilityFrameCount,
+      customAbilityCols:
+        cardTuneRole === 'ability'
+          ? liveCols ?? selectedCard.customAbilityCols
+          : selectedCard.customAbilityCols,
+      customAbilityRows:
+        cardTuneRole === 'ability'
+          ? liveRows ?? selectedCard.customAbilityRows
+          : selectedCard.customAbilityRows,
+      customAbilityWebmUrl:
+        cardTuneRole === 'ability'
+          ? convertedWebmUrl ?? selectedCard.customAbilityWebmUrl
+          : selectedCard.customAbilityWebmUrl,
+      customAbilityUvFx:
+        cardTuneRole === 'ability' ? uvFx : selectedCard.customAbilityUvFx,
       customAbilityReplacesCard:
         cardTuneRole === 'ability' ? customReplacesCard : selectedCard.customAbilityReplacesCard,
       customAbilityBoxWidthPct:
@@ -1210,10 +1734,15 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
     cardSmoothness,
     convertedWebpUrl,
     convertedStripUrl,
+    convertedAtlasCols,
+    convertedAtlasRows,
+    convertedWebmUrl,
     liveCroppedStripUrl,
+    liveCroppedAtlas,
     convertedFrameCount,
     activeFrames.length,
     sheetModified,
+    uvFx,
     customReplacesCard,
     customBoxWidthPct,
     customBoxHeightPct,
@@ -1244,6 +1773,7 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
     forceCustomMovie?: boolean;
     saveNamedPreset?: boolean;
     returnToAction?: boolean;
+    testInArena?: boolean;
   }) => {
     if (!selectedCard) return;
     soundEngine.playCardOverlay();
@@ -1253,6 +1783,8 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
     let finalWebpUrl = convertedWebpUrl;
     let finalStripUrl = convertedStripUrl;
     let finalFrameCount = convertedFrameCount || activeFrames.length;
+    let finalCols = convertedStripUrl ? convertedAtlasCols : atlasGrid.cols;
+    let finalRows = convertedStripUrl ? convertedAtlasRows : atlasGrid.rows;
     const needsAutoBake =
       Boolean(options?.forceCustomMovie || sheetEditedRef.current || activeSeqIsNone()) &&
       activeFrames.length > 0 &&
@@ -1273,16 +1805,21 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
           smoothness: nextSmooth,
           quality: 0.92,
           loop: true,
+          uvFx,
         });
         if (pkg) {
           finalWebpUrl = pkg.animatedWebpUrl;
           finalStripUrl = pkg.webpStripUrl;
           finalFrameCount = pkg.frameCount;
+          finalCols = pkg.cols;
+          finalRows = pkg.rows;
           hasFreshBakeRef.current = true;
           sheetEditedRef.current = false;
           setSheetModified(false);
           setConvertedWebpUrl(pkg.animatedWebpUrl);
           setConvertedStripUrl(pkg.webpStripUrl);
+          setConvertedAtlasCols(pkg.cols);
+          setConvertedAtlasRows(pkg.rows);
           setConvertedFrameCount(pkg.frameCount);
           setConvertedWebpByteSize(pkg.animatedWebpBytes?.byteLength ?? 0);
         }
@@ -1290,6 +1827,8 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
         if (liveCroppedStripUrl) {
           finalStripUrl = liveCroppedStripUrl;
           finalFrameCount = activeFrames.length;
+          finalCols = liveCroppedAtlas?.cols ?? atlasGrid.cols;
+          finalRows = liveCroppedAtlas?.rows ?? atlasGrid.rows;
         }
       }
     }
@@ -1316,11 +1855,15 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
             customSummonBoxHeightPct: customBoxHeightPct,
             customSummonCenterLeftPct: customCenterLeftPct,
             customSummonCenterTopPct: customCenterTopPct,
+            customSummonUvFx: { ...uvFx },
             ...(useCustomMovieAssets && (finalWebpUrl || finalStripUrl)
               ? {
                   customSummonGifUrl: finalWebpUrl ?? undefined,
                   customSummonStripUrl: finalStripUrl ?? undefined,
                   customSummonFrameCount: finalFrameCount,
+                  customSummonCols: finalCols,
+                  customSummonRows: finalRows,
+                  customSummonWebmUrl: convertedWebmUrl ?? undefined,
                 }
               : {}),
           }
@@ -1335,11 +1878,15 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
               customAbilityBoxHeightPct: customBoxHeightPct,
               customAbilityCenterLeftPct: customCenterLeftPct,
               customAbilityCenterTopPct: customCenterTopPct,
+              customAbilityUvFx: { ...uvFx },
               ...(useCustomMovieAssets && (finalWebpUrl || finalStripUrl)
                 ? {
                     customAbilityGifUrl: finalWebpUrl ?? undefined,
                     customAbilityStripUrl: finalStripUrl ?? undefined,
                     customAbilityFrameCount: finalFrameCount,
+                    customAbilityCols: finalCols,
+                    customAbilityRows: finalRows,
+                    customAbilityWebmUrl: convertedWebmUrl ?? undefined,
                   }
                 : {}),
             }
@@ -1353,11 +1900,15 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
               customAttackBoxHeightPct: customBoxHeightPct,
               customAttackCenterLeftPct: customCenterLeftPct,
               customAttackCenterTopPct: customCenterTopPct,
+              customAttackUvFx: { ...uvFx },
               ...(useCustomMovieAssets && (finalWebpUrl || finalStripUrl)
                 ? {
                     customAttackGifUrl: finalWebpUrl ?? undefined,
                     customAttackStripUrl: finalStripUrl ?? undefined,
                     customAttackFrameCount: finalFrameCount,
+                    customAttackCols: finalCols,
+                    customAttackRows: finalRows,
+                    customAttackWebmUrl: convertedWebmUrl ?? undefined,
                   }
                 : {}),
             };
@@ -1394,13 +1945,20 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
     setCardStagePlaying(true);
     setCardReplayKey((k) => k + 1);
 
-    if (options?.returnToAction) {
+    if (options?.testInArena) {
+      onTestInArena?.(updated.id);
+    } else if (options?.returnToAction) {
       onBackToAction?.();
     }
   };
 
   const handleInstallBuiltAssetsOnSelectedCard = () => {
-    if (!selectedCard || (!convertedWebpUrl && !convertedStripUrl && !liveCroppedStripUrl)) return;
+    if (
+      !selectedCard ||
+      (!convertedWebpUrl && !convertedStripUrl && !liveCroppedStripUrl && !convertedWebmUrl && !convertedMp4Url)
+    ) {
+      return;
+    }
     commitCardChanges({ forceCustomMovie: true });
   };
 
@@ -1465,6 +2023,17 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
               <Check className="w-4 h-4 shrink-0" />
               <span>{movieNotice}</span>
             </div>
+          )}
+          {onTestInArena && selectedCard && (
+            <button
+              type="button"
+              data-testid="movie-test-in-arena-btn"
+              onClick={() => commitCardChanges({ saveNamedPreset: false, testInArena: true })}
+              className="px-3 py-1.5 rounded-lg font-display text-[10.5px] font-bold tracking-wider inline-flex items-center gap-1.5 text-emerald-100 border border-emerald-400/70 bg-emerald-950/75 hover:bg-emerald-900/75 cursor-pointer"
+            >
+              <Play className="w-3.5 h-3.5 text-emerald-300" />
+              TEST LIVE IN ARENA
+            </button>
           )}
           {onBackToAction && (
             <button
@@ -1561,7 +2130,7 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
                   : 'border-[#4a3a27] bg-[#14100d] text-[#bba88e]'
               }`}
             >
-              SUMMON INTO FIELD (2 HD)
+              SUMMON INTO FIELD (4 LVL 1)
             </button>
             <button
               type="button"
@@ -1619,12 +2188,18 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
           </div>
         </div>
 
-        {/* HD SUMMONING INTO THE FIELD GALLERY (MALAKOR & TERRABANE) */}
+        {/* HD SUMMONING INTO THE FIELD GALLERY (4 LVL 1 HEROES) */}
         {showcaseTab === 'summon' && (
           <div data-testid="summon-examples-showcase" className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {SUMMON_EXTRACT_Y_PRESETS.map((ex) => {
               const targetCard =
-                ex.characterKey === 'malakor' ? malakorV1Card : terrabaneV1Card;
+                ex.characterKey === 'malakor'
+                  ? malakorV1Card
+                  : ex.characterKey === 'frostveil'
+                    ? frostveilV1Card
+                    : ex.characterKey === 'voltreaver'
+                      ? voltreaverV1Card
+                      : terrabaneV1Card;
               const isEquipped =
                 targetCard && resolveCardSummonSequenceId(targetCard) === ex.id;
               return (
@@ -2102,36 +2677,44 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
             </span>
           </div>
 
-          {/* Import / Preset Sheet Controls */}
+          {/* Import / Infinity Multi-Sheet & Video Queue Controls */}
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-1.5">
-              <label className="btn-bronze-gold px-2.5 py-1.5 rounded font-display text-[11px] font-bold tracking-wider inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap">
+              <label className="btn-bronze-gold px-2.5 py-1.5 rounded font-display text-[10.5px] font-bold tracking-wider inline-flex items-center gap-1 cursor-pointer whitespace-nowrap">
                 <Upload className="w-3.5 h-3.5" />
-                ADD SHEET
+                NEW SHEET(S)
                 <input
                   type="file"
                   accept="image/*"
-                  aria-label="Upload sprite sheet image"
+                  multiple
+                  aria-label="Upload one or more sprite sheet images"
                   onChange={handleUploadSheet}
                   className="sr-only"
                 />
               </label>
-              <button
-                type="button"
-                onClick={handleLoadTerrabaneSheet}
-                className="btn-bronze-stone px-2.5 py-1.5 rounded font-display text-[11px] font-bold tracking-wider cursor-pointer whitespace-nowrap"
-              >
-                TERRABANE STRIKE
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  if (ABILITY_EXTRACT_Y_PRESETS[0]) handleLoadAbilitySheet(ABILITY_EXTRACT_Y_PRESETS[0]);
-                }}
-                className="btn-bronze-stone px-2.5 py-1.5 rounded font-display text-[11px] font-bold tracking-wider cursor-pointer whitespace-nowrap text-sky-200"
-              >
-                TERRABANE PREPARE
-              </button>
+              <label className="px-2.5 py-1.5 rounded border border-emerald-400/60 bg-emerald-950/60 hover:bg-emerald-900/60 font-display text-[10.5px] font-bold tracking-wider text-emerald-100 inline-flex items-center gap-1 cursor-pointer whitespace-nowrap">
+                <Layers className="w-3.5 h-3.5 text-emerald-300" />
+                + APPEND SHEET(S)
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  aria-label="Append sprite sheet frames to infinity queue"
+                  onChange={handleAppendSheet}
+                  className="sr-only"
+                />
+              </label>
+              <label className="px-2.5 py-1.5 rounded border border-sky-400/60 bg-sky-950/60 hover:bg-sky-900/60 font-display text-[10.5px] font-bold tracking-wider text-sky-100 inline-flex items-center gap-1 cursor-pointer whitespace-nowrap">
+                <Video className="w-3.5 h-3.5 text-sky-300" />
+                IMPORT VIDEO
+                <input
+                  type="file"
+                  accept="video/webm,video/mp4,video/*"
+                  aria-label="Sample frames from video file"
+                  onChange={handleImportVideoFile}
+                  className="sr-only"
+                />
+              </label>
               <button
                 type="button"
                 aria-pressed={showSliceGridOverlay}
@@ -2139,7 +2722,7 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
                   soundEngine.playClick();
                   setShowSliceGridOverlay((v) => !v);
                 }}
-                className={`px-2.5 py-1.5 rounded border font-display text-[10.5px] font-bold tracking-wider inline-flex items-center gap-1 cursor-pointer whitespace-nowrap ${
+                className={`px-2 py-1.5 rounded border font-display text-[10px] font-bold tracking-wider inline-flex items-center gap-1 cursor-pointer whitespace-nowrap ${
                   showSliceGridOverlay
                     ? 'border-cyan-400 bg-cyan-950/50 text-cyan-200'
                     : 'border-[#4a3a27] bg-[#14100d] text-[#b9a88e] hover:border-[#856742]'
@@ -2150,20 +2733,56 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
               </button>
             </div>
 
-            {/* Summon Presets Quick Row */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                data-testid="load-infinity-12-demo-btn"
+                onClick={handleLoadTerrabaneInfinity12Demo}
+                className="px-2.5 py-1.5 rounded border border-amber-400/75 bg-gradient-to-b from-[#453118] to-[#261a0c] hover:border-amber-300 font-display text-[10px] font-bold tracking-wider text-amber-100 cursor-pointer whitespace-nowrap"
+              >
+                3-SHEET INFINITY 12 DEMO
+              </button>
+              <button
+                type="button"
+                onClick={handleLoadTerrabaneSheet}
+                className="btn-bronze-stone px-2 py-1.5 rounded font-display text-[10px] font-bold tracking-wider cursor-pointer whitespace-nowrap"
+              >
+                TERRABANE 6F
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (ABILITY_EXTRACT_Y_PRESETS[0]) handleLoadAbilitySheet(ABILITY_EXTRACT_Y_PRESETS[0]);
+                }}
+                className="btn-bronze-stone px-2 py-1.5 rounded font-display text-[10px] font-bold tracking-wider cursor-pointer whitespace-nowrap text-sky-200"
+              >
+                PREPARE
+              </button>
+              <button
+                type="button"
+                data-testid="trim-card-border-btn"
+                title="Crop baked card borders & captions out of 2x2 card mockup sheets so only the moving portrait remains"
+                onClick={handleApplyCardBorderTrimPreset}
+                className="px-2 py-1.5 rounded border border-cyan-400/65 bg-cyan-950/60 hover:bg-cyan-900/60 font-display text-[10px] font-bold tracking-wider cursor-pointer whitespace-nowrap text-cyan-100"
+              >
+                TRIM CARD BORDER
+              </button>
+            </div>
+
+            {/* 4 LVL 1 Summon Presets Quick Row */}
             <div className="grid grid-cols-2 gap-1.5">
               {SUMMON_EXTRACT_Y_PRESETS.map((sp) => (
                 <button
                   key={sp.id}
                   type="button"
                   onClick={() => handleLoadSummonSheet(sp)}
-                  className={`px-2 py-1 rounded border font-display text-[10px] font-bold tracking-wider cursor-pointer transition-colors truncate ${
+                  className={`px-2 py-1 rounded border font-display text-[9.5px] font-bold tracking-wider cursor-pointer transition-colors truncate ${
                     sheetSrc === sp.sheetUrl
                       ? 'border-emerald-400 bg-[#172b22] text-emerald-100'
                       : 'border-[#4a3a27] bg-[#14100d] text-[#cbb89a] hover:border-emerald-400/60'
                   }`}
                 >
-                  {sp.characterKey === 'malakor' ? 'MALAKOR SUMMON' : 'TERRABANE SUMMON'}
+                  {sp.characterKey.toUpperCase()} LVL1 SUMMON
                 </button>
               ))}
             </div>
@@ -2613,23 +3232,41 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
             </div>
           </div>
 
-          {/* Sliced Frames Picker */}
+          {/* Infinity Timeline Frames Picker */}
           <div className="space-y-2">
-            <div className="flex items-center justify-between text-[11px] text-[#cbb89a]">
-              <span>Click frames to include/exclude</span>
-              {slicingBusy && <span className="text-amber-300">Slicing HD...</span>}
+            <div className="flex items-center justify-between gap-2 text-[11px] text-[#cbb89a]">
+              <span className="font-mono-nums">
+                {activeFrames.length}f active · {atlasGrid.cols}×{atlasGrid.rows} Atlas
+              </span>
+              <div className="flex items-center gap-2">
+                {slicingBusy && <span className="text-amber-300">Processing...</span>}
+                {slicedFrames.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setInfinityModeActive(false);
+                      setSlicedFrames([]);
+                      setEnabledIndices([]);
+                      setSheetSrc('');
+                      markSheetModified();
+                    }}
+                    className="text-[10px] font-display font-bold text-rose-300/90 hover:text-rose-200 cursor-pointer"
+                  >
+                    CLEAR
+                  </button>
+                )}
+              </div>
             </div>
-            <div className="grid grid-cols-3 gap-2 max-h-[220px] overflow-y-auto forge-gallery-scroll pr-1">
+            <div className="grid grid-cols-3 gap-2 max-h-[240px] overflow-y-auto forge-gallery-scroll pr-1">
               {slicedFrames.map((frame) => {
                 const isOn = enabledIndices.includes(frame.index);
                 return (
-                  <button
+                  <div
                     key={frame.index}
-                    type="button"
-                    onClick={() => handleToggleFrame(frame.index)}
-                    className={`relative rounded-lg border overflow-hidden cursor-pointer transition-all ${
+                    className={`relative rounded-lg border overflow-hidden transition-all ${
                       isOn
-                        ? 'border-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.3)]'
+                        ? 'border-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.28)]'
                         : 'border-[#3a2d20] opacity-40'
                     }`}
                     style={{
@@ -2637,15 +3274,29 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
                       backgroundSize: '14px 14px',
                     }}
                   >
-                    <img
-                      src={frame.previewDataUrl}
-                      alt={`Frame ${frame.index + 1}`}
-                      className="w-full h-20 object-contain"
-                    />
-                    <span className="absolute top-1 left-1 px-1 rounded bg-black/80 font-mono-nums text-[9px] font-bold text-amber-200">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleFrame(frame.index)}
+                      className="w-full block cursor-pointer"
+                    >
+                      <img
+                        src={frame.previewDataUrl}
+                        alt={`Frame ${frame.index + 1}`}
+                        className="w-full h-20 object-contain"
+                      />
+                    </button>
+                    <span className="absolute top-1 left-1 px-1 rounded bg-black/80 font-mono-nums text-[9px] font-bold text-amber-200 pointer-events-none">
                       #{frame.index + 1}
                     </span>
-                  </button>
+                    <button
+                      type="button"
+                      title="Duplicate hold frame right after this frame"
+                      onClick={() => handleDuplicateHoldFrame(frame.index)}
+                      className="absolute bottom-1 right-1 px-1 py-0.5 rounded bg-black/85 border border-[#6a5233] hover:border-amber-300 font-display text-[8px] font-bold text-amber-200 cursor-pointer"
+                    >
+                      +HOLD
+                    </button>
+                  </div>
                 );
               })}
             </div>
@@ -2762,6 +3413,34 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
                 className="w-full fantasy-slider"
               />
             </div>
+
+            {/* 24F - 60F Optical Flow Motion Synthesis */}
+            <div className="pt-1.5 border-t border-[#3b2e20] space-y-1.5">
+              <div className="flex items-center justify-between text-[10.5px]">
+                <span className="font-display font-bold tracking-wider text-sky-200">
+                  OPTICAL FLOW MOTION UPSCALE
+                </span>
+                <span className="font-mono-nums text-[#baa78b]">{activeFrames.length}f live</span>
+              </div>
+              <div className="grid grid-cols-4 gap-1.5">
+                {[24, 36, 48, 60].map((targetF) => (
+                  <button
+                    key={targetF}
+                    type="button"
+                    data-testid={`optical-upscale-${targetF}`}
+                    disabled={slicingBusy || activeFrames.length < 2}
+                    onClick={() => handleSynthesizeOpticalFlowTarget(targetF)}
+                    className={`py-1 rounded border font-mono-nums text-[10px] font-bold tracking-wider cursor-pointer disabled:opacity-45 ${
+                      activeFrames.length >= targetF
+                        ? 'border-sky-400 bg-sky-950/70 text-sky-100'
+                        : 'border-[#4a3a27] bg-[#14100d] text-[#d6c9b2] hover:border-sky-400/70'
+                    }`}
+                  >
+                    {targetF}F FLOW
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
 
           {/* Extract Y Role & Card Alignment */}
@@ -2773,18 +3452,18 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
               </span>
               <button
                 type="button"
-                aria-pressed={customReplacesCard}
+                aria-pressed={!customReplacesCard}
                 onClick={() => {
                   soundEngine.playClick();
                   setCustomReplacesCard((v) => !v);
                 }}
                 className={`px-2 py-0.5 rounded border font-display text-[9.5px] font-bold tracking-wider cursor-pointer ${
-                  customReplacesCard
+                  !customReplacesCard
                     ? 'border-emerald-400 bg-emerald-950/60 text-emerald-200'
-                    : 'border-[#4a3a27] bg-[#120e0b] text-[#b9a88e]'
+                    : 'border-amber-400/60 bg-amber-950/50 text-amber-200'
                 }`}
               >
-                {customReplacesCard ? '✓ HIDE STATIC CARD' : 'OVERLAY ONLY'}
+                {customReplacesCard ? 'REPLACE FULL CARD' : '✓ LOCK CARD FRAME (PORTRAIT)'}
               </button>
             </div>
 
@@ -2886,10 +3565,120 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
             </div>
           </div>
 
-          <div className="space-y-2">
-            <div className="text-[10.5px] text-[#baa78b] leading-snug rounded border border-[#3e3020] bg-[#110d0a] px-2.5 py-1.5">
-              <strong className="text-emerald-300">Pure Extract Y WebP:</strong> 24-bit RGBA <strong className="text-amber-200">Animated WebP</strong> + compact <strong className="text-cyan-200">WebP Strip</strong> for 60fps Canvas battle compositing (zero GIF palette loss).
+          {/* UV & Cinema Shader Controls */}
+          <div className="fantasy-inset rounded-lg p-3 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-display text-[10.5px] font-bold tracking-wider text-cyan-200">
+                UV &amp; CINEMA GRAPHICS PASS
+              </span>
+              <button
+                type="button"
+                onClick={() => setUvFx({ ...DEFAULT_EXTRACT_Y_UV_FX })}
+                className="text-[9.5px] font-display font-bold text-[#bfb097] hover:text-amber-200 cursor-pointer"
+              >
+                RESET FX
+              </button>
             </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <div className="flex justify-between text-[10px] text-[#cbb89a]">
+                  <span>UV Wave</span>
+                  <span className="font-mono-nums text-cyan-200">{Math.round(uvFx.uvWaveIntensity * 100)}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={uvFx.uvWaveIntensity}
+                  onChange={(e) => setUvFx((f) => ({ ...f, uvWaveIntensity: Number(e.target.value) }))}
+                  className="w-full fantasy-slider"
+                />
+              </div>
+              <div>
+                <div className="flex justify-between text-[10px] text-[#cbb89a]">
+                  <span>Rim Bloom</span>
+                  <span className="font-mono-nums text-cyan-200">{Math.round(uvFx.rimBloom * 100)}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={uvFx.rimBloom}
+                  onChange={(e) => setUvFx((f) => ({ ...f, rimBloom: Number(e.target.value) }))}
+                  className="w-full fantasy-slider"
+                />
+              </div>
+              <div>
+                <div className="flex justify-between text-[10px] text-[#cbb89a]">
+                  <span>Motion Smear</span>
+                  <span className="font-mono-nums text-cyan-200">{Math.round(uvFx.motionSmear * 100)}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={uvFx.motionSmear}
+                  onChange={(e) => setUvFx((f) => ({ ...f, motionSmear: Number(e.target.value) }))}
+                  className="w-full fantasy-slider"
+                />
+              </div>
+              <div>
+                <div className="flex justify-between text-[10px] text-[#cbb89a]">
+                  <span>Spill Clean</span>
+                  <span className="font-mono-nums text-cyan-200">{Math.round(uvFx.spillSuppression * 100)}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={uvFx.spillSuppression}
+                  onChange={(e) => setUvFx((f) => ({ ...f, spillSuppression: Number(e.target.value) }))}
+                  className="w-full fantasy-slider"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Best Format Chooser & Exporter */}
+          <div className="space-y-2">
+            <div className="fantasy-inset rounded-lg p-2.5 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-display text-[10px] font-bold tracking-wider text-emerald-200">
+                  BEST FORMAT CHOOSER
+                </span>
+                <span className="text-[9.5px] font-mono-nums text-[#baa78b]">
+                  {atlasGrid.cols}×{atlasGrid.rows} ATLAS
+                </span>
+              </div>
+              <div className="grid grid-cols-3 gap-1">
+                {FORMAT_CHOICES.map((fmt) => (
+                  <button
+                    key={fmt.id}
+                    type="button"
+                    title={fmt.hint}
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setExportFormat(fmt.id);
+                    }}
+                    className={`px-1.5 py-1 rounded border font-display text-[9px] font-bold tracking-wider cursor-pointer truncate ${
+                      exportFormat === fmt.id
+                        ? 'border-emerald-400 bg-emerald-950/70 text-emerald-100'
+                        : 'border-[#4a3a27] bg-[#120e0b] text-[#b9a88e]'
+                    }`}
+                  >
+                    {fmt.label}
+                  </button>
+                ))}
+              </div>
+              <div className="text-[10px] text-[#baa78b] leading-snug">
+                {FORMAT_CHOICES.find((f) => f.id === exportFormat)?.hint}
+              </div>
+            </div>
+
             <div className="grid grid-cols-2 gap-1.5">
               <button
                 type="button"
@@ -2898,7 +3687,7 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
                 className="btn-bronze-gold py-2.5 px-2 rounded-lg font-display text-[10.5px] font-bold tracking-wider flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
                 <Sparkles className="w-3.5 h-3.5 text-amber-200" />
-                {convertingBusy ? 'BUILDING...' : 'BAKE WEBP + STRIP'}
+                {convertingBusy ? 'BUILDING...' : `BAKE ${exportFormat.toUpperCase()}`}
               </button>
               <button
                 type="button"
@@ -2907,7 +3696,7 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
                 className="btn-bronze-stone py-2.5 px-2 rounded-lg font-display text-[10.5px] font-bold tracking-wider flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 border-sky-400/40"
               >
                 <Video className="w-3.5 h-3.5 text-sky-300" />
-                {recordingWebmBusy ? 'RECORDING...' : 'RECORD WEBM'}
+                {recordingWebmBusy ? 'RECORDING...' : exportFormat === 'mp4' ? 'RECORD MP4' : 'RECORD WEBM'}
               </button>
             </div>
 
@@ -2932,14 +3721,14 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
                 </button>
               )}
 
-              {convertedWebmUrl ? (
+              {convertedMp4Url || convertedWebmUrl ? (
                 <a
-                  href={convertedWebmUrl}
-                  download={`${sheetName.toLowerCase().replace(/[^a-z0-9]+/g, '_')}_60fps.webm`}
+                  href={convertedMp4Url ?? convertedWebmUrl ?? '#'}
+                  download={`${sheetName.toLowerCase().replace(/[^a-z0-9]+/g, '_')}_60fps.${convertedMp4Url ? 'mp4' : 'webm'}`}
                   className="btn-bronze-stone py-2 rounded-lg font-display text-[9.5px] font-bold tracking-wider flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap"
                 >
                   <Download className="w-3 h-3 text-sky-300" />
-                  60FPS WEBM
+                  {convertedMp4Url ? '60FPS MP4' : '60FPS WEBM'}
                 </a>
               ) : (
                 <button
@@ -2948,18 +3737,18 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
                   className="btn-bronze-stone py-2 rounded-lg font-display text-[9.5px] font-bold tracking-wider flex items-center justify-center gap-1 opacity-45 cursor-not-allowed whitespace-nowrap"
                 >
                   <Download className="w-3 h-3" />
-                  60FPS WEBM
+                  WEBM / MP4
                 </button>
               )}
 
               {convertedStripUrl ? (
                 <a
                   href={convertedStripUrl}
-                  download={`${sheetName.toLowerCase().replace(/[^a-z0-9]+/g, '_')}_hd_strip.${convertedStripUrl.startsWith('data:image/webp') ? 'webp' : 'png'}`}
+                  download={`${sheetName.toLowerCase().replace(/[^a-z0-9]+/g, '_')}_atlas.${convertedStripUrl.startsWith('data:image/webp') ? 'webp' : 'png'}`}
                   className="btn-bronze-stone py-2 rounded-lg font-display text-[9.5px] font-bold tracking-wider flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap"
                 >
                   <Download className="w-3 h-3 text-cyan-300" />
-                  WEBP STRIP
+                  ATLAS ({convertedAtlasCols}×{convertedAtlasRows})
                 </a>
               ) : (
                 <button
@@ -2968,14 +3757,46 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
                   className="btn-bronze-stone py-2 rounded-lg font-display text-[9.5px] font-bold tracking-wider flex items-center justify-center gap-1 opacity-45 cursor-not-allowed whitespace-nowrap"
                 >
                   <Download className="w-3 h-3" />
-                  WEBP STRIP
+                  ATLAS
                 </button>
               )}
             </div>
 
+            {(convertedManifestUrl || convertedGifUrl) && (
+              <div className="grid grid-cols-2 gap-1.5">
+                {convertedManifestUrl && (
+                  <a
+                    href={convertedManifestUrl}
+                    download={`${sheetName.toLowerCase().replace(/[^a-z0-9]+/g, '_')}_manifest.json`}
+                    className="btn-bronze-stone py-1.5 rounded font-display text-[9px] font-bold tracking-wider flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <Download className="w-3 h-3 text-amber-300" />
+                    ATLAS JSON
+                  </a>
+                )}
+                {convertedGifUrl && (
+                  <a
+                    href={convertedGifUrl}
+                    download={`${sheetName.toLowerCase().replace(/[^a-z0-9]+/g, '_')}.gif`}
+                    className="btn-bronze-stone py-1.5 rounded font-display text-[9px] font-bold tracking-wider flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <Download className="w-3 h-3 text-emerald-300" />
+                    EXPORT GIF
+                  </a>
+                )}
+              </div>
+            )}
+
             <button
               type="button"
-              disabled={(!convertedWebpUrl && !convertedStripUrl && !liveCroppedStripUrl) || !selectedCard}
+              disabled={
+                (!convertedWebpUrl &&
+                  !convertedStripUrl &&
+                  !liveCroppedStripUrl &&
+                  !convertedWebmUrl &&
+                  !convertedMp4Url) ||
+                !selectedCard
+              }
               onClick={handleInstallBuiltAssetsOnSelectedCard}
               className="w-full btn-bronze-purple py-2.5 rounded-lg font-display text-[10.5px] font-bold tracking-wider flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-45 whitespace-nowrap"
             >
@@ -3221,6 +4042,17 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
                     </button>
                   </div>
                 </div>
+
+                {onTestInArena && (
+                  <button
+                    type="button"
+                    onClick={() => commitCardChanges({ saveNamedPreset: false, testInArena: true })}
+                    className="w-full py-2 rounded-lg font-display text-[11px] font-bold tracking-wider inline-flex items-center justify-center gap-1.5 cursor-pointer border border-emerald-400/70 bg-emerald-950/75 hover:bg-emerald-900/75 text-emerald-100"
+                  >
+                    <Play className="w-3.5 h-3.5 text-emerald-300" />
+                    SAVE &amp; TEST IN ARENA
+                  </button>
+                )}
 
                 {onBackToAction && (
                   <button

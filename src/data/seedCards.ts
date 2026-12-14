@@ -442,6 +442,9 @@ export const SEED_CARDS: CardData[] = [
     attackIconColor: '#bae6fd',
     healthIcon: 'shield',
     healthIconColor: '#7dd3fc',
+    summonSequence: 'frostveil-summon-rift',
+    summonSpeed: 1.0,
+    summonSmoothness: 88,
     sockets: ['armor', 'haste', 'crit', 'thorns', 'fury'],
   },
   {
@@ -583,6 +586,9 @@ export const SEED_CARDS: CardData[] = [
     attackIconColor: '#7dd3fc',
     healthIcon: 'shield',
     healthIconColor: '#cbd5e1',
+    summonSequence: 'voltreaver-summon-surge',
+    summonSpeed: 1.0,
+    summonSmoothness: 88,
     sockets: ['haste', 'crit', 'armor', 'fury', 'drain'],
   },
   {
@@ -743,6 +749,8 @@ export const SEED_CARDS: CardData[] = [
     abilitySequence: 'terrabane-ability-draw',
     attackSequence: 'terrabane-hammer-strike',
     summonSequence: 'terrabane-summon-rise',
+    summonSpeed: 1.0,
+    summonSmoothness: 88,
   },
   {
     id: 'card-terrabane-lvl2',

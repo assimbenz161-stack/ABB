@@ -1102,6 +1102,10 @@ export default function App() {
             setTargetImpacts(next);
             savePersistedTargetImpacts(next);
           }}
+          onTestInArena={() => {
+            soundEngine.playModalOpen();
+            setScreen('battle-grid');
+          }}
         />
       )}
 
@@ -1138,6 +1142,7 @@ export default function App() {
           cachedArtMap={cachedArtMap}
           settings={settings}
           targetImpacts={targetImpacts}
+          onUpdateSettings={handleUpdateSettings}
           onExitToMenu={() => setScreen('title')}
           onOpenSettings={() => setOptionsOpen(true)}
           onGameStateChange={(state) => {

@@ -3,6 +3,7 @@ import { MeshPhysicalNodeMaterial, MeshStandardNodeMaterial } from 'three/webgpu
 import {
   abs,
   clamp,
+  cos,
   dot,
   float,
   fract,
@@ -38,6 +39,8 @@ export interface CardArtMaterialHandle {
     uElementColor: { value: THREE.Color };
     uElementGlow: { value: number };
     uDimSpent: { value: number };
+    uUvDistortion: { value: number };
+    uUvRimGlow: { value: number };
   };
   dispose: () => void;
 }
@@ -69,6 +72,8 @@ export function createCardArtNodeMaterial(
   const uElementColor = uniform(new THREE.Color(0xf59e0b));
   const uElementGlow = uniform(0.07);
   const uDimSpent = uniform(0.0);
+  const uUvDistortion = uniform(0.0);
+  const uUvRimGlow = uniform(1.0);
 
   const artTexNode = texture(initialArtTex);
   const noiseTexNode = texture(dissolveNoiseTex);
@@ -76,14 +81,20 @@ export function createCardArtNodeMaterial(
   const baseUv = uv();
   const centered = baseUv.sub(0.5);
 
-  // 1. Parallax 3D Depth inside the card art window reacting to card tilt & view angle
+  // 1. Parallax 3D Depth + subtle Cinema UV heat-shimmer ripple inside the card art window
+  const uvWave = vec2(
+    sin(baseUv.y.mul(14.0).add(time.mul(3.8))),
+    cos(baseUv.x.mul(11.0).add(time.mul(3.2)))
+  )
+    .mul(0.008)
+    .mul(uUvDistortion);
   const viewTilt = vec2(positionViewDirection.x, positionViewDirection.y)
     .mul(0.018)
     .add(uTilt.mul(0.026))
     .mul(uParallaxDepth);
   const zoomBase = baseUv.mul(0.94).add(0.03);
-  const bgUv = clamp(zoomBase.add(viewTilt.mul(0.8)), 0.004, 0.996);
-  const fgUv = clamp(zoomBase.sub(viewTilt.mul(0.5)), 0.004, 0.996);
+  const bgUv = clamp(zoomBase.add(viewTilt.mul(0.8)).add(uvWave), 0.004, 0.996);
+  const fgUv = clamp(zoomBase.sub(viewTilt.mul(0.5)).sub(uvWave.mul(0.45)), 0.004, 0.996);
 
   const bgTex = artTexNode.sample(bgUv);
   const fgTex = artTexNode.sample(fgUv);
@@ -136,6 +147,7 @@ export function createCardArtNodeMaterial(
 
   const totalEmissive = proceduralEdge
     .add(foilGlow)
+    .add(uElementColor.mul(foilRim.mul(0.32).mul(uUvRimGlow)))
     .add(uBurnColor.mul(burnEdge.mul(3.0)));
 
   const material = new MeshPhysicalNodeMaterial({
@@ -168,6 +180,8 @@ export function createCardArtNodeMaterial(
       uElementColor,
       uElementGlow,
       uDimSpent,
+      uUvDistortion,
+      uUvRimGlow,
     },
     dispose: () => {
       material.dispose();

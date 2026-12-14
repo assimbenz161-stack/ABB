@@ -1702,6 +1702,7 @@ export const DEFAULT_OPTIONS_SECTIONS_OPEN: Record<string, boolean> = {
   'explain-banner': true,
   'card-display': true,
   'scroll-wheel': true,
+  'arena-explore': false,
   testing: true,
   admin: true,
   'store-all-data': true,
@@ -1924,6 +1925,70 @@ export function sanitizeAdvancedGraphics(
   };
 }
 
+export const DEFAULT_ARENA_EXPLORE: import('../types/game').ArenaExploreSettings = {
+  cameraDistance: 24,
+  cameraPitchDeg: 0,
+  cameraYawDeg: 0,
+  cameraFov: 36,
+  parallaxStrength: 1.0,
+  backdropBrightness: 1.0,
+  vignetteOpacity: 0.74,
+  torchIntensity: 1.0,
+  showTorchGlows: true,
+  showCenterDivider: true,
+  showMedallionHalo: true,
+  ambientEmberRate: 1.0,
+  showCardShadows: true,
+  cardShadowOpacity: 0.72,
+  hoverZoomEnabled: true,
+  uvDistortionStrength: 0.65,
+  uvRimGlow: 1.0,
+  showTargetingSpline: true,
+  showTargetIndicators: true,
+  showTargetDamagePreview: true,
+  showSidePiles: true,
+  showExplainBanner: true,
+};
+
+export function sanitizeArenaExplore(
+  input: unknown
+): import('../types/game').ArenaExploreSettings {
+  const raw =
+    input && typeof input === 'object'
+      ? (input as Partial<import('../types/game').ArenaExploreSettings>)
+      : {};
+  const boolOr = (val: unknown, fallback: boolean) =>
+    typeof val === 'boolean' ? val : fallback;
+  const numClamp = (val: unknown, fallback: number, min: number, max: number) => {
+    const n = Number(val);
+    return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
+  };
+  return {
+    cameraDistance: numClamp(raw.cameraDistance, DEFAULT_ARENA_EXPLORE.cameraDistance, 16, 34),
+    cameraPitchDeg: numClamp(raw.cameraPitchDeg, DEFAULT_ARENA_EXPLORE.cameraPitchDeg, -25, 25),
+    cameraYawDeg: numClamp(raw.cameraYawDeg, DEFAULT_ARENA_EXPLORE.cameraYawDeg, -25, 25),
+    cameraFov: numClamp(raw.cameraFov, DEFAULT_ARENA_EXPLORE.cameraFov, 24, 56),
+    parallaxStrength: numClamp(raw.parallaxStrength, DEFAULT_ARENA_EXPLORE.parallaxStrength, 0, 2),
+    backdropBrightness: numClamp(raw.backdropBrightness, DEFAULT_ARENA_EXPLORE.backdropBrightness, 0.25, 1.6),
+    vignetteOpacity: numClamp(raw.vignetteOpacity, DEFAULT_ARENA_EXPLORE.vignetteOpacity, 0, 1),
+    torchIntensity: numClamp(raw.torchIntensity, DEFAULT_ARENA_EXPLORE.torchIntensity, 0, 2),
+    showTorchGlows: boolOr(raw.showTorchGlows, DEFAULT_ARENA_EXPLORE.showTorchGlows),
+    showCenterDivider: boolOr(raw.showCenterDivider, DEFAULT_ARENA_EXPLORE.showCenterDivider),
+    showMedallionHalo: boolOr(raw.showMedallionHalo, DEFAULT_ARENA_EXPLORE.showMedallionHalo),
+    ambientEmberRate: numClamp(raw.ambientEmberRate, DEFAULT_ARENA_EXPLORE.ambientEmberRate, 0, 2),
+    showCardShadows: boolOr(raw.showCardShadows, DEFAULT_ARENA_EXPLORE.showCardShadows),
+    cardShadowOpacity: numClamp(raw.cardShadowOpacity, DEFAULT_ARENA_EXPLORE.cardShadowOpacity, 0, 1),
+    hoverZoomEnabled: boolOr(raw.hoverZoomEnabled, DEFAULT_ARENA_EXPLORE.hoverZoomEnabled),
+    uvDistortionStrength: numClamp(raw.uvDistortionStrength, DEFAULT_ARENA_EXPLORE.uvDistortionStrength, 0, 2),
+    uvRimGlow: numClamp(raw.uvRimGlow, DEFAULT_ARENA_EXPLORE.uvRimGlow, 0, 2),
+    showTargetingSpline: boolOr(raw.showTargetingSpline, DEFAULT_ARENA_EXPLORE.showTargetingSpline),
+    showTargetIndicators: boolOr(raw.showTargetIndicators, DEFAULT_ARENA_EXPLORE.showTargetIndicators),
+    showTargetDamagePreview: boolOr(raw.showTargetDamagePreview, DEFAULT_ARENA_EXPLORE.showTargetDamagePreview),
+    showSidePiles: boolOr(raw.showSidePiles, DEFAULT_ARENA_EXPLORE.showSidePiles),
+    showExplainBanner: boolOr(raw.showExplainBanner, DEFAULT_ARENA_EXPLORE.showExplainBanner),
+  };
+}
+
 /** Default values for every option. RESET ALL writes these back. */
 export const DEFAULT_SETTINGS: GameSettings = {
   soundVolume: 70,
@@ -1996,6 +2061,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   disableFieldCardHoverScale: false,
   disableRarityEffectButton: false,
   advancedGraphics: { ...DEFAULT_ADVANCED_GRAPHICS },
+  arenaExplore: { ...DEFAULT_ARENA_EXPLORE },
   optionsSectionsOpen: { ...DEFAULT_OPTIONS_SECTIONS_OPEN },
 };
 
@@ -2163,6 +2229,7 @@ export function sanitizeSettings(input: unknown): GameSettings {
       disableFieldCardHoverScale: Boolean(parsed.disableFieldCardHoverScale),
       disableRarityEffectButton: Boolean(parsed.disableRarityEffectButton),
       advancedGraphics: sanitizeAdvancedGraphics(parsed.advancedGraphics),
+      arenaExplore: sanitizeArenaExplore(parsed.arenaExplore),
       optionsSectionsOpen: loadOptionsSectionsOpen(parsed.optionsSectionsOpen),
   };
 }
@@ -2442,10 +2509,48 @@ export const BUILTIN_CHARACTER_ABILITY_PRESETS: CharacterAbilityPreset[] = [
     ],
     summonSequence: 'malakor-summon-erupt',
     summonSpeed: 1.0,
-    summonSmoothness: 85,
+    summonSmoothness: 88,
     attackSequence: 'malakor-caldera-strike',
     attackSpeed: 1.0,
     attackSmoothness: 85,
+    updatedAt: 0,
+    isBuiltIn: true,
+  },
+  {
+    id: 'preset-builtin-frostveil-lvl1',
+    name: 'Frostveil LVL 1 · Cryo Rift Emergence',
+    cardId: 'card-frostveil-lvl1',
+    cardName: 'FROSTVEIL LVL 1',
+    wheelShape: 'octagon',
+    effectSlots: [
+      { slotNumber: 1, effectId: 'strike', enabled: true, durationMs: 1500 },
+      { slotNumber: 2, effectId: 'shield', enabled: true, durationMs: 1600, value: 18 },
+      { slotNumber: 3, effectId: null, enabled: false, durationMs: 1500 },
+      { slotNumber: 4, effectId: null, enabled: false, durationMs: 1500 },
+      { slotNumber: 5, effectId: null, enabled: false, durationMs: 1500 },
+    ],
+    summonSequence: 'frostveil-summon-rift',
+    summonSpeed: 1.0,
+    summonSmoothness: 88,
+    updatedAt: 0,
+    isBuiltIn: true,
+  },
+  {
+    id: 'preset-builtin-voltreaver-lvl1',
+    name: 'Voltreaver LVL 1 · Tempest Conduit Surge',
+    cardId: 'card-voltreaver-lvl1',
+    cardName: 'VOLTREAVER LVL 1',
+    wheelShape: 'octagon',
+    effectSlots: [
+      { slotNumber: 1, effectId: 'strike', enabled: true, durationMs: 1500 },
+      { slotNumber: 2, effectId: 'overcharge', enabled: true, durationMs: 1600, value: 20 },
+      { slotNumber: 3, effectId: null, enabled: false, durationMs: 1500 },
+      { slotNumber: 4, effectId: null, enabled: false, durationMs: 1500 },
+      { slotNumber: 5, effectId: null, enabled: false, durationMs: 1500 },
+    ],
+    summonSequence: 'voltreaver-summon-surge',
+    summonSpeed: 1.0,
+    summonSmoothness: 88,
     updatedAt: 0,
     isBuiltIn: true,
   },
@@ -2500,6 +2605,10 @@ export function buildCharacterAbilityPresetFromCard(
     ...(card.customAbilityGifUrl ? { customAbilityGifUrl: card.customAbilityGifUrl } : {}),
     ...(card.customAbilityStripUrl ? { customAbilityStripUrl: card.customAbilityStripUrl } : {}),
     ...(typeof card.customAbilityFrameCount === 'number' ? { customAbilityFrameCount: card.customAbilityFrameCount } : {}),
+    ...(typeof card.customAbilityCols === 'number' ? { customAbilityCols: card.customAbilityCols } : {}),
+    ...(typeof card.customAbilityRows === 'number' ? { customAbilityRows: card.customAbilityRows } : {}),
+    ...(card.customAbilityWebmUrl ? { customAbilityWebmUrl: card.customAbilityWebmUrl } : {}),
+    ...(card.customAbilityUvFx ? { customAbilityUvFx: card.customAbilityUvFx } : {}),
     ...(card.customAbilityReplacesCard !== undefined ? { customAbilityReplacesCard: card.customAbilityReplacesCard } : {}),
     ...(typeof card.customAbilityBoxWidthPct === 'number' ? { customAbilityBoxWidthPct: card.customAbilityBoxWidthPct } : {}),
     ...(typeof card.customAbilityBoxHeightPct === 'number' ? { customAbilityBoxHeightPct: card.customAbilityBoxHeightPct } : {}),
@@ -2511,6 +2620,10 @@ export function buildCharacterAbilityPresetFromCard(
     ...(card.customSummonGifUrl ? { customSummonGifUrl: card.customSummonGifUrl } : {}),
     ...(card.customSummonStripUrl ? { customSummonStripUrl: card.customSummonStripUrl } : {}),
     ...(typeof card.customSummonFrameCount === 'number' ? { customSummonFrameCount: card.customSummonFrameCount } : {}),
+    ...(typeof card.customSummonCols === 'number' ? { customSummonCols: card.customSummonCols } : {}),
+    ...(typeof card.customSummonRows === 'number' ? { customSummonRows: card.customSummonRows } : {}),
+    ...(card.customSummonWebmUrl ? { customSummonWebmUrl: card.customSummonWebmUrl } : {}),
+    ...(card.customSummonUvFx ? { customSummonUvFx: card.customSummonUvFx } : {}),
     ...(card.customSummonReplacesCard !== undefined ? { customSummonReplacesCard: card.customSummonReplacesCard } : {}),
     ...(typeof card.customSummonBoxWidthPct === 'number' ? { customSummonBoxWidthPct: card.customSummonBoxWidthPct } : {}),
     ...(typeof card.customSummonBoxHeightPct === 'number' ? { customSummonBoxHeightPct: card.customSummonBoxHeightPct } : {}),
@@ -2522,6 +2635,10 @@ export function buildCharacterAbilityPresetFromCard(
     ...(card.customAttackGifUrl ? { customAttackGifUrl: card.customAttackGifUrl } : {}),
     ...(card.customAttackStripUrl ? { customAttackStripUrl: card.customAttackStripUrl } : {}),
     ...(typeof card.customAttackFrameCount === 'number' ? { customAttackFrameCount: card.customAttackFrameCount } : {}),
+    ...(typeof card.customAttackCols === 'number' ? { customAttackCols: card.customAttackCols } : {}),
+    ...(typeof card.customAttackRows === 'number' ? { customAttackRows: card.customAttackRows } : {}),
+    ...(card.customAttackWebmUrl ? { customAttackWebmUrl: card.customAttackWebmUrl } : {}),
+    ...(card.customAttackUvFx ? { customAttackUvFx: card.customAttackUvFx } : {}),
     ...(card.customAttackReplacesCard !== undefined ? { customAttackReplacesCard: card.customAttackReplacesCard } : {}),
     ...(typeof card.customAttackBoxWidthPct === 'number' ? { customAttackBoxWidthPct: card.customAttackBoxWidthPct } : {}),
     ...(typeof card.customAttackBoxHeightPct === 'number' ? { customAttackBoxHeightPct: card.customAttackBoxHeightPct } : {}),
@@ -2554,6 +2671,14 @@ export function applyCharacterAbilityPresetToCard(
       preset.customAbilityStripUrl ?? (preset.abilitySequence ? undefined : card.customAbilityStripUrl),
     customAbilityFrameCount:
       preset.customAbilityFrameCount ?? (preset.abilitySequence ? undefined : card.customAbilityFrameCount),
+    customAbilityCols:
+      preset.customAbilityCols ?? (preset.abilitySequence ? undefined : card.customAbilityCols),
+    customAbilityRows:
+      preset.customAbilityRows ?? (preset.abilitySequence ? undefined : card.customAbilityRows),
+    customAbilityWebmUrl:
+      preset.customAbilityWebmUrl ?? (preset.abilitySequence ? undefined : card.customAbilityWebmUrl),
+    customAbilityUvFx:
+      preset.customAbilityUvFx ?? (preset.abilitySequence ? undefined : card.customAbilityUvFx),
     customAbilityReplacesCard:
       preset.customAbilityReplacesCard ?? (preset.abilitySequence ? undefined : card.customAbilityReplacesCard),
     customAbilityBoxWidthPct:
@@ -2573,6 +2698,14 @@ export function applyCharacterAbilityPresetToCard(
       preset.customSummonStripUrl ?? (preset.summonSequence ? undefined : card.customSummonStripUrl),
     customSummonFrameCount:
       preset.customSummonFrameCount ?? (preset.summonSequence ? undefined : card.customSummonFrameCount),
+    customSummonCols:
+      preset.customSummonCols ?? (preset.summonSequence ? undefined : card.customSummonCols),
+    customSummonRows:
+      preset.customSummonRows ?? (preset.summonSequence ? undefined : card.customSummonRows),
+    customSummonWebmUrl:
+      preset.customSummonWebmUrl ?? (preset.summonSequence ? undefined : card.customSummonWebmUrl),
+    customSummonUvFx:
+      preset.customSummonUvFx ?? (preset.summonSequence ? undefined : card.customSummonUvFx),
     customSummonReplacesCard:
       preset.customSummonReplacesCard ?? (preset.summonSequence ? undefined : card.customSummonReplacesCard),
     customSummonBoxWidthPct:
@@ -2592,6 +2725,14 @@ export function applyCharacterAbilityPresetToCard(
       preset.customAttackStripUrl ?? (preset.attackSequence ? undefined : card.customAttackStripUrl),
     customAttackFrameCount:
       preset.customAttackFrameCount ?? (preset.attackSequence ? undefined : card.customAttackFrameCount),
+    customAttackCols:
+      preset.customAttackCols ?? (preset.attackSequence ? undefined : card.customAttackCols),
+    customAttackRows:
+      preset.customAttackRows ?? (preset.attackSequence ? undefined : card.customAttackRows),
+    customAttackWebmUrl:
+      preset.customAttackWebmUrl ?? (preset.attackSequence ? undefined : card.customAttackWebmUrl),
+    customAttackUvFx:
+      preset.customAttackUvFx ?? (preset.attackSequence ? undefined : card.customAttackUvFx),
     customAttackReplacesCard:
       preset.customAttackReplacesCard ?? (preset.attackSequence ? undefined : card.customAttackReplacesCard),
     customAttackBoxWidthPct:
