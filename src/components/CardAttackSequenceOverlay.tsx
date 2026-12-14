@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { memo, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type {
   CardAbilitySequenceId,
@@ -102,12 +102,14 @@ function isBuiltInAttackId(
   id: ExtractYSequenceId
 ): id is
   | 'terrabane-hammer-strike'
+  | 'terrabane-lvl1-xxv-breakout-strike'
   | 'terrabane-lvl2-monolith-quake'
   | 'terrabane-lvl2-basalt-cleave'
   | 'terrabane-lvl2-fury-strike'
   | 'malakor-caldera-strike' {
   return (
     id === 'terrabane-hammer-strike' ||
+    id === 'terrabane-lvl1-xxv-breakout-strike' ||
     id === 'terrabane-lvl2-monolith-quake' ||
     id === 'terrabane-lvl2-basalt-cleave' ||
     id === 'terrabane-lvl2-fury-strike' ||
@@ -124,7 +126,8 @@ function isLvl2CompositeAttackId(id: ExtractYSequenceId): boolean {
   );
 }
 
-export const CardAttackSequenceOverlay: React.FC<CardAttackSequenceOverlayProps> = ({
+export const CardAttackSequenceOverlay: React.FC<CardAttackSequenceOverlayProps> = memo(function CardAttackSequenceOverlay(props) {
+  const {
   sequenceId,
   mode = 'attack',
   stageNumber = null,
@@ -146,7 +149,7 @@ export const CardAttackSequenceOverlay: React.FC<CardAttackSequenceOverlayProps>
   onPhaseChange,
   anchorRect = null,
   usePortal = false,
-}) => {
+  } = props;
   const isSummonMode =
     mode === 'summon' || isBuiltInSummonId(sequenceId) || sequenceId === 'custom-movie-summon';
   const isAbilityMode =
@@ -356,16 +359,23 @@ export const CardAttackSequenceOverlay: React.FC<CardAttackSequenceOverlayProps>
       floatFrame >= 1.5 && floatFrame <= 4.6
         ? Math.sin(((floatFrame - 1.5) / 3.1) * Math.PI)
         : 0;
+    // Sheet XXV breakout: stronger depth pop so the character feels like it exits
+    // the unchanged frame toward the viewer, peaks, then settles back inside.
+    const isBreakoutStrike = sequenceId === 'terrabane-lvl1-xxv-breakout-strike';
     const kineticScale =
       resolvedSmoothness >= 40
         ? isSummonMode
           ? 0.96 + Math.min(1, easedPhase * 1.15) * 0.04 + activeImpactPulse * 0.025
-          : 1 + activeImpactPulse * 0.028
+          : isBreakoutStrike
+            ? 1 + activeImpactPulse * 0.13
+            : 1 + activeImpactPulse * 0.028
         : 1;
     const kineticOffsetY =
       resolvedSmoothness >= 40 && isSummonMode
         ? (1 - Math.min(1, easedPhase * 1.25)) * 0.022
-        : 0;
+        : isBreakoutStrike && resolvedSmoothness >= 40
+          ? -activeImpactPulse * 0.045
+          : 0;
 
     // Dual-layer optical smoothstep cross-dissolve (no opacity dip in middle)
     if (blendWeight > 0 && currIdx !== nextIdx) {
@@ -642,7 +652,7 @@ export const CardAttackSequenceOverlay: React.FC<CardAttackSequenceOverlayProps>
   }
 
   return overlayContent;
-};
+});
 
 interface AttackSequenceFrameThumbProps {
   stageNumber: 1 | 2 | 3 | 4 | 5 | 6;

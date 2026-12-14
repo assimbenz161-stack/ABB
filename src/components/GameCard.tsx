@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Shield, Flame, Skull, Biohazard, Zap } from 'lucide-react';
 import type { CardData, RarityTier, StatusState } from '../types/game';
 import { FantasyArt } from './FantasyArt';
@@ -140,22 +140,68 @@ export const GameCard: React.FC<GameCardProps> = ({
     }
   };
 
+  // Tilt perf: cache the frame rect (never layout-read per mousemove) and
+  // coalesce mousemove bursts into one rAF state write, skipping writes when
+  // the tilt barely changed. Unthrottled, this re-rendered the whole preview
+  // card on every mousemove — visible lag over auras/sequences after abilities.
+  const tiltRectRef = useRef<{ left: number; top: number; width: number; height: number } | null>(null);
+  const tiltRafRef = useRef<number | null>(null);
+  const pendingTiltRef = useRef<{ rx: number; ry: number; sx: number; sy: number } | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (tiltRafRef.current !== null) cancelAnimationFrame(tiltRafRef.current);
+      tiltRafRef.current = null;
+      pendingTiltRef.current = null;
+    };
+  }, []);
+
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!enableTilt) return;
-    const rect = e.currentTarget.getBoundingClientRect();
+    let rect = tiltRectRef.current;
+    if (!rect || rect.width <= 0 || rect.height <= 0) {
+      const live = e.currentTarget.getBoundingClientRect();
+      if (live.width <= 0 || live.height <= 0) return;
+      rect = { left: live.left, top: live.top, width: live.width, height: live.height };
+      tiltRectRef.current = rect;
+    }
     const px = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
     const py = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
-    setTilt({
+    pendingTiltRef.current = {
       rx: (0.5 - py) * 11,
       ry: (px - 0.5) * 12,
       sx: px * 100,
       sy: py * 100,
-      active: true,
-    });
+    };
+    if (tiltRafRef.current === null) {
+      tiltRafRef.current = requestAnimationFrame(() => {
+        tiltRafRef.current = null;
+        const next = pendingTiltRef.current;
+        if (!next) return;
+        setTilt((prev) => {
+          if (
+            prev.active &&
+            Math.abs(prev.rx - next.rx) < 0.15 &&
+            Math.abs(prev.ry - next.ry) < 0.15 &&
+            Math.abs(prev.sx - next.sx) < 0.5 &&
+            Math.abs(prev.sy - next.sy) < 0.5
+          ) {
+            return prev;
+          }
+          return { ...next, active: true };
+        });
+      });
+    }
   };
 
   const handleMouseLeave = () => {
     if (!enableTilt) return;
+    tiltRectRef.current = null;
+    if (tiltRafRef.current !== null) {
+      cancelAnimationFrame(tiltRafRef.current);
+      tiltRafRef.current = null;
+    }
+    pendingTiltRef.current = null;
     setTilt({ rx: 0, ry: 0, sx: 50, sy: 50, active: false });
   };
 

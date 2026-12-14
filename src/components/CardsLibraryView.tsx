@@ -558,7 +558,7 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
                   <p className="text-sm text-[#c8b99f]">
                     Read-only guide: the Rarity gem at the bottom-center opens the effect readout,
                     and scrolling over field cards in Battle Mode switches ability slots. To
-                    choose effects, use the <strong>Abilities</strong> tab; to build WebP, use{' '}
+                    choose effects, use the <strong>ACTION</strong> tab; to build WebP, use{' '}
                     <strong>Movie Studio</strong>.
                   </p>
                 </div>
@@ -573,7 +573,7 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
               <Monitor className="w-5 h-5 text-sky-300 shrink-0 mt-0.5" />
               <p className="text-xs sm:text-sm text-[#d6e6f5] leading-relaxed">
                 <strong>Built for computer — a big screen gives the best result.</strong> Use a
-                laptop or desktop at full width: the Abilities and Movie Studio builders sit side
+                laptop or desktop at full width: the ACTION and Movie Studio builders sit side
                 by side and need the room. On a small/narrow window, panels stack and previews
                 shrink, so maximize the window (or use fullscreen) before tuning effects.
               </p>
@@ -596,7 +596,7 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
 
                 <p className="mt-3 text-[11px] text-[#b8aa93] text-center max-w-xs leading-relaxed">
                   Fixed anatomy example (Terrabane LVL 1). Edit this card's abilities in the
-                  Abilities tab — nothing here changes your cards.
+                  ACTION tab — nothing here changes your cards.
                 </p>
               </div>
 
@@ -701,7 +701,10 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
                   <p className="text-xs text-[#c8b99f] mb-4">
                     The same card shows at three preview sizes. All timings/scales below live in{' '}
                     <strong>Options</strong> — use the new Options search (try “preview”, “hover”,
-                    “subtitle”, “rarity”) to jump straight to them.
+                    “subtitle”, “rarity”) to jump straight to them. Creating a new Extract Y
+                    ability? Check it first in <strong>Card Forge → FIELD preview</strong> (frame
+                    must stay identical — only the character moves) and in{' '}
+                    <strong>ACTION Step 6</strong> on the field.
                   </p>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
                     <div className="fantasy-inset rounded-lg p-3.5">
@@ -813,7 +816,7 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
                               Every card supports up to 3 independent Extract Y channels:
                               <strong> (1) Summoning-to-Field</strong> (e.g. Malakor Caldera Rift Eruption &amp; Terrabane Earth Vortex),
                               <strong> (2) Ability Activation</strong> (e.g. Terrabane Runic Draw 1 Card &amp; LVL 2 +20% ATK Fury Surge), and
-                              <strong> (3) Combat Strike</strong> (e.g. Malakor Twin-Maul Volcanic Slam &amp; Terrabane Basalt Hammer Strike). Each channel replaces the static card shell during execution with zero ghost cards or red seam artifacts.
+                              <strong> (3) Combat Strike</strong> (e.g. Malakor Twin-Maul Volcanic Slam, Terrabane Basalt Hammer Strike, and the new <strong>Terrabane LVL 1 Sheet XXV Breakout Strike</strong> — frame-preserved: only the character moves, exiting the card in 3D and returning, best lossless WebP strip + animated WebP). Frame-breaking channels replace the static card shell during execution with zero ghost cards or red seam artifacts.
                             </p>
                           </li>
 
@@ -827,14 +830,14 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
                           <li className="p-2 rounded bg-[#15110d] border border-[#4a3723]">
                             <strong className="text-amber-300 font-display">Step 3 — Auto-Saved Character Ability Presets:</strong>
                             <p className="mt-0.5 text-[#d6c9b2]">
-                              Inside <em>Abilities &amp; Animations Studio</em>, follow the numbered flow: choose a character (remembered on restart; Terrabane LVL 1 &amp; LVL 2 preserve their core powers) → level → wheel ability → attack mode → tweak → play on the field preview. Every save automatically updates your <strong>Character Ability Presets</strong> bar (Core + Auto-Saved + Custom) and syncs to cloud so setups are never lost.
+                              Inside the <em>ACTION</em> tab, follow the numbered flow: choose a character (remembered on restart; Terrabane LVL 1 &amp; LVL 2 preserve their core powers) → level → wheel ability → attack mode → tweak → play on the field preview. Every save automatically updates your <strong>Character Ability Presets</strong> bar (Core + Auto-Saved + Custom) and syncs to cloud so setups are never lost.
                             </p>
                           </li>
 
                           <li className="p-2 rounded bg-[#15110d] border border-[#4a3723]">
                             <strong className="text-amber-300 font-display">Step 4 — Lossless WebP Extract Y Engine &amp; Movie Studio:</strong>
                             <p className="mt-0.5 text-[#d6c9b2]">
-                              All built-in Extract Y strips, animated loops, and 3D VFX overlays now run in native <strong>24-bit Lossless RGBA WebP</strong>. Movie Studio slices sheets up to 512px HD and exports crisp <strong>Animated WebP</strong>, <strong>60fps WebP Strips</strong>, or <strong>WebM Video</strong>.
+                              All built-in Extract Y strips, animated loops, and 3D VFX overlays now run in native <strong>24-bit Lossless RGBA WebP</strong>. Movie Studio slices sheets up to 512px HD and exports crisp <strong>Animated WebP</strong>, <strong>60fps WebP Strips</strong>, or <strong>WebM Video</strong>. Best-version workflow (Sheet XXV): generate poses on a <strong>pure-black sheet</strong>, extract characters with the <strong>transparent trick</strong> (flood/matte the black + backdrop away), keep the <strong>card frame unchanged</strong> so the character exits in 3D and returns, and <strong>verify in Card Forge FIELD preview</strong> before equipping.
                             </p>
                           </li>
 
@@ -905,10 +908,10 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
                     <div className="fantasy-inset rounded-lg p-4 space-y-3">
                       <h4 className="font-display text-sm font-bold text-sky-300 flex items-center gap-2">
                         <Layers className="w-4 h-4" />
-                        4. Card Forge &amp; Abilities &amp; Animations Studio
+                        4. Card Forge &amp; ACTION Studio
                       </h4>
                       <p className="text-xs text-[#d6c9b2] leading-relaxed">
-                        Customize 3D visual styles, scroll wheel rules, and battlefield animations inside <em>Art &amp; Arena Forge &rarr; Abilities &amp; Animations</em>:
+                        Customize 3D visual styles, scroll wheel rules, and battlefield animations inside <em>Art &amp; Arena Forge &rarr; ACTION</em>:
                       </p>
                       <ul className="text-xs text-[#c8b99f] space-y-1.5 list-disc list-inside">
                         <li><strong>Numbered 1–6 Flow (use a big computer screen):</strong> Step 1 choose character (remembered on restart, default Terrabane LVL 1) → Step 2 choose level → Step 3 choose wheel ability → Step 4 choose attack mode (Attack 1/2 where available, e.g. Terrabane LVL 2) → Step 5 tweak → Step 6 play it on the battlefield-field preview.</li>

@@ -15,6 +15,12 @@ export const TERRABANE_ATTACK_RGBA_SHEET_URL =
 
 export const TERRABANE_ATTACK_SHEET_URL = '/assets/aistudio/image_158a0444.png';
 
+/** Sheet XXV breakout strike (Terrabane LVL 1): frame-preserved character-exit animation. */
+export const TERRABANE_XXV_BREAKOUT_ID = 'terrabane-lvl1-xxv-breakout-strike' as const;
+export const TERRABANE_XXV_BREAKOUT_GIF_URL = '/assets/aistudio/terrabane_xxv_breakout_clean.webp';
+export const TERRABANE_XXV_BREAKOUT_RGBA_SHEET_URL = '/assets/aistudio/terrabane_xxv_breakout_rgba_sheet.webp';
+export const TERRABANE_XXV_BREAKOUT_SHEET_URL = '/assets/aistudio/terrabane_xxv_breakout_sheet.jpg';
+
 export const MALAKOR_ATTACK_GIF_URL =
   '/assets/aistudio/malakor_twin_maul_clean.webp';
 
@@ -409,6 +415,23 @@ export const CARD_ATTACK_SEQUENCE_OPTIONS: CardAttackSequenceMeta[] = [
     stages: TERRABANE_ATTACK_STAGES,
   },
   {
+    // LVL 1 Sheet XXV breakout (ADD, not replace): character cutouts over the live card —
+    // the frame never changes, the character exits in 3D and returns. Pure-black sheet +
+    // transparent-trick extraction, lossless RGBA strip (60fps canvas) + animated WebP.
+    id: TERRABANE_XXV_BREAKOUT_ID,
+    label: 'TERRABANE LVL 1 SHEET XXV BREAKOUT STRIKE',
+    subtitle: 'Frame-Preserving 3D Breakout — Character Exits & Returns (Sheet XXV Best WebP)',
+    gifUrl: TERRABANE_XXV_BREAKOUT_GIF_URL,
+    rgbaStripUrl: TERRABANE_XXV_BREAKOUT_RGBA_SHEET_URL,
+    sheetUrl: TERRABANE_XXV_BREAKOUT_SHEET_URL,
+    durationMs: 1560,
+    boxWidthPct: 215,
+    boxHeightPct: 150,
+    centerLeftPct: '50%',
+    centerTopPct: '47%',
+    stages: TERRABANE_ATTACK_STAGES,
+  },
+  {
     // LVL 2 Attack A (default): composite of Extract Y panels 1+6 — floor shockwave ring + plasma slash + sparks.
     id: 'terrabane-lvl2-monolith-quake',
     label: 'TERRABANE LVL 2 MONOLITH QUAKE SLAM',
@@ -515,6 +538,7 @@ export function resolveCardAttackSequenceId(
   if (
     card.attackSequence === 'none' ||
     card.attackSequence === 'terrabane-hammer-strike' ||
+    card.attackSequence === TERRABANE_XXV_BREAKOUT_ID ||
     card.attackSequence === TERRABANE_LVL2_MONOLITH_QUAKE_ID ||
     card.attackSequence === TERRABANE_LVL2_BASALT_CLEAVE_ID ||
     card.attackSequence === 'terrabane-lvl2-fury-strike' ||
@@ -586,7 +610,7 @@ export function attackSequenceIdsForCard(card: SequenceCardLike): CardAttackSequ
   if (!card) return ['none'];
   const ids: CardAttackSequenceId[] = ['none'];
   if (sequenceCardIs(card, 'terrabane')) {
-    if (sequenceCardLevel(card) <= 1) ids.push('terrabane-hammer-strike');
+    if (sequenceCardLevel(card) <= 1) ids.push('terrabane-hammer-strike', TERRABANE_XXV_BREAKOUT_ID);
     else ids.push(TERRABANE_LVL2_MONOLITH_QUAKE_ID, TERRABANE_LVL2_BASALT_CLEAVE_ID);
   }
   if (sequenceCardIs(card, 'malakor') && sequenceCardLevel(card) <= 1) {
@@ -744,7 +768,11 @@ export function resolveCardAttackPlayback(
     };
   }
 
-  if (sequenceId === 'terrabane-hammer-strike' || sequenceId === 'malakor-caldera-strike') {
+  if (
+    sequenceId === 'terrabane-hammer-strike' ||
+    sequenceId === TERRABANE_XXV_BREAKOUT_ID ||
+    sequenceId === 'malakor-caldera-strike'
+  ) {
     const seqSpec = cardAttackSequenceSpec(sequenceId);
     const durationMs = Math.max(420, Math.round(seqSpec.durationMs / speed));
     return {
@@ -757,7 +785,8 @@ export function resolveCardAttackPlayback(
       stripUrl: seqSpec.rgbaStripUrl,
       frameCount: Math.max(1, seqSpec.stages.length || 6),
       gifUrl: seqSpec.gifUrl,
-      replacesStaticCard: !isEvolvedTier, // Only replace if card is truly LVL 1!
+      // Sheet XXV breakout NEVER replaces the card: frame stays identical, character exits & returns.
+      replacesStaticCard: sequenceId === TERRABANE_XXV_BREAKOUT_ID ? false : !isEvolvedTier,
       boxWidthPct: seqSpec.boxWidthPct,
       boxHeightPct: seqSpec.boxHeightPct,
       centerLeftPct: seqSpec.centerLeftPct,

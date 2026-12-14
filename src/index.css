@@ -271,6 +271,7 @@ input[type="range"].fantasy-slider::-moz-range-thumb {
 
 .animate-card-breathe {
   animation: cardIdleBreathe 5.2s ease-in-out infinite;
+  will-change: transform;
 }
 
 @keyframes cardHitFlash {
@@ -289,6 +290,7 @@ input[type="range"].fantasy-slider::-moz-range-thumb {
 
 .animate-foil-glint {
   animation: foilShimmer 6.5s ease-in-out infinite;
+  will-change: transform, opacity;
 }
 
 @keyframes orbitSkullA {

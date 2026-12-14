@@ -515,6 +515,18 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
     return id;
   };
 
+  // Token for the current ability-trigger lock. Every trigger bumps it and
+  // schedules its own release; stale releases (from a superseded trigger)
+  // must not clear the lock early, and EVERY path must schedule a release —
+  // otherwise isAbilityTriggeringRef stays stuck true and hover previews
+  // stay blocked (and each hover retry re-renders the whole board).
+  const abilityTriggerTokenRef = useRef(0);
+  const releaseAbilityTriggerLock = (token: number) => {
+    if (abilityTriggerTokenRef.current === token) {
+      isAbilityTriggeringRef.current = false;
+    }
+  };
+
   // Make-room slide for the fanned hand. The hand is centered and its card
   // overlap tightens as it fills up, so a drawn card shifts every remaining
   // card by a different amount. Each card is flipped from the layout position it
@@ -1144,6 +1156,15 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
     if (dragSource !== null || fieldWheel !== null || isAbilityTriggeringRef.current || wheelHideTimerRef.current !== null) return;
     // Enlarge mode turns hand hover into an in-place zoom instead of the big preview.
     if (settings.handPreviewMode === 'enlarge' && target.source === 'hand') return;
+    // FIELD CARD SCALE ON HOVER off: no long-hover preview for field cards.
+    // Spent (already acted) field cards never open one either.
+    if (settings.disableFieldCardHoverScale && target.source !== 'hand') return;
+    if (
+      (target.source === 'player-board' && grid.playerBoard[target.index]?.hasAttacked) ||
+      (target.source === 'enemy-board' && grid.enemyBoard[target.index]?.hasAttacked)
+    ) {
+      return;
+    }
 
     cancelHoverTimers();
     activeHoverKeyRef.current = target.key ?? null;
@@ -1239,6 +1260,24 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
     setHoverPreviewVisible(false);
     setHoverPreview(null);
   };
+
+  // Switching "FIELD CARD SCALE ON HOVER" off mid-battle closes any open
+  // field long-hover preview right away (hand previews are unaffected) and
+  // clears the pending appear timer so it cannot pop back in behind Options.
+  useEffect(() => {
+    if (!settings.disableFieldCardHoverScale) return;
+    if (hoverOpenTimerRef.current !== null) {
+      clearTimeout(hoverOpenTimerRef.current);
+      hoverOpenTimerRef.current = null;
+    }
+    if (hoverCloseTimerRef.current !== null) {
+      clearTimeout(hoverCloseTimerRef.current);
+      hoverCloseTimerRef.current = null;
+    }
+    activeHoverKeyRef.current = null;
+    setHoverPreviewVisible(false);
+    setHoverPreview((cur) => (cur && cur.source !== 'hand' ? null : cur));
+  }, [settings.disableFieldCardHoverScale]);
 
   const clearBannerNotice = useCallback(() => {
     if (bannerNoticeTimerRef.current !== null) {
@@ -1511,6 +1550,16 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
 
     closeHoverImmediately();
     isAbilityTriggeringRef.current = true;
+    const abilityToken = ++abilityTriggerTokenRef.current;
+    // Safety net: this trigger ALWAYS releases the hover lock when its
+    // sequence ends, no matter which branch below runs (draw / transform /
+    // plain event / early returns). Branch timers may release earlier.
+    const abilityPlaybackForLock = resolveCardAbilityPlayback(libCard);
+    const lockReleaseMs =
+      abilityPlaybackForLock.sequenceId !== 'none'
+        ? abilityPlaybackForLock.durationMs + 120
+        : 750;
+    scheduleTimeout(() => releaseAbilityTriggerLock(abilityToken), lockReleaseMs);
     activateFieldWheelEffect(unit.uid, libCard, effectId, durationMs);
     const syncedGrid =
       libCard === unit.card
@@ -1533,7 +1582,7 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
       allCards
     );
     if (!res.triggered) {
-      isAbilityTriggeringRef.current = false;
+      releaseAbilityTriggerLock(abilityToken);
       return;
     }
 
@@ -1553,7 +1602,7 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
       transformVfxTimerRef.current = window.setTimeout(() => {
         setTransformingSlot(null);
         transformVfxTimerRef.current = null;
-        isAbilityTriggeringRef.current = false;
+        releaseAbilityTriggerLock(abilityToken);
       }, 950);
 
       const evolvedSlots = getCardWheelSlots(toCard);
@@ -1645,6 +1694,7 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
           if (next === working) {
             rem = 0;
             drawMultiSpeedRef.current = 1;
+            releaseAbilityTriggerLock(abilityToken);
             return;
           }
           working = next;
@@ -1656,7 +1706,7 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
           } else {
             const id = window.setTimeout(() => {
               drawMultiSpeedRef.current = 1;
-              isAbilityTriggeringRef.current = false;
+              releaseAbilityTriggerLock(abilityToken);
             }, gap);
             timeoutsRef.current.push(id);
           }
@@ -1666,7 +1716,7 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
       } else {
         const clearDelay = abilityPlayback.sequenceId !== 'none' ? abilityPlayback.durationMs : 200;
         const id = window.setTimeout(() => {
-          isAbilityTriggeringRef.current = false;
+          releaseAbilityTriggerLock(abilityToken);
         }, clearDelay);
         timeoutsRef.current.push(id);
       }
@@ -1683,7 +1733,7 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
     }
 
     const resetAbilityActiveTimer = window.setTimeout(() => {
-      isAbilityTriggeringRef.current = false;
+      releaseAbilityTriggerLock(abilityToken);
     }, Math.max(750, abilityPlayback.sequenceId !== 'none' ? abilityPlayback.durationMs : 0));
     timeoutsRef.current.push(resetAbilityActiveTimer);
 
@@ -1878,6 +1928,7 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
       wheelTriggerTimerRef.current = null;
     }
     pendingWheelTriggerRef.current = null;
+    abilityTriggerTokenRef.current++;
     isAbilityTriggeringRef.current = false;
     if (transformVfxTimerRef.current !== null) {
       clearTimeout(transformVfxTimerRef.current);
@@ -2737,6 +2788,7 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
       wheelHideTimerRef.current = null;
     }
     pendingWheelTriggerRef.current = null;
+    abilityTriggerTokenRef.current++;
     isAbilityTriggeringRef.current = false;
     setFieldWheel(null);
     soundEngine.playClick();
@@ -3284,6 +3336,7 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
                       (Boolean(draggingBoardUnit) && !draggingBoardUnit?.hasAttacked))
                   }
                   targetColor={selectedTargetColor}
+                  isSpent={unit.hasAttacked}
                   isDraggingActive={isDraggingActive}
                   animState={
                     heroRevealActive && idx === 4

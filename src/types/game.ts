@@ -2469,6 +2469,7 @@ export interface CardData {
 export type CardAttackSequenceId =
   | 'none'
   | 'terrabane-hammer-strike'
+  | 'terrabane-lvl1-xxv-breakout-strike'
   | 'terrabane-lvl2-monolith-quake'
   | 'terrabane-lvl2-basalt-cleave'
   /** @deprecated Legacy LVL 2 attack; resolves to 'terrabane-lvl2-monolith-quake' (kept for saved cards/presets). */
@@ -2927,6 +2928,14 @@ export interface GameSettings {
   disableNameInHand?: boolean;
   /** When true, the card subtitle text is hidden on FIELD cards (and field previews). Default false. */
   disableSubtitleInField?: boolean;
+  /**
+   * When true, field (battlefield) cards do NOT scale/lift/tilt on hover
+   * ("FIELD CARD SCALE ON HOVER" off): hovering a field card produces no
+   * transform at all — no direct-hover zoom, lift, 3D tilt/sheen, and no
+   * tilt re-renders. Cards that already acted (spent) never scale on hover
+   * even when this is false. Default false (feature stays on).
+   */
+  disableFieldCardHoverScale?: boolean;
   /**
    * When true, the rarity/crest button no longer toggles the card effect overlay anywhere
    * (hand, field, small hover preview, normal long-hover preview, big right-click preview).

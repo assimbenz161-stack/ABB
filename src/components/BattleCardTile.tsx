@@ -54,6 +54,7 @@ import {
 import { CardAttackSequenceOverlay } from './CardAttackSequenceOverlay';
 import { useCardDisplaySettings } from './CardDisplaySettingsContext';
 import {
+  isFieldCardHoverScaleDisabled,
   isRarityEffectButtonDisabled,
   shouldShowCardSubtitle,
   shouldShowHandCardName,
@@ -303,6 +304,12 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
   const smallHoverTimerRef = useRef<number | null>(null);
   const tiltRafRef = useRef<number | null>(null);
   const pendingTiltRef = useRef<{ rx: number; ry: number; sx: number; sy: number } | null>(null);
+  // Cache the tile rect on hover enter: reading getBoundingClientRect() on
+  // every mousemove forces a layout flush while CSS animations/breathe are
+  // running — a major source of hover lag after sequences/auras mount.
+  const hoverRectRef = useRef<{ left: number; top: number; width: number; height: number } | null>(
+    null
+  );
   // Hearthstone-style held-card rotation, accumulated from pointer velocity while grabbed.
   const [grab, setGrab] = useState<{ rx: number; ry: number } | null>(null);
   const pointerStartRef = useRef<{ x: number; y: number } | null>(null);
@@ -376,9 +383,14 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
     variant === 'hand' ? 'hand' : isOnField || variant === 'board' ? 'field' : 'preview';
   const showSubtitle = shouldShowCardSubtitle(displaySettings, subtitleContext);
   const showHandCardName = shouldShowHandCardName(displaySettings);
+  // Options → "FIELD CARD SCALE ON HOVER" off: field cards never scale/tilt
+  // on hover. A spent (already acted) field card never does either — it
+  // stays put and costs zero hover re-renders.
+  const fieldHoverScaleDisabled =
+    isOnField && (isFieldCardHoverScaleDisabled(displaySettings) || isSpent);
   const handleToggleEffectGuarded = () => {
     if (rarityEffectDisabled) return;
-    handleToggleEffectGuarded();
+    onToggleEffect?.();
   };
   const hasFoil = card.rarity === 'LEGENDARY' || card.rarity === 'EPIC' || card.rarity === 'RARE';
 
@@ -526,8 +538,18 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     // Clear forge/studio previews stay pixel-stable: no 3D tilt resampling of the portrait.
     if (clearPortraitPreview) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
+    // FIELD CARD SCALE ON HOVER off (or already-acted/spent field card): hover
+    // is fully inert — no tilt state writes, no re-renders, no layout reads.
+    if (fieldHoverScaleDisabled) return;
+    // Use the rect cached on hover-enter; fall back to a fresh read only if the
+    // cache is missing/invalid (never on every move — that forces layout).
+    let rect = hoverRectRef.current;
+    if (!rect || rect.width <= 0 || rect.height <= 0) {
+      const live = e.currentTarget.getBoundingClientRect();
+      if (live.width <= 0 || live.height <= 0) return;
+      rect = { left: live.left, top: live.top, width: live.width, height: live.height };
+      hoverRectRef.current = rect;
+    }
     const px = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
     const py = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
 
@@ -540,9 +562,22 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
     if (tiltRafRef.current === null) {
       tiltRafRef.current = requestAnimationFrame(() => {
         tiltRafRef.current = null;
-        if (pendingTiltRef.current) {
-          setTilt({ ...pendingTiltRef.current, active: true });
-        }
+        const next = pendingTiltRef.current;
+        if (!next) return;
+        // Skip the state write (and full tile re-render) when the tilt values
+        // barely changed — mousemove fires far more often than frames.
+        setTilt((prev) => {
+          if (
+            prev.active &&
+            Math.abs(prev.rx - next.rx) < 0.15 &&
+            Math.abs(prev.ry - next.ry) < 0.15 &&
+            Math.abs(prev.sx - next.sx) < 0.5 &&
+            Math.abs(prev.sy - next.sy) < 0.5
+          ) {
+            return prev;
+          }
+          return { ...next, active: true };
+        });
       });
     }
 
@@ -570,6 +605,7 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
       tiltRafRef.current = null;
     }
     pendingTiltRef.current = null;
+    hoverRectRef.current = null;
     setTilt({ rx: 0, ry: 0, sx: 50, sy: 50, active: false });
     setGrab(null);
     pointerStartRef.current = null;
@@ -578,6 +614,16 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
   };
 
   const handleTileMouseEnter = () => {
+    // Inert field cards (scale-on-hover off / spent): no hover state, no rect
+    // snapshot, no preview callbacks — hovering does nothing at all.
+    if (fieldHoverScaleDisabled) return;
+    // Snapshot the rect once here so mousemove tilt never forces layout.
+    if (localRef.current) {
+      const r = localRef.current.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) {
+        hoverRectRef.current = { left: r.left, top: r.top, width: r.width, height: r.height };
+      }
+    }
     if (smallHoverTimerRef.current !== null) {
       window.clearTimeout(smallHoverTimerRef.current);
       smallHoverTimerRef.current = null;
@@ -607,7 +653,7 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
     ? 1.07
     : isSelected
     ? 1.07
-    : isOnField
+    : isOnField && !fieldHoverScaleDisabled
     ? hovered && tilt.active
       ? smallHoverScale
       : 1
@@ -620,6 +666,7 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
     !summonAnimationActive &&
     (hovered || scrollWheelOpen) &&
     isOnField &&
+    !fieldHoverScaleDisabled &&
     !dragOverSelf &&
     !isDragOrigin;
   const resolvedWheelSlots = wheelSlots ?? getCardWheelSlots(card);
@@ -897,6 +944,8 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
             ? 'hover:-translate-y-1.5 z-30 ring-1 ring-[#c69742]/60 shadow-[0_12px_28px_rgba(0,0,0,0.92),0_0_18px_rgba(198,151,66,0.32)] transition-all duration-300'
             : fieldHoverZoom
             ? 'z-40'
+            : fieldHoverScaleDisabled
+            ? ''
             : 'hover:z-40'
         } ${fieldHoverZoom || scrollWheelOpen || activeSequencePlaying ? 'z-50' : ''} ${isSpent ? 'opacity-80 saturate-[0.78]' : ''} ${
           draggable ? 'cursor-grab active:cursor-grabbing' : ''
@@ -913,9 +962,9 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
         {/* 3D Tabletop Contact Shadow Plate */}
         <div
           aria-hidden="true"
-          className={`pointer-events-none absolute -inset-x-1 -bottom-2 top-3 rounded-[14px] bg-black/70 blur-[7px] -z-10 transition-all duration-150 group-hover/field:blur-[11px] group-hover/field:translate-y-1.5 ${
-            hideStaticCardForSequence ? 'opacity-0' : ''
-          }`}
+          className={`pointer-events-none absolute -inset-x-1 -bottom-2 top-3 rounded-[14px] bg-black/70 blur-[7px] -z-10 transition-all duration-150 ${
+            fieldHoverScaleDisabled ? '' : 'group-hover/field:blur-[11px] group-hover/field:translate-y-1.5'
+          } ${hideStaticCardForSequence ? 'opacity-0' : ''}`}
         />
 
         <div
@@ -1006,7 +1055,11 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
                 customArtUrl={card.customArtUrl}
                 cachedArtMap={cachedArtMap}
                 alt={card.name}
-                className={!isSpent && !clearPortraitPreview ? 'animate-card-breathe' : ''}
+                className={
+                  !isSpent && !clearPortraitPreview && !fieldHoverZoom && !activeSequencePlaying
+                    ? 'animate-card-breathe'
+                    : ''
+                }
                 artScale={card.artScale}
                 artPanX={card.artPanX}
                 artPanY={card.artPanY}
@@ -1482,7 +1535,9 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
           : isValidTarget
           ? 'hover:-translate-y-1.5 z-30 ring-1 ring-[#c69742]/60 shadow-[0_12px_28px_rgba(0,0,0,0.92),0_0_18px_rgba(198,151,66,0.32)] transition-all duration-300'
           : isOnField
-          ? 'hover:z-40'
+          ? fieldHoverScaleDisabled
+            ? ''
+            : 'hover:z-40'
           : 'hover:z-30'
       } ${enlargeActive || fieldHoverZoom || scrollWheelOpen || activeSequencePlaying ? 'z-50' : ''} ${isSpent && isHero ? 'opacity-80 saturate-[0.78]' : ''} ${
         draggable ? 'cursor-grab active:cursor-grabbing' : ''
@@ -1581,7 +1636,11 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
             customArtUrl={card.customArtUrl}
             cachedArtMap={cachedArtMap}
             alt={card.name}
-            className={isHero && !isSpent && !clearPortraitPreview ? 'animate-card-breathe' : ''}
+            className={
+              isHero && !isSpent && !clearPortraitPreview && !fieldHoverZoom && !activeSequencePlaying
+                ? 'animate-card-breathe'
+                : ''
+            }
             artScale={card.artScale}
             artPanX={card.artPanX}
             artPanY={card.artPanY}

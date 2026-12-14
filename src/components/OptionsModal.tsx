@@ -108,7 +108,7 @@ export const OPTIONS_SECTION_INDEX: { id: string; title: string; category: strin
   { id: 'battle-field-sizes', title: 'BATTLE FIELD SIZES', category: 'cat-display', keywords: 'battle field sizes scale slot hero monster hand deck graveyard gap subtitle' },
   { id: 'card-preview-timing', title: 'CARD PREVIEW TIMING', category: 'cat-display', keywords: 'card preview timing hover long hover normal preview right click big preview appear disappear fade subtitle rarity' },
   { id: 'fade-options', title: 'FADE OPTIONS', category: 'cat-display', keywords: 'fade preview hand field timing opacity' },
-  { id: 'card-display', title: 'CARD TEXT & EFFECT BUTTON', category: 'cat-display', keywords: 'card text subtitle disable subtitle hide subtitle name hand field rarity gem crest effect button overlay terrabane text' },
+  { id: 'card-display', title: 'CARD TEXT & EFFECT BUTTON', category: 'cat-display', keywords: 'card text subtitle disable subtitle hide subtitle name hand field rarity gem crest effect button overlay terrabane text field card scale hover spent attacked acted disable hover scale' },
   { id: 'explain-banner', title: 'EXPLAIN BANNER & SCROLL WHEEL', category: 'cat-display', keywords: 'explain banner scroll wheel wheel side shape nameplate hover banner text' },
   { id: 'speed-draw-card', title: 'SPEED DRAW CARD', category: 'cat-speed', keywords: 'speed draw card hand spread timing animation' },
   { id: 'ai-control-speed', title: 'AI CONTROL SPEED', category: 'cat-speed', keywords: 'ai control speed delay summon attack turn enemy' },
@@ -1646,6 +1646,11 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
                   key: 'disableSubtitleInField',
                   label: 'DISABLE SUBTITLE — IN FIELD',
                   desc: 'Hide the subtitle text on battlefield cards, heroes, and field-origin previews.',
+                },
+                {
+                  key: 'disableFieldCardHoverScale',
+                  label: 'DISABLE FIELD CARD SCALE ON HOVER',
+                  desc: 'Field cards stop scaling, lifting and tilting on hover — hovering them does nothing at all. Cards that already acted this turn (spent) never scale on hover either way. Hand cards are unaffected; right-click still opens the big preview.',
                 },
                 {
                   key: 'disableRarityEffectButton',

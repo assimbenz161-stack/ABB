@@ -18,6 +18,7 @@ import { TransformationWebGLOverlay } from './TransformationWebGLOverlay';
 import {
   TERRABANE_LVL2_ATTACK_SEQUENCE_IDS,
   TERRABANE_LVL2_MONOLITH_QUAKE_ID,
+  TERRABANE_XXV_BREAKOUT_ID,
   cardAttackSequenceSpec,
 } from '../game/attackSequences';
 import { GameCard } from './GameCard';
@@ -237,7 +238,7 @@ export const TutorialExtractYShowcase: React.FC<TutorialExtractYShowcaseProps> =
                 <span className="font-bold text-emerald-200">Summon-to-Field</span>
                 <p className="mt-1 text-[#e0d3be] leading-snug">
                   Arrival animation when a card enters the battlefield (e.g. Terrabane Earth Vortex).
-                  Chosen in Abilities Step 5 → Extract Y → Summon.
+                  Chosen in ACTION Step 5 → Extract Y → Summon.
                 </p>
               </div>
               <div className="p-3 rounded bg-[#100d0a] border border-[#4a3622]">
@@ -250,10 +251,30 @@ export const TutorialExtractYShowcase: React.FC<TutorialExtractYShowcaseProps> =
               <div className="p-3 rounded bg-[#100d0a] border border-[#4a3622]">
                 <span className="font-bold text-orange-200">Combat Strike</span>
                 <p className="mt-1 text-[#e0d3be] leading-snug">
-                  Basic attack animation (e.g. Terrabane Hammer Strike). Picked in Abilities Step 4
+                  Basic attack animation (e.g. Terrabane Hammer Strike). Picked in ACTION Step 4
                   (attack mode) and fine-tuned in Step 5.
                 </p>
               </div>
+            </div>
+
+            <div className="rounded-lg border border-emerald-500/45 bg-[#0d1710] p-3.5 space-y-2">
+              <div className="font-display text-xs font-bold text-emerald-300 flex items-center gap-1.5 uppercase tracking-wider">
+                <Sparkles className="w-3.5 h-3.5 text-emerald-300" />
+                Terrabane LVL 1 — Sheet XXV Breakout Strike (new, added — Hammer Strike stays)
+              </div>
+              <p className="text-[11px] text-[#d6e8d8] leading-relaxed">
+                The card <strong>frame never changes</strong>: only the character moves. He raises
+                the hammer, swings out <strong>outside the frame in 3D toward you</strong>, slams,
+                shockwaves — then settles back inside the card. Built from the Sheet XXV pose sheet
+                (pure-black surround → transparent extraction → lossless WebP strip + animated
+                WebP). Pick it in <strong>ACTION → Step 4</strong>; verify it in{' '}
+                <strong>Card Forge → FIELD preview</strong> and ACTION Step 6.
+              </p>
+              <p className="text-[10px] font-display font-bold tracking-wider text-emerald-200">
+                BEST EXTRACT Y RULES: 1) Pure-black sheet + transparent trick 2) Lossless RGBA
+                strip (60fps canvas) + animated WebP 3) Frame preserved — character exits &
+                returns 4) Always check the FIELD preview before equipping
+              </p>
             </div>
 
             <div className="rounded-lg border border-amber-500/40 bg-[#171008] p-3.5 space-y-2">
@@ -287,7 +308,8 @@ export const TutorialExtractYShowcase: React.FC<TutorialExtractYShowcaseProps> =
             </div>
 
             <ol className="list-none space-y-1.5 text-[11.5px] text-[#d6c9b2]">
-              <li><strong className="text-amber-200">Abilities flow:</strong> Character → Level → Wheel ability → Attack mode → Tweak → Play on field preview.</li>
+              <li><strong className="text-amber-200">ACTION flow:</strong> Character → Level → Wheel ability → Attack mode → Tweak (Ability + Ability Animation) → Play on field preview.</li>
+              <li><strong className="text-amber-200">New Extract Y ability?</strong> Generate it from a pure-black pose sheet (transparent trick → lossless WebP strip + animated WebP), keep the frame preserved, then verify it in <strong>Card Forge FIELD preview</strong> before equipping in ACTION Step 4/6.</li>
               <li><strong className="text-amber-200">Battle:</strong> scroll over a field card to rotate wheel slots, click the slot/card to cast; basic attacks play the equipped strike.</li>
               <li><strong className="text-amber-200">Speed guide:</strong> 0.25× slow-motion study, 1.0× normal, up to 3.0× blitz (set in Step 5 tweaks).</li>
             </ol>
@@ -319,7 +341,20 @@ export const TutorialExtractYShowcase: React.FC<TutorialExtractYShowcaseProps> =
               />
             </div>
             <p className="mt-2 text-center text-[11px] text-[#b8aa93]">
-              Terrabane LVL 2 · Attack 1 Monolith Quake (auto-loop reference; Attack 2 previews in Abilities Step 4/6)
+              Terrabane LVL 2 · Attack 1 Monolith Quake (auto-loop reference; Attack 2 previews in ACTION Step 4/6)
+            </p>
+            <div className="relative w-full max-w-[280px] h-[170px] mt-3 rounded-xl overflow-visible flex items-center justify-center bg-[#090b10] border border-emerald-500/40 p-2">
+              <CardAttackSequenceOverlay
+                mode="attack"
+                sequenceId={TERRABANE_XXV_BREAKOUT_ID}
+                loop
+                speed={1}
+                smoothness={85}
+              />
+            </div>
+            <p className="mt-2 text-center text-[11px] text-[#b8aa93]">
+              Terrabane LVL 1 · Sheet XXV Breakout (auto-loop reference — character exits the
+              frame in 3D and returns; equip it in ACTION Step 4)
             </p>
           </div>
         </div>
@@ -355,7 +390,7 @@ export const TutorialExtractYShowcase: React.FC<TutorialExtractYShowcaseProps> =
             <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
             <p className="leading-relaxed">
               Time-saver: build once in Movie Studio, equip to the card, then fine-tune speed and
-              smoothness in Abilities Step 5. Built-in Terrabane/Malakor examples can be re-sliced
+              smoothness in ACTION Step 5. Built-in Terrabane/Malakor examples can be re-sliced
               from their sheets if you ever need a fresh copy.
             </p>
           </div>
@@ -414,7 +449,7 @@ export const TutorialExtractYShowcase: React.FC<TutorialExtractYShowcaseProps> =
             </p>
             <p className="text-[11px] text-[#cbb89a] leading-relaxed">
               Strike animation: equip <strong>Attack 1 · Monolith Quake Slam</strong> or{' '}
-              <strong>Attack 2 · Basalt Cleave Surge</strong> in Abilities Step 4. Both layer
+              <strong>Attack 2 · Basalt Cleave Surge</strong> in ACTION Step 4. Both layer
               Extract Y textures over the Granite Sentinel card without replacing its art.
             </p>
             <p className="text-[11px] text-[#cbb89a] leading-relaxed">

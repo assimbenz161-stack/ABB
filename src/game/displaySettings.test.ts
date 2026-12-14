@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   DEFAULT_CARD_DISPLAY_SETTINGS,
   cardDisplaySettingsFromSettings,
+  isFieldCardHoverScaleDisabled,
   isRarityEffectButtonDisabled,
   shouldShowCardSubtitle,
   shouldShowHandCardName,
@@ -17,12 +18,14 @@ test('cardDisplaySettingsFromSettings defaults to showing subtitles with rarity 
       disableSubtitleInHand: true,
       disableNameInHand: true,
       disableSubtitleInField: true,
+      disableFieldCardHoverScale: true,
       disableRarityEffectButton: true,
     }),
     {
       disableSubtitleInHand: true,
       disableNameInHand: true,
       disableSubtitleInField: true,
+      disableFieldCardHoverScale: true,
       disableRarityEffectButton: true,
     }
   );
@@ -46,6 +49,13 @@ test('shouldShowCardSubtitle honors hand/field toggles independently; previews h
   assert.equal(shouldShowCardSubtitle(undefined, 'preview'), true);
 });
 
+test('isFieldCardHoverScaleDisabled reflects disableFieldCardHoverScale (field card scale on hover)', () => {
+  assert.equal(isFieldCardHoverScaleDisabled({ disableFieldCardHoverScale: true }), true);
+  assert.equal(isFieldCardHoverScaleDisabled({ disableFieldCardHoverScale: false }), false);
+  assert.equal(isFieldCardHoverScaleDisabled(undefined), false);
+  assert.equal(isFieldCardHoverScaleDisabled({}), false);
+});
+
 test('isRarityEffectButtonDisabled reflects the toggle', () => {
   assert.equal(isRarityEffectButtonDisabled({ disableRarityEffectButton: true }), true);
   assert.equal(isRarityEffectButtonDisabled({ disableRarityEffectButton: false }), false);
@@ -64,18 +74,22 @@ test('sanitizeSettings defaults and preserves the new display toggles; card-disp
   assert.equal(fresh.disableSubtitleInHand, false);
   assert.equal(fresh.disableNameInHand, false);
   assert.equal(fresh.disableSubtitleInField, false);
+  assert.equal(fresh.disableFieldCardHoverScale, false);
   assert.equal(fresh.disableRarityEffectButton, false);
   assert.equal(DEFAULT_SETTINGS.disableSubtitleInHand, false);
   assert.equal(DEFAULT_SETTINGS.disableNameInHand, false);
+  assert.equal(DEFAULT_SETTINGS.disableFieldCardHoverScale, false);
   assert.equal(DEFAULT_SETTINGS.optionsSectionsOpen['card-display'], true);
 
   const restored = sanitizeSettings({
     disableSubtitleInHand: true,
     disableNameInHand: true,
+    disableFieldCardHoverScale: true,
     disableRarityEffectButton: true,
   });
   assert.equal(restored.disableSubtitleInHand, true);
   assert.equal(restored.disableNameInHand, true);
   assert.equal(restored.disableSubtitleInField, false);
+  assert.equal(restored.disableFieldCardHoverScale, true);
   assert.equal(restored.disableRarityEffectButton, true);
 });

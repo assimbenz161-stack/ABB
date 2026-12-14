@@ -1773,6 +1773,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   disableSubtitleInHand: false,
   disableNameInHand: false,
   disableSubtitleInField: false,
+  disableFieldCardHoverScale: false,
   disableRarityEffectButton: false,
   optionsSectionsOpen: { ...DEFAULT_OPTIONS_SECTIONS_OPEN },
 };
@@ -1911,6 +1912,7 @@ export function sanitizeSettings(input: unknown): GameSettings {
       disableSubtitleInHand: Boolean(parsed.disableSubtitleInHand),
       disableNameInHand: Boolean(parsed.disableNameInHand),
       disableSubtitleInField: Boolean(parsed.disableSubtitleInField),
+      disableFieldCardHoverScale: Boolean(parsed.disableFieldCardHoverScale),
       disableRarityEffectButton: Boolean(parsed.disableRarityEffectButton),
       optionsSectionsOpen: loadOptionsSectionsOpen(parsed.optionsSectionsOpen),
   };

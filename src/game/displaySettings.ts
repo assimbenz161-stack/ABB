@@ -5,6 +5,9 @@ import type { GameSettings } from '../types/game';
  * - disableSubtitleInHand: hide subtitle text on cards in hand
  * - disableNameInHand: hide the card name text (e.g. "TERRABANE LV1") on hand cards
  * - disableSubtitleInField: hide subtitle text on cards on the field
+ * - disableFieldCardHoverScale: field cards never scale/lift/tilt on hover
+ *   ("FIELD CARD SCALE ON HOVER" off) — hovering a field card is inert and
+ *   never triggers tilt re-renders
  * - disableRarityEffectButton: rarity/crest button no longer toggles the effect
  *   overlay anywhere (hand, field, small/normal/big previews)
  */
@@ -12,6 +15,7 @@ export interface CardDisplaySettings {
   disableSubtitleInHand: boolean;
   disableNameInHand: boolean;
   disableSubtitleInField: boolean;
+  disableFieldCardHoverScale: boolean;
   disableRarityEffectButton: boolean;
 }
 
@@ -19,6 +23,7 @@ export const DEFAULT_CARD_DISPLAY_SETTINGS: CardDisplaySettings = {
   disableSubtitleInHand: false,
   disableNameInHand: false,
   disableSubtitleInField: false,
+  disableFieldCardHoverScale: false,
   disableRarityEffectButton: false,
 };
 
@@ -29,6 +34,7 @@ export function cardDisplaySettingsFromSettings(
     disableSubtitleInHand: Boolean(settings?.disableSubtitleInHand),
     disableNameInHand: Boolean(settings?.disableNameInHand),
     disableSubtitleInField: Boolean(settings?.disableSubtitleInField),
+    disableFieldCardHoverScale: Boolean(settings?.disableFieldCardHoverScale),
     disableRarityEffectButton: Boolean(settings?.disableRarityEffectButton),
   };
 }
@@ -56,6 +62,17 @@ export function shouldShowHandCardName(
   settings: Partial<CardDisplaySettings> | null | undefined
 ): boolean {
   return !settings?.disableNameInHand;
+}
+
+/**
+ * Field cards only: true when "FIELD CARD SCALE ON HOVER" is switched off —
+ * battlefield cards then never scale, lift or tilt on hover, and hovering
+ * them never triggers tilt re-renders.
+ */
+export function isFieldCardHoverScaleDisabled(
+  settings: Partial<CardDisplaySettings> | null | undefined
+): boolean {
+  return Boolean(settings?.disableFieldCardHoverScale);
 }
 
 export function isRarityEffectButtonDisabled(
