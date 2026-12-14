@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Heart, Home, LogOut, Maximize2, Minimize2, Play, RotateCcw, Settings, Skull, Swords, Trophy, X, Zap } from 'lucide-react';
 import type {
@@ -38,6 +38,7 @@ import {
   targetImpactEffectMeta,
 } from '../game/targetImpactVisuals';
 import {
+  DEFAULT_ADVANCED_GRAPHICS,
   formatCombatAttackBanner,
   formatStatDisplay,
   formatWheelAbilityBanner,
@@ -89,6 +90,7 @@ import {
 import { BUNDLED_ART_URLS } from '../data/artRegistry';
 import { POWER_SOCKETS } from '../data/powerSockets';
 import { soundEngine } from '../audio/soundEngine';
+import { BattleScene3D } from '../graphics/BattleScene3D';
 
 interface TacticalBattleViewProps {
   allCards: CardData[];
@@ -395,7 +397,69 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
   const bannerNoticeTimerRef = useRef<number | null>(null);
   const bannerNoticeTokenRef = useRef(0);
 
+  const canvasVfxRef = useRef<BattleVfxHandle | null>(null);
+  const scene3dRef = useRef<BattleVfxHandle | null>(null);
+  const [is3dCardsActive, setIs3dCardsActive] = useState(false);
+  const [is3dSceneActive, setIs3dSceneActive] = useState(false);
+  const advGraphics = settings.advancedGraphics ?? DEFAULT_ADVANCED_GRAPHICS;
+  const advGraphicsRef = useRef(advGraphics);
+  advGraphicsRef.current = advGraphics;
+  const enable3dPipeline =
+    advGraphics.card3dMeshes ||
+    advGraphics.arena3dAtmosphere ||
+    advGraphics.gpuParticles ||
+    advGraphics.handArc3d;
+
+  useEffect(() => {
+    if (!enable3dPipeline) {
+      setIs3dCardsActive(false);
+      setIs3dSceneActive(false);
+    }
+  }, [enable3dPipeline]);
+
+  const handle3dStateChange = useCallback((cardsActive: boolean, sceneActive: boolean) => {
+    setIs3dCardsActive(cardsActive);
+    setIs3dSceneActive(sceneActive);
+  }, []);
+
   const vfxRef = useRef<BattleVfxHandle | null>(null);
+  if (!vfxRef.current) {
+    vfxRef.current = {
+      triggerChargeUp: (payload) => {
+        canvasVfxRef.current?.triggerChargeUp(payload);
+        if (advGraphicsRef.current.gpuParticles) {
+          scene3dRef.current?.triggerChargeUp(payload);
+        }
+      },
+      triggerBeam: (payload) => {
+        canvasVfxRef.current?.triggerBeam(payload);
+        if (advGraphicsRef.current.gpuParticles) {
+          scene3dRef.current?.triggerBeam(payload);
+        }
+      },
+      spawnShockwave: (x, y, color) => {
+        canvasVfxRef.current?.spawnShockwave(x, y, color);
+        if (advGraphicsRef.current.gpuParticles) {
+          scene3dRef.current?.spawnShockwave(x, y, color);
+        }
+      },
+      spawnSummonPuff: (x, y, color, secondary) => {
+        canvasVfxRef.current?.spawnSummonPuff(x, y, color, secondary);
+        if (advGraphicsRef.current.gpuParticles) {
+          scene3dRef.current?.spawnSummonPuff(x, y, color, secondary);
+        }
+      },
+      spawnDrawTrail: (sx, sy, ex, ey, color, secondary) => {
+        canvasVfxRef.current?.spawnDrawTrail(sx, sy, ex, ey, color, secondary);
+        if (advGraphicsRef.current.gpuParticles) {
+          scene3dRef.current?.spawnDrawTrail(sx, sy, ex, ey, color, secondary);
+        }
+      },
+      spawnFloatingText: (x, y, text, color, isCrit) => {
+        canvasVfxRef.current?.spawnFloatingText(x, y, text, color, isCrit);
+      },
+    };
+  }
   const arenaViewportRef = useRef<HTMLElement | null>(null);
   const arenaScrollRef = useRef<HTMLDivElement | null>(null);
   const [arenaViewportSize, setArenaViewportSize] = useState<{ width: number; height: number }>(() =>
@@ -1390,8 +1454,16 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
 
   const summonGrowLifetimeMs = Math.max(0, settings.summonEnlargeDelayMs ?? 150) + 700;
 
-  const cardFromLibrary = (card: CardData) =>
-    allCards.find((candidate) => candidate.id === card.id) ?? card;
+  const cardByIdMap = useMemo(() => {
+    const map = new Map<string, CardData>();
+    for (const candidate of allCards) map.set(candidate.id, candidate);
+    return map;
+  }, [allCards]);
+
+  const cardFromLibrary = useCallback(
+    (card: CardData) => cardByIdMap.get(card.id) ?? card,
+    [cardByIdMap]
+  );
 
   const getUnitActiveMode = (cardKey: string, card: CardData): EffectModeId => {
     const libCard = cardFromLibrary(card);
@@ -3057,8 +3129,37 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
         }}
       />
 
-      {/* Full-Screen 60FPS Canvas VFX Layer */}
-      <BattleVfxCanvas ref={vfxRef} />
+      {/* WebGPU / WebGL2 3D Arena, TSL Card Shaders & GPU Particle Engine */}
+      {enable3dPipeline && (
+        <BattleScene3D
+          ref={scene3dRef}
+          grid={grid}
+          allCards={allCards}
+          cachedArtMap={cachedArtMap}
+          settings={settings}
+          phase={phase}
+          introActive={introActive}
+          selectedAttackerSlot={selectedAttackerSlot}
+          selectedHandIdx={selectedHandIdx}
+          hoveredHandIdx={hoveredHandIdx}
+          hitSlot={hitSlot}
+          attackingSlot={attackingSlot}
+          summoningKeys={summoningKeys}
+          handDrag={handDrag}
+          dragSource={dragSource}
+          playerSlotRefs={playerSlotRefs}
+          enemySlotRefs={enemySlotRefs}
+          handRef={handRef}
+          enemyHandRef={enemyHandRef}
+          playerDeckRef={playerDeckRef}
+          enemyDeckRef={enemyDeckRef}
+          vfxOverlayRef={canvasVfxRef}
+          on3dStateChange={handle3dStateChange}
+        />
+      )}
+
+      {/* Full-Screen 60FPS Canvas VFX & Floating Combat Text Layer */}
+      <BattleVfxCanvas ref={canvasVfxRef} />
 
 
       {/* Discreet Top-Right Return-To-Menu Edge Hot-Zone (auto-shows/hides on hover) */}
@@ -3338,6 +3439,7 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
                   targetColor={selectedTargetColor}
                   isSpent={unit.hasAttacked}
                   isDraggingActive={isDraggingActive}
+                  hideBaseCardFor3D={is3dCardsActive && is3dSceneActive}
                   animState={
                     heroRevealActive && idx === 4
                       ? 'summon'
@@ -3530,6 +3632,7 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
                     dragSource.slot !== idx
                   }
                   isDraggingActive={isDraggingActive}
+                  hideBaseCardFor3D={is3dCardsActive && is3dSceneActive}
                   draggable={phase === 'player' && !isPaused && !resultSnapshot}
                   onDragStart={(e) => {
                     closeHoverImmediately();
@@ -3933,6 +4036,7 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
                   isSelected={selectedHandIdx === idx}
                   isDragOrigin={dragSource?.type === 'hand' && dragSource.index === idx}
                   isDraggingActive={isDraggingActive}
+                  hideBaseCardFor3D={is3dCardsActive && is3dSceneActive}
                   effectOpen={Boolean(effectOpenKeys[hKey])}
                   draggable={false}
                   onDragStart={(e) => {

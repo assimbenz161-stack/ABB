@@ -2521,12 +2521,36 @@ export interface CharacterAbilityPreset {
   abilitySequence?: CardAbilitySequenceId;
   abilitySpeed?: number;
   abilitySmoothness?: number;
+  customAbilityGifUrl?: string;
+  customAbilityStripUrl?: string;
+  customAbilityFrameCount?: number;
+  customAbilityReplacesCard?: boolean;
+  customAbilityBoxWidthPct?: number;
+  customAbilityBoxHeightPct?: number;
+  customAbilityCenterLeftPct?: number;
+  customAbilityCenterTopPct?: number;
   summonSequence?: CardSummonSequenceId;
   summonSpeed?: number;
   summonSmoothness?: number;
+  customSummonGifUrl?: string;
+  customSummonStripUrl?: string;
+  customSummonFrameCount?: number;
+  customSummonReplacesCard?: boolean;
+  customSummonBoxWidthPct?: number;
+  customSummonBoxHeightPct?: number;
+  customSummonCenterLeftPct?: number;
+  customSummonCenterTopPct?: number;
   attackSequence?: CardAttackSequenceId;
   attackSpeed?: number;
   attackSmoothness?: number;
+  customAttackGifUrl?: string;
+  customAttackStripUrl?: string;
+  customAttackFrameCount?: number;
+  customAttackReplacesCard?: boolean;
+  customAttackBoxWidthPct?: number;
+  customAttackBoxHeightPct?: number;
+  customAttackCenterLeftPct?: number;
+  customAttackCenterTopPct?: number;
   updatedAt: number;
   isAutoSaved?: boolean;
   isBuiltIn?: boolean;
@@ -2936,14 +2960,69 @@ export interface GameSettings {
    * even when this is false. Default false (feature stays on).
    */
   disableFieldCardHoverScale?: boolean;
-  /**
-   * When true, the rarity/crest button no longer toggles the card effect overlay anywhere
+  /** When true, the rarity/crest button no longer toggles the card effect overlay anywhere
    * (hand, field, small hover preview, normal long-hover preview, big right-click preview).
    * The button renders inert and the effect overlay stays closed. Default false.
    */
   disableRarityEffectButton?: boolean;
+  /** High-fidelity 3D WebGPU / WebGL2 rendering & shader pipeline settings (configured in Advanced Options). */
+  advancedGraphics?: AdvancedGraphicsSettings;
   /** Open/closed state of each collapsible Options block, saved by block id. */
   optionsSectionsOpen: Record<string, boolean>;
+}
+
+export type GraphicsQualityPreset = 'low' | 'medium' | 'high' | 'ultra' | 'max';
+export type RendererBackendPreference = 'auto' | 'webgpu' | 'webgl2';
+export type ShadowQualityLevel = 'off' | 'low' | 'medium' | 'high' | 'ultra';
+export type TargetFpsLimit = 30 | 60 | 120 | 144 | 0;
+
+export interface AdvancedGraphicsSettings {
+  /** Active quality preset ('max' enables max graphics + uncapped max FPS). */
+  preset: GraphicsQualityPreset;
+  /** Preferred rendering API ('auto' prefers WebGPU with seamless WebGL 2 fallback). */
+  rendererBackend: RendererBackendPreference;
+  /** Frame rate cap in FPS; 0 means Uncapped / Monitor Max Refresh. */
+  targetFps: TargetFpsLimit;
+  /** Adaptive devicePixelRatio ceiling (1.0 - 3.0). */
+  maxPixelRatio: number;
+  /** Hardware MSAA / anti-aliasing. */
+  antialias: boolean;
+  /** Soft directional shadow map quality. */
+  shadowQuality: ShadowQualityLevel;
+  /** Selective HDR Bloom post-processing pass. */
+  hdrBloom: boolean;
+  /** HDR Bloom intensity (0.0 - 2.5). */
+  bloomStrength: number;
+  /** HDR Bloom luminance threshold (0.3 - 1.2). */
+  bloomThreshold: number;
+  /** ACES Filmic tone mapping exposure (0.6 - 1.8). */
+  toneMappingExposure: number;
+  /** Physically-based studio environment reflections (IBL). */
+  envReflections: boolean;
+  /** Dark-fantasy 3D carved arena, monoliths, torch lights & atmospheric fog. */
+  arena3dAtmosphere: boolean;
+  /** Render beveled 3D card meshes with metallic/stone/energy rarity borders & embossed backs. */
+  card3dMeshes: boolean;
+  /** Depth factor for cursor/tilt parallax inside the 3D card art window (0.0 - 2.0). */
+  cardParallaxDepth: number;
+  /** Holographic / Foil iridescence & animated light sweeps on Rare/Epic/Legendary cards. */
+  foilIridescence: boolean;
+  /** Foil shimmer intensity multiplier (0.0 - 2.0). */
+  foilIntensity: number;
+  /** Animated Dissolve / Burn / Shatter shader when cards are destroyed, discarded, or transformed. */
+  dissolveShaders: boolean;
+  /** Procedural edge glow shaders for playable cards, valid targets, active buffs & affinity. */
+  edgeGlowShaders: boolean;
+  /** 3D Bezier hand-fanning physics & glowing 3D targeting spline/reticle when dragging. */
+  handArc3d: boolean;
+  /** GPU-accelerated 3D particle emitters, shockwaves & volumetric spell beams. */
+  gpuParticles: boolean;
+  /** GPU particle density multiplier (0.25 - 2.0). */
+  particleDensity: number;
+  /** Impact camera micro-shake & slam curve intensity (0.0 - 2.0). */
+  cameraMicroShake: number;
+  /** Support KTX2 / Basis GPU-compressed textures alongside WebP assets. */
+  ktx2Compression: boolean;
 }
 
 export interface BattleStatsSnapshot {

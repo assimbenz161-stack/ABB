@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowLeft,
+  Bookmark,
   Check,
   Download,
   Film,
@@ -10,7 +12,6 @@ import {
   Play,
   RotateCcw,
   Scissors,
-  Search,
   Sparkles,
   Sword,
   Upload,
@@ -24,13 +25,9 @@ import type {
 } from '../types/game';
 import { BattleCardTile } from './BattleCardTile';
 import { CardAttackSequenceOverlay } from './CardAttackSequenceOverlay';
-import { FantasyArt } from './FantasyArt';
 import { BUNDLED_ART_URLS } from '../data/artRegistry';
 import {
   ABILITY_EXTRACT_Y_PRESETS,
-  CARD_ABILITY_SEQUENCE_OPTIONS,
-  CARD_ATTACK_SEQUENCE_OPTIONS,
-  CARD_SUMMON_SEQUENCE_OPTIONS,
   DEFAULT_CARD_ABILITY_SMOOTHNESS,
   DEFAULT_CARD_ATTACK_SMOOTHNESS,
   DEFAULT_CARD_ATTACK_SPEED,
@@ -38,36 +35,46 @@ import {
   MALAKOR_ATTACK_EXAMPLES,
   SUMMON_EXTRACT_Y_PRESETS,
   TERRABANE_ATTACK_SHEET_URL,
+  type ActionMovieHandoff,
   type ExtractYAbilityExamplePreset,
   type ExtractYSummonExamplePreset,
   type MalakorAttackExamplePreset,
-  abilitySequenceIdsForCard,
-  attackSequenceIdsForCard,
+  type MovieEditorPresetSeed,
   buildMalakorDefaultExtractYCard,
   buildTerrabaneDefaultExtractYCard,
+  cardAbilitySequenceSpec,
+  cardAttackSequenceSpec,
+  cardSummonSequenceSpec,
   clampAttackSmoothness,
-  summonSequenceIdsForCard,
   clampAttackSpeed,
   resolveCardAbilityPlayback,
   resolveCardAbilitySequenceId,
   resolveCardAttackPlayback,
-  resolveCardAttackSequenceId,
   resolveCardSummonPlayback,
   resolveCardSummonSequenceId,
+  resolveMovieEditorPresetForSequence,
 } from '../game/attackSequences';
 import {
   DEFAULT_CUTOUT_OPTIONS,
   encodeExtractYWebpPackage,
+  framesToHorizontalStripDataUrl,
   sliceImageToTransparentFrames,
   type CutoutOptions,
   type SlicedSheetFrame,
 } from '../game/spriteSheetToGif';
+import {
+  saveNamedCharacterAbilityPreset,
+  upsertAutoSavedCharacterPreset,
+} from '../game/cardLogic';
 import { soundEngine } from '../audio/soundEngine';
 
 interface LibraryMovieStudioProps {
   cards: CardData[];
   cachedArtMap: Record<string, string>;
   onUpdateCard?: (card: CardData) => void;
+  onPresetsChanged?: () => void;
+  handoff?: ActionMovieHandoff | null;
+  onBackToAction?: () => void;
 }
 
 const GRID_PRESETS: { label: string; cols: number; rows: number }[] = [
@@ -87,10 +94,14 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
   cards,
   cachedArtMap,
   onUpdateCard,
+  onPresetsChanged,
+  handoff = null,
+  onBackToAction,
 }) => {
-  // ---------------- Part A: HD Sprite Sheet Slicer, 60fps Video Preview & GIF Converter ----------------
+  // ---------------- Part A: HD Sprite Sheet Slicer, 60fps Video Preview & WebP Converter ----------------
   const [sheetSrc, setSheetSrc] = useState<string>(SUMMON_EXTRACT_Y_PRESETS[0].sheetUrl);
   const [sheetName, setSheetName] = useState<string>('Malakor v1 — Caldera Portal Summon (HD)');
+  const [sheetNaturalRatio, setSheetNaturalRatio] = useState<number>(0.75);
   const [cols, setCols] = useState<number>(SUMMON_EXTRACT_Y_PRESETS[0].slicerPreset.cols);
   const [rows, setRows] = useState<number>(SUMMON_EXTRACT_Y_PRESETS[0].slicerPreset.rows);
   const [maxFrameDim, setMaxFrameDim] = useState<number>(440);
@@ -100,31 +111,46 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
   const [sheetBottomPct, setSheetBottomPct] = useState<number>(
     SUMMON_EXTRACT_Y_PRESETS[0].slicerPreset.sheetBottomPct ?? 3.5
   );
+  const [sheetLeftPct, setSheetLeftPct] = useState<number>(
+    SUMMON_EXTRACT_Y_PRESETS[0].slicerPreset.sheetLeftPct ?? 0
+  );
+  const [sheetRightPct, setSheetRightPct] = useState<number>(
+    SUMMON_EXTRACT_Y_PRESETS[0].slicerPreset.sheetRightPct ?? 0
+  );
   const [topTrimPct, setTopTrimPct] = useState<number>(
     SUMMON_EXTRACT_Y_PRESETS[0].slicerPreset.topTrimPct ?? 2
   );
   const [bottomTrimPct, setBottomTrimPct] = useState<number>(
     SUMMON_EXTRACT_Y_PRESETS[0].slicerPreset.bottomTrimPct ?? 0
   );
-  const [sideTrimPct, setSideTrimPct] = useState<number>(
-    SUMMON_EXTRACT_Y_PRESETS[0].slicerPreset.sideTrimPct ?? 2
+  const [leftTrimPct, setLeftTrimPct] = useState<number>(
+    SUMMON_EXTRACT_Y_PRESETS[0].slicerPreset.leftTrimPct ??
+      SUMMON_EXTRACT_Y_PRESETS[0].slicerPreset.sideTrimPct ??
+      2
+  );
+  const [rightTrimPct, setRightTrimPct] = useState<number>(
+    SUMMON_EXTRACT_Y_PRESETS[0].slicerPreset.rightTrimPct ??
+      SUMMON_EXTRACT_Y_PRESETS[0].slicerPreset.sideTrimPct ??
+      2
   );
   const [autoCropBounds, setAutoCropBounds] = useState<boolean>(true);
   const [cutout, setCutout] = useState<CutoutOptions>(
     SUMMON_EXTRACT_Y_PRESETS[0].slicerPreset.cutout
   );
   const [showSliceGridOverlay, setShowSliceGridOverlay] = useState<boolean>(false);
+  const [sheetModified, setSheetModified] = useState<boolean>(false);
 
   const [slicedFrames, setSlicedFrames] = useState<SlicedSheetFrame[]>([]);
   const [enabledIndices, setEnabledIndices] = useState<number[]>([]);
   const [slicingBusy, setSlicingBusy] = useState(false);
 
+  // Unified speed, smoothness & target role synchronized across Panels 1, 2, and 3
   const [gifSpeed, setGifSpeed] = useState<number>(1.0);
   const [gifSmoothness, setGifSmoothness] = useState<number>(DEFAULT_CARD_SUMMON_SMOOTHNESS);
   const [gifPlaying, setGifPlaying] = useState<boolean>(true);
   const [previewRenderMode, setPreviewRenderMode] = useState<'video' | 'webp'>('video');
 
-  // Extract Y card-replacement & alignment options
+  // Extract Y card-replacement & alignment options (live-synced between Panel 2 and Panel 3)
   const [installRole, setInstallRole] = useState<'summon' | 'attack' | 'ability'>('summon');
   const [customReplacesCard, setCustomReplacesCard] = useState<boolean>(true);
   const [customBoxWidthPct, setCustomBoxWidthPct] = useState<number>(
@@ -161,6 +187,20 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
   const loadedImgRef = useRef<HTMLImageElement | null>(null);
   const videoPreviewCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const cachedFrameCanvasesRef = useRef<HTMLCanvasElement[]>([]);
+  const sheetEditedRef = useRef<boolean>(false);
+  const hasFreshBakeRef = useRef<boolean>(false);
+
+  const markSheetModified = () => {
+    sheetEditedRef.current = true;
+    hasFreshBakeRef.current = false;
+    setSheetModified(true);
+    setConvertedWebpUrl(null);
+    setConvertedStripUrl(null);
+    setConvertedWebmUrl(null);
+    setConvertedWebpByteSize(0);
+    setPreviewRenderMode('video');
+    setCardSaveNotice(null);
+  };
 
   const resliceImage = (
     img: HTMLImageElement,
@@ -169,9 +209,12 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
     nextMaxDim = maxFrameDim,
     nextSheetTop = sheetTopPct,
     nextSheetBottom = sheetBottomPct,
+    nextSheetLeft = sheetLeftPct,
+    nextSheetRight = sheetRightPct,
     nextTopTrim = topTrimPct,
     nextBottomTrim = bottomTrimPct,
-    nextSideTrim = sideTrimPct,
+    nextLeftTrim = leftTrimPct,
+    nextRightTrim = rightTrimPct,
     nextAutoCrop = autoCropBounds,
     nextCutout = cutout
   ) => {
@@ -183,18 +226,17 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
         maxFrameDim: nextMaxDim,
         sheetTopPct: nextSheetTop,
         sheetBottomPct: nextSheetBottom,
+        sheetLeftPct: nextSheetLeft,
+        sheetRightPct: nextSheetRight,
         topTrimPct: nextTopTrim,
         bottomTrimPct: nextBottomTrim,
-        sideTrimPct: nextSideTrim,
+        leftTrimPct: nextLeftTrim,
+        rightTrimPct: nextRightTrim,
         autoCropBounds: nextAutoCrop,
         cutout: nextCutout,
       });
       setSlicedFrames(frames);
       setEnabledIndices(frames.map((f) => f.index));
-      setConvertedWebpUrl(null);
-      setConvertedStripUrl(null);
-      setConvertedWebmUrl(null);
-      setConvertedWebpByteSize(0);
       setMovieError(null);
     } catch {
       setMovieError('Could not slice sheet image. Check dimensions or image format.');
@@ -204,13 +246,21 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
   };
 
   useEffect(() => {
-    if (!sheetSrc) return;
+    if (!sheetSrc) {
+      loadedImgRef.current = null;
+      setSlicedFrames([]);
+      setEnabledIndices([]);
+      return;
+    }
     let cancelled = false;
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => {
       if (cancelled) return;
       loadedImgRef.current = img;
+      setSheetNaturalRatio(
+        (img.naturalWidth || img.width || 3) / Math.max(1, img.naturalHeight || img.height || 4)
+      );
       resliceImage(
         img,
         cols,
@@ -218,9 +268,12 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
         maxFrameDim,
         sheetTopPct,
         sheetBottomPct,
+        sheetLeftPct,
+        sheetRightPct,
         topTrimPct,
         bottomTrimPct,
-        sideTrimPct,
+        leftTrimPct,
+        rightTrimPct,
         autoCropBounds,
         cutout
       );
@@ -245,9 +298,12 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
       maxFrameDim,
       sheetTopPct,
       sheetBottomPct,
+      sheetLeftPct,
+      sheetRightPct,
       topTrimPct,
       bottomTrimPct,
-      sideTrimPct,
+      leftTrimPct,
+      rightTrimPct,
       autoCropBounds,
       cutout
     );
@@ -258,9 +314,12 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
     maxFrameDim,
     sheetTopPct,
     sheetBottomPct,
+    sheetLeftPct,
+    sheetRightPct,
     topTrimPct,
     bottomTrimPct,
-    sideTrimPct,
+    leftTrimPct,
+    rightTrimPct,
     autoCropBounds,
     cutout,
   ]);
@@ -269,6 +328,13 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
     () => slicedFrames.filter((f) => enabledIndices.includes(f.index)),
     [slicedFrames, enabledIndices]
   );
+
+  const liveCroppedStripUrl = useMemo(() => {
+    if (!sheetModified || activeFrames.length === 0 || typeof document === 'undefined') {
+      return null;
+    }
+    return framesToHorizontalStripDataUrl(activeFrames, 'image/webp', 0.9) || null;
+  }, [sheetModified, activeFrames]);
 
   // Build reusable offscreen canvases for zero-alloc 60fps smoothstep preview & WebM recording
   useEffect(() => {
@@ -393,6 +459,7 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
     reader.onload = () => {
       if (typeof reader.result === 'string') {
         soundEngine.playCardOverlay();
+        markSheetModified();
         setSheetName(file.name.replace(/\.[^.]+$/, '') || 'Custom Sheet');
         setSheetSrc(reader.result);
         setMovieNotice(`Loaded "${file.name}" into HD sheet slicer.`);
@@ -404,6 +471,7 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
   const handleLoadMalakorSheet = (example: MalakorAttackExamplePreset) => {
     soundEngine.playClick();
     const p = example.slicerPreset;
+    markSheetModified();
     setSheetName(`Malakor v1 #${example.exampleNumber} — ${example.title}`);
     setInstallRole('attack');
     setCols(p.cols);
@@ -411,9 +479,12 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
     setMaxFrameDim(440);
     setSheetTopPct(p.sheetTopPct ?? 0);
     setSheetBottomPct(p.sheetBottomPct ?? 0);
+    setSheetLeftPct(p.sheetLeftPct ?? 0);
+    setSheetRightPct(p.sheetRightPct ?? 0);
     setTopTrimPct(p.topTrimPct ?? 0);
     setBottomTrimPct(p.bottomTrimPct ?? 0);
-    setSideTrimPct(p.sideTrimPct ?? 2);
+    setLeftTrimPct(p.leftTrimPct ?? p.sideTrimPct ?? 2);
+    setRightTrimPct(p.rightTrimPct ?? p.sideTrimPct ?? 2);
     setAutoCropBounds(Boolean(p.autoCropBounds));
     setCutout({ ...p.cutout });
     setGifSpeed(example.recommendedSpeed);
@@ -430,6 +501,7 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
   const handleLoadSummonSheet = (preset: ExtractYSummonExamplePreset) => {
     soundEngine.playClick();
     const p = preset.slicerPreset;
+    markSheetModified();
     setSheetName(`${preset.title} (HD Video)`);
     setInstallRole('summon');
     setCols(p.cols);
@@ -437,9 +509,12 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
     setMaxFrameDim(p.maxFrameDim ?? 440);
     setSheetTopPct(p.sheetTopPct ?? 1.5);
     setSheetBottomPct(p.sheetBottomPct ?? 3.5);
+    setSheetLeftPct(p.sheetLeftPct ?? 0);
+    setSheetRightPct(p.sheetRightPct ?? 0);
     setTopTrimPct(p.topTrimPct ?? 1);
     setBottomTrimPct(p.bottomTrimPct ?? 0);
-    setSideTrimPct(p.sideTrimPct ?? 2);
+    setLeftTrimPct(p.leftTrimPct ?? p.sideTrimPct ?? 2);
+    setRightTrimPct(p.rightTrimPct ?? p.sideTrimPct ?? 2);
     setAutoCropBounds(Boolean(p.autoCropBounds));
     setCutout({ ...p.cutout });
     setGifSpeed(preset.recommendedSpeed);
@@ -456,6 +531,7 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
   const handleLoadAbilitySheet = (preset: ExtractYAbilityExamplePreset) => {
     soundEngine.playClick();
     const p = preset.slicerPreset;
+    markSheetModified();
     setSheetName(`${preset.title} (Prepare & Draw HD)`);
     setInstallRole('ability');
     setCols(p.cols);
@@ -463,9 +539,12 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
     setMaxFrameDim(p.maxFrameDim ?? 448);
     setSheetTopPct(p.sheetTopPct ?? 0);
     setSheetBottomPct(p.sheetBottomPct ?? 0);
+    setSheetLeftPct(p.sheetLeftPct ?? 0);
+    setSheetRightPct(p.sheetRightPct ?? 0);
     setTopTrimPct(p.topTrimPct ?? 0);
     setBottomTrimPct(p.bottomTrimPct ?? 0);
-    setSideTrimPct(p.sideTrimPct ?? 0);
+    setLeftTrimPct(p.leftTrimPct ?? p.sideTrimPct ?? 0);
+    setRightTrimPct(p.rightTrimPct ?? p.sideTrimPct ?? 0);
     setAutoCropBounds(Boolean(p.autoCropBounds));
     setCutout({ ...p.cutout });
     setGifSpeed(preset.recommendedSpeed);
@@ -481,6 +560,7 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
 
   const handleLoadTerrabaneSheet = () => {
     soundEngine.playClick();
+    markSheetModified();
     setSheetName('Terrabane 6-Stage Strike Sheet');
     setInstallRole('attack');
     setCols(2);
@@ -488,9 +568,12 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
     setMaxFrameDim(440);
     setSheetTopPct(0);
     setSheetBottomPct(0);
+    setSheetLeftPct(0);
+    setSheetRightPct(0);
     setTopTrimPct(8);
     setBottomTrimPct(4);
-    setSideTrimPct(2);
+    setLeftTrimPct(2);
+    setRightTrimPct(2);
     setAutoCropBounds(false);
     setCutout(DEFAULT_CUTOUT_OPTIONS);
     setCustomReplacesCard(true);
@@ -504,6 +587,9 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
 
   const handleToggleFrame = (frameIndex: number) => {
     soundEngine.playClick();
+    sheetEditedRef.current = true;
+    hasFreshBakeRef.current = false;
+    setSheetModified(true);
     setEnabledIndices((prev) => {
       if (prev.includes(frameIndex)) {
         if (prev.length <= 1) return prev;
@@ -512,7 +598,10 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
       return [...prev, frameIndex].sort((a, b) => a - b);
     });
     setConvertedWebpUrl(null);
+    setConvertedStripUrl(null);
     setConvertedWebmUrl(null);
+    setPreviewRenderMode('video');
+    setCardSaveNotice(null);
   };
 
   const handleBuildExtractYWebpPackage = () => {
@@ -536,6 +625,9 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
           throw new Error('No animation frames available to package into WebP.');
         }
 
+        hasFreshBakeRef.current = true;
+        sheetEditedRef.current = false;
+        setSheetModified(false);
         setConvertedWebpUrl(pkg.animatedWebpUrl);
         setConvertedStripUrl(pkg.webpStripUrl);
         setConvertedFrameCount(pkg.frameCount);
@@ -617,8 +709,7 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
     [cards]
   );
 
-  const [cardSearch, setCardSearch] = useState('');
-  // Movie tab remembers its own last chosen card (independent of Abilities/Forge).
+  // Movie tab remembers its last active card/channel (updated seamlessly via ACTION -> MOVIE handoff).
   const [selectedCardId, setSelectedCardId] = useState<string>(() => {
     try {
       const saved = localStorage.getItem('abyssal_movie_last_card_v1');
@@ -642,36 +733,25 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
     } catch {}
   }, [selectedCard?.id]);
 
-  // Character-scoped tuner sequences (+ freshly built WebP counts as available custom).
-  const movieSummonOptions = useMemo(() => {
-    const allowed = new Set<CardSummonSequenceId>(summonSequenceIdsForCard(selectedCard));
-    if (convertedWebpUrl || convertedStripUrl) allowed.add('custom-movie-summon');
-    return CARD_SUMMON_SEQUENCE_OPTIONS.filter((o) => allowed.has(o.id));
-  }, [selectedCard, convertedWebpUrl, convertedStripUrl]);
-  const movieAbilityOptions = useMemo(() => {
-    const allowed = new Set<CardAbilitySequenceId>(abilitySequenceIdsForCard(selectedCard));
-    if (convertedWebpUrl || convertedStripUrl) allowed.add('custom-movie-ability');
-    return CARD_ABILITY_SEQUENCE_OPTIONS.filter((o) => allowed.has(o.id));
-  }, [selectedCard, convertedWebpUrl, convertedStripUrl]);
-  const movieAttackOptions = useMemo(() => {
-    const allowed = new Set<CardAttackSequenceId>(attackSequenceIdsForCard(selectedCard));
-    if (convertedWebpUrl || convertedStripUrl) allowed.add('custom-movie-gif');
-    return CARD_ATTACK_SEQUENCE_OPTIONS.filter((o) => allowed.has(o.id));
-  }, [selectedCard, convertedWebpUrl, convertedStripUrl]);
+  // Synchronize Panel 2 and Panel 3 via unified speed, smoothness & target role
+  const cardTuneRole = installRole;
+  const setCardTuneRole = setInstallRole;
+  const cardSpeed = gifSpeed;
+  const setCardSpeed = setGifSpeed;
+  const cardSmoothness = gifSmoothness;
+  const setCardSmoothness = setGifSmoothness;
 
-  const [cardTuneRole, setCardTuneRole] = useState<'summon' | 'ability' | 'attack'>('summon');
   const [cardSeqId, setCardSeqId] = useState<CardAttackSequenceId>('none');
   const [cardSummonSeqId, setCardSummonSeqId] = useState<CardSummonSequenceId>('none');
   const [cardAbilitySeqId, setCardAbilitySeqId] = useState<CardAbilitySequenceId>('none');
-  const [cardSpeed, setCardSpeed] = useState<number>(DEFAULT_CARD_ATTACK_SPEED);
-  const [cardSmoothness, setCardSmoothness] = useState<number>(
-    DEFAULT_CARD_SUMMON_SMOOTHNESS
-  );
   const [cardStagePlaying, setCardStagePlaying] = useState<boolean>(true);
   const [cardStageLoop, setCardStageLoop] = useState<boolean>(true);
   const [cardReplayKey, setCardReplayKey] = useState<number>(1);
   const [cardBgMode, setCardBgMode] = useState<'arena' | 'checker'>('arena');
   const [cardSaveNotice, setCardSaveNotice] = useState<string | null>(null);
+  const [presetNameDraft, setPresetNameDraft] = useState<string>('');
+  const lastHandledHandoffIdRef = useRef<number | null>(null);
+  const hasInitializedFromCardRef = useRef<boolean>(false);
 
   const terrabaneV2Card = useMemo(
     () =>
@@ -679,52 +759,134 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
     [cards]
   );
 
-  useEffect(() => {
-    if (!selectedCard) return;
-    setCardSeqId(resolveCardAttackSequenceId(selectedCard));
-    setCardSummonSeqId(resolveCardSummonSequenceId(selectedCard));
-    setCardAbilitySeqId(resolveCardAbilitySequenceId(selectedCard));
-    if (cardTuneRole === 'summon') {
-      setCardSpeed(clampAttackSpeed(selectedCard.summonSpeed));
-      setCardSmoothness(
-        clampAttackSmoothness(selectedCard.summonSmoothness ?? DEFAULT_CARD_SUMMON_SMOOTHNESS)
-      );
-      if (selectedCard.customSummonReplacesCard !== undefined) {
-        setCustomReplacesCard(Boolean(selectedCard.customSummonReplacesCard));
-      }
-      if (selectedCard.customSummonBoxWidthPct) setCustomBoxWidthPct(selectedCard.customSummonBoxWidthPct);
-      if (selectedCard.customSummonBoxHeightPct) setCustomBoxHeightPct(selectedCard.customSummonBoxHeightPct);
-      if (selectedCard.customSummonCenterLeftPct) setCustomCenterLeftPct(selectedCard.customSummonCenterLeftPct);
-      if (selectedCard.customSummonCenterTopPct) setCustomCenterTopPct(selectedCard.customSummonCenterTopPct);
-    } else if (cardTuneRole === 'ability') {
-      setCardSpeed(clampAttackSpeed(selectedCard.abilitySpeed));
-      setCardSmoothness(
-        clampAttackSmoothness(selectedCard.abilitySmoothness ?? DEFAULT_CARD_ABILITY_SMOOTHNESS)
-      );
-      if (selectedCard.customAbilityReplacesCard !== undefined) {
-        setCustomReplacesCard(Boolean(selectedCard.customAbilityReplacesCard));
-      }
-      if (selectedCard.customAbilityBoxWidthPct) setCustomBoxWidthPct(selectedCard.customAbilityBoxWidthPct);
-      if (selectedCard.customAbilityBoxHeightPct) setCustomBoxHeightPct(selectedCard.customAbilityBoxHeightPct);
-      if (selectedCard.customAbilityCenterLeftPct) setCustomCenterLeftPct(selectedCard.customAbilityCenterLeftPct);
-      if (selectedCard.customAbilityCenterTopPct) setCustomCenterTopPct(selectedCard.customAbilityCenterTopPct);
+  const applyPresetSeedToAllPanels = (
+    targetCard: CardData,
+    seed: MovieEditorPresetSeed,
+    overrides?: { speed?: number; smoothness?: number; notice?: string }
+  ) => {
+    sheetEditedRef.current = false;
+    hasFreshBakeRef.current = false;
+    setSheetModified(false);
+
+    setSelectedCardId(targetCard.id);
+    setInstallRole(seed.channel);
+
+    const resolveAtk =
+      seed.channel === 'attack'
+        ? (seed.sequenceId as CardAttackSequenceId)
+        : (targetCard.attackSequence ?? 'none');
+    const resolveSum =
+      seed.channel === 'summon'
+        ? (seed.sequenceId as CardSummonSequenceId)
+        : (targetCard.summonSequence ?? 'none');
+    const resolveAbi =
+      seed.channel === 'ability'
+        ? (seed.sequenceId as CardAbilitySequenceId)
+        : (targetCard.abilitySequence ?? 'none');
+
+    setCardSeqId(resolveAtk);
+    setCardSummonSeqId(resolveSum);
+    setCardAbilitySeqId(resolveAbi);
+
+    const nextSpeed = clampAttackSpeed(overrides?.speed ?? seed.speed);
+    const nextSmooth = clampAttackSmoothness(overrides?.smoothness ?? seed.smoothness);
+    setGifSpeed(nextSpeed);
+    setGifSmoothness(nextSmooth);
+
+    setCustomReplacesCard(seed.replacesCard);
+    setCustomBoxWidthPct(seed.boxWidthPct);
+    setCustomBoxHeightPct(seed.boxHeightPct);
+    setCustomCenterLeftPct(seed.centerLeftPct);
+    setCustomCenterTopPct(seed.centerTopPct);
+
+    const sp = seed.slicerParams;
+    setCols(sp.cols);
+    setRows(sp.rows);
+    setMaxFrameDim(sp.maxFrameDim ?? 448);
+    setSheetTopPct(sp.sheetTopPct ?? 0);
+    setSheetBottomPct(sp.sheetBottomPct ?? 0);
+    setSheetLeftPct(sp.sheetLeftPct ?? 0);
+    setSheetRightPct(sp.sheetRightPct ?? 0);
+    setTopTrimPct(sp.topTrimPct ?? 0);
+    setBottomTrimPct(sp.bottomTrimPct ?? 0);
+    setLeftTrimPct(sp.leftTrimPct ?? sp.sideTrimPct ?? 0);
+    setRightTrimPct(sp.rightTrimPct ?? sp.sideTrimPct ?? 0);
+    setAutoCropBounds(Boolean(sp.autoCropBounds));
+    setCutout({ ...sp.cutout });
+
+    setConvertedWebpUrl(seed.gifUrl);
+    setConvertedStripUrl(seed.stripUrl);
+    setConvertedFrameCount(seed.frameCount);
+    setConvertedWebmUrl(null);
+    setConvertedWebpByteSize(0);
+    setPreviewRenderMode(seed.sheetUrl ? 'video' : seed.gifUrl ? 'webp' : 'video');
+
+    if (seed.sheetUrl) {
+      setSheetName(`${targetCard.name} · ${seed.sequenceLabel}`);
+      setSheetSrc(seed.sheetUrl);
     } else {
-      setCardSpeed(clampAttackSpeed(selectedCard.attackSpeed));
-      setCardSmoothness(clampAttackSmoothness(selectedCard.attackSmoothness));
-      if (selectedCard.customAttackReplacesCard !== undefined) {
-        setCustomReplacesCard(Boolean(selectedCard.customAttackReplacesCard));
-      }
-      if (selectedCard.customAttackBoxWidthPct) setCustomBoxWidthPct(selectedCard.customAttackBoxWidthPct);
-      if (selectedCard.customAttackBoxHeightPct) setCustomBoxHeightPct(selectedCard.customAttackBoxHeightPct);
-      if (selectedCard.customAttackCenterLeftPct) setCustomCenterLeftPct(selectedCard.customAttackCenterLeftPct);
-      if (selectedCard.customAttackCenterTopPct) setCustomCenterTopPct(selectedCard.customAttackCenterTopPct);
+      setSheetName(`${targetCard.name} · ${seed.sequenceLabel}`);
+      setSheetSrc('');
+      loadedImgRef.current = null;
+      setSlicedFrames([]);
+      setEnabledIndices([]);
     }
+
+    if (overrides?.notice) {
+      setMovieNotice(overrides.notice);
+    }
+    setCardStagePlaying(true);
+    setCardReplayKey((k) => k + 1);
     setCardSaveNotice(null);
-  }, [selectedCard, cardTuneRole]);
+  };
+
+  // Workstation Handoff: when ACTION sends an animation to MOVIE, spread all settings into all 3 panels
+  useEffect(() => {
+    if (!handoff || lastHandledHandoffIdRef.current === handoff.requestId) return;
+    const targetCard = cards.find((c) => c.id === handoff.cardId);
+    if (!targetCard) return;
+    lastHandledHandoffIdRef.current = handoff.requestId;
+    hasInitializedFromCardRef.current = true;
+
+    const seed = resolveMovieEditorPresetForSequence(
+      targetCard,
+      handoff.channel,
+      handoff.sequenceId
+    );
+    const notice = seed.sheetUrl
+      ? `Loaded ${targetCard.name} (${handoff.channel.toUpperCase()} · ${seed.sequenceLabel}) across all 3 Movie panels.`
+      : seed.isCompositeVfxOnly
+        ? `Loaded ${targetCard.name} (${seed.sequenceLabel}). Tune Speed/Smoothness/Framing or upload a sheet to build a new WebP.`
+        : `Loaded ${targetCard.name} (${handoff.channel.toUpperCase()}) in Movie Workstation.`;
+
+    applyPresetSeedToAllPanels(targetCard, seed, {
+      speed: handoff.speed,
+      smoothness: handoff.smoothness,
+      notice,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [handoff, cards]);
+
+  // Direct visit to Movie tab without handoff: seed all 3 panels from the remembered card
+  useEffect(() => {
+    if (handoff || hasInitializedFromCardRef.current || !selectedCard) return;
+    hasInitializedFromCardRef.current = true;
+    const initialRole =
+      selectedCard.abilitySequence && selectedCard.abilitySequence !== 'none'
+        ? 'ability'
+        : selectedCard.summonSequence && selectedCard.summonSequence !== 'none'
+          ? 'summon'
+          : selectedCard.attackSequence && selectedCard.attackSequence !== 'none'
+            ? 'attack'
+            : 'summon';
+    const seed = resolveMovieEditorPresetForSequence(selectedCard, initialRole);
+    applyPresetSeedToAllPanels(selectedCard, seed);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [handoff, selectedCard]);
 
   const activeMalakorExampleId = useMemo(() => {
     if (!malakorV1Card) return null;
-    const seqId = resolveCardAttackSequenceId(malakorV1Card);
+    const seqId = malakorV1Card.attackSequence ?? 'none';
     if (seqId === 'malakor-caldera-strike') {
       return 'malakor-twin-maul';
     }
@@ -765,6 +927,8 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
     };
 
     onUpdateCard?.(updated);
+    upsertAutoSavedCharacterPreset(updated);
+    onPresetsChanged?.();
     setSelectedCardId(targetCard.id);
     setCardTuneRole('attack');
     setCardSeqId(nextSeq);
@@ -807,6 +971,8 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
       customSummonCenterTopPct: undefined,
     };
     onUpdateCard?.(updated);
+    upsertAutoSavedCharacterPreset(updated);
+    onPresetsChanged?.();
     setSelectedCardId(targetCard.id);
     setCardTuneRole('summon');
     setCardSummonSeqId(preset.id);
@@ -837,6 +1003,8 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
       customAbilityCenterTopPct: undefined,
     };
     onUpdateCard?.(updated);
+    upsertAutoSavedCharacterPreset(updated);
+    onPresetsChanged?.();
     setSelectedCardId(targetCard.id);
     setCardTuneRole('ability');
     setCardAbilitySeqId(preset.id);
@@ -848,89 +1016,204 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
     setMovieNotice(`Equipped "${preset.title}" onto ${targetCard.name}'s Ability slot!`);
   };
 
-  const filteredCards = useMemo(() => {
-    const q = cardSearch.trim().toLowerCase();
-    if (!q) return cards;
-    return cards.filter(
-      (c) =>
-        c.name.toLowerCase().includes(q) ||
-        c.element.toLowerCase().includes(q) ||
-        c.rarity.toLowerCase().includes(q)
-    );
-  }, [cards, cardSearch]);
+  const effectiveAttackSeqId: CardAttackSequenceId = useMemo(() => {
+    if (
+      cardTuneRole === 'attack' &&
+      (sheetModified ||
+        hasFreshBakeRef.current ||
+        (cardSeqId === 'none' && Boolean(convertedStripUrl || convertedWebpUrl || liveCroppedStripUrl)))
+    ) {
+      return 'custom-movie-gif';
+    }
+    return cardSeqId;
+  }, [cardTuneRole, sheetModified, cardSeqId, convertedStripUrl, convertedWebpUrl, liveCroppedStripUrl]);
+
+  const effectiveSummonSeqId: CardSummonSequenceId = useMemo(() => {
+    if (
+      cardTuneRole === 'summon' &&
+      (sheetModified ||
+        hasFreshBakeRef.current ||
+        (cardSummonSeqId === 'none' &&
+          Boolean(convertedStripUrl || convertedWebpUrl || liveCroppedStripUrl)))
+    ) {
+      return 'custom-movie-summon';
+    }
+    return cardSummonSeqId;
+  }, [
+    cardTuneRole,
+    sheetModified,
+    cardSummonSeqId,
+    convertedStripUrl,
+    convertedWebpUrl,
+    liveCroppedStripUrl,
+  ]);
+
+  const effectiveAbilitySeqId: CardAbilitySequenceId = useMemo(() => {
+    if (
+      cardTuneRole === 'ability' &&
+      (sheetModified ||
+        hasFreshBakeRef.current ||
+        (cardAbilitySeqId === 'none' &&
+          Boolean(convertedStripUrl || convertedWebpUrl || liveCroppedStripUrl)))
+    ) {
+      return 'custom-movie-ability';
+    }
+    return cardAbilitySeqId;
+  }, [
+    cardTuneRole,
+    sheetModified,
+    cardAbilitySeqId,
+    convertedStripUrl,
+    convertedWebpUrl,
+    liveCroppedStripUrl,
+  ]);
+
+  const activeSequenceLabel = useMemo(() => {
+    if (cardTuneRole === 'summon') {
+      return sheetModified
+        ? `${cardSummonSequenceSpec(effectiveSummonSeqId).label} (Edited)`
+        : cardSummonSequenceSpec(effectiveSummonSeqId).label;
+    }
+    if (cardTuneRole === 'ability') {
+      return sheetModified
+        ? `${cardAbilitySequenceSpec(effectiveAbilitySeqId).label} (Edited)`
+        : cardAbilitySequenceSpec(effectiveAbilitySeqId).label;
+    }
+    return sheetModified
+      ? `${cardAttackSequenceSpec(effectiveAttackSeqId).label} (Edited)`
+      : cardAttackSequenceSpec(effectiveAttackSeqId).label;
+  }, [
+    cardTuneRole,
+    sheetModified,
+    effectiveSummonSeqId,
+    effectiveAbilitySeqId,
+    effectiveAttackSeqId,
+  ]);
 
   const previewCardModel: CardData | null = useMemo(() => {
     if (!selectedCard) return null;
-    const hasConverted = Boolean(convertedWebpUrl || convertedStripUrl);
-    const isCustomAttack = cardSeqId === 'custom-movie-gif';
-    const isCustomSummon = cardSummonSeqId === 'custom-movie-summon';
-    const isCustomAbility = cardAbilitySeqId === 'custom-movie-ability';
+    const liveStrip = convertedStripUrl || liveCroppedStripUrl;
+    const liveFrameCnt =
+      liveStrip && activeFrames.length > 0
+        ? activeFrames.length
+        : convertedFrameCount || undefined;
+    const hasCustomEditedOrBaked = Boolean(
+      sheetModified || hasFreshBakeRef.current || liveCroppedStripUrl
+    );
+
     return {
       ...selectedCard,
-      attackSequence: cardSeqId,
+      attackSequence: effectiveAttackSeqId,
       attackSpeed: cardTuneRole === 'attack' ? cardSpeed : selectedCard.attackSpeed,
       attackSmoothness: cardTuneRole === 'attack' ? cardSmoothness : selectedCard.attackSmoothness,
-      summonSequence: cardSummonSeqId,
+      summonSequence: effectiveSummonSeqId,
       summonSpeed: cardTuneRole === 'summon' ? cardSpeed : selectedCard.summonSpeed,
       summonSmoothness: cardTuneRole === 'summon' ? cardSmoothness : selectedCard.summonSmoothness,
-      abilitySequence: cardAbilitySeqId,
+      abilitySequence: effectiveAbilitySeqId,
       abilitySpeed: cardTuneRole === 'ability' ? cardSpeed : selectedCard.abilitySpeed,
       abilitySmoothness: cardTuneRole === 'ability' ? cardSmoothness : selectedCard.abilitySmoothness,
-      customAttackGifUrl: isCustomAttack && hasConverted && installRole === 'attack'
-        ? convertedWebpUrl ?? selectedCard.customAttackGifUrl
-        : selectedCard.customAttackGifUrl,
-      customAttackStripUrl: isCustomAttack && hasConverted && installRole === 'attack'
-        ? convertedStripUrl ?? selectedCard.customAttackStripUrl
-        : selectedCard.customAttackStripUrl,
-      customAttackFrameCount: isCustomAttack && hasConverted && installRole === 'attack'
-        ? convertedFrameCount || selectedCard.customAttackFrameCount
-        : selectedCard.customAttackFrameCount,
-      customAttackReplacesCard: isCustomAttack && cardTuneRole === 'attack' ? customReplacesCard : selectedCard.customAttackReplacesCard,
-      customAttackBoxWidthPct: isCustomAttack && cardTuneRole === 'attack' ? customBoxWidthPct : selectedCard.customAttackBoxWidthPct,
-      customAttackBoxHeightPct: isCustomAttack && cardTuneRole === 'attack' ? customBoxHeightPct : selectedCard.customAttackBoxHeightPct,
-      customAttackCenterLeftPct: isCustomAttack && cardTuneRole === 'attack' ? customCenterLeftPct : selectedCard.customAttackCenterLeftPct,
-      customAttackCenterTopPct: isCustomAttack && cardTuneRole === 'attack' ? customCenterTopPct : selectedCard.customAttackCenterTopPct,
-      customSummonGifUrl: isCustomSummon && hasConverted && installRole === 'summon'
-        ? convertedWebpUrl ?? selectedCard.customSummonGifUrl
-        : selectedCard.customSummonGifUrl,
-      customSummonStripUrl: isCustomSummon && hasConverted && installRole === 'summon'
-        ? convertedStripUrl ?? selectedCard.customSummonStripUrl
-        : selectedCard.customSummonStripUrl,
-      customSummonFrameCount: isCustomSummon && hasConverted && installRole === 'summon'
-        ? convertedFrameCount || selectedCard.customSummonFrameCount
-        : selectedCard.customSummonFrameCount,
-      customSummonReplacesCard: isCustomSummon && cardTuneRole === 'summon' ? customReplacesCard : selectedCard.customSummonReplacesCard,
-      customSummonBoxWidthPct: isCustomSummon && cardTuneRole === 'summon' ? customBoxWidthPct : selectedCard.customSummonBoxWidthPct,
-      customSummonBoxHeightPct: isCustomSummon && cardTuneRole === 'summon' ? customBoxHeightPct : selectedCard.customSummonBoxHeightPct,
-      customSummonCenterLeftPct: isCustomSummon && cardTuneRole === 'summon' ? customCenterLeftPct : selectedCard.customSummonCenterLeftPct,
-      customSummonCenterTopPct: isCustomSummon && cardTuneRole === 'summon' ? customCenterTopPct : selectedCard.customSummonCenterTopPct,
-      customAbilityGifUrl: isCustomAbility && hasConverted && installRole === 'ability'
-        ? convertedWebpUrl ?? selectedCard.customAbilityGifUrl
-        : selectedCard.customAbilityGifUrl,
-      customAbilityStripUrl: isCustomAbility && hasConverted && installRole === 'ability'
-        ? convertedStripUrl ?? selectedCard.customAbilityStripUrl
-        : selectedCard.customAbilityStripUrl,
-      customAbilityFrameCount: isCustomAbility && hasConverted && installRole === 'ability'
-        ? convertedFrameCount || selectedCard.customAbilityFrameCount
-        : selectedCard.customAbilityFrameCount,
-      customAbilityReplacesCard: isCustomAbility && cardTuneRole === 'ability' ? customReplacesCard : selectedCard.customAbilityReplacesCard,
-      customAbilityBoxWidthPct: isCustomAbility && cardTuneRole === 'ability' ? customBoxWidthPct : selectedCard.customAbilityBoxWidthPct,
-      customAbilityBoxHeightPct: isCustomAbility && cardTuneRole === 'ability' ? customBoxHeightPct : selectedCard.customAbilityBoxHeightPct,
-      customAbilityCenterLeftPct: isCustomAbility && cardTuneRole === 'ability' ? customCenterLeftPct : selectedCard.customAbilityCenterLeftPct,
-      customAbilityCenterTopPct: isCustomAbility && cardTuneRole === 'ability' ? customCenterTopPct : selectedCard.customAbilityCenterTopPct,
+
+      customAttackGifUrl:
+        cardTuneRole === 'attack'
+          ? hasCustomEditedOrBaked || effectiveAttackSeqId === 'custom-movie-gif'
+            ? convertedWebpUrl ?? (sheetModified ? undefined : selectedCard.customAttackGifUrl)
+            : selectedCard.customAttackGifUrl
+          : selectedCard.customAttackGifUrl,
+      customAttackStripUrl:
+        cardTuneRole === 'attack'
+          ? hasCustomEditedOrBaked || effectiveAttackSeqId === 'custom-movie-gif'
+            ? liveStrip ?? (sheetModified ? undefined : selectedCard.customAttackStripUrl)
+            : selectedCard.customAttackStripUrl
+          : selectedCard.customAttackStripUrl,
+      customAttackFrameCount:
+        cardTuneRole === 'attack'
+          ? hasCustomEditedOrBaked || effectiveAttackSeqId === 'custom-movie-gif'
+            ? liveFrameCnt ?? selectedCard.customAttackFrameCount
+            : selectedCard.customAttackFrameCount
+          : selectedCard.customAttackFrameCount,
+      customAttackReplacesCard:
+        cardTuneRole === 'attack' ? customReplacesCard : selectedCard.customAttackReplacesCard,
+      customAttackBoxWidthPct:
+        cardTuneRole === 'attack' ? customBoxWidthPct : selectedCard.customAttackBoxWidthPct,
+      customAttackBoxHeightPct:
+        cardTuneRole === 'attack' ? customBoxHeightPct : selectedCard.customAttackBoxHeightPct,
+      customAttackCenterLeftPct:
+        cardTuneRole === 'attack' ? customCenterLeftPct : selectedCard.customAttackCenterLeftPct,
+      customAttackCenterTopPct:
+        cardTuneRole === 'attack' ? customCenterTopPct : selectedCard.customAttackCenterTopPct,
+
+      customSummonGifUrl:
+        cardTuneRole === 'summon'
+          ? hasCustomEditedOrBaked || effectiveSummonSeqId === 'custom-movie-summon'
+            ? convertedWebpUrl ?? (sheetModified ? undefined : selectedCard.customSummonGifUrl)
+            : selectedCard.customSummonGifUrl
+          : selectedCard.customSummonGifUrl,
+      customSummonStripUrl:
+        cardTuneRole === 'summon'
+          ? hasCustomEditedOrBaked || effectiveSummonSeqId === 'custom-movie-summon'
+            ? liveStrip ?? (sheetModified ? undefined : selectedCard.customSummonStripUrl)
+            : selectedCard.customSummonStripUrl
+          : selectedCard.customSummonStripUrl,
+      customSummonFrameCount:
+        cardTuneRole === 'summon'
+          ? hasCustomEditedOrBaked || effectiveSummonSeqId === 'custom-movie-summon'
+            ? liveFrameCnt ?? selectedCard.customSummonFrameCount
+            : selectedCard.customSummonFrameCount
+          : selectedCard.customSummonFrameCount,
+      customSummonReplacesCard:
+        cardTuneRole === 'summon' ? customReplacesCard : selectedCard.customSummonReplacesCard,
+      customSummonBoxWidthPct:
+        cardTuneRole === 'summon' ? customBoxWidthPct : selectedCard.customSummonBoxWidthPct,
+      customSummonBoxHeightPct:
+        cardTuneRole === 'summon' ? customBoxHeightPct : selectedCard.customSummonBoxHeightPct,
+      customSummonCenterLeftPct:
+        cardTuneRole === 'summon' ? customCenterLeftPct : selectedCard.customSummonCenterLeftPct,
+      customSummonCenterTopPct:
+        cardTuneRole === 'summon' ? customCenterTopPct : selectedCard.customSummonCenterTopPct,
+
+      customAbilityGifUrl:
+        cardTuneRole === 'ability'
+          ? hasCustomEditedOrBaked || effectiveAbilitySeqId === 'custom-movie-ability'
+            ? convertedWebpUrl ?? (sheetModified ? undefined : selectedCard.customAbilityGifUrl)
+            : selectedCard.customAbilityGifUrl
+          : selectedCard.customAbilityGifUrl,
+      customAbilityStripUrl:
+        cardTuneRole === 'ability'
+          ? hasCustomEditedOrBaked || effectiveAbilitySeqId === 'custom-movie-ability'
+            ? liveStrip ?? (sheetModified ? undefined : selectedCard.customAbilityStripUrl)
+            : selectedCard.customAbilityStripUrl
+          : selectedCard.customAbilityStripUrl,
+      customAbilityFrameCount:
+        cardTuneRole === 'ability'
+          ? hasCustomEditedOrBaked || effectiveAbilitySeqId === 'custom-movie-ability'
+            ? liveFrameCnt ?? selectedCard.customAbilityFrameCount
+            : selectedCard.customAbilityFrameCount
+          : selectedCard.customAbilityFrameCount,
+      customAbilityReplacesCard:
+        cardTuneRole === 'ability' ? customReplacesCard : selectedCard.customAbilityReplacesCard,
+      customAbilityBoxWidthPct:
+        cardTuneRole === 'ability' ? customBoxWidthPct : selectedCard.customAbilityBoxWidthPct,
+      customAbilityBoxHeightPct:
+        cardTuneRole === 'ability' ? customBoxHeightPct : selectedCard.customAbilityBoxHeightPct,
+      customAbilityCenterLeftPct:
+        cardTuneRole === 'ability' ? customCenterLeftPct : selectedCard.customAbilityCenterLeftPct,
+      customAbilityCenterTopPct:
+        cardTuneRole === 'ability' ? customCenterTopPct : selectedCard.customAbilityCenterTopPct,
     };
   }, [
     selectedCard,
     cardTuneRole,
-    cardSeqId,
-    cardSummonSeqId,
-    cardAbilitySeqId,
+    effectiveAttackSeqId,
+    effectiveSummonSeqId,
+    effectiveAbilitySeqId,
     cardSpeed,
     cardSmoothness,
     convertedWebpUrl,
     convertedStripUrl,
+    liveCroppedStripUrl,
     convertedFrameCount,
-    installRole,
+    activeFrames.length,
+    sheetModified,
     customReplacesCard,
     customBoxWidthPct,
     customBoxHeightPct,
@@ -957,166 +1240,172 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
         ? abilityPlaybackSpec.durationMs
         : attackPlaybackSpec.durationMs;
 
-  const handleInstallBuiltAssetsOnSelectedCard = () => {
-    const fallbackAnimatedUrl = convertedWebpUrl;
-    if (!selectedCard || (!fallbackAnimatedUrl && !convertedStripUrl)) return;
+  const commitCardChanges = (options?: {
+    forceCustomMovie?: boolean;
+    saveNamedPreset?: boolean;
+    returnToAction?: boolean;
+  }) => {
+    if (!selectedCard) return;
     soundEngine.playCardOverlay();
-    const nextSpeed = clampAttackSpeed(gifSpeed);
-    const nextSmooth = clampAttackSmoothness(gifSmoothness);
+    const nextSpeed = clampAttackSpeed(cardSpeed);
+    const nextSmooth = clampAttackSmoothness(cardSmoothness);
+
+    let finalWebpUrl = convertedWebpUrl;
+    let finalStripUrl = convertedStripUrl;
+    let finalFrameCount = convertedFrameCount || activeFrames.length;
+    const needsAutoBake =
+      Boolean(options?.forceCustomMovie || sheetEditedRef.current || activeSeqIsNone()) &&
+      activeFrames.length > 0 &&
+      !hasFreshBakeRef.current;
+
+    function activeSeqIsNone(): boolean {
+      if (cardTuneRole === 'summon') return cardSummonSeqId === 'none';
+      if (cardTuneRole === 'ability') return cardAbilitySeqId === 'none';
+      return cardSeqId === 'none';
+    }
+
+    if (needsAutoBake) {
+      try {
+        const frameDurationMs = Math.max(40, Math.round(245 / Math.max(0.25, nextSpeed)));
+        const pkg = encodeExtractYWebpPackage({
+          frames: activeFrames,
+          frameDurationMs,
+          smoothness: nextSmooth,
+          quality: 0.92,
+          loop: true,
+        });
+        if (pkg) {
+          finalWebpUrl = pkg.animatedWebpUrl;
+          finalStripUrl = pkg.webpStripUrl;
+          finalFrameCount = pkg.frameCount;
+          hasFreshBakeRef.current = true;
+          sheetEditedRef.current = false;
+          setSheetModified(false);
+          setConvertedWebpUrl(pkg.animatedWebpUrl);
+          setConvertedStripUrl(pkg.webpStripUrl);
+          setConvertedFrameCount(pkg.frameCount);
+          setConvertedWebpByteSize(pkg.animatedWebpBytes?.byteLength ?? 0);
+        }
+      } catch {
+        if (liveCroppedStripUrl) {
+          finalStripUrl = liveCroppedStripUrl;
+          finalFrameCount = activeFrames.length;
+        }
+      }
+    }
+
+    const useCustomMovieAssets = Boolean(
+      options?.forceCustomMovie ||
+        hasFreshBakeRef.current ||
+        (cardTuneRole === 'summon'
+          ? effectiveSummonSeqId === 'custom-movie-summon'
+          : cardTuneRole === 'ability'
+            ? effectiveAbilitySeqId === 'custom-movie-ability'
+            : effectiveAttackSeqId === 'custom-movie-gif')
+    );
 
     const updated: CardData =
-      installRole === 'summon'
+      cardTuneRole === 'summon'
         ? {
             ...selectedCard,
-            summonSequence: 'custom-movie-summon',
+            summonSequence: useCustomMovieAssets ? 'custom-movie-summon' : effectiveSummonSeqId,
             summonSpeed: nextSpeed,
             summonSmoothness: nextSmooth,
-            customSummonGifUrl: fallbackAnimatedUrl ?? undefined,
-            customSummonStripUrl: convertedStripUrl ?? undefined,
-            customSummonFrameCount: convertedFrameCount || activeFrames.length,
             customSummonReplacesCard: customReplacesCard,
             customSummonBoxWidthPct: customBoxWidthPct,
             customSummonBoxHeightPct: customBoxHeightPct,
             customSummonCenterLeftPct: customCenterLeftPct,
             customSummonCenterTopPct: customCenterTopPct,
-          }
-        : installRole === 'ability'
-          ? {
-              ...selectedCard,
-              abilitySequence: 'custom-movie-ability',
-              abilitySpeed: nextSpeed,
-              abilitySmoothness: nextSmooth,
-              customAbilityGifUrl: fallbackAnimatedUrl ?? undefined,
-              customAbilityStripUrl: convertedStripUrl ?? undefined,
-              customAbilityFrameCount: convertedFrameCount || activeFrames.length,
-              customAbilityReplacesCard: customReplacesCard,
-              customAbilityBoxWidthPct: customBoxWidthPct,
-              customAbilityBoxHeightPct: customBoxHeightPct,
-              customAbilityCenterLeftPct: customCenterLeftPct,
-              customAbilityCenterTopPct: customCenterTopPct,
-            }
-          : {
-              ...selectedCard,
-              attackSequence: 'custom-movie-gif',
-              attackSpeed: nextSpeed,
-              attackSmoothness: nextSmooth,
-              customAttackGifUrl: fallbackAnimatedUrl ?? undefined,
-              customAttackStripUrl: convertedStripUrl ?? undefined,
-              customAttackFrameCount: convertedFrameCount || activeFrames.length,
-              customAttackReplacesCard: customReplacesCard,
-              customAttackBoxWidthPct: customBoxWidthPct,
-              customAttackBoxHeightPct: customBoxHeightPct,
-              customAttackCenterLeftPct: customCenterLeftPct,
-              customAttackCenterTopPct: customCenterTopPct,
-            };
-
-    onUpdateCard?.(updated);
-    setCardTuneRole(installRole);
-    if (installRole === 'summon') {
-      setCardSummonSeqId('custom-movie-summon');
-    } else if (installRole === 'ability') {
-      setCardAbilitySeqId('custom-movie-ability');
-    } else {
-      setCardSeqId('custom-movie-gif');
-    }
-    setCardSpeed(nextSpeed);
-    setCardSmoothness(nextSmooth);
-    setCardStagePlaying(true);
-    setCardReplayKey((k) => k + 1);
-    setCardSaveNotice(
-      `Assigned HD 60fps WebP ${
-        installRole === 'summon' ? 'Summon' : installRole === 'ability' ? 'Ability' : 'Strike'
-      } onto ${selectedCard.name}!`
-    );
-    setMovieNotice(
-      `Installed "${sheetName}" WebP package onto ${selectedCard.name}'s ${
-        installRole === 'summon' ? 'Summon into Field' : installRole === 'ability' ? 'Ability Trigger' : 'Strike'
-      }.`
-    );
-  };
-
-  const handleSaveCardAnimationSettings = () => {
-    if (!selectedCard) return;
-    soundEngine.playCardOverlay();
-    const nextSpeed = clampAttackSpeed(cardSpeed);
-    const nextSmooth = clampAttackSmoothness(cardSmoothness);
-    const fallbackAnimatedUrl = convertedWebpUrl;
-    const updated: CardData =
-      cardTuneRole === 'summon'
-        ? {
-            ...selectedCard,
-            summonSequence: cardSummonSeqId,
-            summonSpeed: nextSpeed,
-            summonSmoothness: nextSmooth,
-            ...(cardSummonSeqId === 'custom-movie-summon'
+            ...(useCustomMovieAssets && (finalWebpUrl || finalStripUrl)
               ? {
-                  ...(fallbackAnimatedUrl || convertedStripUrl
-                    ? {
-                        customSummonGifUrl: fallbackAnimatedUrl ?? undefined,
-                        customSummonStripUrl: convertedStripUrl ?? undefined,
-                        customSummonFrameCount: convertedFrameCount || activeFrames.length,
-                      }
-                    : {}),
-                  customSummonReplacesCard: customReplacesCard,
-                  customSummonBoxWidthPct: customBoxWidthPct,
-                  customSummonBoxHeightPct: customBoxHeightPct,
-                  customSummonCenterLeftPct: customCenterLeftPct,
-                  customSummonCenterTopPct: customCenterTopPct,
+                  customSummonGifUrl: finalWebpUrl ?? undefined,
+                  customSummonStripUrl: finalStripUrl ?? undefined,
+                  customSummonFrameCount: finalFrameCount,
                 }
               : {}),
           }
         : cardTuneRole === 'ability'
           ? {
               ...selectedCard,
-              abilitySequence: cardAbilitySeqId,
+              abilitySequence: useCustomMovieAssets ? 'custom-movie-ability' : effectiveAbilitySeqId,
               abilitySpeed: nextSpeed,
               abilitySmoothness: nextSmooth,
-              ...(cardAbilitySeqId === 'custom-movie-ability'
+              customAbilityReplacesCard: customReplacesCard,
+              customAbilityBoxWidthPct: customBoxWidthPct,
+              customAbilityBoxHeightPct: customBoxHeightPct,
+              customAbilityCenterLeftPct: customCenterLeftPct,
+              customAbilityCenterTopPct: customCenterTopPct,
+              ...(useCustomMovieAssets && (finalWebpUrl || finalStripUrl)
                 ? {
-                    ...(fallbackAnimatedUrl || convertedStripUrl
-                      ? {
-                          customAbilityGifUrl: fallbackAnimatedUrl ?? undefined,
-                          customAbilityStripUrl: convertedStripUrl ?? undefined,
-                          customAbilityFrameCount: convertedFrameCount || activeFrames.length,
-                        }
-                      : {}),
-                    customAbilityReplacesCard: customReplacesCard,
-                    customAbilityBoxWidthPct: customBoxWidthPct,
-                    customAbilityBoxHeightPct: customBoxHeightPct,
-                    customAbilityCenterLeftPct: customCenterLeftPct,
-                    customAbilityCenterTopPct: customCenterTopPct,
+                    customAbilityGifUrl: finalWebpUrl ?? undefined,
+                    customAbilityStripUrl: finalStripUrl ?? undefined,
+                    customAbilityFrameCount: finalFrameCount,
                   }
                 : {}),
             }
           : {
               ...selectedCard,
-              attackSequence: cardSeqId,
+              attackSequence: useCustomMovieAssets ? 'custom-movie-gif' : effectiveAttackSeqId,
               attackSpeed: nextSpeed,
               attackSmoothness: nextSmooth,
-              ...(cardSeqId === 'custom-movie-gif'
+              customAttackReplacesCard: customReplacesCard,
+              customAttackBoxWidthPct: customBoxWidthPct,
+              customAttackBoxHeightPct: customBoxHeightPct,
+              customAttackCenterLeftPct: customCenterLeftPct,
+              customAttackCenterTopPct: customCenterTopPct,
+              ...(useCustomMovieAssets && (finalWebpUrl || finalStripUrl)
                 ? {
-                    ...(fallbackAnimatedUrl || convertedStripUrl
-                      ? {
-                          customAttackGifUrl: fallbackAnimatedUrl ?? undefined,
-                          customAttackStripUrl: convertedStripUrl ?? undefined,
-                          customAttackFrameCount: convertedFrameCount || activeFrames.length,
-                        }
-                      : {}),
-                    customAttackReplacesCard: customReplacesCard,
-                    customAttackBoxWidthPct: customBoxWidthPct,
-                    customAttackBoxHeightPct: customBoxHeightPct,
-                    customAttackCenterLeftPct: customCenterLeftPct,
-                    customAttackCenterTopPct: customCenterTopPct,
+                    customAttackGifUrl: finalWebpUrl ?? undefined,
+                    customAttackStripUrl: finalStripUrl ?? undefined,
+                    customAttackFrameCount: finalFrameCount,
                   }
                 : {}),
             };
 
+    if (useCustomMovieAssets) {
+      if (cardTuneRole === 'summon') setCardSummonSeqId('custom-movie-summon');
+      else if (cardTuneRole === 'ability') setCardAbilitySeqId('custom-movie-ability');
+      else setCardSeqId('custom-movie-gif');
+    }
+
     onUpdateCard?.(updated);
-    setCardSaveNotice(
-      `Saved ${
-        cardTuneRole === 'summon' ? 'Summon' : cardTuneRole === 'ability' ? 'Ability' : 'Strike'
-      } (${nextSpeed.toFixed(2)}x · ${nextSmooth}% video smooth) to ${selectedCard.name}.`
-    );
+    upsertAutoSavedCharacterPreset(updated);
+
+    if (options?.saveNamedPreset) {
+      const presetTitle =
+        presetNameDraft.trim() ||
+        `${selectedCard.name} · ${
+          cardTuneRole === 'summon' ? 'Summon' : cardTuneRole === 'ability' ? 'Ability' : 'Strike'
+        } Preset`;
+      saveNamedCharacterAbilityPreset(presetTitle, updated);
+      setPresetNameDraft('');
+      setCardSaveNotice(`Saved Hero Preset "${presetTitle}" onto ${selectedCard.name}!`);
+      setMovieNotice(`Saved Hero Preset "${presetTitle}" to ${selectedCard.name} & Action tab.`);
+    } else {
+      const roleLabel =
+        cardTuneRole === 'summon' ? 'Summon' : cardTuneRole === 'ability' ? 'Ability' : 'Strike';
+      setCardSaveNotice(
+        `Saved ${roleLabel} (${nextSpeed.toFixed(2)}x · ${nextSmooth}% video smooth) to ${selectedCard.name}.`
+      );
+      setMovieNotice(`Saved ${roleLabel} adjustments onto ${selectedCard.name}.`);
+    }
+
+    onPresetsChanged?.();
+    setCardStagePlaying(true);
+    setCardReplayKey((k) => k + 1);
+
+    if (options?.returnToAction) {
+      onBackToAction?.();
+    }
+  };
+
+  const handleInstallBuiltAssetsOnSelectedCard = () => {
+    if (!selectedCard || (!convertedWebpUrl && !convertedStripUrl && !liveCroppedStripUrl)) return;
+    commitCardChanges({ forceCustomMovie: true });
+  };
+
+  const handleSaveCardAnimationSettings = () => {
+    commitCardChanges({ saveNamedPreset: false });
   };
 
   const handleResetSelectedCardDefaults = () => {
@@ -1157,25 +1446,41 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
 
   return (
     <div className="space-y-5" data-testid="library-movie-studio">
-      {/* Section Header */}
+      {/* Section Header + Action <-> Movie Workstation Bar */}
       <div className="fantasy-panel rounded-xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 min-w-0">
           <Video className="w-6 h-6 text-amber-300 shrink-0" />
-          <div>
+          <div className="min-w-0">
             <h2 className="font-display text-lg sm:text-xl font-bold tracking-wider text-[#f5d28c]">
-              MOVIE STUDIO · EXTRACT Y WEBP, 60FPS CANVAS &amp; WEBGL2
+              MOVIE STUDIO · EXTRACT Y FIX WORKSTATION
             </h2>
             <p className="text-xs sm:text-sm text-[#c8b99f]">
-              Slice sheets up to 512px HD, preview silky 60fps Canvas smoothstep + WebGL2 transformation, export Animated WebP / WebM / WebP Strip, and equip onto any card.
+              Choose cards &amp; abilities in <strong>ACTION</strong>, then fix sprite cutouts, framing, speed, and smoothness here.
             </p>
           </div>
         </div>
-        {movieNotice && (
-          <div className="text-xs text-emerald-300 font-semibold flex items-center gap-1.5">
-            <Check className="w-4 h-4 shrink-0" />
-            <span>{movieNotice}</span>
-          </div>
-        )}
+        <div className="flex items-center gap-2.5 flex-wrap">
+          {movieNotice && (
+            <div className="text-xs text-emerald-300 font-semibold flex items-center gap-1.5">
+              <Check className="w-4 h-4 shrink-0" />
+              <span>{movieNotice}</span>
+            </div>
+          )}
+          {onBackToAction && (
+            <button
+              type="button"
+              data-testid="movie-back-to-action-btn"
+              onClick={() => {
+                soundEngine.playClick();
+                onBackToAction();
+              }}
+              className="btn-bronze-stone px-3 py-1.5 rounded-lg font-display text-[10.5px] font-bold tracking-wider inline-flex items-center gap-1.5 text-amber-200 border border-amber-400/50 hover:border-amber-300 cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              BACK TO ACTION
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Laptop quick nav: jump straight to a builder step (examples are collapsed below) */}
@@ -1884,13 +2189,16 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
           {/* Visual Sheet Slice Grid Overlay */}
           {showSliceGridOverlay && sheetSrc && (
             <div className="fantasy-inset rounded-lg p-2 space-y-1.5">
-              <div className="flex items-center justify-between text-[10px] text-cyan-200 font-display font-bold tracking-wider">
+              <div className="flex items-center justify-between gap-2 text-[10px] text-cyan-200 font-display font-bold tracking-wider">
                 <span>RAW SHEET SLICE GUIDE ({cols}×{rows})</span>
                 <span className="font-mono-nums text-[#baa78b]">
-                  Top {sheetTopPct}% · Bot {sheetBottomPct}%
+                  T{sheetTopPct} B{sheetBottomPct} L{sheetLeftPct} R{sheetRightPct}%
                 </span>
               </div>
-              <div className="relative w-full aspect-[3/4] rounded overflow-hidden border border-[#5a442e] bg-black">
+              <div
+                className="relative w-full max-h-[260px] mx-auto rounded overflow-hidden border border-[#5a442e] bg-black"
+                style={{ aspectRatio: String(sheetNaturalRatio || 0.75) }}
+              >
                 <img src={sheetSrc} alt={sheetName} className="w-full h-full object-fill" />
                 {sheetTopPct > 0 && (
                   <div
@@ -1904,11 +2212,25 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
                     style={{ height: `${sheetBottomPct}%` }}
                   />
                 )}
+                {sheetLeftPct > 0 && (
+                  <div
+                    className="pointer-events-none absolute inset-y-0 left-0 bg-rose-950/65 border-r border-rose-400/80"
+                    style={{ width: `${sheetLeftPct}%` }}
+                  />
+                )}
+                {sheetRightPct > 0 && (
+                  <div
+                    className="pointer-events-none absolute inset-y-0 right-0 bg-rose-950/65 border-l border-rose-400/80"
+                    style={{ width: `${sheetRightPct}%` }}
+                  />
+                )}
                 <div
-                  className="pointer-events-none absolute inset-x-0 grid"
+                  className="pointer-events-none absolute grid"
                   style={{
                     top: `${sheetTopPct}%`,
                     bottom: `${sheetBottomPct}%`,
+                    left: `${sheetLeftPct}%`,
+                    right: `${sheetRightPct}%`,
                     gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
                     gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
                   }}
@@ -1920,8 +2242,8 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
                         style={{
                           top: `${topTrimPct}%`,
                           bottom: `${bottomTrimPct}%`,
-                          left: `${sideTrimPct}%`,
-                          right: `${sideTrimPct}%`,
+                          left: `${leftTrimPct}%`,
+                          right: `${rightTrimPct}%`,
                         }}
                       />
                       <span className="px-1 rounded bg-black/75 font-mono-nums text-[9px] font-bold text-cyan-200">
@@ -1947,6 +2269,7 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
                     type="button"
                     onClick={() => {
                       soundEngine.playClick();
+                      markSheetModified();
                       setMaxFrameDim(resOpt.dim);
                     }}
                     className={`px-2 py-0.5 rounded border font-mono-nums text-[10px] font-bold cursor-pointer ${
@@ -1972,6 +2295,7 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
                     type="button"
                     onClick={() => {
                       soundEngine.playClick();
+                      markSheetModified();
                       setCols(gp.cols);
                       setRows(gp.rows);
                     }}
@@ -1995,7 +2319,10 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
                   min={1}
                   max={12}
                   value={cols}
-                  onChange={(e) => setCols(Math.max(1, Math.min(12, Number(e.target.value) || 1)))}
+                  onChange={(e) => {
+                    markSheetModified();
+                    setCols(Math.max(1, Math.min(12, Number(e.target.value) || 1)));
+                  }}
                   className="bg-[#0e0b09] border border-[#5a442e] rounded px-2 py-1 text-xs font-mono-nums text-[#f3ead8]"
                 />
               </label>
@@ -2006,24 +2333,33 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
                   min={1}
                   max={12}
                   value={rows}
-                  onChange={(e) => setRows(Math.max(1, Math.min(12, Number(e.target.value) || 1)))}
+                  onChange={(e) => {
+                    markSheetModified();
+                    setRows(Math.max(1, Math.min(12, Number(e.target.value) || 1)));
+                  }}
                   className="bg-[#0e0b09] border border-[#5a442e] rounded px-2 py-1 text-xs font-mono-nums text-[#f3ead8]"
                 />
               </label>
             </div>
 
+            {/* Outer Sheet Margins (Top, Bottom, Left, Right) */}
             <div className="grid grid-cols-2 gap-2.5">
               <div>
                 <div className="flex justify-between text-[10.5px] text-[#cbb89a] mb-1">
-                  <span>Sheet Top Banner</span>
+                  <span>Sheet Top</span>
                   <span className="font-mono-nums text-amber-200">{sheetTopPct}%</span>
                 </div>
                 <input
                   type="range"
                   min={0}
-                  max={25}
+                  max={30}
+                  step={0.5}
                   value={sheetTopPct}
-                  onChange={(e) => setSheetTopPct(Number(e.target.value))}
+                  onChange={(e) => {
+                    markSheetModified();
+                    setSheetTopPct(Number(e.target.value));
+                  }}
+                  aria-label="Sheet top crop margin"
                   className="w-full fantasy-slider"
                 />
               </div>
@@ -2035,15 +2371,59 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
                 <input
                   type="range"
                   min={0}
-                  max={25}
+                  max={30}
+                  step={0.5}
                   value={sheetBottomPct}
-                  onChange={(e) => setSheetBottomPct(Number(e.target.value))}
+                  onChange={(e) => {
+                    markSheetModified();
+                    setSheetBottomPct(Number(e.target.value));
+                  }}
+                  aria-label="Sheet bottom crop margin"
+                  className="w-full fantasy-slider"
+                />
+              </div>
+              <div>
+                <div className="flex justify-between text-[10.5px] text-[#cbb89a] mb-1">
+                  <span>Sheet Left</span>
+                  <span className="font-mono-nums text-amber-200">{sheetLeftPct}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={30}
+                  step={0.5}
+                  value={sheetLeftPct}
+                  onChange={(e) => {
+                    markSheetModified();
+                    setSheetLeftPct(Number(e.target.value));
+                  }}
+                  aria-label="Sheet left crop margin"
+                  className="w-full fantasy-slider"
+                />
+              </div>
+              <div>
+                <div className="flex justify-between text-[10.5px] text-[#cbb89a] mb-1">
+                  <span>Sheet Right</span>
+                  <span className="font-mono-nums text-amber-200">{sheetRightPct}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={30}
+                  step={0.5}
+                  value={sheetRightPct}
+                  onChange={(e) => {
+                    markSheetModified();
+                    setSheetRightPct(Number(e.target.value));
+                  }}
+                  aria-label="Sheet right crop margin"
                   className="w-full fantasy-slider"
                 />
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-2">
+            {/* Per-Cell Crop Trim (Top, Bottom, Left, Right) */}
+            <div className="grid grid-cols-2 gap-2.5 pt-1 border-t border-[#3b2e20]">
               <div>
                 <div className="flex justify-between text-[10px] text-[#cbb89a] mb-1">
                   <span>Cell Top</span>
@@ -2053,8 +2433,13 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
                   type="range"
                   min={0}
                   max={35}
+                  step={0.5}
                   value={topTrimPct}
-                  onChange={(e) => setTopTrimPct(Number(e.target.value))}
+                  onChange={(e) => {
+                    markSheetModified();
+                    setTopTrimPct(Number(e.target.value));
+                  }}
+                  aria-label="Cell top trim"
                   className="w-full fantasy-slider"
                 />
               </div>
@@ -2067,22 +2452,51 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
                   type="range"
                   min={0}
                   max={35}
+                  step={0.5}
                   value={bottomTrimPct}
-                  onChange={(e) => setBottomTrimPct(Number(e.target.value))}
+                  onChange={(e) => {
+                    markSheetModified();
+                    setBottomTrimPct(Number(e.target.value));
+                  }}
+                  aria-label="Cell bottom trim"
                   className="w-full fantasy-slider"
                 />
               </div>
               <div>
                 <div className="flex justify-between text-[10px] text-[#cbb89a] mb-1">
-                  <span>Sides</span>
-                  <span className="font-mono-nums text-amber-200">{sideTrimPct}%</span>
+                  <span>Cell Left</span>
+                  <span className="font-mono-nums text-amber-200">{leftTrimPct}%</span>
                 </div>
                 <input
                   type="range"
                   min={0}
-                  max={25}
-                  value={sideTrimPct}
-                  onChange={(e) => setSideTrimPct(Number(e.target.value))}
+                  max={30}
+                  step={0.5}
+                  value={leftTrimPct}
+                  onChange={(e) => {
+                    markSheetModified();
+                    setLeftTrimPct(Number(e.target.value));
+                  }}
+                  aria-label="Cell left trim"
+                  className="w-full fantasy-slider"
+                />
+              </div>
+              <div>
+                <div className="flex justify-between text-[10px] text-[#cbb89a] mb-1">
+                  <span>Cell Right</span>
+                  <span className="font-mono-nums text-amber-200">{rightTrimPct}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={30}
+                  step={0.5}
+                  value={rightTrimPct}
+                  onChange={(e) => {
+                    markSheetModified();
+                    setRightTrimPct(Number(e.target.value));
+                  }}
+                  aria-label="Cell right trim"
                   className="w-full fantasy-slider"
                 />
               </div>
@@ -2100,6 +2514,7 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
                 aria-pressed={cutout.cutBlack}
                 onClick={() => {
                   soundEngine.playClick();
+                  markSheetModified();
                   setCutout((c) => ({ ...c, cutBlack: !c.cutBlack }));
                 }}
                 className={`px-2.5 py-1.5 rounded border text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap ${
@@ -2115,6 +2530,7 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
                 aria-pressed={cutout.cutWhite}
                 onClick={() => {
                   soundEngine.playClick();
+                  markSheetModified();
                   setCutout((c) => ({ ...c, cutWhite: !c.cutWhite }));
                 }}
                 className={`px-2.5 py-1.5 rounded border text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap ${
@@ -2130,6 +2546,7 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
                 aria-pressed={Boolean(cutout.cleanupSpeckles)}
                 onClick={() => {
                   soundEngine.playClick();
+                  markSheetModified();
                   setCutout((c) => ({ ...c, cleanupSpeckles: !c.cleanupSpeckles }));
                 }}
                 className={`px-2 py-1 rounded border text-[11px] font-semibold cursor-pointer transition-colors whitespace-nowrap ${
@@ -2145,6 +2562,7 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
                 aria-pressed={autoCropBounds}
                 onClick={() => {
                   soundEngine.playClick();
+                  markSheetModified();
                   setAutoCropBounds((v) => !v);
                 }}
                 className={`px-2 py-1 rounded border text-[11px] font-semibold cursor-pointer transition-colors whitespace-nowrap ${
@@ -2168,7 +2586,10 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
                   min={0}
                   max={100}
                   value={cutout.tolerance}
-                  onChange={(e) => setCutout((c) => ({ ...c, tolerance: Number(e.target.value) }))}
+                  onChange={(e) => {
+                    markSheetModified();
+                    setCutout((c) => ({ ...c, tolerance: Number(e.target.value) }));
+                  }}
                   className="w-full fantasy-slider"
                 />
               </div>
@@ -2182,7 +2603,10 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
                   min={0}
                   max={100}
                   value={cutout.feather}
-                  onChange={(e) => setCutout((c) => ({ ...c, feather: Number(e.target.value) }))}
+                  onChange={(e) => {
+                    markSheetModified();
+                    setCutout((c) => ({ ...c, feather: Number(e.target.value) }));
+                  }}
                   className="w-full fantasy-slider"
                 />
               </div>
@@ -2551,7 +2975,7 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
 
             <button
               type="button"
-              disabled={(!convertedWebpUrl && !convertedStripUrl) || !selectedCard}
+              disabled={(!convertedWebpUrl && !convertedStripUrl && !liveCroppedStripUrl) || !selectedCard}
               onClick={handleInstallBuiltAssetsOnSelectedCard}
               className="w-full btn-bronze-purple py-2.5 rounded-lg font-display text-[10.5px] font-bold tracking-wider flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-45 whitespace-nowrap"
             >
@@ -2565,11 +2989,11 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
           </div>
         </section>
 
-        {/* ============ COL 3: PER-CARD SUMMON, ABILITY & ATTACK TUNER ============ */}
+        {/* ============ COL 3: SIMPLIFIED CARD PREVIEW, SPEED & SMOOTHNESS ============ */}
         <section id="movie-install" className="xl:col-span-4 xl:sticky xl:top-24 xl:max-h-[calc(100vh-7rem)] xl:overflow-y-auto scroll-mt-24 fantasy-panel rounded-xl p-4 space-y-4">
           <div className="flex items-center justify-between gap-2 border-b border-[#443523] pb-2">
             <h3 className="font-display text-sm font-bold tracking-wider text-[#f3cf88]">
-              3. CARD WEBP TUNER
+              3. CARD PREVIEW &amp; TIMING
             </h3>
             {selectedCard && (
               <span className="font-mono-nums text-[10.5px] text-amber-200">
@@ -2578,254 +3002,42 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
             )}
           </div>
 
-          {/* Search & Card Picker */}
-          <div className="space-y-2">
-            <div className="relative">
-              <Search className="w-3.5 h-3.5 text-[#a9987e] absolute left-2.5 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={cardSearch}
-                onChange={(e) => setCardSearch(e.target.value)}
-                placeholder="Search any card to customize..."
-                aria-label="Search card for attack tuning"
-                className="w-full fantasy-inset rounded-lg pl-8 pr-3 py-1.5 text-xs text-[#f3ead8] placeholder-[#827460] focus:outline-none focus:ring-1 focus:ring-amber-400"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-1.5 max-h-[136px] overflow-y-auto forge-gallery-scroll pr-1">
-              {filteredCards.map((card) => {
-                const isSel = selectedCard?.id === card.id;
-                const spd =
-                  cardTuneRole === 'summon'
-                    ? clampAttackSpeed(card.summonSpeed)
-                    : cardTuneRole === 'ability'
-                      ? clampAttackSpeed(card.abilitySpeed)
-                      : clampAttackSpeed(card.attackSpeed);
-                const sm =
-                  cardTuneRole === 'summon'
-                    ? clampAttackSmoothness(card.summonSmoothness ?? DEFAULT_CARD_SUMMON_SMOOTHNESS)
-                    : cardTuneRole === 'ability'
-                      ? clampAttackSmoothness(card.abilitySmoothness ?? DEFAULT_CARD_ABILITY_SMOOTHNESS)
-                      : clampAttackSmoothness(card.attackSmoothness);
-                return (
-                  <button
-                    key={card.id}
-                    type="button"
-                    onClick={() => {
-                      soundEngine.playClick();
-                      setSelectedCardId(card.id);
-                    }}
-                    className={`flex items-center gap-2 p-1.5 rounded-lg border text-left cursor-pointer transition-all ${
-                      isSel
-                        ? 'border-amber-400 bg-[#352616]'
-                        : 'border-[#3d3020] bg-[#120e0b] hover:border-[#7a603e]'
-                    }`}
-                  >
-                    <div className="w-8 h-10 rounded overflow-hidden shrink-0 border border-[#5a442e]">
-                      <FantasyArt
-                        artKey={card.artKey}
-                        customArtUrl={card.customArtUrl}
-                        cachedArtMap={cachedArtMap}
-                        alt={card.name}
-                      />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="font-display text-[10px] font-bold text-[#f3ead8] truncate">
-                        {card.name}
-                      </div>
-                      <div className="font-mono-nums text-[9.5px] text-[#baa78b]">
-                        {spd.toFixed(2)}x · {sm}%
-                      </div>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
           {selectedCard && previewCardModel && (
             <>
-              {/* Role Selector: Summon vs Ability vs Strike */}
-              <div className="grid grid-cols-3 gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundEngine.playClick();
-                    setCardTuneRole('summon');
-                    setCardReplayKey((k) => k + 1);
-                  }}
-                  className={`py-1.5 px-1.5 rounded border font-display text-[9.5px] font-bold tracking-wider cursor-pointer truncate ${
+              {/* Active Workstation Target Summary (Chosen in ACTION tab) */}
+              <div className="rounded-lg border border-[#4a3a27] bg-[#14100d] px-3 py-2 flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="font-display text-[11px] font-bold text-[#f5e7ca] truncate">
+                    {selectedCard.name}
+                  </div>
+                  <div className="text-[10px] text-[#b4a48a] truncate">
+                    {activeSequenceLabel}
+                  </div>
+                </div>
+                <span
+                  className={`shrink-0 px-2 py-0.5 rounded border font-display text-[9px] font-bold tracking-wider uppercase ${
                     cardTuneRole === 'summon'
-                      ? 'border-emerald-400 bg-[#172e24] text-emerald-100'
-                      : 'border-[#3d3020] bg-[#120e0b] text-[#b9a88e]'
+                      ? 'border-emerald-400/60 bg-emerald-950/60 text-emerald-200'
+                      : cardTuneRole === 'ability'
+                        ? 'border-sky-400/60 bg-sky-950/60 text-sky-200'
+                        : 'border-orange-400/60 bg-orange-950/60 text-orange-200'
                   }`}
                 >
-                  SUMMON
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundEngine.playClick();
-                    setCardTuneRole('ability');
-                    setCardReplayKey((k) => k + 1);
-                  }}
-                  className={`py-1.5 px-1.5 rounded border font-display text-[9.5px] font-bold tracking-wider cursor-pointer truncate ${
-                    cardTuneRole === 'ability'
-                      ? 'border-sky-400 bg-[#122638] text-sky-100'
-                      : 'border-[#3d3020] bg-[#120e0b] text-[#b9a88e]'
-                  }`}
-                >
-                  ABILITY
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundEngine.playClick();
-                    setCardTuneRole('attack');
-                    setCardReplayKey((k) => k + 1);
-                  }}
-                  className={`py-1.5 px-1.5 rounded border font-display text-[9.5px] font-bold tracking-wider cursor-pointer truncate ${
-                    cardTuneRole === 'attack'
-                      ? 'border-orange-400 bg-[#361e12] text-orange-100'
-                      : 'border-[#3d3020] bg-[#120e0b] text-[#b9a88e]'
-                  }`}
-                >
-                  STRIKE
-                </button>
+                  {cardTuneRole === 'summon' ? 'SUMMON' : cardTuneRole === 'ability' ? 'ABILITY' : 'STRIKE'}
+                </span>
               </div>
 
-              {/* Sequence Selector */}
-              {cardTuneRole === 'summon' ? (
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-                  {movieSummonOptions.map((opt) => {
-                    const hasCustomAvailable =
-                      opt.id !== 'custom-movie-summon' ||
-                      Boolean(
-                        selectedCard.customSummonGifUrl ||
-                          selectedCard.customSummonStripUrl ||
-                          convertedWebpUrl ||
-                          convertedStripUrl
-                      );
-                    const active = cardSummonSeqId === opt.id;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        disabled={!hasCustomAvailable}
-                        onClick={() => {
-                          soundEngine.playClick();
-                          setCardSummonSeqId(opt.id);
-                          setCardStagePlaying(true);
-                          setCardReplayKey((k) => k + 1);
-                        }}
-                        className={`px-2 py-1.5 rounded border text-center cursor-pointer transition-all disabled:opacity-35 disabled:cursor-not-allowed ${
-                          active
-                            ? 'border-emerald-400 bg-[#172e24] text-emerald-100'
-                            : 'border-[#3d3020] bg-[#120e0b] text-[#b9a88e] hover:border-[#7a603e]'
-                        }`}
-                      >
-                        <div className="font-display text-[9px] font-bold tracking-wider truncate">
-                          {opt.id === 'none'
-                            ? 'PORTAL'
-                            : opt.id === 'terrabane-summon-rise'
-                              ? 'TERRABANE'
-                              : opt.id === 'malakor-summon-erupt'
-                                ? 'MALAKOR'
-                                : 'WEBP VID'}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : cardTuneRole === 'ability' ? (
-                <div className="grid grid-cols-3 gap-1.5">
-                  {movieAbilityOptions.map((opt) => {
-                    const hasCustomAvailable =
-                      opt.id !== 'custom-movie-ability' ||
-                      Boolean(
-                        selectedCard.customAbilityGifUrl ||
-                          selectedCard.customAbilityStripUrl ||
-                          convertedWebpUrl ||
-                          convertedStripUrl
-                      );
-                    const active = cardAbilitySeqId === opt.id;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        disabled={!hasCustomAvailable}
-                        onClick={() => {
-                          soundEngine.playClick();
-                          setCardAbilitySeqId(opt.id);
-                          setCardStagePlaying(true);
-                          setCardReplayKey((k) => k + 1);
-                        }}
-                        className={`px-2 py-1.5 rounded border text-center cursor-pointer transition-all disabled:opacity-35 disabled:cursor-not-allowed ${
-                          active
-                            ? 'border-sky-400 bg-[#122638] text-sky-100'
-                            : 'border-[#3d3020] bg-[#120e0b] text-[#b9a88e] hover:border-[#7a603e]'
-                        }`}
-                      >
-                        <div className="font-display text-[9px] font-bold tracking-wider truncate">
-                          {opt.id === 'none'
-                            ? 'STANDARD'
-                            : opt.id === 'terrabane-ability-draw'
-                              ? 'TERRABANE'
-                              : 'WEBP ABILITY'}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-                  {movieAttackOptions.map((opt) => {
-                    const hasCustomAvailable =
-                      opt.id !== 'custom-movie-gif' ||
-                      Boolean(
-                        selectedCard.customAttackGifUrl ||
-                          selectedCard.customAttackStripUrl ||
-                          convertedWebpUrl ||
-                          convertedStripUrl
-                      );
-                    const active = cardSeqId === opt.id;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        disabled={!hasCustomAvailable}
-                        onClick={() => {
-                          soundEngine.playClick();
-                          setCardSeqId(opt.id);
-                          setCardStagePlaying(true);
-                          setCardReplayKey((k) => k + 1);
-                        }}
-                        className={`px-2 py-1.5 rounded border text-center cursor-pointer transition-all disabled:opacity-35 disabled:cursor-not-allowed ${
-                          active
-                            ? 'border-amber-400 bg-[#2d2114] text-amber-100'
-                            : 'border-[#3d3020] bg-[#120e0b] text-[#b9a88e] hover:border-[#7a603e]'
-                        }`}
-                      >
-                        <div className="font-display text-[9px] font-bold tracking-wider truncate">
-                          {opt.id === 'none'
-                            ? 'LUNGE'
-                            : opt.id === 'terrabane-hammer-strike'
-                              ? 'TERRABANE'
-                              : opt.id === 'malakor-caldera-strike'
-                                ? 'MALAKOR'
-                                : 'WEBP STRIKE'}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-
-              {/* Per-Card Speed & Video Smoothness Sliders */}
+              {/* Speed & Smoothness Sliders */}
               <div className="fantasy-inset rounded-lg p-3 space-y-2.5">
                 <div>
                   <div className="flex justify-between text-xs text-[#cbb89a] mb-1">
-                    <span>{cardTuneRole === 'summon' ? 'Summon Speed' : 'Card Attack Speed'}</span>
+                    <span>
+                      {cardTuneRole === 'summon'
+                        ? 'Summon Speed'
+                        : cardTuneRole === 'ability'
+                          ? 'Ability Speed'
+                          : 'Strike Speed'}
+                    </span>
                     <span className="font-mono-nums font-bold text-amber-200">
                       {cardSpeed.toFixed(2)}x ({activeDurationMs}ms)
                     </span>
@@ -2840,14 +3052,20 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
                       setCardSpeed(clampAttackSpeed(Number(e.target.value)));
                       setCardSaveNotice(null);
                     }}
-                    aria-label="Selected card attack speed"
+                    aria-label="Selected card animation speed"
                     className="w-full fantasy-slider"
                   />
                 </div>
 
                 <div>
                   <div className="flex justify-between text-xs text-[#cbb89a] mb-1">
-                    <span>{cardTuneRole === 'summon' ? 'Summon Video Smoothness' : 'Card Smoothness'}</span>
+                    <span>
+                      {cardTuneRole === 'summon'
+                        ? 'Summon Smoothness'
+                        : cardTuneRole === 'ability'
+                          ? 'Ability Smoothness'
+                          : 'Strike Smoothness'}
+                    </span>
                     <span className="font-mono-nums font-bold text-amber-200">
                       {cardSmoothness}%
                     </span>
@@ -2862,7 +3080,7 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
                       setCardSmoothness(clampAttackSmoothness(Number(e.target.value)));
                       setCardSaveNotice(null);
                     }}
-                    aria-label="Selected card attack smoothness"
+                    aria-label="Selected card animation smoothness"
                     className="w-full fantasy-slider"
                   />
                 </div>
@@ -2870,7 +3088,7 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
 
               {/* Live Card Stage */}
               <div
-                className="relative h-[220px] rounded-xl border border-[#5a442e] overflow-hidden flex items-center justify-center"
+                className="relative h-[230px] rounded-xl border border-[#5a442e] overflow-hidden flex items-center justify-center"
                 style={
                   cardBgMode === 'checker'
                     ? {
@@ -2901,24 +3119,24 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
                     currentHealth={selectedCard.health}
                     maxHealth={selectedCard.health}
                     animState={
-                      cardStagePlaying && cardTuneRole === 'attack' && cardSeqId === 'none'
+                      cardStagePlaying && cardTuneRole === 'attack' && effectiveAttackSeqId === 'none'
                         ? 'lunge-up'
-                        : cardStagePlaying && cardTuneRole === 'summon' && cardSummonSeqId === 'none'
+                        : cardStagePlaying && cardTuneRole === 'summon' && effectiveSummonSeqId === 'none'
                           ? 'summon'
                           : 'idle'
                     }
                     attackSequenceActive={
-                      cardStagePlaying && cardTuneRole === 'attack' && cardSeqId !== 'none'
+                      cardStagePlaying && cardTuneRole === 'attack' && effectiveAttackSeqId !== 'none'
                     }
                     attackSequenceReplayKey={cardReplayKey}
                     attackSequenceLoop={cardStageLoop}
                     summonSequenceActive={
-                      cardStagePlaying && cardTuneRole === 'summon' && cardSummonSeqId !== 'none'
+                      cardStagePlaying && cardTuneRole === 'summon' && effectiveSummonSeqId !== 'none'
                     }
                     summonSequenceReplayKey={cardReplayKey}
                     summonSequenceLoop={cardStageLoop}
                     abilitySequenceActive={
-                      cardStagePlaying && cardTuneRole === 'ability' && cardAbilitySeqId !== 'none'
+                      cardStagePlaying && cardTuneRole === 'ability' && effectiveAbilitySeqId !== 'none'
                     }
                     abilitySequenceReplayKey={cardReplayKey}
                     abilitySequenceLoop={cardStageLoop}
@@ -2948,32 +3166,72 @@ export const LibraryMovieStudio: React.FC<LibraryMovieStudioProps> = ({
                 </div>
               </div>
 
-              {/* Action Footer */}
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={triggerCardTest}
-                  className="btn-bronze-stone px-3 py-2 rounded-lg font-display text-xs font-bold tracking-wider inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-                >
-                  <Play className="w-3.5 h-3.5 text-amber-300" />
-                  TEST
-                </button>
-                <button
-                  type="button"
-                  onClick={handleResetSelectedCardDefaults}
-                  aria-label="Reset card to Extract Y default settings"
-                  title="Reset Extract Y Defaults"
-                  className="btn-bronze-stone px-2.5 py-2 rounded-lg text-xs cursor-pointer"
-                >
-                  <RotateCcw className="w-3.5 h-3.5 text-[#d8c7ab]" />
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSaveCardAnimationSettings}
-                  className="flex-1 btn-bronze-gold py-2 rounded-lg font-display text-xs font-bold tracking-wider cursor-pointer whitespace-nowrap"
-                >
-                  SAVE {cardTuneRole === 'summon' ? 'SUMMON' : cardTuneRole === 'ability' ? 'ABILITY' : 'STRIKE'}
-                </button>
+              {/* Action Footer + Save as Preset to Hero */}
+              <div className="space-y-2">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={triggerCardTest}
+                    className="btn-bronze-stone px-3 py-2 rounded-lg font-display text-xs font-bold tracking-wider inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                  >
+                    <Play className="w-3.5 h-3.5 text-amber-300" />
+                    TEST
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleResetSelectedCardDefaults}
+                    aria-label="Reset card to Extract Y default settings"
+                    title="Reset Extract Y Defaults"
+                    className="btn-bronze-stone px-2.5 py-2 rounded-lg text-xs cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5 text-[#d8c7ab]" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSaveCardAnimationSettings}
+                    className="flex-1 btn-bronze-gold py-2 rounded-lg font-display text-xs font-bold tracking-wider cursor-pointer whitespace-nowrap"
+                  >
+                    SAVE {cardTuneRole === 'summon' ? 'SUMMON' : cardTuneRole === 'ability' ? 'ABILITY' : 'STRIKE'}
+                  </button>
+                </div>
+
+                {/* Save as Reusable Preset to Hero */}
+                <div className="fantasy-inset rounded-lg p-2.5 space-y-1.5 border border-emerald-500/30">
+                  <div className="font-display text-[10px] font-bold tracking-wider text-emerald-300 flex items-center gap-1.5">
+                    <Bookmark className="w-3 h-3" />
+                    SAVE AS PRESET TO {selectedCard.name}
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="text"
+                      value={presetNameDraft}
+                      onChange={(e) => setPresetNameDraft(e.target.value)}
+                      placeholder={`${selectedCard.name} · Custom Preset`}
+                      aria-label="Hero preset name"
+                      className="flex-1 min-w-0 bg-[#0e0b09] border border-[#5a442e] rounded px-2 py-1.5 text-[11px] text-[#f3ead8] placeholder-[#7f705c]"
+                    />
+                    <button
+                      type="button"
+                      data-testid="movie-save-hero-preset-btn"
+                      onClick={() => commitCardChanges({ saveNamedPreset: true })}
+                      className="px-2.5 py-1.5 rounded-lg border border-emerald-400/70 bg-emerald-950/70 hover:bg-emerald-900/70 font-display text-[10px] font-bold tracking-wider text-emerald-100 cursor-pointer whitespace-nowrap inline-flex items-center gap-1"
+                    >
+                      <Bookmark className="w-3 h-3 text-emerald-300" />
+                      SAVE PRESET
+                    </button>
+                  </div>
+                </div>
+
+                {onBackToAction && (
+                  <button
+                    type="button"
+                    onClick={() => commitCardChanges({ saveNamedPreset: false, returnToAction: true })}
+                    className="w-full btn-bronze-purple py-2 rounded-lg font-display text-[11px] font-bold tracking-wider inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5 text-amber-200" />
+                    SAVE &amp; RETURN TO ACTION
+                  </button>
+                )}
               </div>
 
               {cardSaveNotice && (

@@ -40,6 +40,14 @@ export interface BattleVfxHandle {
     secondary?: string
   ) => void;
   spawnFloatingText: (x: number, y: number, text: string, color: string, isCrit?: boolean) => void;
+  setTargetingSpline?: (
+    active: boolean,
+    fromX?: number,
+    fromY?: number,
+    toX?: number,
+    toY?: number,
+    color?: string
+  ) => void;
 }
 
 interface ChargeRing {
@@ -178,6 +186,14 @@ export const BattleVfxCanvas = forwardRef<BattleVfxHandle, BattleVfxCanvasProps>
   const slashesRef = useRef<SlashArc[]>([]);
   const textsRef = useRef<FloatingText[]>([]);
   const hitStopRef = useRef(0);
+  const splineRef = useRef<{
+    active: boolean;
+    fromX: number;
+    fromY: number;
+    toX: number;
+    toY: number;
+    color: string;
+  }>({ active: false, fromX: 0, fromY: 0, toX: 0, toY: 0, color: '#fbbf24' });
   const particlesRef = useRef<Particle[]>(
     Array.from({ length: POOL_SIZE }, () => ({
       active: false,
@@ -428,6 +444,18 @@ export const BattleVfxCanvas = forwardRef<BattleVfxHandle, BattleVfxCanvasProps>
       });
       startLoopRef.current?.();
     },
+
+    setTargetingSpline(active, fromX = 0, fromY = 0, toX = 0, toY = 0, color = '#fbbf24') {
+      splineRef.current.active = active;
+      if (active) {
+        splineRef.current.fromX = fromX;
+        splineRef.current.fromY = fromY;
+        splineRef.current.toX = toX;
+        splineRef.current.toY = toY;
+        splineRef.current.color = color;
+        startLoopRef.current?.();
+      }
+    },
   }));
 
   useEffect(() => {
@@ -641,6 +669,47 @@ export const BattleVfxCanvas = forwardRef<BattleVfxHandle, BattleVfxCanvasProps>
         if (tr.age >= tr.duration) {
           drawTrails.splice(i, 1);
         }
+      }
+
+      // 2c. Tactile 3D-synced Targeting Spline & Rotating Rune Reticle
+      const spline = splineRef.current;
+      if (spline.active) {
+        const cx = (spline.fromX + spline.toX) * 0.5;
+        const cy = Math.min(spline.fromY, spline.toY) - Math.max(48, Math.hypot(spline.toX - spline.fromX, spline.toY - spline.fromY) * 0.22);
+        const tSec = now * 0.001;
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.setLineDash([12, 8]);
+        ctx.lineDashOffset = -tSec * 48;
+        ctx.globalAlpha = 0.42;
+        ctx.strokeStyle = spline.color;
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.moveTo(spline.fromX, spline.fromY);
+        ctx.quadraticCurveTo(cx, cy, spline.toX, spline.toY);
+        ctx.stroke();
+
+        ctx.globalAlpha = 0.92;
+        ctx.strokeStyle = '#fff7d6';
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Rotating dual targeting reticle at cursor/slot tip
+        ctx.translate(spline.toX, spline.toY);
+        ctx.rotate(tSec * 2.2);
+        ctx.strokeStyle = spline.color;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.arc(0, 0, 22, 0, Math.PI * 1.4);
+        ctx.stroke();
+        ctx.rotate(-tSec * 4.4);
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(0, 0, 14, 0, Math.PI * 1.15);
+        ctx.stroke();
+        ctx.restore();
       }
 
       // 3. Dynamic Projectiles & Beams
@@ -998,6 +1067,7 @@ export const BattleVfxCanvas = forwardRef<BattleVfxHandle, BattleVfxCanvasProps>
         rifts.length > 0 ||
         slashes.length > 0 ||
         texts.length > 0 ||
+        spline.active ||
         hasActiveParticles
       ) {
         animId = requestAnimationFrame(tick);

@@ -87,6 +87,7 @@ import {
   DEFAULT_CARD_ATTACK_SPEED,
   DEFAULT_CARD_SUMMON_SMOOTHNESS,
   TERRABANE_LVL2_ATTACK_SEQUENCE_IDS,
+  type ActionMovieHandoff,
   abilitySequenceIdsForCard,
   abilitySequenceOptionsForCard,
   attackSequenceIdsForCard,
@@ -132,6 +133,8 @@ interface LibraryAbilitiesAnimationsStudioProps {
   onUpdateTargetImpacts?: (next: TargetImpactsMap) => void;
   externalPresetsSyncKey?: number;
   onPresetsChanged?: () => void;
+  externalCardSyncKey?: number;
+  onEditInMovie?: (payload: Omit<ActionMovieHandoff, 'requestId'>) => void;
 }
 
 type StudioCenterTab = 'ability' | 'extract-y' | 'target-impact';
@@ -258,6 +261,8 @@ export const LibraryAbilitiesAnimationsStudio: React.FC<
   onUpdateTargetImpacts,
   externalPresetsSyncKey = 0,
   onPresetsChanged,
+  externalCardSyncKey = 0,
+  onEditInMovie,
 }) => {
   // ================= STEP 1+2: CHARACTER -> LEVEL (persisted; default Terrabane LVL 1) =================
   const [selectedCardId, setSelectedCardId] = useState<string>(() => {
@@ -585,6 +590,58 @@ export const LibraryAbilitiesAnimationsStudio: React.FC<
     attackSpeed,
     attackSmoothness,
   ]);
+
+  // Sync updated animation fields back into ACTION when returning from MOVIE Studio
+  useEffect(() => {
+    if (!externalCardSyncKey || !selectedCard) return;
+    const nextAbilitySeq = resolveCardAbilitySequenceId(selectedCard);
+    const nextAbilitySpd = clampAttackSpeed(selectedCard.abilitySpeed);
+    const nextAbilitySmooth = clampAttackSmoothness(
+      selectedCard.abilitySmoothness ?? DEFAULT_CARD_ABILITY_SMOOTHNESS
+    );
+    const nextSummonSeq = resolveCardSummonSequenceId(selectedCard);
+    const nextSummonSpd = clampAttackSpeed(selectedCard.summonSpeed);
+    const nextSummonSmooth = clampAttackSmoothness(
+      selectedCard.summonSmoothness ?? DEFAULT_CARD_SUMMON_SMOOTHNESS
+    );
+    const nextAttackSeq = resolveCardAttackSequenceId(selectedCard);
+    const nextAttackSpd = clampAttackSpeed(selectedCard.attackSpeed);
+    const nextAttackSmooth = clampAttackSmoothness(
+      selectedCard.attackSmoothness ?? DEFAULT_CARD_ATTACK_SMOOTHNESS
+    );
+
+    setAbilitySequenceId(nextAbilitySeq);
+    setAbilitySpeed(nextAbilitySpd);
+    setAbilitySmoothness(nextAbilitySmooth);
+    setSummonSequenceId(nextSummonSeq);
+    setSummonSpeed(nextSummonSpd);
+    setSummonSmoothness(nextSummonSmooth);
+    setAttackSequenceId(nextAttackSeq);
+    setAttackSpeed(nextAttackSpd);
+    setAttackSmoothness(nextAttackSmooth);
+    setAbilityPresets(loadCharacterAbilityPresets());
+
+    const existing = draftCacheRef.current[selectedCard.id];
+    if (existing) {
+      draftCacheRef.current = {
+        ...draftCacheRef.current,
+        [selectedCard.id]: {
+          ...existing,
+          abilitySequenceId: nextAbilitySeq,
+          abilitySpeed: nextAbilitySpd,
+          abilitySmoothness: nextAbilitySmooth,
+          summonSequenceId: nextSummonSeq,
+          summonSpeed: nextSummonSpd,
+          summonSmoothness: nextSummonSmooth,
+          attackSequenceId: nextAttackSeq,
+          attackSpeed: nextAttackSpd,
+          attackSmoothness: nextAttackSmooth,
+        },
+      };
+      savePersistedAbilityDrafts(draftCacheRef.current);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [externalCardSyncKey]);
 
   useEffect(() => {
     const el = wheelStageRef.current;
@@ -1626,33 +1683,56 @@ export const LibraryAbilitiesAnimationsStudio: React.FC<
                   const spec = cardAttackSequenceSpec(optId);
                   const active = attackSequenceId === optId;
                   return (
-                    <button
-                      key={optId}
-                      type="button"
-                      data-testid={`abilities-attack-mode-${optId}`}
-                      aria-pressed={active}
-                      onClick={() => {
-                        soundEngine.playClick();
-                        setAttackSequenceId(optId);
-                        setExtractChannel('attack');
-                        setCenterTab('extract-y');
-                        setSelectedExtractStage(null);
-                        setStagePaused(false);
-                        setStageMode('attack');
-                        setStageReplayToken((t) => t + 1);
-                      }}
-                      className={`px-2.5 py-2 rounded-md border text-left cursor-pointer transition-all ${
-                        active
-                          ? 'border-amber-400 bg-[#362715] text-amber-100 shadow-[0_0_10px_rgba(251,191,36,0.28)]'
-                          : 'border-[#4a3a27] bg-[#16120f] text-[#b8a78f] hover:border-[#8a6a3e]'
-                      }`}
-                    >
-                      <span className="block font-display text-[10px] font-bold tracking-wider">
-                        ATTACK {idx + 1}
-                        {isLvl2TerrabaneSelected ? ' / 2' : ''} · {spec.label}
-                      </span>
-                      <span className="block text-[9px] opacity-75 mt-0.5 truncate">{spec.subtitle}</span>
-                    </button>
+                    <div key={optId} className="flex items-stretch gap-1.5">
+                      <button
+                        type="button"
+                        data-testid={`abilities-attack-mode-${optId}`}
+                        aria-pressed={active}
+                        onClick={() => {
+                          soundEngine.playClick();
+                          setAttackSequenceId(optId);
+                          setExtractChannel('attack');
+                          setCenterTab('extract-y');
+                          setSelectedExtractStage(null);
+                          setStagePaused(false);
+                          setStageMode('attack');
+                          setStageReplayToken((t) => t + 1);
+                        }}
+                        className={`flex-1 min-w-0 px-2.5 py-2 rounded-md border text-left cursor-pointer transition-all ${
+                          active
+                            ? 'border-amber-400 bg-[#362715] text-amber-100 shadow-[0_0_10px_rgba(251,191,36,0.28)]'
+                            : 'border-[#4a3a27] bg-[#16120f] text-[#b8a78f] hover:border-[#8a6a3e]'
+                        }`}
+                      >
+                        <span className="block font-display text-[10px] font-bold tracking-wider truncate">
+                          ATTACK {idx + 1}
+                          {isLvl2TerrabaneSelected ? ' / 2' : ''} · {spec.label}
+                        </span>
+                        <span className="block text-[9px] opacity-75 mt-0.5 truncate">{spec.subtitle}</span>
+                      </button>
+                      {onEditInMovie && selectedCard && optId !== 'none' && (
+                        <button
+                          type="button"
+                          title="Open in Movie Studio to fix cutout, speed & smoothness"
+                          onClick={() => {
+                            soundEngine.playClick();
+                            setAttackSequenceId(optId);
+                            setExtractChannel('attack');
+                            onEditInMovie({
+                              cardId: selectedCard.id,
+                              channel: 'attack',
+                              sequenceId: optId,
+                              speed: attackSpeed,
+                              smoothness: attackSmoothness,
+                            });
+                          }}
+                          className="shrink-0 px-2 rounded-md border border-cyan-400/50 bg-[#102330] hover:border-cyan-300 text-[9px] font-display font-bold tracking-wider text-cyan-200 cursor-pointer inline-flex items-center gap-1"
+                        >
+                          <Film className="w-3 h-3" />
+                          FIX
+                        </button>
+                      )}
+                    </div>
                   );
                 })}
               </div>
@@ -2172,7 +2252,7 @@ export const LibraryAbilitiesAnimationsStudio: React.FC<
                 })}
               </div>
 
-              {/* Channel Sequence Picker */}
+              {/* Channel Sequence Picker — Click to preview, or click FIX IN MOVIE → to edit sheet & timing */}
               <div className="space-y-1.5">
                 {extractChannel === 'ability' &&
                   abilitySequenceOptionsForCard(selectedCard).filter((opt) =>
@@ -2180,45 +2260,68 @@ export const LibraryAbilitiesAnimationsStudio: React.FC<
                   ).map((seqOpt) => {
                     const isSel = abilitySequenceId === seqOpt.id;
                     return (
-                      <button
-                        key={seqOpt.id}
-                        type="button"
-                        aria-pressed={isSel}
-                        onClick={() => {
-                          soundEngine.playClick();
-                          setAbilitySequenceId(seqOpt.id);
-                          setSelectedExtractStage(null);
-                          setStageMode('ability');
-                          setStagePaused(false);
-                          setStageReplayToken((t) => t + 1);
-                        }}
-                        className={`w-full px-3 py-2 rounded-lg border flex items-center gap-2.5 cursor-pointer text-left transition-all ${
-                          isSel
-                            ? 'bg-gradient-to-b from-[#4a3620] to-[#241a10] border-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.3)]'
-                            : 'bg-[#181310] border-[#5a442e] hover:border-[#8f6e43]'
-                        }`}
-                      >
-                        {seqOpt.stages.length > 0 ? (
-                          <AttackSequenceFrameThumb
-                            sequenceId={seqOpt.id}
-                            stageNumber={4}
-                            className="w-10 h-10 rounded border border-amber-400/40 shrink-0"
-                          />
-                        ) : (
-                          <div className="w-10 h-10 rounded border border-[#5a442e] bg-[#120e0b] flex items-center justify-center shrink-0">
-                            <Sparkles className="w-4 h-4 text-[#b9a88e]" />
+                      <div key={seqOpt.id} className="flex items-stretch gap-1.5">
+                        <button
+                          type="button"
+                          aria-pressed={isSel}
+                          onClick={() => {
+                            soundEngine.playClick();
+                            setAbilitySequenceId(seqOpt.id);
+                            setSelectedExtractStage(null);
+                            setStageMode('ability');
+                            setStagePaused(false);
+                            setStageReplayToken((t) => t + 1);
+                          }}
+                          className={`flex-1 min-w-0 px-3 py-2 rounded-lg border flex items-center gap-2.5 cursor-pointer text-left transition-all ${
+                            isSel
+                              ? 'bg-gradient-to-b from-[#4a3620] to-[#241a10] border-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.3)]'
+                              : 'bg-[#181310] border-[#5a442e] hover:border-[#8f6e43]'
+                          }`}
+                        >
+                          {seqOpt.stages.length > 0 ? (
+                            <AttackSequenceFrameThumb
+                              sequenceId={seqOpt.id}
+                              stageNumber={4}
+                              className="w-10 h-10 rounded border border-amber-400/40 shrink-0"
+                            />
+                          ) : (
+                            <div className="w-10 h-10 rounded border border-[#5a442e] bg-[#120e0b] flex items-center justify-center shrink-0">
+                              <Sparkles className="w-4 h-4 text-[#b9a88e]" />
+                            </div>
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <div className="font-display text-[11px] font-bold tracking-wider text-[#f3ead8] truncate">
+                              {seqOpt.label}
+                            </div>
+                            <div className="text-[10px] text-[#b4a48a] truncate">
+                              {seqOpt.subtitle}
+                            </div>
                           </div>
+                          {isSel && <Check className="w-4 h-4 text-amber-300 shrink-0" />}
+                        </button>
+                        {onEditInMovie && selectedCard && seqOpt.id !== 'none' && (
+                          <button
+                            type="button"
+                            data-testid={`fix-in-movie-ability-${seqOpt.id}`}
+                            title="Send to Movie Studio to fix cutout, framing, speed & smoothness"
+                            onClick={() => {
+                              soundEngine.playClick();
+                              setAbilitySequenceId(seqOpt.id);
+                              onEditInMovie({
+                                cardId: selectedCard.id,
+                                channel: 'ability',
+                                sequenceId: seqOpt.id,
+                                speed: abilitySpeed,
+                                smoothness: abilitySmoothness,
+                              });
+                            }}
+                            className="shrink-0 px-2.5 rounded-lg border border-cyan-400/60 bg-[#102533] hover:border-cyan-300 font-display text-[9.5px] font-bold tracking-wider text-cyan-100 cursor-pointer flex items-center gap-1 whitespace-nowrap"
+                          >
+                            <Film className="w-3.5 h-3.5 text-cyan-300" />
+                            FIX IN MOVIE
+                          </button>
                         )}
-                        <div className="min-w-0 flex-1">
-                          <div className="font-display text-[11px] font-bold tracking-wider text-[#f3ead8] truncate">
-                            {seqOpt.label}
-                          </div>
-                          <div className="text-[10px] text-[#b4a48a] truncate">
-                            {seqOpt.subtitle}
-                          </div>
-                        </div>
-                        {isSel && <Check className="w-4 h-4 text-amber-300 shrink-0" />}
-                      </button>
+                      </div>
                     );
                   })}
 
@@ -2228,45 +2331,68 @@ export const LibraryAbilitiesAnimationsStudio: React.FC<
                   ).map((seqOpt) => {
                     const isSel = summonSequenceId === seqOpt.id;
                     return (
-                      <button
-                        key={seqOpt.id}
-                        type="button"
-                        aria-pressed={isSel}
-                        onClick={() => {
-                          soundEngine.playClick();
-                          setSummonSequenceId(seqOpt.id);
-                          setSelectedExtractStage(null);
-                          setStageMode('summon');
-                          setStagePaused(false);
-                          setStageReplayToken((t) => t + 1);
-                        }}
-                        className={`w-full px-3 py-2 rounded-lg border flex items-center gap-2.5 cursor-pointer text-left transition-all ${
-                          isSel
-                            ? 'bg-gradient-to-b from-[#4a3620] to-[#241a10] border-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.3)]'
-                            : 'bg-[#181310] border-[#5a442e] hover:border-[#8f6e43]'
-                        }`}
-                      >
-                        {seqOpt.stages.length > 0 ? (
-                          <AttackSequenceFrameThumb
-                            sequenceId={seqOpt.id}
-                            stageNumber={4}
-                            className="w-10 h-10 rounded border border-amber-400/40 shrink-0"
-                          />
-                        ) : (
-                          <div className="w-10 h-10 rounded border border-[#5a442e] bg-[#120e0b] flex items-center justify-center shrink-0">
-                            <Flame className="w-4 h-4 text-[#b9a88e]" />
+                      <div key={seqOpt.id} className="flex items-stretch gap-1.5">
+                        <button
+                          type="button"
+                          aria-pressed={isSel}
+                          onClick={() => {
+                            soundEngine.playClick();
+                            setSummonSequenceId(seqOpt.id);
+                            setSelectedExtractStage(null);
+                            setStageMode('summon');
+                            setStagePaused(false);
+                            setStageReplayToken((t) => t + 1);
+                          }}
+                          className={`flex-1 min-w-0 px-3 py-2 rounded-lg border flex items-center gap-2.5 cursor-pointer text-left transition-all ${
+                            isSel
+                              ? 'bg-gradient-to-b from-[#4a3620] to-[#241a10] border-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.3)]'
+                              : 'bg-[#181310] border-[#5a442e] hover:border-[#8f6e43]'
+                          }`}
+                        >
+                          {seqOpt.stages.length > 0 ? (
+                            <AttackSequenceFrameThumb
+                              sequenceId={seqOpt.id}
+                              stageNumber={4}
+                              className="w-10 h-10 rounded border border-amber-400/40 shrink-0"
+                            />
+                          ) : (
+                            <div className="w-10 h-10 rounded border border-[#5a442e] bg-[#120e0b] flex items-center justify-center shrink-0">
+                              <Flame className="w-4 h-4 text-[#b9a88e]" />
+                            </div>
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <div className="font-display text-[11px] font-bold tracking-wider text-[#f3ead8] truncate">
+                              {seqOpt.label}
+                            </div>
+                            <div className="text-[10px] text-[#b4a48a] truncate">
+                              {seqOpt.subtitle}
+                            </div>
                           </div>
+                          {isSel && <Check className="w-4 h-4 text-amber-300 shrink-0" />}
+                        </button>
+                        {onEditInMovie && selectedCard && seqOpt.id !== 'none' && (
+                          <button
+                            type="button"
+                            data-testid={`fix-in-movie-summon-${seqOpt.id}`}
+                            title="Send to Movie Studio to fix cutout, framing, speed & smoothness"
+                            onClick={() => {
+                              soundEngine.playClick();
+                              setSummonSequenceId(seqOpt.id);
+                              onEditInMovie({
+                                cardId: selectedCard.id,
+                                channel: 'summon',
+                                sequenceId: seqOpt.id,
+                                speed: summonSpeed,
+                                smoothness: summonSmoothness,
+                              });
+                            }}
+                            className="shrink-0 px-2.5 rounded-lg border border-cyan-400/60 bg-[#102533] hover:border-cyan-300 font-display text-[9.5px] font-bold tracking-wider text-cyan-100 cursor-pointer flex items-center gap-1 whitespace-nowrap"
+                          >
+                            <Film className="w-3.5 h-3.5 text-cyan-300" />
+                            FIX IN MOVIE
+                          </button>
                         )}
-                        <div className="min-w-0 flex-1">
-                          <div className="font-display text-[11px] font-bold tracking-wider text-[#f3ead8] truncate">
-                            {seqOpt.label}
-                          </div>
-                          <div className="text-[10px] text-[#b4a48a] truncate">
-                            {seqOpt.subtitle}
-                          </div>
-                        </div>
-                        {isSel && <Check className="w-4 h-4 text-amber-300 shrink-0" />}
-                      </button>
+                      </div>
                     );
                   })}
 
@@ -2276,45 +2402,68 @@ export const LibraryAbilitiesAnimationsStudio: React.FC<
                   ).map((seqOpt) => {
                     const isSel = attackSequenceId === seqOpt.id;
                     return (
-                      <button
-                        key={seqOpt.id}
-                        type="button"
-                        aria-pressed={isSel}
-                        onClick={() => {
-                          soundEngine.playClick();
-                          setAttackSequenceId(seqOpt.id);
-                          setSelectedExtractStage(null);
-                          setStageMode('attack');
-                          setStagePaused(false);
-                          setStageReplayToken((t) => t + 1);
-                        }}
-                        className={`w-full px-3 py-2 rounded-lg border flex items-center gap-2.5 cursor-pointer text-left transition-all ${
-                          isSel
-                            ? 'bg-gradient-to-b from-[#4a3620] to-[#241a10] border-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.3)]'
-                            : 'bg-[#181310] border-[#5a442e] hover:border-[#8f6e43]'
-                        }`}
-                      >
-                        {seqOpt.stages.length > 0 ? (
-                          <AttackSequenceFrameThumb
-                            sequenceId={seqOpt.id}
-                            stageNumber={4}
-                            className="w-10 h-10 rounded border border-amber-400/40 shrink-0"
-                          />
-                        ) : (
-                          <div className="w-10 h-10 rounded border border-[#5a442e] bg-[#120e0b] flex items-center justify-center shrink-0">
-                            <Sword className="w-4 h-4 text-[#b9a88e]" />
+                      <div key={seqOpt.id} className="flex items-stretch gap-1.5">
+                        <button
+                          type="button"
+                          aria-pressed={isSel}
+                          onClick={() => {
+                            soundEngine.playClick();
+                            setAttackSequenceId(seqOpt.id);
+                            setSelectedExtractStage(null);
+                            setStageMode('attack');
+                            setStagePaused(false);
+                            setStageReplayToken((t) => t + 1);
+                          }}
+                          className={`flex-1 min-w-0 px-3 py-2 rounded-lg border flex items-center gap-2.5 cursor-pointer text-left transition-all ${
+                            isSel
+                              ? 'bg-gradient-to-b from-[#4a3620] to-[#241a10] border-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.3)]'
+                              : 'bg-[#181310] border-[#5a442e] hover:border-[#8f6e43]'
+                          }`}
+                        >
+                          {seqOpt.stages.length > 0 ? (
+                            <AttackSequenceFrameThumb
+                              sequenceId={seqOpt.id}
+                              stageNumber={4}
+                              className="w-10 h-10 rounded border border-amber-400/40 shrink-0"
+                            />
+                          ) : (
+                            <div className="w-10 h-10 rounded border border-[#5a442e] bg-[#120e0b] flex items-center justify-center shrink-0">
+                              <Sword className="w-4 h-4 text-[#b9a88e]" />
+                            </div>
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <div className="font-display text-[11px] font-bold tracking-wider text-[#f3ead8] truncate">
+                              {seqOpt.label}
+                            </div>
+                            <div className="text-[10px] text-[#b4a48a] truncate">
+                              {seqOpt.subtitle}
+                            </div>
                           </div>
+                          {isSel && <Check className="w-4 h-4 text-amber-300 shrink-0" />}
+                        </button>
+                        {onEditInMovie && selectedCard && seqOpt.id !== 'none' && (
+                          <button
+                            type="button"
+                            data-testid={`fix-in-movie-attack-${seqOpt.id}`}
+                            title="Send to Movie Studio to fix cutout, framing, speed & smoothness"
+                            onClick={() => {
+                              soundEngine.playClick();
+                              setAttackSequenceId(seqOpt.id);
+                              onEditInMovie({
+                                cardId: selectedCard.id,
+                                channel: 'attack',
+                                sequenceId: seqOpt.id,
+                                speed: attackSpeed,
+                                smoothness: attackSmoothness,
+                              });
+                            }}
+                            className="shrink-0 px-2.5 rounded-lg border border-cyan-400/60 bg-[#102533] hover:border-cyan-300 font-display text-[9.5px] font-bold tracking-wider text-cyan-100 cursor-pointer flex items-center gap-1 whitespace-nowrap"
+                          >
+                            <Film className="w-3.5 h-3.5 text-cyan-300" />
+                            FIX IN MOVIE
+                          </button>
                         )}
-                        <div className="min-w-0 flex-1">
-                          <div className="font-display text-[11px] font-bold tracking-wider text-[#f3ead8] truncate">
-                            {seqOpt.label}
-                          </div>
-                          <div className="text-[10px] text-[#b4a48a] truncate">
-                            {seqOpt.subtitle}
-                          </div>
-                        </div>
-                        {isSel && <Check className="w-4 h-4 text-amber-300 shrink-0" />}
-                      </button>
+                      </div>
                     );
                   })}
               </div>
@@ -2502,18 +2651,54 @@ export const LibraryAbilitiesAnimationsStudio: React.FC<
                 </div>
               )}
 
-              <button
-                type="button"
-                disabled={!selectedCard}
-                onClick={() =>
-                  handleSaveCard(
-                    `Saved Extract Y ${extractChannel} animation onto ${selectedCard?.name}.`
-                  )
-                }
-                className="w-full btn-bronze-gold py-2 rounded-lg font-display text-xs font-bold tracking-wider cursor-pointer disabled:opacity-50"
-              >
-                APPLY EXTRACT Y TO CARD
-              </button>
+              <div className="flex items-center gap-2">
+                {onEditInMovie && selectedCard && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        onEditInMovie({
+                          cardId: selectedCard.id,
+                          channel: extractChannel,
+                          sequenceId:
+                            extractChannel === 'ability'
+                              ? abilitySequenceId
+                              : extractChannel === 'summon'
+                                ? summonSequenceId
+                                : attackSequenceId,
+                          speed:
+                            extractChannel === 'ability'
+                              ? abilitySpeed
+                              : extractChannel === 'summon'
+                                ? summonSpeed
+                                : attackSpeed,
+                          smoothness:
+                            extractChannel === 'ability'
+                              ? abilitySmoothness
+                              : extractChannel === 'summon'
+                                ? summonSmoothness
+                                : attackSmoothness,
+                        });
+                      }}
+                      className="px-3 py-2 rounded-lg border border-cyan-400/60 bg-[#102533] hover:border-cyan-300 font-display text-[10.5px] font-bold tracking-wider text-cyan-100 cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap"
+                    >
+                      <Film className="w-3.5 h-3.5 text-cyan-300" />
+                      EDIT IN MOVIE →
+                    </button>
+                  )}
+                <button
+                  type="button"
+                  disabled={!selectedCard}
+                  onClick={() =>
+                    handleSaveCard(
+                      `Saved Extract Y ${extractChannel} animation onto ${selectedCard?.name}.`
+                    )
+                  }
+                  className="flex-1 btn-bronze-gold py-2 rounded-lg font-display text-xs font-bold tracking-wider cursor-pointer disabled:opacity-50"
+                >
+                  APPLY EXTRACT Y TO CARD
+                </button>
+              </div>
             </div>
           )}
 

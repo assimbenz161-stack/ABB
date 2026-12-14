@@ -130,8 +130,14 @@ export function hydrateCardsFromCloud(
       if (!mergedCard.customSummonStripUrl && localMatch.customSummonStripUrl) {
         mergedCard.customSummonStripUrl = localMatch.customSummonStripUrl;
       }
+      if (!mergedCard.customSummonGifUrl && localMatch.customSummonGifUrl) {
+        mergedCard.customSummonGifUrl = localMatch.customSummonGifUrl;
+      }
       if (!mergedCard.customAbilityStripUrl && localMatch.customAbilityStripUrl) {
         mergedCard.customAbilityStripUrl = localMatch.customAbilityStripUrl;
+      }
+      if (!mergedCard.customAbilityGifUrl && localMatch.customAbilityGifUrl) {
+        mergedCard.customAbilityGifUrl = localMatch.customAbilityGifUrl;
       }
     }
     deltaById.set(mergedCard.id, mergedCard);

@@ -215,6 +215,8 @@ interface BattleCardTileProps {
   turnsSurvived?: number;
   /** Subtle Extract Y animated prepare/thinking aura (e.g. Terrabane or ready Transform). */
   prepareThinkingVfx?: boolean;
+  /** When true, the 3D WebGPU/WebGL2 engine renders the card mesh while this DOM tile keeps interactive hitboxes & overlays. */
+  hideBaseCardFor3D?: boolean;
 }
 
 export const BattleCardTile: React.FC<BattleCardTileProps> = ({
@@ -294,6 +296,7 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
   abilitySequenceLoop = false,
   turnsSurvived = 0,
   prepareThinkingVfx = false,
+  hideBaseCardFor3D = false,
 }) => {
   const localRef = useRef<HTMLDivElement | null>(null);
   const [summonPhase, setSummonPhase] = useState(0);
@@ -513,7 +516,10 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
     abilitySequencePlaying && abilityPlayback.replacesStaticCard && !abilitySequencePaused;
 
   const hideStaticCardForSequence =
-    hideStaticCardForAttack || hideStaticCardForSummon || hideStaticCardForAbility;
+    hideStaticCardForAttack ||
+    hideStaticCardForSummon ||
+    hideStaticCardForAbility ||
+    (Boolean(hideBaseCardFor3D) && !resolvedEffectOpen);
   const activeSequencePlaying =
     attackSequencePlaying || summonSequencePlaying || abilitySequencePlaying;
 
@@ -723,8 +729,10 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
   // Track exact screen bounding rect while a field card attack or summon sequence plays so the portal overlay
   // sits pixel-perfect over the card slot without 3D transform clipping or offset ghosting.
   const [attackPortalRect, setAttackPortalRect] = useState<DOMRect | null>(null);
+  const prevPortalRectRef = useRef<{ left: number; top: number; width: number; height: number } | null>(null);
   useLayoutEffect(() => {
     if (!activeSequencePlaying || !isOnField) {
+      prevPortalRectRef.current = null;
       setAttackPortalRect(null);
       return;
     }
@@ -733,7 +741,22 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
     let rafId = 0;
     const syncRect = () => {
       const next = el.getBoundingClientRect();
-      setAttackPortalRect(next);
+      const prev = prevPortalRectRef.current;
+      if (
+        !prev ||
+        Math.abs(next.left - prev.left) > 0.25 ||
+        Math.abs(next.top - prev.top) > 0.25 ||
+        Math.abs(next.width - prev.width) > 0.25 ||
+        Math.abs(next.height - prev.height) > 0.25
+      ) {
+        prevPortalRectRef.current = {
+          left: next.left,
+          top: next.top,
+          width: next.width,
+          height: next.height,
+        };
+        setAttackPortalRect(next);
+      }
       rafId = requestAnimationFrame(syncRect);
     };
     syncRect();
@@ -937,11 +960,15 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
           isDragOrigin ? 'opacity-45 scale-95' : ''
         } ${
           isSelected
-            ? 'scale-[1.08] -translate-y-2.5 z-40 ring-4 ring-amber-400 shadow-[0_0_28px_rgba(251,191,36,1)] animate-selected-glow'
+            ? hideBaseCardFor3D && !resolvedEffectOpen
+              ? 'scale-[1.08] -translate-y-2.5 z-40'
+              : 'scale-[1.08] -translate-y-2.5 z-40 ring-4 ring-amber-400 shadow-[0_0_28px_rgba(251,191,36,1)] animate-selected-glow'
             : dragOverSelf
             ? 'scale-[1.06] -translate-y-2 z-30 ring-2 ring-amber-300'
             : isValidTarget
-            ? 'hover:-translate-y-1.5 z-30 ring-1 ring-[#c69742]/60 shadow-[0_12px_28px_rgba(0,0,0,0.92),0_0_18px_rgba(198,151,66,0.32)] transition-all duration-300'
+            ? hideBaseCardFor3D && !resolvedEffectOpen
+              ? 'hover:-translate-y-1.5 z-30 transition-all duration-300'
+              : 'hover:-translate-y-1.5 z-30 ring-1 ring-[#c69742]/60 shadow-[0_12px_28px_rgba(0,0,0,0.92),0_0_18px_rgba(198,151,66,0.32)] transition-all duration-300'
             : fieldHoverZoom
             ? 'z-40'
             : fieldHoverScaleDisabled
@@ -968,9 +995,7 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
         />
 
         <div
-          className={`relative isolate w-full h-full rounded-t-[24px] sm:rounded-t-[26px] rounded-b-[11px] p-[3px] transition-transform ease-out ${
-            hideStaticCardForSequence ? 'opacity-0' : ''
-          }`}
+          className="relative isolate w-full h-full rounded-t-[24px] sm:rounded-t-[26px] rounded-b-[11px] p-[3px] transition-transform ease-out"
           style={{
             ...(styleSpec.shapeVariant !== 'classic'
               ? { borderRadius: styleSpec.outerBorderRadius }
@@ -978,17 +1003,23 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
             transform: card3DTransform,
             transitionDuration: animTransitionDuration,
             willChange: fieldHoverZoom || tilt.active ? 'transform' : 'auto',
-            background: hasCustomFrame
+            background: hideStaticCardForSequence
+              ? 'transparent'
+              : hasCustomFrame
               ? frameSpec.outerBg
               : 'linear-gradient(165deg, #6b563c 0%, #241d17 50%, #443524 100%)',
-            border: `2px solid ${
-              isSelected || isValidTarget || isPlayable
-                ? borderCol
-                : hasCustomFrame
-                ? frameSpec.borderColor
-                : borderCol
-            }`,
-            boxShadow: fieldHoverZoom
+            border: hideStaticCardForSequence
+              ? '2px solid transparent'
+              : `2px solid ${
+                  isSelected || isValidTarget || isPlayable
+                    ? borderCol
+                    : hasCustomFrame
+                    ? frameSpec.borderColor
+                    : borderCol
+                }`,
+            boxShadow: hideStaticCardForSequence
+              ? 'none'
+              : fieldHoverZoom
               ? '0 0 0 2px rgba(253,230,138,0.92), 0 0 34px rgba(253,230,138,0.72), 0 18px 40px rgba(0,0,0,0.94)'
               : dragOverSelf
               ? '0 0 28px rgba(253,224,71,0.92), 0 6px 0 #1f1711, 0 16px 28px rgba(0,0,0,0.95)'
@@ -1002,7 +1033,7 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
           }}
         >
           {/* Specular Parallax 3D Sheen */}
-          {(tilt.active || fieldHoverZoom) && (
+          {(tilt.active || fieldHoverZoom) && !hideStaticCardForSequence && (
             <div
               aria-hidden="true"
               className="pointer-events-none absolute inset-0 rounded-t-[22px] rounded-b-[9px] z-30"
@@ -1023,7 +1054,7 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
             />
           )}
 
-          {hasCustomFrame && (
+          {hasCustomFrame && !hideStaticCardForSequence && (
             <CardFrameOrnament
               frameId={card.cardFrame}
               compact
@@ -1031,7 +1062,9 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
           )}
 
       <div
-        className="relative w-full h-full rounded-t-[19px] sm:rounded-t-[21px] rounded-b-[8px] overflow-hidden bg-[#100e13] border flex flex-col"
+        className={`relative w-full h-full rounded-t-[19px] sm:rounded-t-[21px] rounded-b-[8px] overflow-hidden bg-[#100e13] border flex flex-col ${
+          hideStaticCardForSequence ? 'opacity-0' : ''
+        }`}
         style={{
           ...(styleSpec.shapeVariant !== 'classic'
             ? { borderRadius: styleSpec.innerBorderRadius }
@@ -1322,7 +1355,9 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
 
           {/* Top-Left Element Emblem Medallion (Type on top-left, aligned proportionally with GameCard) */}
           <div
-            className="pointer-events-none absolute flex items-center justify-center z-40"
+            className={`pointer-events-none absolute flex items-center justify-center z-40 ${
+              hideStaticCardForSequence ? 'opacity-0' : ''
+            }`}
             style={{
               top: `${boardAnchorTopPx + typeOffsetY}px`,
               left: `${boardAnchorLeftPx + typeOffsetX}px`,
@@ -1342,7 +1377,9 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
 
           {/* Top-Right 3D POWER Orb (Power on top-right, rendered above frame ornaments) */}
           <div
-            className="pointer-events-none absolute -top-1.5 -right-1.5 rounded-full flex items-center justify-center border z-40 px-0.5"
+            className={`pointer-events-none absolute -top-1.5 -right-1.5 rounded-full flex items-center justify-center border z-40 px-0.5 ${
+              hideStaticCardForSequence ? 'opacity-0' : ''
+            }`}
             style={{
               width: `${Math.round(boardPowerOrbPx * powerOrbWidthFactor)}px`,
               height: `${boardPowerOrbPx}px`,
@@ -1383,7 +1420,7 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
             />
           )}
 
-          {prepareThinkingVfx && !hideStaticCardForSequence && !activeSequencePlaying && (
+          {prepareThinkingVfx && !(hideStaticCardForAttack || hideStaticCardForSummon || hideStaticCardForAbility) && !activeSequencePlaying && (
             <ExtractYPrepareIdleOverlay
               primaryColor={transformReady ? '#cbd5e1' : '#94a3b8'}
               secondaryColor="#d97706"
@@ -1529,11 +1566,15 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
         isDragOrigin ? 'opacity-45 scale-95' : ''
       } ${
         isSelected
-          ? 'scale-[1.08] -translate-y-2.5 z-40 ring-4 ring-amber-400 shadow-[0_0_28px_rgba(251,191,36,1)] animate-selected-glow'
+          ? hideBaseCardFor3D && !resolvedEffectOpen
+            ? 'scale-[1.08] -translate-y-2.5 z-40'
+            : 'scale-[1.08] -translate-y-2.5 z-40 ring-4 ring-amber-400 shadow-[0_0_28px_rgba(251,191,36,1)] animate-selected-glow'
           : dragOverSelf
           ? 'scale-[1.06] -translate-y-2 z-30 ring-2 ring-amber-300'
           : isValidTarget
-          ? 'hover:-translate-y-1.5 z-30 ring-1 ring-[#c69742]/60 shadow-[0_12px_28px_rgba(0,0,0,0.92),0_0_18px_rgba(198,151,66,0.32)] transition-all duration-300'
+          ? hideBaseCardFor3D && !resolvedEffectOpen
+            ? 'hover:-translate-y-1.5 z-30 transition-all duration-300'
+            : 'hover:-translate-y-1.5 z-30 ring-1 ring-[#c69742]/60 shadow-[0_12px_28px_rgba(0,0,0,0.92),0_0_18px_rgba(198,151,66,0.32)] transition-all duration-300'
           : isOnField
           ? fieldHoverScaleDisabled
             ? ''
@@ -2011,7 +2052,7 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
         />
       )}
 
-      {isOnField && prepareThinkingVfx && !hideStaticCardForSequence && !activeSequencePlaying && (
+      {isOnField && prepareThinkingVfx && !(hideStaticCardForAttack || hideStaticCardForSummon || hideStaticCardForAbility) && !activeSequencePlaying && (
         <ExtractYPrepareIdleOverlay
           primaryColor={transformReady ? '#cbd5e1' : '#94a3b8'}
           secondaryColor="#d97706"

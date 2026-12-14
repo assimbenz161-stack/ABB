@@ -7,6 +7,7 @@ import {
   applyCharacterAbilityPresetToCard,
   applyCrimsonhornLv5ExtractYExample,
   applyTurnStartStatusTicks,
+  buildCharacterAbilityPresetFromCard,
   cardHasAnyEffects,
   chooseEnemyAction,
   clampNumber,
@@ -3319,3 +3320,106 @@ test('CharacterAbilityPreset auto-save, named save, apply, sanitize, built-in pr
     }
   }
 });
+
+test('CharacterAbilityPreset preserves Movie custom WebP/strip assets and framing boxes and clears stale media when switching sequences', () => {
+  const prevStorage = (globalThis as { localStorage?: unknown }).localStorage;
+  const mem = new Map<string, string>();
+  (globalThis as { localStorage: Storage }).localStorage = {
+    get length() {
+      return mem.size;
+    },
+    clear() {
+      mem.clear();
+    },
+    getItem(k: string) {
+      return mem.has(k) ? mem.get(k)! : null;
+    },
+    key(i: number) {
+      return Array.from(mem.keys())[i] ?? null;
+    },
+    removeItem(k: string) {
+      mem.delete(k);
+    },
+    setItem(k: string, v: string) {
+      mem.set(k, String(v));
+    },
+  };
+
+  try {
+    const baseHero = SEED_CARDS.find((c) => c.id === 'card-terrabane-lvl1')!;
+    const customizedHero = {
+      ...baseHero,
+      attackSequence: 'custom-movie-gif' as const,
+      attackSpeed: 1.4,
+      attackSmoothness: 92,
+      customAttackGifUrl: 'data:image/webp;base64,ATTACK_WEBP',
+      customAttackStripUrl: 'data:image/png;base64,ATTACK_STRIP',
+      customAttackFrameCount: 8,
+      customAttackReplacesCard: false,
+      customAttackBoxWidthPct: 192,
+      customAttackBoxHeightPct: 164,
+      customAttackCenterLeftPct: 54.5,
+      customAttackCenterTopPct: 46.2,
+      summonSequence: 'terrabane-summon-rise' as const,
+      customSummonStripUrl: 'data:image/png;base64,SUMMON_STRIP',
+      customSummonFrameCount: 6,
+      customSummonReplacesCard: true,
+      customSummonBoxWidthPct: 225,
+      customSummonCenterLeftPct: 59,
+      abilitySequence: 'terrabane-ability-draw' as const,
+      customAbilityGifUrl: 'data:image/webp;base64,ABILITY_WEBP',
+      customAbilityReplacesCard: false,
+    };
+
+    const preset = buildCharacterAbilityPresetFromCard(customizedHero, {
+      name: 'Terrabane Movie Framed',
+    });
+    assert.equal(preset.customAttackGifUrl, 'data:image/webp;base64,ATTACK_WEBP');
+    assert.equal(preset.customAttackStripUrl, 'data:image/png;base64,ATTACK_STRIP');
+    assert.equal(preset.customAttackFrameCount, 8);
+    assert.equal(preset.customAttackReplacesCard, false);
+    assert.equal(preset.customAttackBoxWidthPct, 192);
+    assert.equal(preset.customAttackCenterLeftPct, 54.5);
+    assert.equal(preset.customSummonStripUrl, 'data:image/png;base64,SUMMON_STRIP');
+    assert.equal(preset.customSummonBoxWidthPct, 225);
+    assert.equal(preset.customAbilityGifUrl, 'data:image/webp;base64,ABILITY_WEBP');
+    assert.equal(preset.customAbilityReplacesCard, false);
+
+    // Apply custom Movie preset to another hero
+    const targetHero = SEED_CARDS.find((c) => c.id === 'card-shadow-fiend')!;
+    const appliedCustom = applyCharacterAbilityPresetToCard(targetHero, preset);
+    assert.equal(appliedCustom.attackSequence, 'custom-movie-gif');
+    assert.equal(appliedCustom.customAttackGifUrl, 'data:image/webp;base64,ATTACK_WEBP');
+    assert.equal(appliedCustom.customAttackStripUrl, 'data:image/png;base64,ATTACK_STRIP');
+    assert.equal(appliedCustom.customAttackFrameCount, 8);
+    assert.equal(appliedCustom.customAttackReplacesCard, false);
+    assert.equal(appliedCustom.customAttackBoxWidthPct, 192);
+    assert.equal(appliedCustom.customAttackBoxHeightPct, 164);
+    assert.equal(appliedCustom.customAttackCenterLeftPct, 54.5);
+    assert.equal(appliedCustom.customAttackCenterTopPct, 46.2);
+    assert.equal(appliedCustom.customSummonStripUrl, 'data:image/png;base64,SUMMON_STRIP');
+    assert.equal(appliedCustom.customAbilityReplacesCard, false);
+
+    // Applying a preset that defines sequences without custom media clears stale custom URLs
+    const cleanBuiltinLikePreset = buildCharacterAbilityPresetFromCard({
+      ...baseHero,
+      attackSequence: 'terrabane-hammer-strike',
+      summonSequence: 'terrabane-summon-rise',
+      abilitySequence: 'terrabane-ability-draw',
+    });
+    const resetViaPreset = applyCharacterAbilityPresetToCard(appliedCustom, cleanBuiltinLikePreset);
+    assert.equal(resetViaPreset.attackSequence, 'terrabane-hammer-strike');
+    assert.equal(resetViaPreset.customAttackGifUrl, undefined);
+    assert.equal(resetViaPreset.customAttackStripUrl, undefined);
+    assert.equal(resetViaPreset.customAttackBoxWidthPct, undefined);
+    assert.equal(resetViaPreset.customSummonStripUrl, undefined);
+    assert.equal(resetViaPreset.customAbilityGifUrl, undefined);
+  } finally {
+    if (prevStorage === undefined) {
+      delete (globalThis as { localStorage?: unknown }).localStorage;
+    } else {
+      (globalThis as { localStorage: unknown }).localStorage = prevStorage;
+    }
+  }
+});
+

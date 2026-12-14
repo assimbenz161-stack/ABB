@@ -37,6 +37,7 @@ import { AI_ART_PROMPTS, BUNDLED_ART_URLS } from '../data/artRegistry';
 import { soundEngine } from '../audio/soundEngine';
 import { getCardStyleSpec } from '../game/cardForgeStyles';
 import { computeEvolutionStatProgression, formatStatDisplay } from '../game/cardLogic';
+import type { ActionMovieHandoff } from '../game/attackSequences';
 import {
   loadPersistedLibrariesTabs,
   savePersistedLibrariesTabs,
@@ -170,6 +171,8 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
   const [artForgeSubTab, setArtForgeSubTab] = useState<ArtForgeSubTab>(
     () => initialNavigation?.artForgeSubTab ?? loadPersistedLibrariesTabs().artForgeSubTab
   );
+  const [movieHandoff, setMovieHandoff] = useState<ActionMovieHandoff | null>(null);
+  const [actionSyncFromMovieKey, setActionSyncFromMovieKey] = useState<number>(0);
 
   useEffect(() => {
     if (!initialNavigation) return;
@@ -483,6 +486,7 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
               type="button"
               onClick={() => {
                 soundEngine.playClick();
+                setActionSyncFromMovieKey((k) => k + 1);
                 setArtForgeSubTab('abilities-animations');
               }}
               className={`px-4 py-1.5 rounded font-display text-xs font-bold tracking-wider flex items-center gap-2 cursor-pointer transition-all ${
@@ -1433,6 +1437,11 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
             onUpdateTargetImpacts={onUpdateTargetImpacts}
             externalPresetsSyncKey={externalPresetsSyncKey}
             onPresetsChanged={onPresetsChanged}
+            externalCardSyncKey={actionSyncFromMovieKey}
+            onEditInMovie={(payload) => {
+              setMovieHandoff({ ...payload, requestId: Date.now() });
+              setArtForgeSubTab('movie');
+            }}
           />
         )}
 
@@ -1462,6 +1471,12 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
             cards={cards}
             cachedArtMap={cachedArtMap}
             onUpdateCard={onUpdateCard}
+            onPresetsChanged={onPresetsChanged}
+            handoff={movieHandoff}
+            onBackToAction={() => {
+              setActionSyncFromMovieKey((k) => k + 1);
+              setArtForgeSubTab('abilities-animations');
+            }}
           />
         )}
 

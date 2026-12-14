@@ -666,6 +666,8 @@ export interface SheetSliceParams {
   topTrimPct?: number;
   bottomTrimPct?: number;
   sideTrimPct?: number;
+  leftTrimPct?: number;
+  rightTrimPct?: number;
   /** Crop uniform empty transparent outer margins across all frames without shifting alignment. */
   autoCropBounds?: boolean;
   cutout: CutoutOptions;
@@ -692,6 +694,8 @@ export function sliceImageToTransparentFrames(
   const topTrim = Math.max(0, Math.min(40, params.topTrimPct ?? 0)) / 100;
   const bottomTrim = Math.max(0, Math.min(40, params.bottomTrimPct ?? 0)) / 100;
   const sideTrim = Math.max(0, Math.min(35, params.sideTrimPct ?? 0)) / 100;
+  const leftTrim = Math.max(0, Math.min(35, params.leftTrimPct ?? params.sideTrimPct ?? 0)) / 100;
+  const rightTrim = Math.max(0, Math.min(35, params.rightTrimPct ?? params.sideTrimPct ?? 0)) / 100;
 
   const naturalW = img.naturalWidth || img.width;
   const naturalH = img.naturalHeight || img.height;
@@ -703,11 +707,12 @@ export function sliceImageToTransparentFrames(
   const cellW = gridW / cols;
   const cellH = gridH / rows;
 
-  const srcCropW = Math.max(8, Math.round(cellW * Math.max(0.2, 1 - sideTrim * 2)));
+  const srcCropW = Math.max(8, Math.round(cellW * Math.max(0.2, 1 - leftTrim - rightTrim)));
   const srcCropH = Math.max(8, Math.round(cellH * Math.max(0.2, 1 - topTrim - bottomTrim)));
   const scale = Math.min(1, maxDim / Math.max(srcCropW, srcCropH));
   const outW = Math.max(16, Math.round(srcCropW * scale));
   const outH = Math.max(16, Math.round(srcCropH * scale));
+  void sideTrim;
 
   const workCanvas = document.createElement('canvas');
   workCanvas.width = outW;
@@ -720,7 +725,7 @@ export function sliceImageToTransparentFrames(
 
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
-      const sx = gridLeft + c * cellW + cellW * sideTrim;
+      const sx = gridLeft + c * cellW + cellW * leftTrim;
       const sy = gridTop + r * cellH + cellH * topTrim;
 
       ctx.clearRect(0, 0, outW, outH);

@@ -21,10 +21,18 @@ import {
   Upload,
   Zap,
   Shield,
+  Cpu,
+  ArrowLeft,
 } from 'lucide-react';
 import type { BackupCategoryId, FullGameBackupFile, GameSettings } from '../types/game';
-import { DEFAULT_OPTIONS_SECTIONS_OPEN, DEFAULT_SETTINGS, sanitizeSettings } from '../game/cardLogic';
+import {
+  DEFAULT_ADVANCED_GRAPHICS,
+  DEFAULT_OPTIONS_SECTIONS_OPEN,
+  DEFAULT_SETTINGS,
+  sanitizeSettings,
+} from '../game/cardLogic';
 import { soundEngine } from '../audio/soundEngine';
+import { AdvancedOptionsPanel } from './AdvancedOptionsPanel';
 
 const FadeSlider: React.FC<{
   label: string;
@@ -104,6 +112,7 @@ const OptionsSection: React.FC<{
 export const OPTIONS_SECTION_INDEX: { id: string; title: string; category: string; keywords: string }[] = [
   { id: 'cloud-sync', title: 'CLOUD SAVE SYNC', category: 'cat-data', keywords: 'cloud sync google save backup account sign in' },
   { id: 'sound', title: 'SOUND', category: 'cat-data', keywords: 'sound volume ambient audio mute' },
+  { id: 'advanced-graphics', title: 'ADVANCED OPTIONS (3D WEBGPU & GRAPHICS)', category: 'cat-display', keywords: 'advanced options graphics webgpu webgl2 fps max fps hdr bloom shadows parallax foil iridescence dissolve shatter shader edge glow ktx2 particles 3d cards preset ultra max' },
   { id: 'hand-card-hover', title: 'HAND CARD HOVER', category: 'cat-display', keywords: 'hand hover enlarge preview scale small hover' },
   { id: 'battle-field-sizes', title: 'BATTLE FIELD SIZES', category: 'cat-display', keywords: 'battle field sizes scale slot hero monster hand deck graveyard gap subtitle' },
   { id: 'card-preview-timing', title: 'CARD PREVIEW TIMING', category: 'cat-display', keywords: 'card preview timing hover long hover normal preview right click big preview appear disappear fade subtitle rarity' },
@@ -241,8 +250,13 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
   const [backupMessage, setBackupMessage] = useState<string | null>(null);
   const [backupError, setBackupError] = useState<string | null>(null);
   const [optionsSearch, setOptionsSearch] = useState('');
+  const [showAdvancedView, setShowAdvancedView] = useState(false);
   const importInputRef = useRef<HTMLInputElement | null>(null);
   const dragStartRef = useRef({ x: 0, y: 0 });
+
+  useEffect(() => {
+    if (!isOpen) setShowAdvancedView(false);
+  }, [isOpen]);
 
   // Update position to center when opening in battle mode,
   // and follow mouse when scrolling so it doesn't disappear
@@ -593,16 +607,70 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
 
         {/* Title Plaque */}
         <div className="flex justify-center -mt-10 mb-3">
-          <div className="px-8 py-2 rounded-lg bg-gradient-to-b from-[#3d3126] to-[#211a14] border-2 border-[#b78c4f] shadow-[0_6px_18px_rgba(0,0,0,0.8)]">
+            <div className="px-8 py-2 rounded-lg bg-gradient-to-b from-[#3d3126] to-[#211a14] border-2 border-[#b78c4f] shadow-[0_6px_18px_rgba(0,0,0,0.8)]">
             <h2
               id="options-modal-title"
               className="font-display text-xl font-bold tracking-[0.14em] text-[#f5cf87]"
             >
-              OPTIONS
+              {showAdvancedView ? 'ADVANCED OPTIONS' : 'OPTIONS'}
             </h2>
           </div>
         </div>
 
+        {/* Dedicated Advanced Options Header Trigger */}
+        {!showAdvancedView ? (
+          <div className="mb-3">
+            <button
+              type="button"
+              data-testid="advanced-options-button"
+              onClick={() => {
+                soundEngine.playClick();
+                setShowAdvancedView(true);
+              }}
+              className="w-full py-2.5 px-3.5 rounded-lg border-2 border-cyan-400/65 bg-gradient-to-r from-[#13212c] via-[#1c2331] to-[#241b12] hover:brightness-115 flex items-center justify-between gap-2 cursor-pointer shadow-[0_0_16px_rgba(34,211,238,0.2)] transition-all"
+            >
+              <span className="flex items-center gap-2 font-display text-xs font-bold tracking-[0.12em] text-cyan-100">
+                <Cpu className="w-4 h-4 text-cyan-300" />
+                ADVANCED OPTIONS
+              </span>
+              <span className="flex items-center gap-1.5 text-[9.5px] font-display font-bold tracking-wider">
+                <span className="px-1.5 py-0.5 rounded bg-black/45 border border-cyan-400/40 text-cyan-200 uppercase">
+                  {(settings.advancedGraphics ?? DEFAULT_ADVANCED_GRAPHICS).preset === 'max'
+                    ? 'MAX CINEMA'
+                    : (settings.advancedGraphics ?? DEFAULT_ADVANCED_GRAPHICS).preset}
+                </span>
+                <span className="px-1.5 py-0.5 rounded bg-black/45 border border-amber-400/40 text-amber-200">
+                  {(settings.advancedGraphics ?? DEFAULT_ADVANCED_GRAPHICS).targetFps === 0
+                    ? 'MAX FPS'
+                    : `${(settings.advancedGraphics ?? DEFAULT_ADVANCED_GRAPHICS).targetFps} FPS`}
+                </span>
+              </span>
+            </button>
+          </div>
+        ) : (
+          <div className="mb-3 space-y-3">
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                setShowAdvancedView(false);
+              }}
+              className="w-full py-2 px-3 rounded-lg border border-[#7c5d37] bg-[#211912] hover:border-amber-400 flex items-center justify-center gap-2 font-display text-[11px] font-bold tracking-wider text-amber-100 cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              BACK TO SETTINGS
+            </button>
+            <AdvancedOptionsPanel
+              graphics={settings.advancedGraphics ?? DEFAULT_ADVANCED_GRAPHICS}
+              onChange={(nextGraphics) =>
+                onUpdateSettings({ ...settings, advancedGraphics: nextGraphics })
+              }
+            />
+          </div>
+        )}
+
+        {!showAdvancedView && (
+          <>
         {/* Search Options — filters sections by their control keywords */}
         <div className="sticky top-8 z-[9998] mb-3 rounded-lg border border-amber-500/45 bg-[#171008]/95 backdrop-blur px-2.5 py-2 space-y-1.5">
           <div className="flex items-center gap-2">
@@ -849,6 +917,22 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
                 {settings.ambientEnabled ? 'ON' : 'OFF'}
               </button>
             </div>
+          </OptionsSection>
+
+          {/* ADVANCED OPTIONS (3D WebGPU / Shaders / Performance) Section */}
+          <OptionsSection
+            title="ADVANCED OPTIONS (3D WEBGPU & GRAPHICS)"
+            icon={<Cpu className="w-4 h-4 text-cyan-300" />}
+            isOpen={isSectionOpen('advanced-graphics')}
+            hidden={!sectionMatchesSearch('advanced-graphics')}
+            onToggle={() => handleToggleSection('advanced-graphics')}
+          >
+            <AdvancedOptionsPanel
+              graphics={settings.advancedGraphics ?? DEFAULT_ADVANCED_GRAPHICS}
+              onChange={(nextGraphics) =>
+                onUpdateSettings({ ...settings, advancedGraphics: nextGraphics })
+              }
+            />
           </OptionsSection>
 
           {/* HAND CARD HOVER Behaviour Section */}
@@ -2481,6 +2565,8 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
             </div>
           </OptionsSection>
         </div>
+          </>
+        )}
 
         {/* Bottom Buttons */}
         <div className="mt-5 flex justify-center gap-3">

@@ -177,14 +177,16 @@ export const CardAttackSequenceOverlay: React.FC<CardAttackSequenceOverlayProps>
     sequenceId === 'custom-movie-ability';
   const stripUrl = isCustomSequence
     ? customStripUrl ?? null
-    : activeSpec.rgbaStripUrl ?? customStripUrl ?? null;
+    : customStripUrl ?? activeSpec.rgbaStripUrl ?? null;
   const resolvedAnimatedFallback = customWebpUrl ?? customGifUrl ?? null;
   const gifUrl = isCustomSequence
     ? resolvedAnimatedFallback
-    : activeSpec.gifUrl ?? resolvedAnimatedFallback;
+    : resolvedAnimatedFallback ?? activeSpec.gifUrl;
   const frameCount = isCustomSequence
     ? Math.max(1, Math.min(32, customFrameCount ?? 6))
-    : Math.max(1, activeSpec.stages.length || 6);
+    : customStripUrl && typeof customFrameCount === 'number'
+      ? Math.max(1, Math.min(32, customFrameCount))
+      : Math.max(1, activeSpec.stages.length || 6);
   const baseDurationMs = isCustomSequence
     ? Math.max(640, frameCount * (isSummonMode ? 245 : isAbilityMode ? 240 : 220))
     : activeSpec.durationMs;
@@ -209,11 +211,40 @@ export const CardAttackSequenceOverlay: React.FC<CardAttackSequenceOverlayProps>
     const cached = stripUrl ? SEQUENCE_IMAGE_CACHE.get(stripUrl) ?? null : null;
     return cached && cached.complete && cached.naturalWidth > 0 ? cached : null;
   });
+  const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const canvasCtxRef = useRef<CanvasRenderingContext2D | null>(null);
   const onPhaseChangeRef = useRef(onPhaseChange);
   onPhaseChangeRef.current = onPhaseChange;
 
-  // Preload RGBA sprite strip from shared cache for instant frame-0 60fps video compositing
+  // LVL 2 composite attacks render layered textures (not a sliced sprite strip)
+  const useCanvasVideo =
+    Boolean(stripImg && stripImg.naturalWidth > 0) && !isLvl2CompositeAttackId(sequenceId);
+
+  const liveRenderRef = useRef({
+    stripImg,
+    frameCount,
+    frozenStage,
+    resolvedSmoothness,
+    isSummonMode,
+    isAbilityMode,
+    sequenceId,
+    loop,
+    paused,
+  });
+  liveRenderRef.current = {
+    stripImg,
+    frameCount,
+    frozenStage,
+    resolvedSmoothness,
+    isSummonMode,
+    isAbilityMode,
+    sequenceId,
+    loop,
+    paused,
+  };
+
+  // Preload RGBA sprite strip from shared cache for instant frame-0 60-240fps video compositing
   useEffect(() => {
     if (!stripUrl || typeof Image === 'undefined') {
       setStripImg(null);
@@ -243,77 +274,34 @@ export const CardAttackSequenceOverlay: React.FC<CardAttackSequenceOverlayProps>
     };
   }, [stripUrl]);
 
-  useEffect(() => {
-    if (sequenceId === 'none' || frozenStage || paused || !stripUrl || frameCount <= 1) {
-      setPlayPhase(0);
-      return;
-    }
-
-    let rafId = 0;
-    const startTs = performance.now();
-
-    const tick = (now: number) => {
-      const elapsed = now - startTs;
-      if (loop) {
-        const cyc = (elapsed % durationMs) / durationMs;
-        setPlayPhase(cyc);
-        onPhaseChangeRef.current?.(cyc);
-        rafId = requestAnimationFrame(tick);
-      } else {
-        const clamped = Math.min(1, elapsed / durationMs);
-        setPlayPhase(clamped);
-        onPhaseChangeRef.current?.(clamped);
-        if (clamped < 1) {
-          rafId = requestAnimationFrame(tick);
-        }
-      }
-    };
-
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
-  }, [sequenceId, frozenStage, paused, stripUrl, frameCount, durationMs, loop, replayKey]);
-
-  // Compute optical video-smooth frame indices, blend weight & micro-motion transforms
-  const easedPhase = isSummonMode
-    ? // Gently linger on Stage 1 rift & Stage 5 impact before settling into Stage 6 card
-      playPhase < 0.85
-        ? playPhase
-        : 0.85 + (playPhase - 0.85)
-    : playPhase;
-
-  const span = loop ? frameCount : Math.max(1, frameCount - 1);
-  const floatFrame = easedPhase * span;
-  const currIdx = Math.min(frameCount - 1, Math.floor(floatFrame));
-  const nextIdx = loop
-    ? (currIdx + 1) % frameCount
-    : Math.min(frameCount - 1, currIdx + 1);
-  const rawFrac = floatFrame - currIdx;
-
-  let blendWeight = 0;
-  if (resolvedSmoothness > 0 && currIdx !== nextIdx) {
-    const windowRatio = 0.25 + (resolvedSmoothness / 100) * 0.75;
-    const startThreshold = 1 - windowRatio;
-    if (rawFrac > startThreshold) {
-      const t = (rawFrac - startThreshold) / Math.max(0.01, windowRatio);
-      // Smoothstep easing for cinema-like frame dissolves
-      blendWeight = t * t * (3 - 2 * t);
-    }
-  }
-
-  // Draw HiDPI 60fps interpolated frame onto <canvas> when strip image is decoded
-  useEffect(() => {
+  const drawStripFrameAtPhase = (phaseValue: number) => {
     const canvas = canvasRef.current;
-    if (!canvas || !stripImg || !stripImg.naturalWidth || !stripImg.naturalHeight) return;
-    let ctx: CanvasRenderingContext2D | null = null;
-    try {
-      ctx = canvas.getContext('2d');
-    } catch {
-      ctx = null;
+    const {
+      stripImg: img,
+      frameCount: fCount,
+      frozenStage: stage,
+      resolvedSmoothness: smooth,
+      isSummonMode: summonMode,
+      isAbilityMode: abilityMode,
+      sequenceId: seqId,
+      loop: isLoop,
+      paused: isPaused,
+    } = liveRenderRef.current;
+    if (!canvas || !img || !img.naturalWidth || !img.naturalHeight) return;
+
+    let ctx = canvasCtxRef.current;
+    if (!ctx || ctx.canvas !== canvas) {
+      try {
+        ctx = canvas.getContext('2d');
+      } catch {
+        ctx = null;
+      }
+      canvasCtxRef.current = ctx;
     }
     if (!ctx) return;
 
-    const srcCellW = stripImg.naturalWidth / frameCount;
-    const srcCellH = stripImg.naturalHeight;
+    const srcCellW = img.naturalWidth / fCount;
+    const srcCellH = img.naturalHeight;
     const dpr = typeof window !== 'undefined' ? Math.min(2, window.devicePixelRatio || 1) : 1;
     const targetW = Math.max(1, Math.round(canvas.clientWidth * dpr) || Math.round(srcCellW));
     const targetH = Math.max(1, Math.round(canvas.clientHeight * dpr) || Math.round(srcCellH));
@@ -335,7 +323,7 @@ export const CardAttackSequenceOverlay: React.FC<CardAttackSequenceOverlayProps>
       const dx = (targetW - dw) * 0.5;
       const dy = (targetH - dh) * 0.5 + offsetY * targetH;
       ctx!.drawImage(
-        stripImg,
+        img,
         frameIdx * srcCellW,
         0,
         srcCellW,
@@ -348,36 +336,54 @@ export const CardAttackSequenceOverlay: React.FC<CardAttackSequenceOverlayProps>
       ctx!.restore();
     };
 
-    if (frozenStage) {
-      const idx = Math.max(0, Math.min(frameCount - 1, frozenStage.stageNumber - 1));
+    if (stage) {
+      const idx = Math.max(0, Math.min(fCount - 1, stage.stageNumber - 1));
       drawStage(idx, 1, 1, 0);
+      if (containerRef.current) containerRef.current.style.opacity = '1';
       return;
     }
 
-    // Subtle 60fps kinetic video motion: slight heroic pop on Stage 4-5 peak impact
+    const easedPhase = summonMode
+      ? phaseValue < 0.85
+        ? phaseValue
+        : 0.85 + (phaseValue - 0.85)
+      : phaseValue;
+    const span = isLoop ? fCount : Math.max(1, fCount - 1);
+    const floatFrame = easedPhase * span;
+    const currIdx = Math.min(fCount - 1, Math.floor(floatFrame));
+    const nextIdx = isLoop ? (currIdx + 1) % fCount : Math.min(fCount - 1, currIdx + 1);
+    const rawFrac = floatFrame - currIdx;
+
+    let blendWeight = 0;
+    if (smooth > 0 && currIdx !== nextIdx) {
+      const windowRatio = 0.25 + (smooth / 100) * 0.75;
+      const startThreshold = 1 - windowRatio;
+      if (rawFrac > startThreshold) {
+        const t = (rawFrac - startThreshold) / Math.max(0.01, windowRatio);
+        blendWeight = t * t * (3 - 2 * t);
+      }
+    }
+
     const activeImpactPulse =
       floatFrame >= 1.5 && floatFrame <= 4.6
         ? Math.sin(((floatFrame - 1.5) / 3.1) * Math.PI)
         : 0;
-    // Sheet XXV breakout: stronger depth pop so the character feels like it exits
-    // the unchanged frame toward the viewer, peaks, then settles back inside.
-    const isBreakoutStrike = sequenceId === 'terrabane-lvl1-xxv-breakout-strike';
+    const isBreakoutStrike = seqId === 'terrabane-lvl1-xxv-breakout-strike';
     const kineticScale =
-      resolvedSmoothness >= 40
-        ? isSummonMode
+      smooth >= 40
+        ? summonMode
           ? 0.96 + Math.min(1, easedPhase * 1.15) * 0.04 + activeImpactPulse * 0.025
           : isBreakoutStrike
             ? 1 + activeImpactPulse * 0.13
             : 1 + activeImpactPulse * 0.028
         : 1;
     const kineticOffsetY =
-      resolvedSmoothness >= 40 && isSummonMode
+      smooth >= 40 && summonMode
         ? (1 - Math.min(1, easedPhase * 1.25)) * 0.022
-        : isBreakoutStrike && resolvedSmoothness >= 40
+        : isBreakoutStrike && smooth >= 40
           ? -activeImpactPulse * 0.045
           : 0;
 
-    // Dual-layer optical smoothstep cross-dissolve (no opacity dip in middle)
     if (blendWeight > 0 && currIdx !== nextIdx) {
       const incomingA = Math.pow(blendWeight, 0.72);
       const outgoingA = 1 - Math.pow(blendWeight, 1.8);
@@ -387,38 +393,87 @@ export const CardAttackSequenceOverlay: React.FC<CardAttackSequenceOverlayProps>
       drawStage(currIdx, 1, kineticScale, kineticOffsetY);
     }
 
-    // Soft additive luminance flash during peak conjuration/impact for cinematic video polish
-    if (resolvedSmoothness >= 50 && activeImpactPulse > 0.15) {
+    if (smooth >= 50 && activeImpactPulse > 0.15) {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = activeImpactPulse * (isAbilityMode ? 0.2 : 0.14);
+      ctx.globalAlpha = activeImpactPulse * (abilityMode ? 0.2 : 0.14);
       const glowFrame = blendWeight > 0.5 ? nextIdx : currIdx;
-      ctx.drawImage(
-        stripImg,
-        glowFrame * srcCellW,
-        0,
-        srcCellW,
-        srcCellH,
-        0,
-        0,
-        targetW,
-        targetH
-      );
+      ctx.drawImage(img, glowFrame * srcCellW, 0, srcCellW, srcCellH, 0, 0, targetW, targetH);
       ctx.restore();
     }
-  }, [
-    stripImg,
-    frameCount,
-    frozenStage,
-    currIdx,
-    nextIdx,
-    blendWeight,
-    floatFrame,
-    easedPhase,
-    resolvedSmoothness,
-    isSummonMode,
-    isAbilityMode,
-  ]);
+
+    if (containerRef.current) {
+      const nextOpacity =
+        summonMode && !isLoop && !isPaused && phaseValue > 0.96
+          ? Math.max(0, 1 - (phaseValue - 0.96) / 0.04)
+          : 1;
+      containerRef.current.style.opacity = String(nextOpacity);
+    }
+  };
+
+  useEffect(() => {
+    if (sequenceId === 'none' || frozenStage || paused || !stripUrl || frameCount <= 1) {
+      if (!useCanvasVideo) setPlayPhase(0);
+      else drawStripFrameAtPhase(0);
+      return;
+    }
+
+    let rafId = 0;
+    const startTs = performance.now();
+
+    const tick = (now: number) => {
+      const elapsed = now - startTs;
+      if (loop) {
+        const cyc = (elapsed % durationMs) / durationMs;
+        if (useCanvasVideo) {
+          drawStripFrameAtPhase(cyc);
+        } else {
+          setPlayPhase(cyc);
+        }
+        onPhaseChangeRef.current?.(cyc);
+        rafId = requestAnimationFrame(tick);
+      } else {
+        const clamped = Math.min(1, elapsed / durationMs);
+        if (useCanvasVideo) {
+          drawStripFrameAtPhase(clamped);
+        } else {
+          setPlayPhase(clamped);
+        }
+        onPhaseChangeRef.current?.(clamped);
+        if (clamped < 1) {
+          rafId = requestAnimationFrame(tick);
+        }
+      }
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [sequenceId, frozenStage, paused, stripUrl, frameCount, durationMs, loop, replayKey, useCanvasVideo]);
+
+  // Draw immediately whenever canvas stage/smoothness/frozen params update statically
+  useEffect(() => {
+    if (!useCanvasVideo) return;
+    drawStripFrameAtPhase(playPhase);
+  }, [useCanvasVideo, stripImg, frameCount, frozenStage, resolvedSmoothness, isSummonMode, isAbilityMode]);
+
+  // Fallback phase calculations used only by CSS strip / LVL2 composite renderers
+  const span = loop ? frameCount : Math.max(1, frameCount - 1);
+  const floatFrame = playPhase * span;
+  const currIdx = Math.min(frameCount - 1, Math.floor(floatFrame));
+  const nextIdx = loop
+    ? (currIdx + 1) % frameCount
+    : Math.min(frameCount - 1, currIdx + 1);
+  const rawFrac = floatFrame - currIdx;
+
+  let blendWeight = 0;
+  if (resolvedSmoothness > 0 && currIdx !== nextIdx) {
+    const windowRatio = 0.25 + (resolvedSmoothness / 100) * 0.75;
+    const startThreshold = 1 - windowRatio;
+    if (rawFrac > startThreshold) {
+      const t = (rawFrac - startThreshold) / Math.max(0.01, windowRatio);
+      blendWeight = t * t * (3 - 2 * t);
+    }
+  }
 
   if (sequenceId === 'none' || (!stripUrl && !gifUrl)) {
     return null;
@@ -436,20 +491,16 @@ export const CardAttackSequenceOverlay: React.FC<CardAttackSequenceOverlayProps>
   const baseOpacity = blendWeight > 0 ? 1 - Math.pow(blendWeight, 2.2) : 1;
   const topOpacity = blendWeight > 0 ? Math.pow(blendWeight, 0.55) : 0;
 
-  // On one-shot summon, keep full opacity until BattleCardTile finishes revealing, then softly crossfade at 0.96 -> 1.0
   const containerOpacity =
-    isSummonMode && !loop && !frozenStage && !paused && playPhase > 0.96
+    !useCanvasVideo && isSummonMode && !loop && !frozenStage && !paused && playPhase > 0.96
       ? Math.max(0, 1 - (playPhase - 0.96) / 0.04)
       : 1;
 
-  // Avoid ?play= cache-busting so browser never re-downloads or flickers cached GIF assets
   const gifSrc = gifUrl ?? null;
-
-  // LVL 2 composite attacks must render their layered texture animation, not a sliced canvas strip.
-  const useCanvasVideo = Boolean(stripImg && stripImg.naturalWidth > 0) && !isLvl2CompositeAttackId(sequenceId);
 
   const overlayContent = (
     <div
+      ref={containerRef}
       aria-hidden="true"
       data-testid="card-attack-sequence-overlay"
       data-sequence-mode={isSummonMode ? 'summon' : isAbilityMode ? 'ability' : 'attack'}

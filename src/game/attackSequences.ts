@@ -5,7 +5,7 @@ import type {
   CardSummonSequenceId,
   ExtractYPreset,
 } from '../types/game';
-import type { SheetSliceParams } from './spriteSheetToGif';
+import { DEFAULT_CUTOUT_OPTIONS, type SheetSliceParams } from './spriteSheetToGif';
 
 export const TERRABANE_ATTACK_GIF_URL =
   '/assets/aistudio/terrabane_hammer_strike_clean.webp';
@@ -757,14 +757,14 @@ export function resolveCardAttackPlayback(
       durationMs,
       lungeDurationMs: durationMs,
       lungeEasing: smoothness >= 60 ? 'cubic-bezier(0.2, 0.9, 0.35, 1)' : 'cubic-bezier(0.16, 1, 0.3, 1)',
-      stripUrl: seqSpec.rgbaStripUrl,
-      frameCount: 1,
-      gifUrl: null,
-      replacesStaticCard: false, // Critical: preserves Terrabane LVL 2 Granite Sentinel card!
-      boxWidthPct: seqSpec.boxWidthPct,
-      boxHeightPct: seqSpec.boxHeightPct,
-      centerLeftPct: seqSpec.centerLeftPct,
-      centerTopPct: seqSpec.centerTopPct,
+      stripUrl: card?.customAttackStripUrl ?? seqSpec.rgbaStripUrl,
+      frameCount: card?.customAttackStripUrl && card?.customAttackFrameCount ? Math.max(1, Math.min(32, Math.round(card.customAttackFrameCount))) : 1,
+      gifUrl: card?.customAttackGifUrl ?? null,
+      replacesStaticCard: typeof card?.customAttackReplacesCard === 'boolean' ? card.customAttackReplacesCard : false, // Critical: preserves Terrabane LVL 2 Granite Sentinel card!
+      boxWidthPct: typeof card?.customAttackBoxWidthPct === 'number' ? Math.round(card.customAttackBoxWidthPct) : seqSpec.boxWidthPct,
+      boxHeightPct: typeof card?.customAttackBoxHeightPct === 'number' ? Math.round(card.customAttackBoxHeightPct) : seqSpec.boxHeightPct,
+      centerLeftPct: typeof card?.customAttackCenterLeftPct === 'number' ? `${card.customAttackCenterLeftPct}%` : seqSpec.centerLeftPct,
+      centerTopPct: typeof card?.customAttackCenterTopPct === 'number' ? `${card.customAttackCenterTopPct}%` : seqSpec.centerTopPct,
     };
   }
 
@@ -775,6 +775,7 @@ export function resolveCardAttackPlayback(
   ) {
     const seqSpec = cardAttackSequenceSpec(sequenceId);
     const durationMs = Math.max(420, Math.round(seqSpec.durationMs / speed));
+    const hasCustomStrip = Boolean(card?.customAttackStripUrl);
     return {
       sequenceId,
       speed,
@@ -782,15 +783,22 @@ export function resolveCardAttackPlayback(
       durationMs,
       lungeDurationMs: durationMs,
       lungeEasing,
-      stripUrl: seqSpec.rgbaStripUrl,
-      frameCount: Math.max(1, seqSpec.stages.length || 6),
-      gifUrl: seqSpec.gifUrl,
-      // Sheet XXV breakout NEVER replaces the card: frame stays identical, character exits & returns.
-      replacesStaticCard: sequenceId === TERRABANE_XXV_BREAKOUT_ID ? false : !isEvolvedTier,
-      boxWidthPct: seqSpec.boxWidthPct,
-      boxHeightPct: seqSpec.boxHeightPct,
-      centerLeftPct: seqSpec.centerLeftPct,
-      centerTopPct: seqSpec.centerTopPct,
+      stripUrl: card?.customAttackStripUrl ?? seqSpec.rgbaStripUrl,
+      frameCount: hasCustomStrip && typeof card?.customAttackFrameCount === 'number'
+        ? Math.max(1, Math.min(32, Math.round(card.customAttackFrameCount)))
+        : Math.max(1, seqSpec.stages.length || 6),
+      gifUrl: card?.customAttackGifUrl ?? seqSpec.gifUrl,
+      // Sheet XXV breakout NEVER replaces the card unless overridden: frame stays identical, character exits & returns.
+      replacesStaticCard:
+        typeof card?.customAttackReplacesCard === 'boolean'
+          ? card.customAttackReplacesCard
+          : sequenceId === TERRABANE_XXV_BREAKOUT_ID
+            ? false
+            : !isEvolvedTier,
+      boxWidthPct: typeof card?.customAttackBoxWidthPct === 'number' ? Math.round(card.customAttackBoxWidthPct) : seqSpec.boxWidthPct,
+      boxHeightPct: typeof card?.customAttackBoxHeightPct === 'number' ? Math.round(card.customAttackBoxHeightPct) : seqSpec.boxHeightPct,
+      centerLeftPct: typeof card?.customAttackCenterLeftPct === 'number' ? `${card.customAttackCenterLeftPct}%` : seqSpec.centerLeftPct,
+      centerTopPct: typeof card?.customAttackCenterTopPct === 'number' ? `${card.customAttackCenterTopPct}%` : seqSpec.centerTopPct,
     };
   }
 
@@ -1240,19 +1248,22 @@ export function resolveCardSummonPlayback(
   if (sequenceId === 'terrabane-summon-rise' || sequenceId === 'malakor-summon-erupt') {
     const seqSpec = cardSummonSequenceSpec(sequenceId);
     const durationMs = Math.max(480, Math.round(seqSpec.durationMs / speed));
+    const hasCustomStrip = Boolean(card?.customSummonStripUrl);
     return {
       sequenceId,
       speed,
       smoothness,
       durationMs,
-      stripUrl: seqSpec.rgbaStripUrl,
-      frameCount: Math.max(1, seqSpec.stages.length || 6),
-      gifUrl: seqSpec.gifUrl,
-      replacesStaticCard: true,
-      boxWidthPct: seqSpec.boxWidthPct,
-      boxHeightPct: seqSpec.boxHeightPct,
-      centerLeftPct: seqSpec.centerLeftPct,
-      centerTopPct: seqSpec.centerTopPct,
+      stripUrl: card?.customSummonStripUrl ?? seqSpec.rgbaStripUrl,
+      frameCount: hasCustomStrip && typeof card?.customSummonFrameCount === 'number'
+        ? Math.max(1, Math.min(32, Math.round(card.customSummonFrameCount)))
+        : Math.max(1, seqSpec.stages.length || 6),
+      gifUrl: card?.customSummonGifUrl ?? seqSpec.gifUrl,
+      replacesStaticCard: typeof card?.customSummonReplacesCard === 'boolean' ? card.customSummonReplacesCard : true,
+      boxWidthPct: typeof card?.customSummonBoxWidthPct === 'number' ? Math.round(card.customSummonBoxWidthPct) : seqSpec.boxWidthPct,
+      boxHeightPct: typeof card?.customSummonBoxHeightPct === 'number' ? Math.round(card.customSummonBoxHeightPct) : seqSpec.boxHeightPct,
+      centerLeftPct: typeof card?.customSummonCenterLeftPct === 'number' ? `${card.customSummonCenterLeftPct}%` : seqSpec.centerLeftPct,
+      centerTopPct: typeof card?.customSummonCenterTopPct === 'number' ? `${card.customSummonCenterTopPct}%` : seqSpec.centerTopPct,
     };
   }
 
@@ -1571,19 +1582,22 @@ export function resolveCardAbilityPlayback(
   if (sequenceId === 'terrabane-ability-draw') {
     const seqSpec = cardAbilitySequenceSpec(sequenceId);
     const durationMs = Math.max(460, Math.round(seqSpec.durationMs / speed));
+    const hasCustomStrip = Boolean(card?.customAbilityStripUrl);
     return {
       sequenceId,
       speed,
       smoothness,
       durationMs,
-      stripUrl: seqSpec.rgbaStripUrl,
-      frameCount: Math.max(1, seqSpec.stages.length || 6),
-      gifUrl: seqSpec.gifUrl,
-      replacesStaticCard: true,
-      boxWidthPct: seqSpec.boxWidthPct,
-      boxHeightPct: seqSpec.boxHeightPct,
-      centerLeftPct: seqSpec.centerLeftPct,
-      centerTopPct: seqSpec.centerTopPct,
+      stripUrl: card?.customAbilityStripUrl ?? seqSpec.rgbaStripUrl,
+      frameCount: hasCustomStrip && typeof card?.customAbilityFrameCount === 'number'
+        ? Math.max(1, Math.min(32, Math.round(card.customAbilityFrameCount)))
+        : Math.max(1, seqSpec.stages.length || 6),
+      gifUrl: card?.customAbilityGifUrl ?? seqSpec.gifUrl,
+      replacesStaticCard: typeof card?.customAbilityReplacesCard === 'boolean' ? card.customAbilityReplacesCard : true,
+      boxWidthPct: typeof card?.customAbilityBoxWidthPct === 'number' ? Math.round(card.customAbilityBoxWidthPct) : seqSpec.boxWidthPct,
+      boxHeightPct: typeof card?.customAbilityBoxHeightPct === 'number' ? Math.round(card.customAbilityBoxHeightPct) : seqSpec.boxHeightPct,
+      centerLeftPct: typeof card?.customAbilityCenterLeftPct === 'number' ? `${card.customAbilityCenterLeftPct}%` : seqSpec.centerLeftPct,
+      centerTopPct: typeof card?.customAbilityCenterTopPct === 'number' ? `${card.customAbilityCenterTopPct}%` : seqSpec.centerTopPct,
     };
   }
 
@@ -1833,6 +1847,278 @@ export function saveExtractYPreset(
     }
   }
   return [...BUILTIN_EXTRACT_Y_PRESETS, ...nextUser];
+}
+
+export type MovieChannelRole = 'summon' | 'ability' | 'attack';
+
+export interface ActionMovieHandoff {
+  cardId: string;
+  channel: MovieChannelRole;
+  sequenceId: string;
+  speed: number;
+  smoothness: number;
+  requestId: number;
+}
+
+export interface MovieEditorPresetSeed {
+  cardId: string;
+  channel: MovieChannelRole;
+  sequenceId: string;
+  sequenceLabel: string;
+  sheetUrl: string | null;
+  stripUrl: string | null;
+  gifUrl: string | null;
+  frameCount: number;
+  durationMs: number;
+  replacesCard: boolean;
+  boxWidthPct: number;
+  boxHeightPct: number;
+  centerLeftPct: number;
+  centerTopPct: number;
+  speed: number;
+  smoothness: number;
+  slicerParams: SheetSliceParams;
+  isCompositeVfxOnly: boolean;
+}
+
+const DEFAULT_WORKSTATION_SLICE: SheetSliceParams = {
+  cols: 2,
+  rows: 3,
+  maxFrameDim: 448,
+  sheetTopPct: 2,
+  sheetBottomPct: 3,
+  sheetLeftPct: 0,
+  sheetRightPct: 0,
+  topTrimPct: 1,
+  bottomTrimPct: 1,
+  sideTrimPct: 2,
+  autoCropBounds: true,
+  cutout: { ...DEFAULT_CUTOUT_OPTIONS, cutWhite: false, tolerance: 18, feather: 45 },
+};
+
+function parsePctNumber(raw: string | undefined, fallback: number): number {
+  if (!raw) return fallback;
+  const parsed = Number.parseFloat(raw.replace('%', '').trim());
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+function buildHorizontalStripSliceParams(frameCount: number): SheetSliceParams {
+  return {
+    cols: Math.max(1, Math.min(12, Math.round(frameCount))),
+    rows: 1,
+    maxFrameDim: 448,
+    sheetTopPct: 0,
+    sheetBottomPct: 0,
+    sheetLeftPct: 0,
+    sheetRightPct: 0,
+    topTrimPct: 0,
+    bottomTrimPct: 0,
+    sideTrimPct: 0,
+    leftTrimPct: 0,
+    rightTrimPct: 0,
+    autoCropBounds: false,
+    cutout: {
+      cutBlack: false,
+      cutWhite: false,
+      tolerance: 8,
+      feather: 0,
+      cleanupSpeckles: false,
+    },
+  };
+}
+
+export function resolveMovieEditorPresetForSequence(
+  card: CardData,
+  channel: MovieChannelRole,
+  overrideSequenceId?: string
+): MovieEditorPresetSeed {
+  if (channel === 'summon') {
+    const seqId = (overrideSequenceId || resolveCardSummonSequenceId(card)) as CardSummonSequenceId;
+    const preset = SUMMON_EXTRACT_Y_PRESETS.find((p) => p.id === seqId);
+    const meta = cardSummonSequenceSpec(seqId);
+    const isCustom = seqId === 'custom-movie-summon';
+    const hasCustomMedia = Boolean(card.customSummonStripUrl || card.customSummonGifUrl);
+    const stripUrl = isCustom && hasCustomMedia
+      ? card.customSummonStripUrl ?? null
+      : card.customSummonStripUrl ?? preset?.rgbaStripUrl ?? meta.rgbaStripUrl;
+    const gifUrl = isCustom && hasCustomMedia
+      ? card.customSummonGifUrl ?? null
+      : card.customSummonGifUrl ?? preset?.gifUrl ?? meta.gifUrl;
+    const frameCount = isCustom
+      ? Math.max(1, card.customSummonFrameCount ?? 6)
+      : card.customSummonStripUrl && card.customSummonFrameCount
+        ? Math.max(1, card.customSummonFrameCount)
+        : Math.max(1, meta.stages.length || 6);
+    const rawSheetUrl = isCustom ? null : preset?.sheetUrl ?? meta.sheetUrl;
+    const sheetUrl = rawSheetUrl ?? stripUrl ?? gifUrl;
+
+    return {
+      cardId: card.id,
+      channel: 'summon',
+      sequenceId: seqId,
+      sequenceLabel: preset?.title ?? meta.label,
+      sheetUrl,
+      stripUrl,
+      gifUrl,
+      frameCount,
+      durationMs: meta.durationMs,
+      replacesCard: typeof card.customSummonReplacesCard === 'boolean' ? card.customSummonReplacesCard : true,
+      boxWidthPct: card.customSummonBoxWidthPct ?? preset?.boxWidthPct ?? meta.boxWidthPct,
+      boxHeightPct: card.customSummonBoxHeightPct ?? preset?.boxHeightPct ?? meta.boxHeightPct,
+      centerLeftPct: card.customSummonCenterLeftPct ?? preset?.centerLeftPct ?? parsePctNumber(meta.centerLeftPct, 57.5),
+      centerTopPct: card.customSummonCenterTopPct ?? preset?.centerTopPct ?? parsePctNumber(meta.centerTopPct, 43.6),
+      speed: clampAttackSpeed(card.summonSpeed ?? preset?.recommendedSpeed),
+      smoothness: clampAttackSmoothness(
+        card.summonSmoothness ?? preset?.recommendedSmoothness ?? DEFAULT_CARD_SUMMON_SMOOTHNESS
+      ),
+      slicerParams: rawSheetUrl && preset?.slicerPreset
+        ? { ...preset.slicerPreset, cutout: { ...preset.slicerPreset.cutout } }
+        : sheetUrl && !rawSheetUrl
+          ? buildHorizontalStripSliceParams(frameCount)
+          : { ...DEFAULT_WORKSTATION_SLICE, cutout: { ...DEFAULT_WORKSTATION_SLICE.cutout } },
+      isCompositeVfxOnly: seqId === 'none',
+    };
+  }
+
+  if (channel === 'ability') {
+    const seqId = (overrideSequenceId || resolveCardAbilitySequenceId(card)) as CardAbilitySequenceId;
+    const preset = ABILITY_EXTRACT_Y_PRESETS.find((p) => p.id === seqId);
+    const meta = cardAbilitySequenceSpec(seqId);
+    const isCustom = seqId === 'custom-movie-ability';
+    const hasCustomMedia = Boolean(card.customAbilityStripUrl || card.customAbilityGifUrl);
+    const stripUrl = isCustom && hasCustomMedia
+      ? card.customAbilityStripUrl ?? null
+      : card.customAbilityStripUrl ?? preset?.rgbaStripUrl ?? meta.rgbaStripUrl;
+    const gifUrl = isCustom && hasCustomMedia
+      ? card.customAbilityGifUrl ?? null
+      : card.customAbilityGifUrl ?? preset?.gifUrl ?? meta.gifUrl;
+    const frameCount = isCustom
+      ? Math.max(1, card.customAbilityFrameCount ?? 6)
+      : card.customAbilityStripUrl && card.customAbilityFrameCount
+        ? Math.max(1, card.customAbilityFrameCount)
+        : Math.max(1, meta.stages.length || 6);
+    const rawSheetUrl = isCustom ? null : preset?.sheetUrl ?? meta.sheetUrl;
+    const sheetUrl = rawSheetUrl ?? stripUrl ?? gifUrl;
+
+    return {
+      cardId: card.id,
+      channel: 'ability',
+      sequenceId: seqId,
+      sequenceLabel: preset?.title ?? meta.label,
+      sheetUrl,
+      stripUrl,
+      gifUrl,
+      frameCount,
+      durationMs: meta.durationMs,
+      replacesCard: typeof card.customAbilityReplacesCard === 'boolean' ? card.customAbilityReplacesCard : true,
+      boxWidthPct: card.customAbilityBoxWidthPct ?? preset?.boxWidthPct ?? meta.boxWidthPct,
+      boxHeightPct: card.customAbilityBoxHeightPct ?? preset?.boxHeightPct ?? meta.boxHeightPct,
+      centerLeftPct: card.customAbilityCenterLeftPct ?? preset?.centerLeftPct ?? parsePctNumber(meta.centerLeftPct, 50.8),
+      centerTopPct: card.customAbilityCenterTopPct ?? preset?.centerTopPct ?? parsePctNumber(meta.centerTopPct, 49.2),
+      speed: clampAttackSpeed(card.abilitySpeed ?? preset?.recommendedSpeed),
+      smoothness: clampAttackSmoothness(
+        card.abilitySmoothness ?? preset?.recommendedSmoothness ?? DEFAULT_CARD_ABILITY_SMOOTHNESS
+      ),
+      slicerParams: rawSheetUrl && preset?.slicerPreset
+        ? { ...preset.slicerPreset, cutout: { ...preset.slicerPreset.cutout } }
+        : sheetUrl && !rawSheetUrl
+          ? buildHorizontalStripSliceParams(frameCount)
+          : { ...DEFAULT_WORKSTATION_SLICE, cutout: { ...DEFAULT_WORKSTATION_SLICE.cutout } },
+      isCompositeVfxOnly: seqId === 'none',
+    };
+  }
+
+  // channel === 'attack'
+  const seqId = (overrideSequenceId || resolveCardAttackSequenceId(card)) as CardAttackSequenceId;
+  const meta = cardAttackSequenceSpec(seqId);
+  const malakorPreset =
+    seqId === 'malakor-caldera-strike'
+      ? MALAKOR_ATTACK_EXAMPLES.find((p) => p.id === 'malakor-twin-maul')
+      : undefined;
+  const isCustom = seqId === 'custom-movie-gif';
+  const hasCustomMedia = Boolean(card.customAttackStripUrl || card.customAttackGifUrl);
+  const isXxvBreakout = seqId === TERRABANE_XXV_BREAKOUT_ID;
+  const isLvl2Vfx =
+    seqId === TERRABANE_LVL2_MONOLITH_QUAKE_ID || seqId === TERRABANE_LVL2_BASALT_CLEAVE_ID;
+
+  const stripUrl = isCustom && hasCustomMedia
+    ? card.customAttackStripUrl ?? null
+    : card.customAttackStripUrl ?? malakorPreset?.rgbaStripUrl ?? meta.rgbaStripUrl;
+  const gifUrl = isCustom && hasCustomMedia
+    ? card.customAttackGifUrl ?? null
+    : card.customAttackGifUrl ?? malakorPreset?.gifUrl ?? meta.gifUrl;
+  const frameCount = isCustom
+    ? Math.max(1, card.customAttackFrameCount ?? 6)
+    : card.customAttackStripUrl && card.customAttackFrameCount
+      ? Math.max(1, card.customAttackFrameCount)
+      : Math.max(1, meta.stages.length || (isLvl2Vfx ? 1 : 6));
+  const rawSheetUrl = isCustom ? null : malakorPreset?.sheetUrl ?? meta.sheetUrl;
+  const sheetUrl = rawSheetUrl ?? stripUrl ?? gifUrl;
+
+  const slicerParams: SheetSliceParams =
+    rawSheetUrl && malakorPreset?.slicerPreset
+      ? { ...malakorPreset.slicerPreset, cutout: { ...malakorPreset.slicerPreset.cutout } }
+      : rawSheetUrl && seqId === 'terrabane-hammer-strike'
+        ? {
+            cols: 2,
+            rows: 3,
+            maxFrameDim: 448,
+            sheetTopPct: 2,
+            sheetBottomPct: 2,
+            sheetLeftPct: 0,
+            sheetRightPct: 0,
+            topTrimPct: 1,
+            bottomTrimPct: 1,
+            sideTrimPct: 2,
+            autoCropBounds: true,
+            cutout: { cutBlack: true, cutWhite: false, tolerance: 14, feather: 35, cleanupSpeckles: true },
+          }
+        : rawSheetUrl && isXxvBreakout
+          ? {
+              cols: 2,
+              rows: 3,
+              maxFrameDim: 448,
+              sheetTopPct: 1,
+              sheetBottomPct: 1,
+              sheetLeftPct: 0,
+              sheetRightPct: 0,
+              topTrimPct: 0,
+              bottomTrimPct: 0,
+              sideTrimPct: 1,
+              autoCropBounds: true,
+              cutout: { cutBlack: true, cutWhite: false, tolerance: 8, feather: 30, cleanupSpeckles: true },
+            }
+          : sheetUrl && !rawSheetUrl
+            ? buildHorizontalStripSliceParams(frameCount)
+            : { ...DEFAULT_WORKSTATION_SLICE, cutout: { ...DEFAULT_WORKSTATION_SLICE.cutout } };
+
+  return {
+    cardId: card.id,
+    channel: 'attack',
+    sequenceId: seqId,
+    sequenceLabel: malakorPreset?.title ?? meta.label,
+    sheetUrl,
+    stripUrl,
+    gifUrl,
+    frameCount,
+    durationMs: meta.durationMs,
+    replacesCard:
+      typeof card.customAttackReplacesCard === 'boolean'
+        ? card.customAttackReplacesCard
+        : isXxvBreakout
+          ? false
+          : !isLvl2Vfx,
+    boxWidthPct: card.customAttackBoxWidthPct ?? malakorPreset?.boxWidthPct ?? meta.boxWidthPct,
+    boxHeightPct: card.customAttackBoxHeightPct ?? malakorPreset?.boxHeightPct ?? meta.boxHeightPct,
+    centerLeftPct: card.customAttackCenterLeftPct ?? malakorPreset?.centerLeftPct ?? parsePctNumber(meta.centerLeftPct, 50),
+    centerTopPct: card.customAttackCenterTopPct ?? malakorPreset?.centerTopPct ?? parsePctNumber(meta.centerTopPct, 50),
+    speed: clampAttackSpeed(card.attackSpeed ?? malakorPreset?.recommendedSpeed),
+    smoothness: clampAttackSmoothness(
+      card.attackSmoothness ?? malakorPreset?.recommendedSmoothness ?? DEFAULT_CARD_ATTACK_SMOOTHNESS
+    ),
+    slicerParams,
+    isCompositeVfxOnly: seqId === 'none' || isLvl2Vfx,
+  };
 }
 
 export function deleteExtractYPreset(id: string): ExtractYPreset[] {

@@ -37,6 +37,8 @@ export const STORAGE_KEYS = {
   TERRABANE_LVL2_ATTACKS_V1: 'abyssal_legends_terrabane_lvl2_attacks_v1',
   LEGACY_VISUAL_ART_STRIP_V1: 'abyssal_legends_legacy_art_strip_v1',
   OPTIONS_SECTIONS_OPEN_V2: 'abyssal_legends_options_open_v2',
+  GRAPHICS_CINEMA_TUNE_V1: 'abyssal_legends_graphics_cinema_tune_v1',
+  GRAPHICS_CINEMA_TUNE_V2: 'abyssal_legends_graphics_cinema_tune_v2',
 };
 
 /** Battle Deck Builder limits (see BattleDeckBuilderView). */
@@ -1688,6 +1690,7 @@ export function savePersistedBattleDecks(state: BattleDecksState): void {
 export const DEFAULT_OPTIONS_SECTIONS_OPEN: Record<string, boolean> = {
   'cloud-sync': true,
   sound: true,
+  'advanced-graphics': true,
   'hand-card-hover': true,
   'battle-field-sizes': true,
   'card-preview-timing': true,
@@ -1703,6 +1706,223 @@ export const DEFAULT_OPTIONS_SECTIONS_OPEN: Record<string, boolean> = {
   admin: true,
   'store-all-data': true,
 };
+
+export const GRAPHICS_QUALITY_PRESETS: Record<
+  import('../types/game').GraphicsQualityPreset,
+  import('../types/game').AdvancedGraphicsSettings
+> = {
+  low: {
+    preset: 'low',
+    rendererBackend: 'auto',
+    targetFps: 60,
+    maxPixelRatio: 1,
+    antialias: false,
+    shadowQuality: 'off',
+    hdrBloom: false,
+    bloomStrength: 0.25,
+    bloomThreshold: 0.94,
+    toneMappingExposure: 0.96,
+    envReflections: false,
+    arena3dAtmosphere: true,
+    card3dMeshes: false,
+    cardParallaxDepth: 0.45,
+    foilIridescence: false,
+    foilIntensity: 0.4,
+    dissolveShaders: true,
+    edgeGlowShaders: true,
+    handArc3d: true,
+    gpuParticles: true,
+    particleDensity: 0.4,
+    cameraMicroShake: 0.6,
+    ktx2Compression: true,
+  },
+  medium: {
+    preset: 'medium',
+    rendererBackend: 'auto',
+    targetFps: 60,
+    maxPixelRatio: 1.5,
+    antialias: true,
+    shadowQuality: 'low',
+    hdrBloom: true,
+    bloomStrength: 0.3,
+    bloomThreshold: 0.92,
+    toneMappingExposure: 0.98,
+    envReflections: true,
+    arena3dAtmosphere: true,
+    card3dMeshes: false,
+    cardParallaxDepth: 0.65,
+    foilIridescence: true,
+    foilIntensity: 0.65,
+    dissolveShaders: true,
+    edgeGlowShaders: true,
+    handArc3d: true,
+    gpuParticles: true,
+    particleDensity: 0.75,
+    cameraMicroShake: 0.85,
+    ktx2Compression: true,
+  },
+  high: {
+    preset: 'high',
+    rendererBackend: 'auto',
+    targetFps: 0,
+    maxPixelRatio: 2,
+    antialias: true,
+    shadowQuality: 'high',
+    hdrBloom: true,
+    bloomStrength: 0.38,
+    bloomThreshold: 0.9,
+    toneMappingExposure: 1.0,
+    envReflections: true,
+    arena3dAtmosphere: true,
+    card3dMeshes: false,
+    cardParallaxDepth: 0.85,
+    foilIridescence: true,
+    foilIntensity: 0.85,
+    dissolveShaders: true,
+    edgeGlowShaders: true,
+    handArc3d: true,
+    gpuParticles: true,
+    particleDensity: 1.0,
+    cameraMicroShake: 1.0,
+    ktx2Compression: true,
+  },
+  ultra: {
+    preset: 'ultra',
+    rendererBackend: 'auto',
+    targetFps: 0,
+    maxPixelRatio: 2,
+    antialias: true,
+    shadowQuality: 'ultra',
+    hdrBloom: true,
+    bloomStrength: 0.45,
+    bloomThreshold: 0.88,
+    toneMappingExposure: 1.02,
+    envReflections: true,
+    arena3dAtmosphere: true,
+    card3dMeshes: false,
+    cardParallaxDepth: 1.05,
+    foilIridescence: true,
+    foilIntensity: 1.05,
+    dissolveShaders: true,
+    edgeGlowShaders: true,
+    handArc3d: true,
+    gpuParticles: true,
+    particleDensity: 1.45,
+    cameraMicroShake: 1.2,
+    ktx2Compression: true,
+  },
+  max: {
+    preset: 'max',
+    rendererBackend: 'auto',
+    targetFps: 0,
+    maxPixelRatio: 3,
+    antialias: true,
+    shadowQuality: 'ultra',
+    hdrBloom: true,
+    bloomStrength: 0.52,
+    bloomThreshold: 0.86,
+    toneMappingExposure: 1.04,
+    envReflections: true,
+    arena3dAtmosphere: true,
+    card3dMeshes: false,
+    cardParallaxDepth: 1.25,
+    foilIridescence: true,
+    foilIntensity: 1.2,
+    dissolveShaders: true,
+    edgeGlowShaders: true,
+    handArc3d: true,
+    gpuParticles: true,
+    particleDensity: 2.0,
+    cameraMicroShake: 1.35,
+    ktx2Compression: true,
+  },
+};
+
+export const DEFAULT_ADVANCED_GRAPHICS: import('../types/game').AdvancedGraphicsSettings = {
+  ...GRAPHICS_QUALITY_PRESETS.max,
+};
+
+export function sanitizeAdvancedGraphics(
+  input: unknown
+): import('../types/game').AdvancedGraphicsSettings {
+  const raw =
+    input && typeof input === 'object'
+      ? (input as Partial<import('../types/game').AdvancedGraphicsSettings>)
+      : {};
+  const preset =
+    raw.preset === 'low' ||
+    raw.preset === 'medium' ||
+    raw.preset === 'high' ||
+    raw.preset === 'ultra' ||
+    raw.preset === 'max'
+      ? raw.preset
+      : DEFAULT_ADVANCED_GRAPHICS.preset;
+  const rendererBackend =
+    raw.rendererBackend === 'webgpu' || raw.rendererBackend === 'webgl2'
+      ? raw.rendererBackend
+      : 'auto';
+  const targetFps =
+    raw.targetFps === 30 ||
+    raw.targetFps === 60 ||
+    raw.targetFps === 120 ||
+    raw.targetFps === 144 ||
+    raw.targetFps === 0
+      ? raw.targetFps
+      : DEFAULT_ADVANCED_GRAPHICS.targetFps;
+  const shadowQuality =
+    raw.shadowQuality === 'off' ||
+    raw.shadowQuality === 'low' ||
+    raw.shadowQuality === 'medium' ||
+    raw.shadowQuality === 'high' ||
+    raw.shadowQuality === 'ultra'
+      ? raw.shadowQuality
+      : DEFAULT_ADVANCED_GRAPHICS.shadowQuality;
+
+  return {
+    preset,
+    rendererBackend,
+    targetFps,
+    maxPixelRatio: Math.max(1, Math.min(3, Number(raw.maxPixelRatio ?? DEFAULT_ADVANCED_GRAPHICS.maxPixelRatio))),
+    antialias: raw.antialias !== undefined ? Boolean(raw.antialias) : DEFAULT_ADVANCED_GRAPHICS.antialias,
+    shadowQuality,
+    hdrBloom: raw.hdrBloom !== undefined ? Boolean(raw.hdrBloom) : DEFAULT_ADVANCED_GRAPHICS.hdrBloom,
+    bloomStrength: Math.max(0, Math.min(2.5, Number(raw.bloomStrength ?? DEFAULT_ADVANCED_GRAPHICS.bloomStrength))),
+    bloomThreshold: Math.max(0.3, Math.min(1.2, Number(raw.bloomThreshold ?? DEFAULT_ADVANCED_GRAPHICS.bloomThreshold))),
+    toneMappingExposure: Math.max(0.6, Math.min(1.8, Number(raw.toneMappingExposure ?? DEFAULT_ADVANCED_GRAPHICS.toneMappingExposure))),
+    envReflections:
+      raw.envReflections !== undefined ? Boolean(raw.envReflections) : DEFAULT_ADVANCED_GRAPHICS.envReflections,
+    arena3dAtmosphere:
+      raw.arena3dAtmosphere !== undefined
+        ? Boolean(raw.arena3dAtmosphere)
+        : DEFAULT_ADVANCED_GRAPHICS.arena3dAtmosphere,
+    card3dMeshes:
+      raw.card3dMeshes !== undefined ? Boolean(raw.card3dMeshes) : DEFAULT_ADVANCED_GRAPHICS.card3dMeshes,
+    cardParallaxDepth: Math.max(
+      0,
+      Math.min(2.0, Number(raw.cardParallaxDepth ?? DEFAULT_ADVANCED_GRAPHICS.cardParallaxDepth))
+    ),
+    foilIridescence:
+      raw.foilIridescence !== undefined ? Boolean(raw.foilIridescence) : DEFAULT_ADVANCED_GRAPHICS.foilIridescence,
+    foilIntensity: Math.max(0, Math.min(2.0, Number(raw.foilIntensity ?? DEFAULT_ADVANCED_GRAPHICS.foilIntensity))),
+    dissolveShaders:
+      raw.dissolveShaders !== undefined ? Boolean(raw.dissolveShaders) : DEFAULT_ADVANCED_GRAPHICS.dissolveShaders,
+    edgeGlowShaders:
+      raw.edgeGlowShaders !== undefined ? Boolean(raw.edgeGlowShaders) : DEFAULT_ADVANCED_GRAPHICS.edgeGlowShaders,
+    handArc3d: raw.handArc3d !== undefined ? Boolean(raw.handArc3d) : DEFAULT_ADVANCED_GRAPHICS.handArc3d,
+    gpuParticles:
+      raw.gpuParticles !== undefined ? Boolean(raw.gpuParticles) : DEFAULT_ADVANCED_GRAPHICS.gpuParticles,
+    particleDensity: Math.max(
+      0.25,
+      Math.min(2.0, Number(raw.particleDensity ?? DEFAULT_ADVANCED_GRAPHICS.particleDensity))
+    ),
+    cameraMicroShake: Math.max(
+      0,
+      Math.min(2.0, Number(raw.cameraMicroShake ?? DEFAULT_ADVANCED_GRAPHICS.cameraMicroShake))
+    ),
+    ktx2Compression:
+      raw.ktx2Compression !== undefined ? Boolean(raw.ktx2Compression) : DEFAULT_ADVANCED_GRAPHICS.ktx2Compression,
+  };
+}
 
 /** Default values for every option. RESET ALL writes these back. */
 export const DEFAULT_SETTINGS: GameSettings = {
@@ -1775,6 +1995,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   disableSubtitleInField: false,
   disableFieldCardHoverScale: false,
   disableRarityEffectButton: false,
+  advancedGraphics: { ...DEFAULT_ADVANCED_GRAPHICS },
   optionsSectionsOpen: { ...DEFAULT_OPTIONS_SECTIONS_OPEN },
 };
 
@@ -1791,16 +2012,43 @@ function loadOptionsSectionsOpen(saved: unknown): Record<string, boolean> {
 export function loadPersistedSettings(): GameSettings {
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.SETTINGS);
-    if (!raw) return { ...DEFAULT_SETTINGS, optionsSectionsOpen: { ...DEFAULT_OPTIONS_SECTIONS_OPEN } };
+    if (!raw) {
+      return {
+        ...DEFAULT_SETTINGS,
+        advancedGraphics: { ...DEFAULT_ADVANCED_GRAPHICS },
+        optionsSectionsOpen: { ...DEFAULT_OPTIONS_SECTIONS_OPEN },
+      };
+    }
     const hydrated = sanitizeSettings(JSON.parse(raw));
+    let dirty = false;
     if (localStorage.getItem(STORAGE_KEYS.OPTIONS_SECTIONS_OPEN_V2) !== '1') {
       hydrated.optionsSectionsOpen = { ...DEFAULT_OPTIONS_SECTIONS_OPEN };
       localStorage.setItem(STORAGE_KEYS.OPTIONS_SECTIONS_OPEN_V2, '1');
+      dirty = true;
+    }
+    if (localStorage.getItem(STORAGE_KEYS.GRAPHICS_CINEMA_TUNE_V1) !== '1') {
+      hydrated.advancedGraphics = { ...GRAPHICS_QUALITY_PRESETS.max };
+      localStorage.setItem(STORAGE_KEYS.GRAPHICS_CINEMA_TUNE_V1, '1');
+      dirty = true;
+    }
+    if (localStorage.getItem(STORAGE_KEYS.GRAPHICS_CINEMA_TUNE_V2) !== '1') {
+      hydrated.advancedGraphics = {
+        ...GRAPHICS_QUALITY_PRESETS.max,
+        card3dMeshes: false,
+      };
+      localStorage.setItem(STORAGE_KEYS.GRAPHICS_CINEMA_TUNE_V2, '1');
+      dirty = true;
+    }
+    if (dirty) {
       localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(hydrated));
     }
     return hydrated;
   } catch {
-    return { ...DEFAULT_SETTINGS, optionsSectionsOpen: { ...DEFAULT_OPTIONS_SECTIONS_OPEN } };
+    return {
+      ...DEFAULT_SETTINGS,
+      advancedGraphics: { ...DEFAULT_ADVANCED_GRAPHICS },
+      optionsSectionsOpen: { ...DEFAULT_OPTIONS_SECTIONS_OPEN },
+    };
   }
 }
 
@@ -1914,6 +2162,7 @@ export function sanitizeSettings(input: unknown): GameSettings {
       disableSubtitleInField: Boolean(parsed.disableSubtitleInField),
       disableFieldCardHoverScale: Boolean(parsed.disableFieldCardHoverScale),
       disableRarityEffectButton: Boolean(parsed.disableRarityEffectButton),
+      advancedGraphics: sanitizeAdvancedGraphics(parsed.advancedGraphics),
       optionsSectionsOpen: loadOptionsSectionsOpen(parsed.optionsSectionsOpen),
   };
 }
@@ -2248,12 +2497,36 @@ export function buildCharacterAbilityPresetFromCard(
     abilitySequence: card.abilitySequence,
     abilitySpeed: card.abilitySpeed,
     abilitySmoothness: card.abilitySmoothness,
+    ...(card.customAbilityGifUrl ? { customAbilityGifUrl: card.customAbilityGifUrl } : {}),
+    ...(card.customAbilityStripUrl ? { customAbilityStripUrl: card.customAbilityStripUrl } : {}),
+    ...(typeof card.customAbilityFrameCount === 'number' ? { customAbilityFrameCount: card.customAbilityFrameCount } : {}),
+    ...(card.customAbilityReplacesCard !== undefined ? { customAbilityReplacesCard: card.customAbilityReplacesCard } : {}),
+    ...(typeof card.customAbilityBoxWidthPct === 'number' ? { customAbilityBoxWidthPct: card.customAbilityBoxWidthPct } : {}),
+    ...(typeof card.customAbilityBoxHeightPct === 'number' ? { customAbilityBoxHeightPct: card.customAbilityBoxHeightPct } : {}),
+    ...(typeof card.customAbilityCenterLeftPct === 'number' ? { customAbilityCenterLeftPct: card.customAbilityCenterLeftPct } : {}),
+    ...(typeof card.customAbilityCenterTopPct === 'number' ? { customAbilityCenterTopPct: card.customAbilityCenterTopPct } : {}),
     summonSequence: card.summonSequence,
     summonSpeed: card.summonSpeed,
     summonSmoothness: card.summonSmoothness,
+    ...(card.customSummonGifUrl ? { customSummonGifUrl: card.customSummonGifUrl } : {}),
+    ...(card.customSummonStripUrl ? { customSummonStripUrl: card.customSummonStripUrl } : {}),
+    ...(typeof card.customSummonFrameCount === 'number' ? { customSummonFrameCount: card.customSummonFrameCount } : {}),
+    ...(card.customSummonReplacesCard !== undefined ? { customSummonReplacesCard: card.customSummonReplacesCard } : {}),
+    ...(typeof card.customSummonBoxWidthPct === 'number' ? { customSummonBoxWidthPct: card.customSummonBoxWidthPct } : {}),
+    ...(typeof card.customSummonBoxHeightPct === 'number' ? { customSummonBoxHeightPct: card.customSummonBoxHeightPct } : {}),
+    ...(typeof card.customSummonCenterLeftPct === 'number' ? { customSummonCenterLeftPct: card.customSummonCenterLeftPct } : {}),
+    ...(typeof card.customSummonCenterTopPct === 'number' ? { customSummonCenterTopPct: card.customSummonCenterTopPct } : {}),
     attackSequence: card.attackSequence,
     attackSpeed: card.attackSpeed,
     attackSmoothness: card.attackSmoothness,
+    ...(card.customAttackGifUrl ? { customAttackGifUrl: card.customAttackGifUrl } : {}),
+    ...(card.customAttackStripUrl ? { customAttackStripUrl: card.customAttackStripUrl } : {}),
+    ...(typeof card.customAttackFrameCount === 'number' ? { customAttackFrameCount: card.customAttackFrameCount } : {}),
+    ...(card.customAttackReplacesCard !== undefined ? { customAttackReplacesCard: card.customAttackReplacesCard } : {}),
+    ...(typeof card.customAttackBoxWidthPct === 'number' ? { customAttackBoxWidthPct: card.customAttackBoxWidthPct } : {}),
+    ...(typeof card.customAttackBoxHeightPct === 'number' ? { customAttackBoxHeightPct: card.customAttackBoxHeightPct } : {}),
+    ...(typeof card.customAttackCenterLeftPct === 'number' ? { customAttackCenterLeftPct: card.customAttackCenterLeftPct } : {}),
+    ...(typeof card.customAttackCenterTopPct === 'number' ? { customAttackCenterTopPct: card.customAttackCenterTopPct } : {}),
     updatedAt: Date.now(),
     isAutoSaved: isAuto,
     isBuiltIn: false,
@@ -2275,12 +2548,60 @@ export function applyCharacterAbilityPresetToCard(
     abilitySequence: preset.abilitySequence ?? card.abilitySequence,
     abilitySpeed: preset.abilitySpeed ?? card.abilitySpeed,
     abilitySmoothness: preset.abilitySmoothness ?? card.abilitySmoothness,
+    customAbilityGifUrl:
+      preset.customAbilityGifUrl ?? (preset.abilitySequence ? undefined : card.customAbilityGifUrl),
+    customAbilityStripUrl:
+      preset.customAbilityStripUrl ?? (preset.abilitySequence ? undefined : card.customAbilityStripUrl),
+    customAbilityFrameCount:
+      preset.customAbilityFrameCount ?? (preset.abilitySequence ? undefined : card.customAbilityFrameCount),
+    customAbilityReplacesCard:
+      preset.customAbilityReplacesCard ?? (preset.abilitySequence ? undefined : card.customAbilityReplacesCard),
+    customAbilityBoxWidthPct:
+      preset.customAbilityBoxWidthPct ?? (preset.abilitySequence ? undefined : card.customAbilityBoxWidthPct),
+    customAbilityBoxHeightPct:
+      preset.customAbilityBoxHeightPct ?? (preset.abilitySequence ? undefined : card.customAbilityBoxHeightPct),
+    customAbilityCenterLeftPct:
+      preset.customAbilityCenterLeftPct ?? (preset.abilitySequence ? undefined : card.customAbilityCenterLeftPct),
+    customAbilityCenterTopPct:
+      preset.customAbilityCenterTopPct ?? (preset.abilitySequence ? undefined : card.customAbilityCenterTopPct),
     summonSequence: preset.summonSequence ?? card.summonSequence,
     summonSpeed: preset.summonSpeed ?? card.summonSpeed,
     summonSmoothness: preset.summonSmoothness ?? card.summonSmoothness,
+    customSummonGifUrl:
+      preset.customSummonGifUrl ?? (preset.summonSequence ? undefined : card.customSummonGifUrl),
+    customSummonStripUrl:
+      preset.customSummonStripUrl ?? (preset.summonSequence ? undefined : card.customSummonStripUrl),
+    customSummonFrameCount:
+      preset.customSummonFrameCount ?? (preset.summonSequence ? undefined : card.customSummonFrameCount),
+    customSummonReplacesCard:
+      preset.customSummonReplacesCard ?? (preset.summonSequence ? undefined : card.customSummonReplacesCard),
+    customSummonBoxWidthPct:
+      preset.customSummonBoxWidthPct ?? (preset.summonSequence ? undefined : card.customSummonBoxWidthPct),
+    customSummonBoxHeightPct:
+      preset.customSummonBoxHeightPct ?? (preset.summonSequence ? undefined : card.customSummonBoxHeightPct),
+    customSummonCenterLeftPct:
+      preset.customSummonCenterLeftPct ?? (preset.summonSequence ? undefined : card.customSummonCenterLeftPct),
+    customSummonCenterTopPct:
+      preset.customSummonCenterTopPct ?? (preset.summonSequence ? undefined : card.customSummonCenterTopPct),
     attackSequence: preset.attackSequence ?? card.attackSequence,
     attackSpeed: preset.attackSpeed ?? card.attackSpeed,
     attackSmoothness: preset.attackSmoothness ?? card.attackSmoothness,
+    customAttackGifUrl:
+      preset.customAttackGifUrl ?? (preset.attackSequence ? undefined : card.customAttackGifUrl),
+    customAttackStripUrl:
+      preset.customAttackStripUrl ?? (preset.attackSequence ? undefined : card.customAttackStripUrl),
+    customAttackFrameCount:
+      preset.customAttackFrameCount ?? (preset.attackSequence ? undefined : card.customAttackFrameCount),
+    customAttackReplacesCard:
+      preset.customAttackReplacesCard ?? (preset.attackSequence ? undefined : card.customAttackReplacesCard),
+    customAttackBoxWidthPct:
+      preset.customAttackBoxWidthPct ?? (preset.attackSequence ? undefined : card.customAttackBoxWidthPct),
+    customAttackBoxHeightPct:
+      preset.customAttackBoxHeightPct ?? (preset.attackSequence ? undefined : card.customAttackBoxHeightPct),
+    customAttackCenterLeftPct:
+      preset.customAttackCenterLeftPct ?? (preset.attackSequence ? undefined : card.customAttackCenterLeftPct),
+    customAttackCenterTopPct:
+      preset.customAttackCenterTopPct ?? (preset.attackSequence ? undefined : card.customAttackCenterTopPct),
   };
 }
 
@@ -2327,7 +2648,18 @@ export function saveCharacterAbilityPresets(presets: CharacterAbilityPreset[]): 
   try {
     if (typeof localStorage === 'undefined') return;
     const userOnly = presets.filter((p) => !p.isBuiltIn);
-    localStorage.setItem(STORAGE_KEYS.ABILITY_PRESETS, JSON.stringify(userOnly));
+    try {
+      localStorage.setItem(STORAGE_KEYS.ABILITY_PRESETS, JSON.stringify(userOnly));
+    } catch {
+      // If oversized animated WebP blobs hit quota, retry storing compact strip URLs only
+      const compacted = userOnly.map((p) => ({
+        ...p,
+        customAttackGifUrl: undefined,
+        customSummonGifUrl: undefined,
+        customAbilityGifUrl: undefined,
+      }));
+      localStorage.setItem(STORAGE_KEYS.ABILITY_PRESETS, JSON.stringify(compacted));
+    }
   } catch {
     // Ignore
   }
