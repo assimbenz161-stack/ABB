@@ -47,6 +47,7 @@ import {
 import { CardFrameOrnament } from './CardFrameOrnament';
 import { renderEffectText } from '../utils/effectTextRenderer';
 import {
+  isTerrabaneLvl2AttackId,
   resolveCardAbilityPlayback,
   resolveCardAttackPlayback,
   resolveCardSummonPlayback,
@@ -521,7 +522,7 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
     summonSequencePlaying &&
     summonPlayback.replacesStaticCard &&
     !summonSequencePaused &&
-    (summonSequenceLoop || summonPhase < 0.85);
+    (summonSequenceLoop || summonPhase < 0.96);
 
   const abilityPlayback = resolveCardAbilityPlayback(card);
   const resolvedAbilitySequenceId = abilityPlayback.sequenceId;
@@ -540,6 +541,10 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
     (Boolean(hideBaseCardFor3D) && !resolvedEffectOpen);
   const activeSequencePlaying =
     attackSequencePlaying || summonSequencePlaying || abilitySequencePlaying;
+  const dimStaticPortraitForSequence =
+    activeSequencePlaying &&
+    !hideStaticCardForSequence &&
+    !(attackSequencePlaying && isTerrabaneLvl2AttackId(resolvedAttackSequenceId));
 
   const targetBracketColor =
     targetColor === 'green'
@@ -613,11 +618,11 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
       ? 'animate-card-hit'
       : animState === 'transform'
       ? 'animate-card-transform-in-place'
-      : animState === 'lunge-up' && !attackPlayback.replacesStaticCard
+      : animState === 'lunge-up' && resolvedAttackSequenceId === 'none'
       ? 'animate-lunge-up'
-      : animState === 'lunge-down' && !attackPlayback.replacesStaticCard
+      : animState === 'lunge-down' && resolvedAttackSequenceId === 'none'
       ? 'animate-lunge-down'
-      : animState === 'summon' && !summonPlayback.replacesStaticCard
+      : animState === 'summon' && resolvedSummonSequenceId === 'none'
       ? 'animate-summon-enlarge'
       : '';
 
@@ -866,7 +871,7 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
     ? '0ms'
     : `${smallHoverDurationMs}ms`;
   const clampTilt = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
-  const card3DTransform = summonAnimationActive
+  const card3DTransform = summonAnimationActive || activeSequencePlaying
     ? `perspective(920px) rotateX(0deg) rotateY(0deg) translateZ(${isOnField ? 8 : 0}px) scale(1)`
     : isDragOrigin
     ? 'perspective(920px) rotateX(12deg) rotateY(-9deg) translate3d(0, -4px, -8px) scale(0.94)'
@@ -1177,11 +1182,11 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
                 customArtUrl={card.customArtUrl}
                 cachedArtMap={cachedArtMap}
                 alt={card.name}
-                className={
+                className={`${
                   !isSpent && !clearPortraitPreview && !fieldHoverZoom && !activeSequencePlaying
                     ? 'animate-card-breathe'
                     : ''
-                }
+                } ${dimStaticPortraitForSequence ? 'opacity-0' : 'opacity-100'} transition-opacity duration-150`}
                 artScale={card.artScale}
                 artPanX={card.artPanX}
                 artPanY={card.artPanY}
@@ -1199,7 +1204,7 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
                 }}
               />
 
-              {hasFoil && (
+              {hasFoil && !activeSequencePlaying && (
                 <div
                   aria-hidden="true"
                   className="pointer-events-none absolute -inset-6 animate-foil-glint z-10"
@@ -1229,84 +1234,6 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
                 <div
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-0 animate-hit-flash bg-gradient-to-b from-white/75 via-rose-500/65 to-red-700/75 z-20"
-                />
-              )}
-
-              {/* Portrait-locked Extract Y animations (card border, emblem, orb, and ATK/HP footer stay 100% stationary) */}
-              {attackSequencePlaying && !attackPlayback.replacesStaticCard && resolvedAttackSequenceId !== 'terrabane-lvl1-xxv-breakout-strike' && (
-                <CardAttackSequenceOverlay
-                  mode="attack"
-                  sequenceId={resolvedAttackSequenceId}
-                  stageNumber={attackSequenceStage}
-                  paused={attackSequencePaused}
-                  replayKey={attackSequenceReplayKey}
-                  showStageBadge={showAttackSequenceStageBadge}
-                  speed={attackPlayback.speed}
-                  smoothness={attackPlayback.smoothness}
-                  customStripUrl={attackPlayback.stripUrl}
-                  customFrameCount={attackPlayback.frameCount}
-                  customCols={attackPlayback.cols}
-                  customRows={attackPlayback.rows}
-                  customWebmUrl={attackPlayback.webmUrl}
-                  uvFx={attackPlayback.uvFx}
-                  customGifUrl={attackPlayback.gifUrl}
-                  portraitOnly
-                  boxWidthPct={100}
-                  boxHeightPct={100}
-                  centerLeftPct="50%"
-                  centerTopPct="50%"
-                  loop={attackSequenceLoop}
-                />
-              )}
-              {summonSequencePlaying && !summonPlayback.replacesStaticCard && (
-                <CardAttackSequenceOverlay
-                  mode="summon"
-                  sequenceId={resolvedSummonSequenceId}
-                  stageNumber={summonSequenceStage}
-                  paused={summonSequencePaused}
-                  replayKey={summonSequenceReplayKey}
-                  showStageBadge={showSummonSequenceStageBadge}
-                  speed={summonPlayback.speed}
-                  smoothness={summonPlayback.smoothness}
-                  customStripUrl={summonPlayback.stripUrl}
-                  customFrameCount={summonPlayback.frameCount}
-                  customCols={summonPlayback.cols}
-                  customRows={summonPlayback.rows}
-                  customWebmUrl={summonPlayback.webmUrl}
-                  uvFx={summonPlayback.uvFx}
-                  customGifUrl={summonPlayback.gifUrl}
-                  portraitOnly
-                  boxWidthPct={100}
-                  boxHeightPct={100}
-                  centerLeftPct="50%"
-                  centerTopPct="50%"
-                  loop={summonSequenceLoop}
-                  onPhaseChange={setSummonPhase}
-                />
-              )}
-              {abilitySequencePlaying && !abilityPlayback.replacesStaticCard && (
-                <CardAttackSequenceOverlay
-                  mode="ability"
-                  sequenceId={resolvedAbilitySequenceId}
-                  stageNumber={abilitySequenceStage}
-                  paused={abilitySequencePaused}
-                  replayKey={abilitySequenceReplayKey}
-                  showStageBadge={showAbilitySequenceStageBadge}
-                  speed={abilityPlayback.speed}
-                  smoothness={abilityPlayback.smoothness}
-                  customStripUrl={abilityPlayback.stripUrl}
-                  customFrameCount={abilityPlayback.frameCount}
-                  customCols={abilityPlayback.cols}
-                  customRows={abilityPlayback.rows}
-                  customWebmUrl={abilityPlayback.webmUrl}
-                  uvFx={abilityPlayback.uvFx}
-                  customGifUrl={abilityPlayback.gifUrl}
-                  portraitOnly
-                  boxWidthPct={100}
-                  boxHeightPct={100}
-                  centerLeftPct="50%"
-                  centerTopPct="50%"
-                  loop={abilitySequenceLoop}
                 />
               )}
 
@@ -1605,7 +1532,7 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
             />
           ))}
 
-          {attackSequencePlaying && (attackPlayback.replacesStaticCard || resolvedAttackSequenceId === 'terrabane-lvl1-xxv-breakout-strike') && (
+          {attackSequencePlaying && (
             <CardAttackSequenceOverlay
               mode="attack"
               sequenceId={resolvedAttackSequenceId}
@@ -1632,7 +1559,7 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
             />
           )}
 
-          {summonSequencePlaying && summonPlayback.replacesStaticCard && (
+          {summonSequencePlaying && (
             <CardAttackSequenceOverlay
               mode="summon"
               sequenceId={resolvedSummonSequenceId}
@@ -1660,7 +1587,7 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
             />
           )}
 
-          {abilitySequencePlaying && abilityPlayback.replacesStaticCard && (
+          {abilitySequencePlaying && (
             <CardAttackSequenceOverlay
               mode="ability"
               sequenceId={resolvedAbilitySequenceId}
@@ -1856,11 +1783,11 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
             customArtUrl={card.customArtUrl}
             cachedArtMap={cachedArtMap}
             alt={card.name}
-            className={
+            className={`${
               isHero && !isSpent && !clearPortraitPreview && !fieldHoverZoom && !activeSequencePlaying
                 ? 'animate-card-breathe'
                 : ''
-            }
+            } ${dimStaticPortraitForSequence ? 'opacity-0' : 'opacity-100'} transition-opacity duration-150`}
             artScale={card.artScale}
             artPanX={card.artPanX}
             artPanY={card.artPanY}
@@ -1878,7 +1805,7 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
             }}
           />
 
-          {(hasFoil || isHero) && (
+          {(hasFoil || isHero) && !activeSequencePlaying && (
             <div
               aria-hidden="true"
               className="pointer-events-none absolute -inset-8 animate-foil-glint z-10"
@@ -1924,84 +1851,6 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
             <div
               aria-hidden="true"
               className="pointer-events-none absolute inset-0 animate-hit-flash bg-gradient-to-b from-white/75 via-rose-500/65 to-red-700/75 z-20"
-            />
-          )}
-
-          {/* Portrait-locked Extract Y animations (Hero/Centerpiece frame stays 100% stationary at 1:1 scale) */}
-          {attackSequencePlaying && !attackPlayback.replacesStaticCard && resolvedAttackSequenceId !== 'terrabane-lvl1-xxv-breakout-strike' && (
-            <CardAttackSequenceOverlay
-              mode="attack"
-              sequenceId={resolvedAttackSequenceId}
-              stageNumber={attackSequenceStage}
-              paused={attackSequencePaused}
-              replayKey={attackSequenceReplayKey}
-              showStageBadge={showAttackSequenceStageBadge}
-              speed={attackPlayback.speed}
-              smoothness={attackPlayback.smoothness}
-              customStripUrl={attackPlayback.stripUrl}
-              customFrameCount={attackPlayback.frameCount}
-              customCols={attackPlayback.cols}
-              customRows={attackPlayback.rows}
-              customWebmUrl={attackPlayback.webmUrl}
-              uvFx={attackPlayback.uvFx}
-              customGifUrl={attackPlayback.gifUrl}
-              portraitOnly
-              boxWidthPct={100}
-              boxHeightPct={100}
-              centerLeftPct="50%"
-              centerTopPct="50%"
-              loop={attackSequenceLoop}
-            />
-          )}
-          {summonSequencePlaying && !summonPlayback.replacesStaticCard && (
-            <CardAttackSequenceOverlay
-              mode="summon"
-              sequenceId={resolvedSummonSequenceId}
-              stageNumber={summonSequenceStage}
-              paused={summonSequencePaused}
-              replayKey={summonSequenceReplayKey}
-              showStageBadge={showSummonSequenceStageBadge}
-              speed={summonPlayback.speed}
-              smoothness={summonPlayback.smoothness}
-              customStripUrl={summonPlayback.stripUrl}
-              customFrameCount={summonPlayback.frameCount}
-              customCols={summonPlayback.cols}
-              customRows={summonPlayback.rows}
-              customWebmUrl={summonPlayback.webmUrl}
-              uvFx={summonPlayback.uvFx}
-              customGifUrl={summonPlayback.gifUrl}
-              portraitOnly
-              boxWidthPct={100}
-              boxHeightPct={100}
-              centerLeftPct="50%"
-              centerTopPct="50%"
-              loop={summonSequenceLoop}
-              onPhaseChange={setSummonPhase}
-            />
-          )}
-          {abilitySequencePlaying && !abilityPlayback.replacesStaticCard && (
-            <CardAttackSequenceOverlay
-              mode="ability"
-              sequenceId={resolvedAbilitySequenceId}
-              stageNumber={abilitySequenceStage}
-              paused={abilitySequencePaused}
-              replayKey={abilitySequenceReplayKey}
-              showStageBadge={showAbilitySequenceStageBadge}
-              speed={abilityPlayback.speed}
-              smoothness={abilityPlayback.smoothness}
-              customStripUrl={abilityPlayback.stripUrl}
-              customFrameCount={abilityPlayback.frameCount}
-              customCols={abilityPlayback.cols}
-              customRows={abilityPlayback.rows}
-              customWebmUrl={abilityPlayback.webmUrl}
-              uvFx={abilityPlayback.uvFx}
-              customGifUrl={abilityPlayback.gifUrl}
-              portraitOnly
-              boxWidthPct={100}
-              boxHeightPct={100}
-              centerLeftPct="50%"
-              centerTopPct="50%"
-              loop={abilitySequenceLoop}
             />
           )}
 
@@ -2327,7 +2176,7 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
         />
       ))}
 
-      {attackSequencePlaying && (attackPlayback.replacesStaticCard || resolvedAttackSequenceId === 'terrabane-lvl1-xxv-breakout-strike') && (
+      {attackSequencePlaying && (
         <CardAttackSequenceOverlay
           mode="attack"
           sequenceId={resolvedAttackSequenceId}
@@ -2354,7 +2203,7 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
         />
       )}
 
-      {summonSequencePlaying && summonPlayback.replacesStaticCard && (
+      {summonSequencePlaying && (
         <CardAttackSequenceOverlay
           mode="summon"
           sequenceId={resolvedSummonSequenceId}
@@ -2382,7 +2231,7 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
         />
       )}
 
-      {abilitySequencePlaying && abilityPlayback.replacesStaticCard && (
+      {abilitySequencePlaying && (
         <CardAttackSequenceOverlay
           mode="ability"
           sequenceId={resolvedAbilitySequenceId}

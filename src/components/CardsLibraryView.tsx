@@ -33,6 +33,8 @@ import { LibraryCardForgePanel } from './LibraryCardForgePanel';
 import { LibraryAbilitiesAnimationsStudio } from './LibraryAbilitiesAnimationsStudio';
 import { LibraryMovieStudio } from './LibraryMovieStudio';
 import { TutorialExtractYShowcase } from './TutorialExtractYShowcase';
+import { AiProgressBar, useSmoothAiProgress } from './AiProgressBar';
+import { DEFAULT_AI_GENERATE_STAGES } from '../utils/aiProgress';
 import { AI_ART_PROMPTS, BUNDLED_ART_URLS } from '../data/artRegistry';
 import { soundEngine } from '../audio/soundEngine';
 import { getCardStyleSpec } from '../game/cardForgeStyles';
@@ -194,6 +196,7 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
   const tutorialCardId = 'card-terrabane-lvl1';
   const [regenBusyKey, setRegenBusyKey] = useState<string | null>(null);
   const [regenError, setRegenError] = useState<string | null>(null);
+  const aiArtProgress = useSmoothAiProgress(DEFAULT_AI_GENERATE_STAGES);
   const [modifyingAsset, setModifyingAsset] = useState<{
     key: string;
     title: string;
@@ -278,12 +281,15 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
     soundEngine.playClick();
     setRegenError(null);
     setRegenBusyKey(card.artKey);
+    aiArtProgress.start(DEFAULT_AI_GENERATE_STAGES);
     try {
       await onRegenerateArt(
         card.artKey,
         `Dark fantasy trading card portrait of ${card.name} (${card.element}), ${card.effectText}`
       );
+      await aiArtProgress.finish();
     } catch (err) {
+      aiArtProgress.reset();
       setRegenError(err instanceof Error ? err.message : 'Failed to regenerate art.');
     } finally {
       setRegenBusyKey(null);
@@ -294,10 +300,13 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
     soundEngine.playClick();
     setRegenError(null);
     setRegenBusyKey(key);
+    aiArtProgress.start(DEFAULT_AI_GENERATE_STAGES);
     try {
       const prompt = AI_ART_PROMPTS[key]?.prompt || title;
       await onRegenerateArt(key, prompt);
+      await aiArtProgress.finish();
     } catch (err) {
+      aiArtProgress.reset();
       setRegenError(err instanceof Error ? err.message : `Failed to paint ${title}.`);
     } finally {
       setRegenBusyKey(null);
@@ -308,14 +317,17 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
     soundEngine.playClick();
     setRegenError(null);
     setRegenBusyKey(key);
+    aiArtProgress.start(DEFAULT_AI_GENERATE_STAGES);
     try {
       await onRegenerateArt(key, prompt);
+      await aiArtProgress.finish();
       if (key.startsWith('card-back-custom-') && !customCardBackKeys.includes(key)) {
         const updated = [...customCardBackKeys, key];
         setCustomCardBackKeys(updated);
         localStorage.setItem('saved_custom_card_back_keys', JSON.stringify(updated));
       }
     } catch (err) {
+      aiArtProgress.reset();
       setRegenError(err instanceof Error ? err.message : 'Failed to paint asset art.');
     } finally {
       setRegenBusyKey(null);
@@ -1309,18 +1321,27 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
         {/* ================= GENERAL ARCHIVES → ARENA & PILE ARTWORK ================= */}
         {mainCategory === 'general' && generalSubTab === 'arena-art' && (
           <div className="space-y-6">
-            <div className="fantasy-panel rounded-xl p-5 flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <h2 className="font-display text-lg font-bold tracking-wider text-[#f5d28c]">
-                  ARENA, CARD BACK, DECK &amp; GRAVEYARD ARTWORK
-                </h2>
-                <p className="text-sm text-[#c8b99f]">
-                  Regenerate dark-fantasy illustrations via Gemini AI or upload custom artwork stored locally across sessions.
-                </p>
+            <div className="fantasy-panel rounded-xl p-5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h2 className="font-display text-lg font-bold tracking-wider text-[#f5d28c]">
+                    ARENA, CARD BACK, DECK &amp; GRAVEYARD ARTWORK
+                  </h2>
+                  <p className="text-sm text-[#c8b99f]">
+                    Regenerate dark-fantasy illustrations via Gemini AI or upload custom artwork stored locally across sessions.
+                  </p>
+                </div>
+                {regenError && (
+                  <p className="text-xs text-rose-300 font-semibold">{regenError}</p>
+                )}
               </div>
-              {regenError && (
-                <p className="text-xs text-rose-300 font-semibold">{regenError}</p>
-              )}
+              <AiProgressBar
+                active={aiArtProgress.active}
+                completed={aiArtProgress.completed}
+                progress={aiArtProgress.progress}
+                elapsedSec={aiArtProgress.elapsedSec}
+                stageLabel={aiArtProgress.stageLabel}
+              />
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -1453,6 +1474,8 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
           <LibraryCardForgePanel
             allCards={cards}
             cachedArtMap={cachedArtMap}
+            onCacheArt={onUploadArtKey}
+            onPresetsChanged={onPresetsChanged}
             editingCard={editingForgeCard}
             onSaveCard={onSaveCard}
             onUpdateCard={onUpdateCard}

@@ -1038,6 +1038,10 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
                 showBannerNotice(`SUMMON BLESSING · HEAL: +${totalHeal} HP`, 'heal');
               }
             }
+            const enemyNextAttackDelayMs =
+              eSummonPlayback.sequenceId !== 'none'
+                ? Math.max(settings.aiSummonDelayMs, eSummonPlayback.durationMs + 140)
+                : Math.max(100, settings.aiSummonDelayMs);
             if (intended > 0) {
               const multi = intended > 1 ? Math.max(1, settings.drawMultipleSpeed * intended) : 1;
               drawMultiSpeedRef.current = multi;
@@ -1065,10 +1069,10 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
                   timeoutsRef.current.push(id);
                 }
               };
-              const id = window.setTimeout(drawOne, Math.max(100, settings.aiSummonDelayMs));
+              const id = window.setTimeout(drawOne, enemyNextAttackDelayMs);
               timeoutsRef.current.push(id);
             } else {
-              const id = window.setTimeout(() => runEnemyAttacks(working), Math.max(100, settings.aiSummonDelayMs));
+              const id = window.setTimeout(() => runEnemyAttacks(working), enemyNextAttackDelayMs);
               timeoutsRef.current.push(id);
             }
           }
@@ -1445,7 +1449,7 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
       scheduleTimeout(() => setAttackingSlot(null), lungeMs);
 
       if (playback && playback.sequenceId !== 'none') {
-        const seqKey = Date.now();
+        const seqKey = Date.now() + Math.random();
         setAttackSequenceSlot({ side: ev.side, slot: ev.fromSlot, key: seqKey });
         scheduleTimeout(() => {
           setAttackSequenceSlot((cur) => (cur && cur.key === seqKey ? null : cur));
@@ -2215,9 +2219,13 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
       timeoutsRef.current.push(id);
     }
 
+    const summonEndDelayMs =
+      pSummonPlayback.sequenceId !== 'none'
+        ? Math.max(360, pSummonPlayback.durationMs + 120)
+        : 360;
     scheduleTimeout(() => {
       finishIfEnded(res.nextState);
-    }, 360);
+    }, summonEndDelayMs);
   };
 
   const handleMoveOrSwapSlot = (fromSlot: number, toSlot: number) => {
@@ -2401,9 +2409,14 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
       `${res.event.label} dealt ${res.event.damage} damage${res.event.ko ? ' (KO!)' : ''}${extraNote}`
     );
 
+    const atkPlayback = resolveCardAttackPlayback(libCard);
+    const atkEndDelayMs =
+      atkPlayback.sequenceId !== 'none'
+        ? Math.max(420, atkPlayback.durationMs + 150)
+        : 420;
     scheduleTimeout(() => {
       finishIfEnded(res.nextState);
-    }, 420);
+    }, atkEndDelayMs);
   };
 
   const executeBoardSupportCast = (casterSlot: number, targetSlot: number, mode: 'heal' | 'shield') => {
@@ -2858,10 +2871,15 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
         `${atkUnit.card.name} dealt ${atkRes.event.damage} damage${atkRes.event.ko ? ' (KO!)' : ''}!`
       );
 
+      const enemyAtkPlayback = resolveCardAttackPlayback(cardFromLibrary(atkUnit.card));
+      const nextEnemyAtkDelayMs =
+        enemyAtkPlayback.sequenceId !== 'none'
+          ? Math.max(aiDelay(560), enemyAtkPlayback.durationMs + 160)
+          : aiDelay(560);
       scheduleTimeout(() => {
         if (finishIfEnded(updated)) return;
         executeNextEnemyAttack(updated, attacksDone + 1);
-      }, aiDelay(560));
+      }, nextEnemyAtkDelayMs);
     };
 
     scheduleTimeout(() => executeNextEnemyAttack(working, 0), aiDelay(520));
@@ -2995,6 +3013,21 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
     return () => {
       document.removeEventListener('fullscreenchange', handleFullscreenChange);
     };
+  }, []);
+
+  useEffect(() => {
+    if (typeof document === 'undefined' || document.fullscreenElement) return;
+    const docEl = document.documentElement as HTMLElement & {
+      webkitRequestFullscreen?: () => Promise<void> | void;
+    };
+    try {
+      const req = docEl.requestFullscreen?.() ?? docEl.webkitRequestFullscreen?.();
+      if (req && typeof (req as Promise<void>).catch === 'function') {
+        void (req as Promise<void>).catch(() => {});
+      }
+    } catch {
+      // Ignore fullscreen blocks when entered without a direct user gesture
+    }
   }, []);
 
   const toggleFullscreen = useCallback(async () => {

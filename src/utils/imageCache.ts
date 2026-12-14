@@ -141,3 +141,129 @@ export async function requestGeneratedArt(
   }
   return data.imageDataUrl;
 }
+
+/**
+ * Rasterize any local, bundled, cached, or uploaded portrait URL into a PNG/JPEG
+ * data URL (applying optional CSS filter & capping max dimension) so it can be
+ * submitted to the server-side AI character removal endpoint.
+ */
+export async function rasterizeImageUrlToDataUrl(
+  src: string,
+  filter?: string,
+  maxDim = 1024
+): Promise<string> {
+  if (!src) {
+    throw new Error('No portrait artwork is currently loaded on this card.');
+  }
+
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const el = new Image();
+    el.crossOrigin = 'anonymous';
+    el.onload = () => resolve(el);
+    el.onerror = () => reject(new Error('Could not read the current card portrait image.'));
+    el.src = src;
+  });
+
+  const rawW = img.naturalWidth || img.width || 512;
+  const rawH = img.naturalHeight || img.height || 512;
+  const scale = Math.min(1, maxDim / Math.max(rawW, rawH));
+  const targetW = Math.max(1, Math.round(rawW * scale));
+  const targetH = Math.max(1, Math.round(rawH * scale));
+
+  const canvas = document.createElement('canvas');
+  canvas.width = targetW;
+  canvas.height = targetH;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('Canvas 2D context is unavailable in this browser.');
+  }
+
+  if (filter && 'filter' in ctx) {
+    ctx.filter = filter;
+  }
+  ctx.drawImage(img, 0, 0, targetW, targetH);
+
+  // Use JPEG if the PNG data URL would be unusually large, preserving high visual quality.
+  const pngUrl = canvas.toDataURL('image/png');
+  if (pngUrl.length <= 4_500_000) {
+    return pngUrl;
+  }
+  return canvas.toDataURL('image/jpeg', 0.92);
+}
+
+export class AiRequestError extends Error {
+  status: number;
+  code?: string;
+
+  constructor(message: string, status: number, code?: string) {
+    super(message);
+    this.name = 'AiRequestError';
+    this.status = status;
+    this.code = code;
+  }
+}
+
+export async function requestRemoveCharacterFromArt(
+  imageDataUrl: string,
+  options?: {
+    cardName?: string;
+    aspectRatio?: '1:1' | '16:9' | '3:4';
+  }
+): Promise<string> {
+  const res = await fetch('/api/remove-character', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      imageDataUrl,
+      cardName: options?.cardName,
+      aspectRatio: options?.aspectRatio ?? '3:4',
+    }),
+  });
+
+  const data = (await res.json()) as { imageDataUrl?: string; error?: string; code?: string };
+  if (!res.ok || !data.imageDataUrl) {
+    throw new AiRequestError(
+      data.error || 'Failed to remove character using AI.',
+      res.status,
+      data.code
+    );
+  }
+  return data.imageDataUrl;
+}
+
+export async function requestDetectCharacterMask(
+  imageDataUrl: string,
+  cardName?: string
+): Promise<{
+  polygons: Array<{ points: Array<{ x: number; y: number }> }>;
+  subjectDescription?: string;
+  modelUsed?: string;
+}> {
+  const res = await fetch('/api/detect-character-mask', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ imageDataUrl, cardName }),
+  });
+
+  const data = (await res.json()) as {
+    polygons?: Array<{ points: Array<{ x: number; y: number }> }>;
+    subjectDescription?: string;
+    modelUsed?: string;
+    error?: string;
+    code?: string;
+  };
+  if (!res.ok || !data.polygons || data.polygons.length === 0) {
+    throw new AiRequestError(
+      data.error || 'Failed to detect character outline with AI Vision.',
+      res.status,
+      data.code
+    );
+  }
+  return {
+    polygons: data.polygons,
+    subjectDescription: data.subjectDescription,
+    modelUsed: data.modelUsed,
+  };
+}
+
+

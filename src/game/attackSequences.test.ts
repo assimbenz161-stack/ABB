@@ -281,26 +281,26 @@ test('resolveCardAttackPlayback computes durations, Extract Y replacement, and c
   const terrabane = SEED_CARDS.find((c) => c.id === 'card-terrabane-lvl1')!;
   const standardPlayback = resolveCardAttackPlayback(terrabane);
   assert.equal(standardPlayback.sequenceId, 'terrabane-hammer-strike');
-  assert.equal(standardPlayback.durationMs, 1520);
+  assert.equal(standardPlayback.durationMs, 2280);
   assert.equal(standardPlayback.replacesStaticCard, false);
 
   const malakor1 = SEED_CARDS.find((c) => c.id === 'card-malakor-lvl1')!;
   const malakorPlayback = resolveCardAttackPlayback(malakor1);
   assert.equal(malakorPlayback.sequenceId, 'malakor-caldera-strike');
-  assert.equal(malakorPlayback.durationMs, 1480);
+  assert.equal(malakorPlayback.durationMs, 2240);
   assert.equal(malakorPlayback.replacesStaticCard, false);
   assert.equal(malakorPlayback.boxWidthPct, 218);
   assert.equal(malakorPlayback.boxHeightPct, 139);
   assert.equal(malakorPlayback.gifUrl, MALAKOR_ATTACK_GIF_URL);
   assert.equal(malakorPlayback.stripUrl, MALAKOR_ATTACK_RGBA_SHEET_URL);
 
-  // Scaled speed at 2.0x -> half duration (760ms)
+  // Scaled speed at 2.0x -> half duration (1140ms)
   const fastPlayback = resolveCardAttackPlayback({
     ...terrabane,
     attackSpeed: 2.0,
     attackSmoothness: 80,
   });
-  assert.equal(fastPlayback.durationMs, 760);
+  assert.equal(fastPlayback.durationMs, 1140);
   assert.equal(fastPlayback.smoothness, 80);
 
   // Standard lunge card without sequence
@@ -338,7 +338,7 @@ test('cardAttackSequenceSpec returns complete spec with clean GIF and RGBA strip
   assert.ok(CARD_ATTACK_SEQUENCE_OPTIONS.length >= 4);
   const spec = cardAttackSequenceSpec('terrabane-hammer-strike');
   assert.equal(spec.id, 'terrabane-hammer-strike');
-  assert.equal(spec.durationMs, 1520);
+  assert.equal(spec.durationMs, 2280);
   assert.equal(spec.gifUrl, TERRABANE_ATTACK_GIF_URL);
   assert.equal(spec.sheetUrl, TERRABANE_ATTACK_SHEET_URL);
   assert.equal(spec.rgbaStripUrl, TERRABANE_ATTACK_RGBA_SHEET_URL);
@@ -346,7 +346,7 @@ test('cardAttackSequenceSpec returns complete spec with clean GIF and RGBA strip
 
   const malakorSpec = cardAttackSequenceSpec('malakor-caldera-strike');
   assert.equal(malakorSpec.id, 'malakor-caldera-strike');
-  assert.equal(malakorSpec.durationMs, 1480);
+  assert.equal(malakorSpec.durationMs, 2240);
   assert.equal(malakorSpec.gifUrl, MALAKOR_ATTACK_GIF_URL);
   assert.equal(malakorSpec.sheetUrl, MALAKOR_ATTACK_SHEET_URL);
   assert.equal(malakorSpec.rgbaStripUrl, MALAKOR_ATTACK_RGBA_SHEET_URL);
@@ -379,8 +379,8 @@ test('Terrabane LVL 2 exposes exactly two selectable Extract Y attacks (Quake de
     const texturePath = path.join(process.cwd(), 'public', spec.rgbaStripUrl!);
     assert.ok(fs.existsSync(texturePath), `Missing LVL2 attack texture at ${texturePath}`);
   }
-  assert.equal(cardAttackSequenceSpec(TERRABANE_LVL2_MONOLITH_QUAKE_ID).durationMs, 980);
-  assert.equal(cardAttackSequenceSpec(TERRABANE_LVL2_BASALT_CLEAVE_ID).durationMs, 1150);
+  assert.equal(cardAttackSequenceSpec(TERRABANE_LVL2_MONOLITH_QUAKE_ID).durationMs, 1680);
+  assert.equal(cardAttackSequenceSpec(TERRABANE_LVL2_BASALT_CLEAVE_ID).durationMs, 1840);
 
   // Legacy Fury Strike id is no longer a selectable option but still resolves (spec + card) to Attack A.
   assert.ok(!CARD_ATTACK_SEQUENCE_OPTIONS.some((o) => o.id === 'terrabane-lvl2-fury-strike'));
@@ -407,12 +407,12 @@ test('Terrabane LVL 2 exposes exactly two selectable Extract Y attacks (Quake de
   assert.equal(lvl2.attackSequence, TERRABANE_LVL2_MONOLITH_QUAKE_ID);
   const playbackA = resolveCardAttackPlayback(lvl2);
   assert.equal(playbackA.sequenceId, TERRABANE_LVL2_MONOLITH_QUAKE_ID);
-  assert.equal(playbackA.durationMs, 980);
+  assert.equal(playbackA.durationMs, 1680);
   assert.equal(playbackA.replacesStaticCard, false);
   assert.equal(playbackA.frameCount, 1);
   const playbackB = resolveCardAttackPlayback({ ...lvl2, attackSequence: TERRABANE_LVL2_BASALT_CLEAVE_ID });
   assert.equal(playbackB.sequenceId, TERRABANE_LVL2_BASALT_CLEAVE_ID);
-  assert.equal(playbackB.durationMs, 1150);
+  assert.equal(playbackB.durationMs, 1840);
   assert.equal(playbackB.replacesStaticCard, false);
 
   // Reset-to-default gives LVL 1 the hammer and LVL 2 Attack A.
@@ -465,7 +465,7 @@ test('resolveCardSummonSequenceId and resolveCardSummonPlayback support Terraban
 
   const malakorSummonPlayback = resolveCardSummonPlayback(malakor1);
   assert.equal(malakorSummonPlayback.sequenceId, 'malakor-summon-erupt');
-  assert.equal(malakorSummonPlayback.durationMs, 1620);
+  assert.equal(malakorSummonPlayback.durationMs, 2400);
   assert.equal(malakorSummonPlayback.smoothness, DEFAULT_CARD_SUMMON_SMOOTHNESS);
   assert.equal(malakorSummonPlayback.replacesStaticCard, false);
   assert.equal(malakorSummonPlayback.boxWidthPct, 219);
@@ -478,7 +478,7 @@ test('resolveCardSummonSequenceId and resolveCardSummonPlayback support Terraban
     summonSmoothness: 95,
   });
   assert.equal(fastTerrabane.sequenceId, 'terrabane-summon-rise');
-  assert.equal(fastTerrabane.durationMs, 810);
+  assert.equal(fastTerrabane.durationMs, 1200);
   assert.equal(fastTerrabane.smoothness, 95);
 
   const customSummon = resolveCardSummonPlayback({
@@ -493,7 +493,7 @@ test('resolveCardSummonSequenceId and resolveCardSummonPlayback support Terraban
     summonSpeed: 1.5,
   });
   assert.equal(customSummon.sequenceId, 'custom-movie-summon');
-  assert.equal(customSummon.durationMs, 840);
+  assert.equal(customSummon.durationMs, 1160);
   assert.equal(customSummon.boxWidthPct, 215);
   assert.equal(customSummon.centerLeftPct, '56%');
   assert.equal(cardSummonSequenceSpec('malakor-summon-erupt').stages.length, 6);

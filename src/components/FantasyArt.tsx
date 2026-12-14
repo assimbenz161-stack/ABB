@@ -1074,6 +1074,22 @@ const FALLBACK_PAINTED_VARIANT: Record<
   'ignissa-lvl6': { src: BUNDLED_CARD_ART['ignissa-lvl6']! },
 };
 
+export function resolveFantasyArtSource(
+  artKey: ArtPresetKey,
+  customArtUrl?: string,
+  cachedArtMap?: Record<string, string>
+): { src: string; filter?: string } {
+  const cachedOrCustom = customArtUrl || cachedArtMap?.[artKey];
+  const variant =
+    FALLBACK_PAINTED_VARIANT[artKey] ||
+    (BUNDLED_CARD_ART[artKey] ? { src: BUNDLED_CARD_ART[artKey]! } : undefined) ||
+    FALLBACK_PAINTED_VARIANT['shadow-fiend'];
+  if (cachedOrCustom) {
+    return { src: cachedOrCustom };
+  }
+  return { src: variant.src, filter: variant.filter };
+}
+
 export const FantasyArt: React.FC<FantasyArtProps> = ({
   artKey,
   customArtUrl,
@@ -1096,17 +1112,13 @@ export const FantasyArt: React.FC<FantasyArtProps> = ({
   const panY = typeof artPanY === 'number' && Number.isFinite(artPanY) ? artPanY : 0;
   const hasTransform = scaleFactor !== 1 || panX !== 0 || panY !== 0;
 
-  const cachedOrCustom = customArtUrl || cachedArtMap?.[artKey];
-  const variant =
-    FALLBACK_PAINTED_VARIANT[artKey] ||
-    (BUNDLED_CARD_ART[artKey] ? { src: BUNDLED_CARD_ART[artKey]! } : undefined) ||
-    FALLBACK_PAINTED_VARIANT['shadow-fiend'];
-  const imgSrc = imgError ? BUNDLED_CARD_ART['shadow-fiend']! : (cachedOrCustom || variant.src);
+  const resolved = resolveFantasyArtSource(artKey, customArtUrl, cachedArtMap);
+  const imgSrc = imgError ? BUNDLED_CARD_ART['shadow-fiend']! : resolved.src;
 
   const imgStyle: React.CSSProperties | undefined =
-    !imgError && variant.filter || hasTransform
+    (!imgError && resolved.filter) || hasTransform
       ? {
-          ...(!imgError && variant.filter ? { filter: variant.filter } : {}),
+          ...(!imgError && resolved.filter ? { filter: resolved.filter } : {}),
           ...(hasTransform
             ? {
                 transform: `translate(${panX * 0.45}%, ${panY * 0.45}%) scale(${scaleFactor})`,

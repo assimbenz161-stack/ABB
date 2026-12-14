@@ -21,10 +21,12 @@ import {
   loadPersistedDeletedItems,
   loadPersistedDeletedSeedIds,
   loadPersistedForgePresets,
+  loadPersistedLocationPresets,
   loadPersistedSettings,
   sanitizeBattleDecksState,
   sanitizeCharacterAbilityPresets,
   sanitizeDeletedItems,
+  sanitizeLocationPresets,
   sanitizeSettings,
   saveCharacterAbilityPresets,
   savePersistedBattleDecks,
@@ -33,6 +35,7 @@ import {
   savePersistedDeletedItems,
   savePersistedDeletedSeedIds,
   savePersistedForgePresets,
+  savePersistedLocationPresets,
   savePersistedSettings,
 } from './game/cardLogic';
 import {
@@ -40,7 +43,10 @@ import {
   sanitizeTargetImpacts,
   savePersistedTargetImpacts,
 } from './game/targetImpactVisuals';
-import { savePersistedBattlefieldVfx } from './game/battlefieldVfxExtractY';
+import {
+  loadPersistedBattlefieldVfx,
+  savePersistedBattlefieldVfx,
+} from './game/battlefieldVfxExtractY';
 import {
   loadPersistedAppScreen,
   loadPersistedLibrariesTabs,
@@ -469,6 +475,7 @@ export default function App() {
 
       if (selected.settings) {
         backup.settings = settings;
+        backup.battlefieldVfx = loadPersistedBattlefieldVfx();
       }
       if (selected.decks) {
         backup.battleDecks = battleDecks;
@@ -477,6 +484,7 @@ export default function App() {
       if (selected.cards) {
         backup.cards = cards;
         backup.forgePresets = loadPersistedForgePresets();
+        backup.locationPresets = loadPersistedLocationPresets();
         backup.abilityPresets = loadCharacterAbilityPresets().filter((p) => !p.isBuiltIn);
         backup.deletedSeedIds = deletedSeedIds;
       }
@@ -531,7 +539,7 @@ export default function App() {
 
       const obj = rawJson as Record<string, unknown>;
 
-      // Legacy v1 settings-only JSON backup
+      // Legacy v1 or v2 settings-only JSON backup
       if (obj.format === 'abyssal-legends-settings' && obj.settings !== undefined) {
         const availableCategories: BackupCategoryId[] = ['settings'];
         if (!selected.settings) {
@@ -540,6 +548,9 @@ export default function App() {
         const restored = sanitizeSettings(obj.settings);
         soundEngine.setVolume(restored.soundVolume);
         setSettings(restored);
+        if (obj.battlefieldVfx && typeof obj.battlefieldVfx === 'object') {
+          savePersistedBattlefieldVfx(obj.battlefieldVfx as Parameters<typeof savePersistedBattlefieldVfx>[0]);
+        }
         return { importedCategories: ['settings'], availableCategories };
       }
 
@@ -552,7 +563,12 @@ export default function App() {
       if (obj.battleDecks !== undefined || obj.chosenHeroIds !== undefined) {
         availableCategories.push('decks');
       }
-      if (Array.isArray(obj.cards) || Array.isArray(obj.forgePresets) || Array.isArray(obj.abilityPresets)) {
+      if (
+        Array.isArray(obj.cards) ||
+        Array.isArray(obj.forgePresets) ||
+        Array.isArray(obj.locationPresets) ||
+        Array.isArray(obj.abilityPresets)
+      ) {
         availableCategories.push('cards');
       }
       if (obj.targetImpacts !== undefined) availableCategories.push('targetImpacts');
@@ -599,6 +615,9 @@ export default function App() {
           );
           savePersistedForgePresets(validPresets);
         }
+        if (Array.isArray(obj.locationPresets)) {
+          savePersistedLocationPresets(sanitizeLocationPresets(obj.locationPresets));
+        }
         if (Array.isArray(obj.abilityPresets)) {
           saveCharacterAbilityPresets(sanitizeCharacterAbilityPresets(obj.abilityPresets));
         }
@@ -639,6 +658,9 @@ export default function App() {
         const restored = sanitizeSettings(obj.settings);
         soundEngine.setVolume(restored.soundVolume);
         setSettings(restored);
+        if (obj.battlefieldVfx && typeof obj.battlefieldVfx === 'object') {
+          savePersistedBattlefieldVfx(obj.battlefieldVfx as Parameters<typeof savePersistedBattlefieldVfx>[0]);
+        }
         importedCategories.push('settings');
       }
 
@@ -729,6 +751,7 @@ export default function App() {
         'presets',
         {
           forgePresets: loadPersistedForgePresets(),
+          locationPresets: loadPersistedLocationPresets(),
           extractYPresets: userExtractYPresets,
           abilityPresets: loadCharacterAbilityPresets().filter((p) => !p.isBuiltIn),
         },
@@ -808,6 +831,10 @@ export default function App() {
           }
           if (snapshot.forgePresets) {
             savePersistedForgePresets(snapshot.forgePresets);
+            bumped = true;
+          }
+          if (snapshot.locationPresets) {
+            savePersistedLocationPresets(snapshot.locationPresets);
             bumped = true;
           }
           if (snapshot.extractYPresets) {
@@ -979,6 +1006,7 @@ export default function App() {
         'presets',
         {
           forgePresets: loadPersistedForgePresets(),
+          locationPresets: loadPersistedLocationPresets(),
           extractYPresets: userExtractYPresets,
           abilityPresets: loadCharacterAbilityPresets().filter((p) => !p.isBuiltIn),
         },
@@ -1051,6 +1079,21 @@ export default function App() {
     );
   }
 
+  const requestBattleFullscreen = () => {
+    if (typeof document === 'undefined' || document.fullscreenElement) return;
+    const docEl = document.documentElement as HTMLElement & {
+      webkitRequestFullscreen?: () => Promise<void> | void;
+    };
+    try {
+      const req = docEl.requestFullscreen?.() ?? docEl.webkitRequestFullscreen?.();
+      if (req && typeof (req as Promise<void>).catch === 'function') {
+        void (req as Promise<void>).catch(() => {});
+      }
+    } catch {
+      // Ignore fullscreen request blocks
+    }
+  };
+
   return (
     <CardDisplaySettingsProvider settings={settings}>
       {screen === 'title' && (
@@ -1063,6 +1106,7 @@ export default function App() {
           onCloudSignIn={() => void handleCloudSignIn()}
           onStartPlay={() => {
             soundEngine.playModalOpen();
+            requestBattleFullscreen();
             setScreen('battle-grid');
           }}
           onDeckEdit={() => setScreen('battle-deck-edit')}
@@ -1104,6 +1148,7 @@ export default function App() {
           }}
           onTestInArena={() => {
             soundEngine.playModalOpen();
+            requestBattleFullscreen();
             setScreen('battle-grid');
           }}
         />
@@ -1118,6 +1163,7 @@ export default function App() {
           onBack={() => setScreen('title')}
           onEnterBattle={(state) => {
             handlePersistBattleDecks(state);
+            requestBattleFullscreen();
             setScreen('battle-grid');
           }}
         />

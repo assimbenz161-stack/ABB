@@ -14,6 +14,7 @@ import type {
   ExtractYPreset,
   ForgePreset,
   GameSettings,
+  LocationPreset,
   TargetImpactsMap,
 } from '../types/game';
 import { SEED_CARDS } from '../data/seedCards';
@@ -21,6 +22,7 @@ import {
   sanitizeBattleDecksState,
   sanitizeCharacterAbilityPresets,
   sanitizeDeletedItems,
+  sanitizeLocationPresets,
   sanitizeSettings,
 } from './cardLogic';
 import { sanitizeTargetImpacts } from './targetImpactVisuals';
@@ -40,6 +42,7 @@ export interface CloudHydratedSnapshot {
   chosenHeroIds?: string[];
   battleDecks?: BattleDecksState;
   forgePresets?: ForgePreset[];
+  locationPresets?: LocationPreset[];
   extractYPresets?: ExtractYPreset[];
   abilityPresets?: CharacterAbilityPreset[];
   targetImpacts?: TargetImpactsMap;
@@ -317,6 +320,9 @@ export async function loadAllCloudSaveSlots(
   if (presetsPayload) {
     if (Array.isArray(presetsPayload.forgePresets)) {
       out.forgePresets = presetsPayload.forgePresets as ForgePreset[];
+    }
+    if (Array.isArray(presetsPayload.locationPresets)) {
+      out.locationPresets = sanitizeLocationPresets(presetsPayload.locationPresets);
     }
     if (Array.isArray(presetsPayload.extractYPresets)) {
       out.extractYPresets = presetsPayload.extractYPresets as ExtractYPreset[];

@@ -10,6 +10,7 @@ import type {
   ElementType,
   ForgePreset,
   GameSettings,
+  LocationPreset,
   PowerSocketId,
   RarityTier,
   StatusState,
@@ -22,6 +23,7 @@ export const STORAGE_KEYS = {
   BATTLE_DECKS: 'abyssal_legends_battle_decks_v1',
   EFFECTS_RESET_V2: 'abyssal_legends_effects_reset_v2',
   FORGE_PRESETS: 'abyssal_legends_forge_presets_v1',
+  LOCATION_PRESETS: 'abyssal_legends_location_presets_v1',
   ABILITY_PRESETS: 'abyssal_legends_ability_presets_v1',
   DELETED_ITEMS: 'abyssal_legends_deleted_items_v1',
   DELETED_SEED_IDS: 'abyssal_legends_deleted_seed_ids_v1',
@@ -2386,6 +2388,47 @@ export function loadPersistedForgePresets(): ForgePreset[] {
 export function savePersistedForgePresets(presets: ForgePreset[]): void {
   try {
     localStorage.setItem(STORAGE_KEYS.FORGE_PRESETS, JSON.stringify(presets));
+  } catch {
+    // Ignore
+  }
+}
+
+export function sanitizeLocationPresets(raw: unknown): LocationPreset[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(
+    (p): p is LocationPreset =>
+      Boolean(
+        p &&
+          typeof p === 'object' &&
+          typeof (p as LocationPreset).id === 'string' &&
+          typeof (p as LocationPreset).name === 'string' &&
+          typeof (p as LocationPreset).artKey === 'string'
+      )
+  );
+}
+
+export function loadPersistedLocationPresets(): LocationPreset[] {
+  try {
+    if (typeof localStorage === 'undefined') return [];
+    const raw = localStorage.getItem(STORAGE_KEYS.LOCATION_PRESETS);
+    if (!raw) return [];
+    return sanitizeLocationPresets(JSON.parse(raw));
+  } catch {
+    return [];
+  }
+}
+
+export function savePersistedLocationPresets(presets: LocationPreset[]): void {
+  try {
+    // Strip large inline data: URLs when artCacheKey holds the IndexedDB copy so localStorage never overflows.
+    const compact = presets.map((p) => {
+      if (p.artCacheKey && typeof p.customArtUrl === 'string' && p.customArtUrl.length > 2000) {
+        const { customArtUrl: _omit, ...rest } = p;
+        return rest;
+      }
+      return p;
+    });
+    localStorage.setItem(STORAGE_KEYS.LOCATION_PRESETS, JSON.stringify(compact));
   } catch {
     // Ignore
   }

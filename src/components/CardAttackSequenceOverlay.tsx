@@ -403,8 +403,10 @@ export const CardAttackSequenceOverlay: React.FC<CardAttackSequenceOverlayProps>
       let sw = srcCellW;
       let sh = srcCellH;
 
-      // In portraitOnly mode, crop source cleanly to cover the target portrait aspect without distorting or shrinking
+      let fitW = targetW;
+      let fitH = targetH;
       if (isPortraitLocked && targetW > 0 && targetH > 0) {
+        // In portraitOnly mode, crop source cleanly to cover the target portrait aspect without distorting or shrinking
         const targetAspect = targetW / targetH;
         const srcAspect = srcCellW / Math.max(1, srcCellH);
         if (srcAspect > targetAspect) {
@@ -414,14 +416,23 @@ export const CardAttackSequenceOverlay: React.FC<CardAttackSequenceOverlayProps>
           sh = srcCellW / targetAspect;
           sy = baseSy + (srcCellH - sh) * 0.5;
         }
+      } else if (targetW > 0 && targetH > 0) {
+        // In breakout mode, preserve exact sprite proportions (object-contain) while scaling cleanly around card center
+        const targetAspect = targetW / targetH;
+        const srcAspect = srcCellW / Math.max(1, srcCellH);
+        if (srcAspect > targetAspect) {
+          fitH = targetW / srcAspect;
+        } else if (srcAspect < targetAspect) {
+          fitW = targetH * srcAspect;
+        }
       }
 
       ctx!.save();
       ctx!.globalAlpha = Math.max(0, Math.min(1, alpha));
-      const dw = targetW * extraScale;
-      const dh = targetH * extraScale;
-      const dx = (targetW - dw) * 0.5 + offsetX * targetW;
-      const dy = (targetH - dh) * 0.5 + offsetY * targetH;
+      const dw = fitW * extraScale;
+      const dh = fitH * extraScale;
+      const dx = (targetW - dw) * 0.5 + offsetX * fitW;
+      const dy = (targetH - dh) * 0.5 + offsetY * fitH;
       ctx!.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
       ctx!.restore();
     };
@@ -433,11 +444,9 @@ export const CardAttackSequenceOverlay: React.FC<CardAttackSequenceOverlayProps>
       return;
     }
 
-    const easedPhase = summonMode
-      ? phaseValue < 0.85
-        ? phaseValue
-        : 0.85 + (phaseValue - 0.85)
-      : phaseValue;
+    // Blend gently with sine ease-in-out so wind-up, strike peak, and follow-through hold real weight
+    const smoothEase = 0.5 - 0.5 * Math.cos(Math.PI * phaseValue);
+    const easedPhase = phaseValue * 0.65 + smoothEase * 0.35;
     const span = isLoop ? fCount : Math.max(1, fCount - 1);
     const floatFrame = easedPhase * span;
     const currIdx = Math.min(fCount - 1, Math.floor(floatFrame));
@@ -495,11 +504,12 @@ export const CardAttackSequenceOverlay: React.FC<CardAttackSequenceOverlayProps>
       drawStage(currIdx, 1, kineticScale, kineticOffsetY, uvRippleX);
     }
 
+    // Only apply subtle rim bloom if explicitly dialed above 0.35 in Studio UV FX — never force additive glare on standard impact pulses
     const rimBoost = fx?.rimBloom ?? 0;
-    if ((smooth >= 50 && activeImpactPulse > 0.15) || rimBoost > 0.2) {
+    if (rimBoost > 0.35 && activeImpactPulse > 0.15) {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = Math.min(0.32, activeImpactPulse * (abilityMode ? 0.18 : 0.12) + rimBoost * 0.12);
+      ctx.globalAlpha = Math.min(0.12, rimBoost * 0.12 * activeImpactPulse);
       const glowFrame = blendWeight > 0.5 ? nextIdx : currIdx;
       drawStage(glowFrame, 1, kineticScale, kineticOffsetY, 0);
       ctx.restore();
@@ -673,7 +683,7 @@ export const CardAttackSequenceOverlay: React.FC<CardAttackSequenceOverlayProps>
                 alt=""
                 className="absolute -bottom-4 w-[150%] max-w-none object-contain"
                 style={{
-                  filter: 'drop-shadow(0 0 16px #b45309) saturate(1.6)',
+                  filter: 'drop-shadow(0 0 8px rgba(180,83,9,0.7)) saturate(1.25)',
                   opacity: Math.sin(playPhase * Math.PI) * 0.55,
                   transform: `scale(${1.15 - playPhase * 0.25})`,
                 }}
@@ -683,8 +693,8 @@ export const CardAttackSequenceOverlay: React.FC<CardAttackSequenceOverlayProps>
                 alt=""
                 className="absolute inset-0 w-full h-full object-contain origin-bottom"
                 style={{
-                  filter: 'drop-shadow(0 0 22px #d97706) brightness(1.15)',
-                  opacity: Math.sin(playPhase * Math.PI) * 0.85,
+                  filter: 'drop-shadow(0 0 10px rgba(217,119,6,0.65))',
+                  opacity: Math.sin(playPhase * Math.PI) * 0.8,
                   transform: `scaleY(${0.7 + playPhase * 0.45}) scaleX(${1 - playPhase * 0.15})`,
                 }}
               />
@@ -693,8 +703,8 @@ export const CardAttackSequenceOverlay: React.FC<CardAttackSequenceOverlayProps>
                 alt=""
                 className="absolute inset-0 w-full h-full object-contain"
                 style={{
-                  filter: 'drop-shadow(0 0 24px #f59e0b) brightness(1.3)',
-                  opacity: Math.sin(playPhase * Math.PI) * 0.95,
+                  filter: 'drop-shadow(0 0 10px rgba(245,158,11,0.7))',
+                  opacity: Math.sin(playPhase * Math.PI) * 0.9,
                   transform: `scale(${1 + playPhase * 0.2}) rotate(${24 - playPhase * 48}deg)`,
                 }}
               />
@@ -703,8 +713,8 @@ export const CardAttackSequenceOverlay: React.FC<CardAttackSequenceOverlayProps>
                 alt=""
                 className="absolute inset-0 w-full h-full object-contain"
                 style={{
-                  filter: 'drop-shadow(0 0 14px #fbbf24)',
-                  opacity: Math.sin(playPhase * Math.PI) * 0.75,
+                  filter: 'drop-shadow(0 0 8px rgba(251,191,36,0.65))',
+                  opacity: Math.sin(playPhase * Math.PI) * 0.72,
                   transform: `scale(${1 + playPhase * 0.3}) rotate(${-playPhase * 120}deg)`,
                 }}
               />
@@ -717,8 +727,8 @@ export const CardAttackSequenceOverlay: React.FC<CardAttackSequenceOverlayProps>
                 alt=""
                 className="absolute -bottom-4 w-[160%] max-w-none object-contain"
                 style={{
-                  filter: 'drop-shadow(0 0 18px #d97706) saturate(1.8)',
-                  opacity: Math.sin(playPhase * Math.PI) * 0.85,
+                  filter: 'drop-shadow(0 0 9px rgba(217,119,6,0.7)) saturate(1.3)',
+                  opacity: Math.sin(playPhase * Math.PI) * 0.78,
                   transform: `scale(${0.9 + playPhase * 0.3})`,
                 }}
               />
@@ -727,8 +737,8 @@ export const CardAttackSequenceOverlay: React.FC<CardAttackSequenceOverlayProps>
                 alt=""
                 className="absolute inset-0 w-full h-full object-contain"
                 style={{
-                  filter: 'drop-shadow(0 0 24px #f59e0b) brightness(1.2)',
-                  opacity: Math.sin(playPhase * Math.PI) * 0.95,
+                  filter: 'drop-shadow(0 0 10px rgba(245,158,11,0.7))',
+                  opacity: Math.sin(playPhase * Math.PI) * 0.88,
                   transform: `scale(${1 + playPhase * 0.25}) rotate(${-15 + playPhase * 30}deg)`,
                 }}
               />
@@ -737,8 +747,8 @@ export const CardAttackSequenceOverlay: React.FC<CardAttackSequenceOverlayProps>
                 alt=""
                 className="absolute inset-0 w-full h-full object-contain"
                 style={{
-                  filter: 'drop-shadow(0 0 14px #fbbf24)',
-                  opacity: Math.sin(playPhase * Math.PI) * 0.8,
+                  filter: 'drop-shadow(0 0 8px rgba(251,191,36,0.65))',
+                  opacity: Math.sin(playPhase * Math.PI) * 0.75,
                   transform: `scale(${1 + playPhase * 0.4}) rotate(${playPhase * 60}deg)`,
                 }}
               />
@@ -748,8 +758,8 @@ export const CardAttackSequenceOverlay: React.FC<CardAttackSequenceOverlayProps>
                   alt=""
                   className="absolute inset-0 w-full h-full object-contain"
                   style={{
-                    filter: 'drop-shadow(0 0 12px #f97316)',
-                    opacity: Math.sin(playPhase * Math.PI) * 0.7 * (1 - playPhase * 0.4),
+                    filter: 'drop-shadow(0 0 8px rgba(249,115,22,0.65))',
+                    opacity: Math.sin(playPhase * Math.PI) * 0.68 * (1 - playPhase * 0.4),
                     transform: `translateY(${-playPhase * 18}%) scale(${1 + playPhase * 0.15})`,
                   }}
                 />

@@ -4,17 +4,23 @@ import {
   BookmarkPlus,
   Check,
   ChevronDown,
+  Cpu,
+  Eraser,
+  Eye,
   Hammer,
   LayoutGrid,
+  MapPin,
   Maximize2,
   Minus,
   Palette,
   Plus,
+  RefreshCw,
   RotateCcw,
-  Search,
   Sparkles,
   Trash2,
+  Undo2,
   Upload,
+  Wand2,
   X,
 } from 'lucide-react';
 import type {
@@ -30,11 +36,34 @@ import type {
   ElementType,
   ForgePreset,
   HealthIconId,
+  LocationPreset,
   PowerStyleId,
   RarityTier,
   TypeShapeId,
 } from '../types/game';
-import { ART_PRESET_OPTIONS, FantasyArt } from './FantasyArt';
+import { FantasyArt, resolveFantasyArtSource } from './FantasyArt';
+import { AiProgressBar, useSmoothAiProgress } from './AiProgressBar';
+import {
+  DEFAULT_ADD_MORE_ERASE_STAGES,
+  DEFAULT_AI_GENERATE_STAGES,
+  DEFAULT_AI_REMOVE_STAGES,
+  DEFAULT_LOCAL_ERASE_STAGES,
+  DEFAULT_VISION_INPAINT_STAGES,
+} from '../utils/aiProgress';
+import {
+  AiRequestError,
+  rasterizeImageUrlToDataUrl,
+  removeCachedArt,
+  requestDetectCharacterMask,
+  requestGeneratedArt,
+  requestRemoveCharacterFromArt,
+  setCachedArt,
+} from '../utils/imageCache';
+import {
+  type CharacterMaskCoverage,
+  addMoreEraseLocallyFromDataUrl,
+  removeCharacterLocallyDetailed,
+} from '../utils/localBackgroundInpaint';
 import { BUNDLED_ART_URLS } from '../data/artRegistry';
 import { SEED_CARDS } from '../data/seedCards';
 import { GameCard } from './GameCard';
@@ -53,7 +82,9 @@ import {
   computeEvolutionStatProgression,
   formatStatDisplay,
   loadPersistedForgePresets,
+  loadPersistedLocationPresets,
   savePersistedForgePresets,
+  savePersistedLocationPresets,
   validateAndBuildCustomCard,
 } from '../game/cardLogic';
 import {
@@ -94,6 +125,8 @@ import {
 interface LibraryCardForgePanelProps {
   allCards?: CardData[];
   cachedArtMap: Record<string, string>;
+  onCacheArt?: (key: string, dataUrl: string) => Promise<void>;
+  onPresetsChanged?: () => void;
   editingCard?: CardData | null;
   onSaveCard?: (card: CardData) => void;
   onUpdateCard?: (card: CardData) => void;
@@ -120,475 +153,6 @@ const ELEMENT_OPTIONS: { id: ElementType; label: string }[] = [
   { id: 'EARTH', label: 'EARTH' },
   { id: 'LIGHT', label: 'LIGHT' },
 ];
-
-const GALLERY_PORTRAIT_META: Partial<Record<ArtPresetKey, string>> = {
-  'shadow-fiend': 'Shadow Fiend #04',
-  'abyssal-titan': 'Abyssal Titan #01',
-  'void-reaper': 'Void Reaper #12',
-  'ember-drake': 'Ember Drake #07',
-  'blood-knight': 'Blood Knight #02',
-  'solar-valkyrie': 'Solar Valkyrie #05',
-  'venom-hydra': 'Venom Hydra #08',
-  'storm-archon': 'Storm Archon #09',
-  'iron-colossus': 'Iron Colossus #03',
-  'frost-wraith': 'Frost Wraith #11',
-  'oracle-wyrm': 'Oracle Wyrm #06',
-  'abyssal-oracle': 'Abyssal Oracle #10',
-  'ironclad-warrior': 'Ironclad Warrior #13',
-  'emberfang-warrior': 'Emberfang Claws #14',
-  'emberfang-blade': 'Emberfang Saber #15',
-  'emberfang-flameblade': 'Emberfang Flameblade #16',
-  'frostveil-initiate': 'Frostveil Initiate #17',
-  'frostveil-warden': 'Frostveil Warden #18',
-  'frostveil-archon': 'Frostveil Archon #19',
-  'frostveil-sovereign': 'Frostveil Sovereign #20',
-  'voltreaver-squire': 'Voltreaver Squire #21',
-  'voltreaver-striker': 'Voltreaver Striker #22',
-  'voltreaver-archon': 'Voltreaver Archon #23',
-  'voltreaver-sovereign': 'Voltreaver Sovereign #24',
-  'terrabane-warden': 'Terrabane Warden #25',
-  'terrabane-lvl1': 'Terrabane Lv1 #26',
-  'terrabane-lvl2': 'Terrabane Lv2 #27',
-  'terrabane-lvl3': 'Terrabane Lv3 #28',
-  'terrabane-lvl4': 'Terrabane Lv4 #29',
-  'terrabane-lvl5': 'Terrabane Lv5 #30',
-  'terrabane-lvl6': 'Terrabane Lv6 #31',
-  'blightfang-reaper': 'Blightfang Reaper #32',
-  'blightfang-lvl1': 'Blightfang Lv1 #33',
-  'blightfang-lvl2': 'Blightfang Lv2 #34',
-  'blightfang-lvl3': 'Blightfang Lv3 #35',
-  'blightfang-lvl4': 'Blightfang Lv4 #36',
-  'blightfang-lvl5': 'Blightfang Lv5 #37',
-  'blightfang-lvl6': 'Blightfang Lv6 #38',
-  'dawnblade-paladin': 'Dawnblade Paladin #39',
-  'dawnblade-lvl1': 'Dawnblade Lv1 #40',
-  'dawnblade-lvl2': 'Dawnblade Lv2 #41',
-  'dawnblade-lvl3': 'Dawnblade Lv3 #42',
-  'dawnblade-lvl4': 'Dawnblade Lv4 #43',
-  'dawnblade-lvl5': 'Dawnblade Lv5 #44',
-  'dawnblade-lvl6': 'Dawnblade Lv6 #45',
-  'duskweaver-warlock': 'Duskweaver Warlock #46',
-  'duskweaver-lvl1': 'Duskweaver Lv1 #47',
-  'duskweaver-lvl2': 'Duskweaver Lv2 #48',
-  'duskweaver-lvl3': 'Duskweaver Lv3 #49',
-  'duskweaver-lvl4': 'Duskweaver Lv4 #50',
-  'duskweaver-lvl5': 'Duskweaver Lv5 #51',
-  'duskweaver-lvl6': 'Duskweaver Lv6 #52',
-  'crimsonhorn-vanguard': 'Crimsonhorn Vanguard #53',
-  'crimsonhorn-lvl1': 'Crimsonhorn Lv1 #54',
-  'crimsonhorn-lvl2': 'Crimsonhorn Lv2 #55',
-  'crimsonhorn-lvl3': 'Crimsonhorn Lv3 #56',
-  'crimsonhorn-lvl4': 'Crimsonhorn Lv4 #57',
-  'crimsonhorn-lvl5': 'Crimsonhorn Lv5 #58',
-  'crimsonhorn-lvl6': 'Crimsonhorn Lv6 #59',
-  'tidemir-depths': 'Tidemir Siren #60',
-  'tidemir-lvl1': 'Tidemir Lv1 #61',
-  'tidemir-lvl2': 'Tidemir Lv2 #62',
-  'tidemir-lvl3': 'Tidemir Lv3 #63',
-  'tidemir-lvl4': 'Tidemir Lv4 #64',
-  'tidemir-lvl5': 'Tidemir Lv5 #65',
-  'tidemir-lvl6': 'Tidemir Lv6 #66',
-  'zephyra-tempest': 'Zephyra Stalker #67',
-  'zephyra-lvl1': 'Zephyra Lv1 #68',
-  'zephyra-lvl2': 'Zephyra Lv2 #69',
-  'zephyra-lvl3': 'Zephyra Lv3 #70',
-  'zephyra-lvl4': 'Zephyra Lv4 #71',
-  'zephyra-lvl5': 'Zephyra Lv5 #72',
-  'zephyra-lvl6': 'Zephyra Lv6 #73',
-  'gravehowl-nether': 'Gravehowl Beast #74',
-  'gravehowl-lvl1': 'Gravehowl Lv1 #75',
-  'gravehowl-lvl2': 'Gravehowl Lv2 #76',
-  'gravehowl-lvl3': 'Gravehowl Lv3 #77',
-  'gravehowl-lvl4': 'Gravehowl Lv4 #78',
-  'gravehowl-lvl5': 'Gravehowl Lv5 #79',
-  'gravehowl-lvl6': 'Gravehowl Lv6 #80',
-  'ironvow-steelforge': 'Ironvow Golem #81',
-  'ironvow-lvl1': 'Ironvow Lv1 #82',
-  'ironvow-lvl2': 'Ironvow Lv2 #83',
-  'ironvow-lvl3': 'Ironvow Lv3 #84',
-  'ironvow-lvl4': 'Ironvow Lv4 #85',
-  'ironvow-lvl5': 'Ironvow Lv5 #86',
-  'ironvow-lvl6': 'Ironvow Lv6 #87',
-  'pyresoul-solstice': 'Pyresoul Phoenix #88',
-  'pyresoul-lvl1': 'Pyresoul Lv1 #89',
-  'pyresoul-lvl2': 'Pyresoul Lv2 #90',
-  'pyresoul-lvl3': 'Pyresoul Lv3 #91',
-  'pyresoul-lvl4': 'Pyresoul Lv4 #92',
-  'pyresoul-lvl5': 'Pyresoul Lv5 #93',
-  'pyresoul-lvl6': 'Pyresoul Lv6 #94',
-  'drakos-lvl1': 'Drakos Lv1 #95',
-  'drakos-lvl2': 'Drakos Lv2 #96',
-  'drakos-lvl3': 'Drakos Lv3 #97',
-  'drakos-lvl4': 'Drakos Lv4 #98',
-  'drakos-lvl5': 'Drakos Lv5 #99',
-  'drakos-lvl6': 'Drakos Lv6 #100',
-  'valoris-lvl1': 'Valoris Lv1 #101',
-  'valoris-lvl2': 'Valoris Lv2 #102',
-  'valoris-lvl3': 'Valoris Lv3 #103',
-  'valoris-lvl4': 'Valoris Lv4 #104',
-  'valoris-lvl5': 'Valoris Lv5 #105',
-  'valoris-lvl6': 'Valoris Lv6 #106',
-  'umbris-lvl1': 'Umbris Lv1 #107',
-  'umbris-lvl2': 'Umbris Lv2 #108',
-  'umbris-lvl3': 'Umbris Lv3 #109',
-  'umbris-lvl4': 'Umbris Lv4 #110',
-  'umbris-lvl5': 'Umbris Lv5 #111',
-  'umbris-lvl6': 'Umbris Lv6 #112',
-  'sylphora-lvl1': 'Sylphora Lv1 #113',
-  'sylphora-lvl2': 'Sylphora Lv2 #114',
-  'sylphora-lvl3': 'Sylphora Lv3 #115',
-  'sylphora-lvl4': 'Sylphora Lv4 #116',
-  'sylphora-lvl5': 'Sylphora Lv5 #117',
-  'sylphora-lvl6': 'Sylphora Lv6 #118',
-  'vorgrim-lvl1': 'Vorgrim Lv1 #119',
-  'vorgrim-lvl2': 'Vorgrim Lv2 #120',
-  'vorgrim-lvl3': 'Vorgrim Lv3 #121',
-  'vorgrim-lvl4': 'Vorgrim Lv4 #122',
-  'vorgrim-lvl5': 'Vorgrim Lv5 #123',
-  'vorgrim-lvl6': 'Vorgrim Lv6 #124',
-  'astralon-lvl1': 'Astralon Lv1 #125',
-  'astralon-lvl2': 'Astralon Lv2 #126',
-  'astralon-lvl3': 'Astralon Lv3 #127',
-  'astralon-lvl4': 'Astralon Lv4 #128',
-  'astralon-lvl5': 'Astralon Lv5 #129',
-  'astralon-lvl6': 'Astralon Lv6 #130',
-  'malakor-lvl1': 'Malakor Lv1 #131',
-  'malakor-lvl2': 'Malakor Lv2 #132',
-  'malakor-lvl3': 'Malakor Lv3 #133',
-  'malakor-lvl4': 'Malakor Lv4 #134',
-  'malakor-lvl5': 'Malakor Lv5 #135',
-  'malakor-lvl6': 'Malakor Lv6 #136',
-  'nyxaris-lvl1': 'Nyxaris Lv1 #137',
-  'nyxaris-lvl2': 'Nyxaris Lv2 #138',
-  'nyxaris-lvl3': 'Nyxaris Lv3 #139',
-  'nyxaris-lvl4': 'Nyxaris Lv4 #140',
-  'nyxaris-lvl5': 'Nyxaris Lv5 #141',
-  'nyxaris-lvl6': 'Nyxaris Lv6 #142',
-  'thornguard-lvl1': 'Thornguard Lv1 #143',
-  'thornguard-lvl2': 'Thornguard Lv2 #144',
-  'thornguard-lvl3': 'Thornguard Lv3 #145',
-  'thornguard-lvl4': 'Thornguard Lv4 #146',
-  'thornguard-lvl5': 'Thornguard Lv5 #147',
-  'thornguard-lvl6': 'Thornguard Lv6 #148',
-  'kryovex-lvl1': 'Kryovex Lv1 #149',
-  'kryovex-lvl2': 'Kryovex Lv2 #150',
-  'kryovex-lvl3': 'Kryovex Lv3 #151',
-  'kryovex-lvl4': 'Kryovex Lv4 #152',
-  'kryovex-lvl5': 'Kryovex Lv5 #153',
-  'kryovex-lvl6': 'Kryovex Lv6 #154',
-  'aurelius-lvl1': 'Aurelius Lv1 #155',
-  'aurelius-lvl2': 'Aurelius Lv2 #156',
-  'aurelius-lvl3': 'Aurelius Lv3 #157',
-  'aurelius-lvl4': 'Aurelius Lv4 #158',
-  'aurelius-lvl5': 'Aurelius Lv5 #159',
-  'aurelius-lvl6': 'Aurelius Lv6 #160',
-  'voltcaliber-lvl1': 'Voltcaliber Lv1 #161',
-  'voltcaliber-lvl2': 'Voltcaliber Lv2 #162',
-  'voltcaliber-lvl3': 'Voltcaliber Lv3 #163',
-  'voltcaliber-lvl4': 'Voltcaliber Lv4 #164',
-  'voltcaliber-lvl5': 'Voltcaliber Lv5 #165',
-  'voltcaliber-lvl6': 'Voltcaliber Lv6 #166',
-  'veilwing-lvl1': 'Veilwing Lv1 #167',
-  'veilwing-lvl2': 'Veilwing Lv2 #168',
-  'veilwing-lvl3': 'Veilwing Lv3 #169',
-  'veilwing-lvl4': 'Veilwing Lv4 #170',
-  'veilwing-lvl5': 'Veilwing Lv5 #171',
-  'veilwing-lvl6': 'Veilwing Lv6 #172',
-  'cindermaw-lvl1': 'Cindermaw Lv1 #173',
-  'cindermaw-lvl2': 'Cindermaw Lv2 #174',
-  'cindermaw-lvl3': 'Cindermaw Lv3 #175',
-  'cindermaw-lvl4': 'Cindermaw Lv4 #176',
-  'cindermaw-lvl5': 'Cindermaw Lv5 #177',
-  'cindermaw-lvl6': 'Cindermaw Lv6 #178',
-  'basaltion-lvl1': 'Basaltion Lv1 #179',
-  'basaltion-lvl2': 'Basaltion Lv2 #180',
-  'basaltion-lvl3': 'Basaltion Lv3 #181',
-  'basaltion-lvl4': 'Basaltion Lv4 #182',
-  'basaltion-lvl5': 'Basaltion Lv5 #183',
-  'basaltion-lvl6': 'Basaltion Lv6 #184',
-  'solarion-lvl1': 'Solarion Lv1 #185',
-  'solarion-lvl2': 'Solarion Lv2 #186',
-  'solarion-lvl3': 'Solarion Lv3 #187',
-  'solarion-lvl4': 'Solarion Lv4 #188',
-  'solarion-lvl5': 'Solarion Lv5 #189',
-  'solarion-lvl6': 'Solarion Lv6 #190',
-  'plagueborn-lvl1': 'Plagueborn Lv1 #191',
-  'plagueborn-lvl2': 'Plagueborn Lv2 #192',
-  'plagueborn-lvl3': 'Plagueborn Lv3 #193',
-  'plagueborn-lvl4': 'Plagueborn Lv4 #194',
-  'plagueborn-lvl5': 'Plagueborn Lv5 #195',
-  'plagueborn-lvl6': 'Plagueborn Lv6 #196',
-  'riftwarden-lvl1': 'Riftwarden Lv1 #197',
-  'riftwarden-lvl2': 'Riftwarden Lv2 #198',
-  'riftwarden-lvl3': 'Riftwarden Lv3 #199',
-  'riftwarden-lvl4': 'Riftwarden Lv4 #200',
-  'riftwarden-lvl5': 'Riftwarden Lv5 #201',
-  'riftwarden-lvl6': 'Riftwarden Lv6 #202',
-  'glaciermaw-lvl1': 'Glaciermaw Lv1 #203',
-  'glaciermaw-lvl2': 'Glaciermaw Lv2 #204',
-  'glaciermaw-lvl3': 'Glaciermaw Lv3 #205',
-  'glaciermaw-lvl4': 'Glaciermaw Lv4 #206',
-  'glaciermaw-lvl5': 'Glaciermaw Lv5 #207',
-  'glaciermaw-lvl6': 'Glaciermaw Lv6 #208',
-  'morgatha-lvl1': 'Morgatha Lv1 #209',
-  'morgatha-lvl2': 'Morgatha Lv2 #210',
-  'morgatha-lvl3': 'Morgatha Lv3 #211',
-  'morgatha-lvl4': 'Morgatha Lv4 #212',
-  'morgatha-lvl5': 'Morgatha Lv5 #213',
-  'morgatha-lvl6': 'Morgatha Lv6 #214',
-  'kenjira-lvl1': 'Kenjira Lv1 #215',
-  'kenjira-lvl2': 'Kenjira Lv2 #216',
-  'kenjira-lvl3': 'Kenjira Lv3 #217',
-  'kenjira-lvl4': 'Kenjira Lv4 #218',
-  'kenjira-lvl5': 'Kenjira Lv5 #219',
-  'kenjira-lvl6': 'Kenjira Lv6 #220',
-  'thalassor-lvl1': 'Thalassor Lv1 #221',
-  'thalassor-lvl2': 'Thalassor Lv2 #222',
-  'thalassor-lvl3': 'Thalassor Lv3 #223',
-  'thalassor-lvl4': 'Thalassor Lv4 #224',
-  'thalassor-lvl5': 'Thalassor Lv5 #225',
-  'thalassor-lvl6': 'Thalassor Lv6 #226',
-  'vesperion-lvl1': 'Vesperion Lv1 #227',
-  'vesperion-lvl2': 'Vesperion Lv2 #228',
-  'vesperion-lvl3': 'Vesperion Lv3 #229',
-  'vesperion-lvl4': 'Vesperion Lv4 #230',
-  'vesperion-lvl5': 'Vesperion Lv5 #231',
-  'vesperion-lvl6': 'Vesperion Lv6 #232',
-  'kairozen-lvl1': 'Kairozen Lv1 #233',
-  'kairozen-lvl2': 'Kairozen Lv2 #234',
-  'kairozen-lvl3': 'Kairozen Lv3 #235',
-  'kairozen-lvl4': 'Kairozen Lv4 #236',
-  'kairozen-lvl5': 'Kairozen Lv5 #237',
-  'kairozen-lvl6': 'Kairozen Lv6 #238',
-  'ursarion-lvl1': 'Ursarion Lv1 #239',
-  'ursarion-lvl2': 'Ursarion Lv2 #240',
-  'ursarion-lvl3': 'Ursarion Lv3 #241',
-  'ursarion-lvl4': 'Ursarion Lv4 #242',
-  'ursarion-lvl5': 'Ursarion Lv5 #243',
-  'ursarion-lvl6': 'Ursarion Lv6 #244',
-  'ravenna-lvl1': 'Ravenna Lv1 #245',
-  'ravenna-lvl2': 'Ravenna Lv2 #246',
-  'ravenna-lvl3': 'Ravenna Lv3 #247',
-  'ravenna-lvl4': 'Ravenna Lv4 #248',
-  'ravenna-lvl5': 'Ravenna Lv5 #249',
-  'ravenna-lvl6': 'Ravenna Lv6 #250',
-  'luminara-lvl1': 'Luminara Lv1 #251',
-  'luminara-lvl2': 'Luminara Lv2 #252',
-  'luminara-lvl3': 'Luminara Lv3 #253',
-  'luminara-lvl4': 'Luminara Lv4 #254',
-  'luminara-lvl5': 'Luminara Lv5 #255',
-  'luminara-lvl6': 'Luminara Lv6 #256',
-  'vanta-lvl1': 'Vanta Lv1 #257',
-  'vanta-lvl2': 'Vanta Lv2 #258',
-  'vanta-lvl3': 'Vanta Lv3 #259',
-  'vanta-lvl4': 'Vanta Lv4 #260',
-  'vanta-lvl5': 'Vanta Lv5 #261',
-  'vanta-lvl6': 'Vanta Lv6 #262',
-  'chelonar-lvl1': 'Chelonar Lv1 #263',
-  'chelonar-lvl2': 'Chelonar Lv2 #264',
-  'chelonar-lvl3': 'Chelonar Lv3 #265',
-  'chelonar-lvl4': 'Chelonar Lv4 #266',
-  'chelonar-lvl5': 'Chelonar Lv5 #267',
-  'chelonar-lvl6': 'Chelonar Lv6 #268',
-  'kitsara-lvl1': 'Kitsara Lv1 #269',
-  'kitsara-lvl2': 'Kitsara Lv2 #270',
-  'kitsara-lvl3': 'Kitsara Lv3 #271',
-  'kitsara-lvl4': 'Kitsara Lv4 #272',
-  'kitsara-lvl5': 'Kitsara Lv5 #273',
-  'kitsara-lvl6': 'Kitsara Lv6 #274',
-  'arachnea-lvl1': 'Arachnea Lv1 #275',
-  'arachnea-lvl2': 'Arachnea Lv2 #276',
-  'arachnea-lvl3': 'Arachnea Lv3 #277',
-  'arachnea-lvl4': 'Arachnea Lv4 #278',
-  'arachnea-lvl5': 'Arachnea Lv5 #279',
-  'arachnea-lvl6': 'Arachnea Lv6 #280',
-  'celestara-lvl1': 'Celestara Lv1 #281',
-  'celestara-lvl2': 'Celestara Lv2 #282',
-  'celestara-lvl3': 'Celestara Lv3 #283',
-  'celestara-lvl4': 'Celestara Lv4 #284',
-  'celestara-lvl5': 'Celestara Lv5 #285',
-  'celestara-lvl6': 'Celestara Lv6 #286',
-  'halvor-lvl1': 'Halvor Lv1 #287',
-  'halvor-lvl2': 'Halvor Lv2 #288',
-  'halvor-lvl3': 'Halvor Lv3 #289',
-  'halvor-lvl4': 'Halvor Lv4 #290',
-  'halvor-lvl5': 'Halvor Lv5 #291',
-  'halvor-lvl6': 'Halvor Lv6 #292',
-  'sekhara-lvl1': 'Sekhara Lv1 #293',
-  'sekhara-lvl2': 'Sekhara Lv2 #294',
-  'sekhara-lvl3': 'Sekhara Lv3 #295',
-  'sekhara-lvl4': 'Sekhara Lv4 #296',
-  'sekhara-lvl5': 'Sekhara Lv5 #297',
-  'sekhara-lvl6': 'Sekhara Lv6 #298',
-  'mycelia-lvl1': 'Mycelia Lv1 #299',
-  'mycelia-lvl2': 'Mycelia Lv2 #300',
-  'mycelia-lvl3': 'Mycelia Lv3 #301',
-  'mycelia-lvl4': 'Mycelia Lv4 #302',
-  'mycelia-lvl5': 'Mycelia Lv5 #303',
-  'mycelia-lvl6': 'Mycelia Lv6 #304',
-  'nephara-lvl1': 'Nephara Lv1 #305',
-  'nephara-lvl2': 'Nephara Lv2 #306',
-  'nephara-lvl3': 'Nephara Lv3 #307',
-  'nephara-lvl4': 'Nephara Lv4 #308',
-  'nephara-lvl5': 'Nephara Lv5 #309',
-  'nephara-lvl6': 'Nephara Lv6 #310',
-  'gorokan-lvl1': 'Gorokan Lv1 #311',
-  'gorokan-lvl2': 'Gorokan Lv2 #312',
-  'gorokan-lvl3': 'Gorokan Lv3 #313',
-  'gorokan-lvl4': 'Gorokan Lv4 #314',
-  'gorokan-lvl5': 'Gorokan Lv5 #315',
-  'gorokan-lvl6': 'Gorokan Lv6 #316',
-  'nerion-lvl1': 'Nerion Lv1 #317',
-  'nerion-lvl2': 'Nerion Lv2 #318',
-  'nerion-lvl3': 'Nerion Lv3 #319',
-  'nerion-lvl4': 'Nerion Lv4 #320',
-  'nerion-lvl5': 'Nerion Lv5 #321',
-  'nerion-lvl6': 'Nerion Lv6 #322',
-  'valseira-lvl1': 'Valseira Lv1 #323',
-  'valseira-lvl2': 'Valseira Lv2 #324',
-  'valseira-lvl3': 'Valseira Lv3 #325',
-  'valseira-lvl4': 'Valseira Lv4 #326',
-  'valseira-lvl5': 'Valseira Lv5 #327',
-  'valseira-lvl6': 'Valseira Lv6 #328',
-  'uros-lvl1': 'Uros Lv1 #329',
-  'uros-lvl2': 'Uros Lv2 #330',
-  'uros-lvl3': 'Uros Lv3 #331',
-  'uros-lvl4': 'Uros Lv4 #332',
-  'uros-lvl5': 'Uros Lv5 #333',
-  'uros-lvl6': 'Uros Lv6 #334',
-  'somnia-lvl1': 'Somnia Lv1 #335',
-  'somnia-lvl2': 'Somnia Lv2 #336',
-  'somnia-lvl3': 'Somnia Lv3 #337',
-  'somnia-lvl4': 'Somnia Lv4 #338',
-  'somnia-lvl5': 'Somnia Lv5 #339',
-  'somnia-lvl6': 'Somnia Lv6 #340',
-  'antlerjack-lvl1': 'Antlerjack Lv1 #341',
-  'antlerjack-lvl2': 'Antlerjack Lv2 #342',
-  'antlerjack-lvl3': 'Antlerjack Lv3 #343',
-  'antlerjack-lvl4': 'Antlerjack Lv4 #344',
-  'antlerjack-lvl5': 'Antlerjack Lv5 #345',
-  'antlerjack-lvl6': 'Antlerjack Lv6 #346',
-  'karkinos-lvl1': 'Karkinos Lv1 #347',
-  'karkinos-lvl2': 'Karkinos Lv2 #348',
-  'karkinos-lvl3': 'Karkinos Lv3 #349',
-  'karkinos-lvl4': 'Karkinos Lv4 #350',
-  'karkinos-lvl5': 'Karkinos Lv5 #351',
-  'karkinos-lvl6': 'Karkinos Lv6 #352',
-  'lilithra-lvl1': 'Lilithra Lv1 #353',
-  'lilithra-lvl2': 'Lilithra Lv2 #354',
-  'lilithra-lvl3': 'Lilithra Lv3 #355',
-  'lilithra-lvl4': 'Lilithra Lv4 #356',
-  'lilithra-lvl5': 'Lilithra Lv5 #357',
-  'lilithra-lvl6': 'Lilithra Lv6 #358',
-  'vexhold-lvl1': 'Vexhold Lv1 #359',
-  'vexhold-lvl2': 'Vexhold Lv2 #360',
-  'vexhold-lvl3': 'Vexhold Lv3 #361',
-  'vexhold-lvl4': 'Vexhold Lv4 #362',
-  'vexhold-lvl5': 'Vexhold Lv5 #363',
-  'vexhold-lvl6': 'Vexhold Lv6 #364',
-  'zafira-lvl1': 'Zafira Lv1 #365',
-  'zafira-lvl2': 'Zafira Lv2 #366',
-  'zafira-lvl3': 'Zafira Lv3 #367',
-  'zafira-lvl4': 'Zafira Lv4 #368',
-  'zafira-lvl5': 'Zafira Lv5 #369',
-  'zafira-lvl6': 'Zafira Lv6 #370',
-  'elkarion-lvl1': 'Elkarion Lv1 #371',
-  'elkarion-lvl2': 'Elkarion Lv2 #372',
-  'elkarion-lvl3': 'Elkarion Lv3 #373',
-  'elkarion-lvl4': 'Elkarion Lv4 #374',
-  'elkarion-lvl5': 'Elkarion Lv5 #375',
-  'elkarion-lvl6': 'Elkarion Lv6 #376',
-  'bristleback-lvl1': 'Bristleback Lv1 #377',
-  'bristleback-lvl2': 'Bristleback Lv2 #378',
-  'bristleback-lvl3': 'Bristleback Lv3 #379',
-  'bristleback-lvl4': 'Bristleback Lv4 #380',
-  'bristleback-lvl5': 'Bristleback Lv5 #381',
-  'bristleback-lvl6': 'Bristleback Lv6 #382',
-  'noctua-lvl1': 'Noctua Lv1 #383',
-  'noctua-lvl2': 'Noctua Lv2 #384',
-  'noctua-lvl3': 'Noctua Lv3 #385',
-  'noctua-lvl4': 'Noctua Lv4 #386',
-  'noctua-lvl5': 'Noctua Lv5 #387',
-  'noctua-lvl6': 'Noctua Lv6 #388',
-  'lokomar-lvl1': 'Lokomar Lv1 #389',
-  'lokomar-lvl2': 'Lokomar Lv2 #390',
-  'lokomar-lvl3': 'Lokomar Lv3 #391',
-  'lokomar-lvl4': 'Lokomar Lv4 #392',
-  'lokomar-lvl5': 'Lokomar Lv5 #393',
-  'lokomar-lvl6': 'Lokomar Lv6 #394',
-  'aerissa-lvl1': 'Aerissa Lv1 #395',
-  'aerissa-lvl2': 'Aerissa Lv2 #396',
-  'aerissa-lvl3': 'Aerissa Lv3 #397',
-  'aerissa-lvl4': 'Aerissa Lv4 #398',
-  'aerissa-lvl5': 'Aerissa Lv5 #399',
-  'aerissa-lvl6': 'Aerissa Lv6 #400',
-  'petriss-lvl1': 'Petriss Lv1 #401',
-  'petriss-lvl2': 'Petriss Lv2 #402',
-  'petriss-lvl3': 'Petriss Lv3 #403',
-  'petriss-lvl4': 'Petriss Lv4 #404',
-  'petriss-lvl5': 'Petriss Lv5 #405',
-  'petriss-lvl6': 'Petriss Lv6 #406',
-  'medusara-lvl1': 'Medusara Lv1 #407',
-  'medusara-lvl2': 'Medusara Lv2 #408',
-  'medusara-lvl3': 'Medusara Lv3 #409',
-  'medusara-lvl4': 'Medusara Lv4 #410',
-  'medusara-lvl5': 'Medusara Lv5 #411',
-  'medusara-lvl6': 'Medusara Lv6 #412',
-  'khimara-lvl1': 'Khimara Lv1 #413',
-  'khimara-lvl2': 'Khimara Lv2 #414',
-  'khimara-lvl3': 'Khimara Lv3 #415',
-  'khimara-lvl4': 'Khimara Lv4 #416',
-  'khimara-lvl5': 'Khimara Lv5 #417',
-  'khimara-lvl6': 'Khimara Lv6 #418',
-  'alarion-lvl1': 'Alarion Lv1 #419',
-  'alarion-lvl2': 'Alarion Lv2 #420',
-  'alarion-lvl3': 'Alarion Lv3 #421',
-  'alarion-lvl4': 'Alarion Lv4 #422',
-  'alarion-lvl5': 'Alarion Lv5 #423',
-  'alarion-lvl6': 'Alarion Lv6 #424',
-  'vektis-lvl1': 'Vektis Lv1 #425',
-  'vektis-lvl2': 'Vektis Lv2 #426',
-  'vektis-lvl3': 'Vektis Lv3 #427',
-  'vektis-lvl4': 'Vektis Lv4 #428',
-  'vektis-lvl5': 'Vektis Lv5 #429',
-  'vektis-lvl6': 'Vektis Lv6 #430',
-  'prismal-lvl1': 'Prismal Lv1 #431',
-  'prismal-lvl2': 'Prismal Lv2 #432',
-  'prismal-lvl3': 'Prismal Lv3 #433',
-  'prismal-lvl4': 'Prismal Lv4 #434',
-  'prismal-lvl5': 'Prismal Lv5 #435',
-  'prismal-lvl6': 'Prismal Lv6 #436',
-  'nix-lvl1': 'Nix Lv1 #437',
-  'nix-lvl2': 'Nix Lv2 #438',
-  'nix-lvl3': 'Nix Lv3 #439',
-  'nix-lvl4': 'Nix Lv4 #440',
-  'nix-lvl5': 'Nix Lv5 #441',
-  'nix-lvl6': 'Nix Lv6 #442',
-  'borin-lvl1': 'Borin Lv1 #443',
-  'borin-lvl2': 'Borin Lv2 #444',
-  'borin-lvl3': 'Borin Lv3 #445',
-  'borin-lvl4': 'Borin Lv4 #446',
-  'borin-lvl5': 'Borin Lv5 #447',
-  'borin-lvl6': 'Borin Lv6 #448',
-  'aeliana-lvl1': 'Aeliana Lv1 #449',
-  'aeliana-lvl2': 'Aeliana Lv2 #450',
-  'aeliana-lvl3': 'Aeliana Lv3 #451',
-  'aeliana-lvl4': 'Aeliana Lv4 #452',
-  'aeliana-lvl5': 'Aeliana Lv5 #453',
-  'aeliana-lvl6': 'Aeliana Lv6 #454',
-  'malachar-lvl1': 'Malachar Lv1 #455',
-  'malachar-lvl2': 'Malachar Lv2 #456',
-  'malachar-lvl3': 'Malachar Lv3 #457',
-  'malachar-lvl4': 'Malachar Lv4 #458',
-  'malachar-lvl5': 'Malachar Lv5 #459',
-  'malachar-lvl6': 'Malachar Lv6 #460',
-  'ignissa-lvl1': 'Ignissa Lv1 #461',
-  'ignissa-lvl2': 'Ignissa Lv2 #462',
-  'ignissa-lvl3': 'Ignissa Lv3 #463',
-  'ignissa-lvl4': 'Ignissa Lv4 #464',
-  'ignissa-lvl5': 'Ignissa Lv5 #465',
-  'ignissa-lvl6': 'Ignissa Lv6 #466',
-};
 
 const EVO_COLLECTION_FRAMES: { id: CardFrameId; shortLabel: string; title: string }[] = [
   { id: 'evo-l1-rectangle', shortLabel: 'L1 RECT', title: 'Level 1: Basic Rectangle' },
@@ -1103,6 +667,8 @@ const DEFAULT_FORGE_STATE = {
 export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
   allCards,
   cachedArtMap,
+  onCacheArt,
+  onPresetsChanged,
   editingCard = null,
   onSaveCard,
   onUpdateCard,
@@ -1223,7 +789,62 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
   const [artPanY, setArtPanY] = useState(DEFAULT_FORGE_STATE.artPanY);
 
   const [classMenuOpen, setClassMenuOpen] = useState(false);
-  const [gallerySearch, setGallerySearch] = useState('');
+  const [aiPortraitBusy, setAiPortraitBusy] = useState<'remove-character' | 'generate-art' | null>(
+    null
+  );
+  const [aiPortraitError, setAiPortraitError] = useState<string | null>(null);
+  const [aiPortraitNotice, setAiPortraitNotice] = useState<string | null>(null);
+  const [removeMethod, setRemoveMethod] = useState<
+    'auto' | 'gemini-image' | 'vision-inpaint' | 'local-eraser'
+  >(() => {
+    try {
+      const saved = localStorage.getItem('abyssal_forge_remove_method_v1');
+      return saved === 'gemini-image' ||
+        saved === 'vision-inpaint' ||
+        saved === 'local-eraser' ||
+        saved === 'auto'
+        ? saved
+        : 'auto';
+    } catch {
+      return 'auto';
+    }
+  });
+  const [maskCoverage, setMaskCoverage] = useState<CharacterMaskCoverage>(() => {
+    try {
+      const saved = localStorage.getItem('abyssal_forge_mask_coverage_v1');
+      return saved === 'tight' || saved === 'balanced' || saved === 'wide' ? saved : 'balanced';
+    } catch {
+      return 'balanced';
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem('abyssal_forge_remove_method_v1', removeMethod);
+    } catch {}
+  }, [removeMethod]);
+  useEffect(() => {
+    try {
+      localStorage.setItem('abyssal_forge_mask_coverage_v1', maskCoverage);
+    } catch {}
+  }, [maskCoverage]);
+  const [aiCustomPrompt, setAiCustomPrompt] = useState('');
+  const [aiPromptOpen, setAiPromptOpen] = useState(false);
+  const [previousCustomArtUrl, setPreviousCustomArtUrl] = useState<string | null>(null);
+  const [portraitHistory, setPortraitHistory] = useState<string[]>([]);
+  const [erasePassCount, setErasePassCount] = useState(0);
+  const lastEraseMaskRef = useRef<Uint8Array | null>(null);
+  const [locationPresets, setLocationPresets] = useState<LocationPreset[]>(() =>
+    loadPersistedLocationPresets()
+  );
+  const [localCachedArt, setLocalCachedArt] = useState<Record<string, string>>({});
+  const effectiveCachedArtMap = useMemo(
+    () => ({ ...cachedArtMap, ...localCachedArt }),
+    [cachedArtMap, localCachedArt]
+  );
+  const [locationNameInput, setLocationNameInput] = useState('');
+  const [selectedLocationId, setSelectedLocationId] = useState('');
+  const [locationNotice, setLocationNotice] = useState<string | null>(null);
+  const aiProgress = useSmoothAiProgress(DEFAULT_AI_REMOVE_STAGES);
   const [presetsPreviewModalOpen, setPresetsPreviewModalOpen] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
   const [savedCard, setSavedCard] = useState<CardData | null>(null);
@@ -1258,9 +879,6 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
   }, []);
   // Kits (Extract X kit parts) stay hidden by default — user opens them on demand.
   const [kitsOpen, setKitsOpen] = useState(false);
-  // Gallery keyboard focus (roving index into filteredGalleryOptions) for Panel 3.
-  const [galleryFocusIndex, setGalleryFocusIndex] = useState(0);
-  const galleryItemRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const colorPopoverRef = useRef<HTMLDivElement | null>(null);
 
@@ -1287,6 +905,7 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
 
   useEffect(() => {
     setPresets(loadPersistedForgePresets());
+    setLocationPresets(loadPersistedLocationPresets());
   }, [presetsSyncKey]);
 
   // Autosave the draft on every edit (debounced 400ms) so a reload always
@@ -1345,7 +964,6 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
         attackSmoothness,
         extractKitTab,
         kitsOpen,
-        gallerySearch,
       });
     }, 400);
     return () => {
@@ -1402,7 +1020,6 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
     attackSmoothness,
     extractKitTab,
     kitsOpen,
-    gallerySearch,
   ]);
 
   // Restore the saved draft once on mount (plain "create" sessions only, not Modify).
@@ -1479,7 +1096,6 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
     if (str(draft.extractKitTab) !== undefined)
       setExtractKitTab(str(draft.extractKitTab) as typeof extractKitTab);
     if (bool(draft.kitsOpen) !== undefined) setKitsOpen(bool(draft.kitsOpen) as boolean);
-    if (str(draft.gallerySearch) !== undefined) setGallerySearch(str(draft.gallerySearch) as string);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -1696,11 +1312,247 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
     reader.onload = () => {
       if (typeof reader.result === 'string') {
         soundEngine.playCardOverlay();
+        setPreviousCustomArtUrl(customArtUrl);
+        setPortraitHistory((prev) => [...prev.slice(-7), customArtUrl]);
+        setErasePassCount(0);
+        lastEraseMaskRef.current = null;
+        setAiPortraitError(null);
+        setAiPortraitNotice(null);
+        aiProgress.reset();
         setCustomArtUrl(reader.result);
         setSavedCard(null);
       }
     };
     reader.readAsDataURL(file);
+  };
+
+  const runRemoveCharacterMethod = async (
+    targetMethod: 'auto' | 'gemini-image' | 'vision-inpaint' | 'local-eraser'
+  ) => {
+    if (aiPortraitBusy) return;
+    soundEngine.playClick();
+    setAiPortraitError(null);
+    setAiPortraitNotice(null);
+    setAiPortraitBusy('remove-character');
+    const priorCustomArt = customArtUrl;
+
+    const initialStages =
+      targetMethod === 'vision-inpaint'
+        ? DEFAULT_VISION_INPAINT_STAGES
+        : targetMethod === 'local-eraser'
+        ? DEFAULT_LOCAL_ERASE_STAGES
+        : DEFAULT_AI_REMOVE_STAGES;
+    aiProgress.start(initialStages);
+
+    try {
+      const resolved = resolveFantasyArtSource(artKey, customArtUrl, effectiveCachedArtMap);
+      const portraitDataUrl = await rasterizeImageUrlToDataUrl(
+        resolved.src,
+        resolved.filter,
+        1024
+      );
+
+      let cleanedImageUrl: string;
+      let nextMask: Uint8Array | null = null;
+      let noticeText: string;
+
+      if (targetMethod === 'gemini-image') {
+        cleanedImageUrl = await requestRemoveCharacterFromArt(portraitDataUrl, {
+          cardName: name,
+          aspectRatio: '3:4',
+        });
+        noticeText = 'Character removed using Gemini Image AI.';
+      } else if (targetMethod === 'vision-inpaint') {
+        const detected = await requestDetectCharacterMask(portraitDataUrl, name);
+        const res = await removeCharacterLocallyDetailed(portraitDataUrl, {
+          regions: detected.polygons,
+          coverage: maskCoverage,
+        });
+        cleanedImageUrl = res.imageDataUrl;
+        nextMask = res.mask;
+        noticeText = `Character removed using AI Vision (${detected.modelUsed || 'Gemini Vision'}) + Patch Inpaint.`;
+      } else if (targetMethod === 'local-eraser') {
+        const res = await removeCharacterLocallyDetailed(portraitDataUrl, {
+          coverage: maskCoverage,
+        });
+        cleanedImageUrl = res.imageDataUrl;
+        nextMask = res.mask;
+        noticeText = 'Character removed offline with upgraded Local Smart Eraser.';
+      } else {
+        // Auto mode: try Gemini Image AI first -> free AI Vision + Inpaint -> Local Smart Eraser.
+        try {
+          cleanedImageUrl = await requestRemoveCharacterFromArt(portraitDataUrl, {
+            cardName: name,
+            aspectRatio: '3:4',
+          });
+          noticeText = 'Character removed using Gemini Image AI.';
+        } catch (geminiErr) {
+          const isMissingKey =
+            geminiErr instanceof AiRequestError && geminiErr.code === 'MISSING_KEY';
+          const isQuota =
+            geminiErr instanceof AiRequestError &&
+            (geminiErr.code === 'QUOTA_EXHAUSTED' || geminiErr.status === 429);
+          const fallbackReason = isMissingKey
+            ? 'Gemini API key not configured'
+            : isQuota
+            ? 'Gemini Image quota unavailable'
+            : 'Gemini Image unavailable';
+
+          if (isMissingKey) {
+            aiProgress.updateStages(DEFAULT_LOCAL_ERASE_STAGES);
+            const res = await removeCharacterLocallyDetailed(portraitDataUrl, {
+              coverage: maskCoverage,
+            });
+            cleanedImageUrl = res.imageDataUrl;
+            nextMask = res.mask;
+            noticeText = `${fallbackReason} — switched to Local Smart Eraser (Offline).`;
+          } else {
+            aiProgress.updateStages(DEFAULT_VISION_INPAINT_STAGES);
+            try {
+              const detected = await requestDetectCharacterMask(portraitDataUrl, name);
+              const res = await removeCharacterLocallyDetailed(portraitDataUrl, {
+                regions: detected.polygons,
+                coverage: maskCoverage,
+              });
+              cleanedImageUrl = res.imageDataUrl;
+              nextMask = res.mask;
+              noticeText = `${fallbackReason} — switched to AI Vision (${detected.modelUsed || 'Gemini Vision'}) + Patch Inpaint.`;
+            } catch {
+              aiProgress.updateStages(DEFAULT_LOCAL_ERASE_STAGES);
+              const res = await removeCharacterLocallyDetailed(portraitDataUrl, {
+                coverage: maskCoverage,
+              });
+              cleanedImageUrl = res.imageDataUrl;
+              nextMask = res.mask;
+              noticeText = `${fallbackReason} — switched to Local Smart Eraser (Offline).`;
+            }
+          }
+        }
+      }
+
+      await aiProgress.finish();
+      lastEraseMaskRef.current = nextMask;
+      setErasePassCount(1);
+      setPortraitHistory((prev) => [...prev.slice(-7), priorCustomArt]);
+      setPreviousCustomArtUrl(priorCustomArt);
+      setCustomArtUrl(cleanedImageUrl);
+      setAiPortraitNotice(noticeText);
+      setSavedCard(null);
+      soundEngine.playCardOverlay();
+    } catch (err) {
+      aiProgress.reset();
+      setAiPortraitError(
+        err instanceof Error ? err.message : 'Failed to remove character from portrait.'
+      );
+    } finally {
+      setAiPortraitBusy(null);
+    }
+  };
+
+  const handleRemoveCharacterWithAi = () => {
+    void runRemoveCharacterMethod(removeMethod);
+  };
+
+  const handleAddMoreErase = async () => {
+    if (aiPortraitBusy) return;
+    soundEngine.playClick();
+    setAiPortraitError(null);
+    setAiPortraitNotice(null);
+    setAiPortraitBusy('remove-character');
+    const priorCustomArt = customArtUrl;
+    const nextPass = erasePassCount + 1;
+    aiProgress.start(DEFAULT_ADD_MORE_ERASE_STAGES);
+
+    try {
+      const resolved = resolveFantasyArtSource(artKey, customArtUrl, effectiveCachedArtMap);
+      const currentDataUrl = await rasterizeImageUrlToDataUrl(
+        resolved.src,
+        resolved.filter,
+        1024
+      );
+
+      const result = await addMoreEraseLocallyFromDataUrl(currentDataUrl, {
+        previousMask: lastEraseMaskRef.current,
+        passNumber: nextPass,
+        coverage: maskCoverage,
+      });
+
+      await aiProgress.finish();
+      lastEraseMaskRef.current = result.mask;
+      setErasePassCount(nextPass);
+      setPortraitHistory((prev) => [...prev.slice(-7), priorCustomArt]);
+      setPreviousCustomArtUrl(priorCustomArt);
+      setCustomArtUrl(result.imageDataUrl);
+      setAiPortraitNotice(
+        `Add More pass #${nextPass} applied locally — cleaned remaining details without repeating.`
+      );
+      setSavedCard(null);
+      soundEngine.playCardOverlay();
+    } catch (err) {
+      aiProgress.reset();
+      setAiPortraitError(
+        err instanceof Error ? err.message : 'Failed to run Add More cleanup pass.'
+      );
+    } finally {
+      setAiPortraitBusy(null);
+    }
+  };
+
+  const handleGeneratePortraitWithAi = async () => {
+    if (aiPortraitBusy) return;
+    soundEngine.playClick();
+    setAiPortraitError(null);
+    setAiPortraitNotice(null);
+    setAiPortraitBusy('generate-art');
+    const priorCustomArt = customArtUrl;
+    aiProgress.start(DEFAULT_AI_GENERATE_STAGES);
+
+    try {
+      const promptText =
+        aiCustomPrompt.trim() ||
+        `Dark fantasy card portrait scene for ${name || 'Abyssal Champion'}, ${primaryElement} element, ${classification || 'warrior'}, moody gothic environment, atmospheric lighting`;
+      const generatedImageUrl = await requestGeneratedArt(promptText, '3:4');
+      await aiProgress.finish();
+      lastEraseMaskRef.current = null;
+      setErasePassCount(0);
+      setPortraitHistory((prev) => [...prev.slice(-7), priorCustomArt]);
+      setPreviousCustomArtUrl(priorCustomArt);
+      setCustomArtUrl(generatedImageUrl);
+      setAiPortraitNotice('Generated new portrait artwork with Gemini Image AI.');
+      setSavedCard(null);
+      soundEngine.playCardOverlay();
+    } catch (err) {
+      aiProgress.reset();
+      setAiPortraitError(
+        err instanceof Error ? err.message : 'Failed to generate AI artwork.'
+      );
+    } finally {
+      setAiPortraitBusy(null);
+    }
+  };
+
+  const handleRestorePreviousPortrait = () => {
+    if (previousCustomArtUrl === null && portraitHistory.length === 0) return;
+    soundEngine.playClick();
+    if (portraitHistory.length > 0) {
+      const nextHistory = portraitHistory.slice(0, -1);
+      const restoredUrl = portraitHistory[portraitHistory.length - 1];
+      setPortraitHistory(nextHistory);
+      setCustomArtUrl(restoredUrl);
+      setPreviousCustomArtUrl(
+        nextHistory.length > 0 ? nextHistory[nextHistory.length - 1] : null
+      );
+      setErasePassCount((c) => Math.max(0, c - 1));
+    } else if (previousCustomArtUrl !== null) {
+      setCustomArtUrl(previousCustomArtUrl);
+      setPreviousCustomArtUrl(null);
+      setErasePassCount(0);
+      lastEraseMaskRef.current = null;
+    }
+    setAiPortraitError(null);
+    setAiPortraitNotice('Restored previous artwork step.');
+    aiProgress.reset();
+    setSavedCard(null);
   };
 
   const handleForgeCard = () => {
@@ -3134,67 +2986,6 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
     [createdCardPresets]
   );
 
-  const filteredGalleryOptions = useMemo(() => {
-    const q = gallerySearch.trim().toLowerCase();
-    if (!q) return ART_PRESET_OPTIONS;
-    return ART_PRESET_OPTIONS.filter((opt) => {
-      const displayTitle = GALLERY_PORTRAIT_META[opt.key] ?? opt.label;
-      return (
-        displayTitle.toLowerCase().includes(q) ||
-        opt.label.toLowerCase().includes(q) ||
-        opt.key.toLowerCase().includes(q)
-      );
-    });
-  }, [gallerySearch]);
-
-  // Keep the roving gallery focus index valid as the filter changes.
-  useEffect(() => {
-    setGalleryFocusIndex((prev) =>
-      filteredGalleryOptions.length === 0
-        ? 0
-        : Math.min(prev, filteredGalleryOptions.length - 1)
-    );
-  }, [filteredGalleryOptions.length]);
-
-  // Keyboard navigation for the Panel 3 photo gallery (small thumbnails).
-  const handleGalleryKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    const count = filteredGalleryOptions.length;
-    if (count === 0) return;
-    const cols = 4; // matches grid-cols-4 below
-    let next: number | null = null;
-    switch (e.key) {
-      case 'ArrowRight':
-        next = (galleryFocusIndex + 1) % count;
-        break;
-      case 'ArrowLeft':
-        next = (galleryFocusIndex - 1 + count) % count;
-        break;
-      case 'ArrowDown':
-        next = Math.min(galleryFocusIndex + cols, count - 1);
-        break;
-      case 'ArrowUp':
-        next = Math.max(galleryFocusIndex - cols, 0);
-        break;
-      case 'Home':
-        next = 0;
-        break;
-      case 'End':
-        next = count - 1;
-        break;
-      case 'PageDown':
-        next = Math.min(galleryFocusIndex + cols * 4, count - 1);
-        break;
-      case 'PageUp':
-        next = Math.max(galleryFocusIndex - cols * 4, 0);
-        break;
-      default:
-        return;
-    }
-    e.preventDefault();
-    setGalleryFocusIndex(next);
-    galleryItemRefs.current[next]?.focus();
-  };
-
   const applyCardToForge = (card: CardData, noticeLabel?: string) => {
     setName(card.name);
     setSubtitle(card.subtitle ?? DEFAULT_FORGE_STATE.subtitle);
@@ -3242,6 +3033,10 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
     setArtScale(card.artScale ?? 100);
     setArtPanX(card.artPanX ?? 0);
     setArtPanY(card.artPanY ?? 0);
+    setPreviousCustomArtUrl(null);
+    setPortraitHistory([]);
+    setErasePassCount(0);
+    lastEraseMaskRef.current = null;
     setAttackSequence(resolveCardAttackSequenceId(card));
     setAttackSpeed(clampAttackSpeed(card.attackSpeed));
     setAttackSmoothness(clampAttackSmoothness(card.attackSmoothness));
@@ -3445,6 +3240,10 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
     if (found.artScale !== undefined) setArtScale(found.artScale);
     if (found.artPanX !== undefined) setArtPanX(found.artPanX);
     if (found.artPanY !== undefined) setArtPanY(found.artPanY);
+    setPreviousCustomArtUrl(null);
+    setPortraitHistory([]);
+    setErasePassCount(0);
+    lastEraseMaskRef.current = null;
 
     setPower(found.power);
     setAttack(found.attack);
@@ -3476,6 +3275,105 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
     setHealthOffsetY(found.healthOffsetY ?? DEFAULT_FORGE_STATE.healthOffsetY);
     setSavedCard(null);
     setPresetNotice(`Loaded "${found.name}"`);
+  };
+
+  const handleSaveLocationPreset = async () => {
+    soundEngine.playClick();
+    const label =
+      locationNameInput.trim() ||
+      (name.trim() ? `${name.trim()} Location` : `Location #${locationPresets.length + 1}`);
+    const id = `loc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    let artCacheKey: string | undefined;
+
+    let artToStore = customArtUrl;
+    if (!artToStore) {
+      try {
+        const resolved = resolveFantasyArtSource(artKey, customArtUrl, effectiveCachedArtMap);
+        artToStore = await rasterizeImageUrlToDataUrl(resolved.src, resolved.filter, 1024);
+      } catch {
+        artToStore = '';
+      }
+    }
+
+    if (artToStore && artToStore.startsWith('data:')) {
+      artCacheKey = `location-preset:${id}`;
+      setLocalCachedArt((prev) => ({ ...prev, [artCacheKey!]: artToStore }));
+      if (onCacheArt) {
+        await onCacheArt(artCacheKey, artToStore);
+      } else {
+        await setCachedArt(artCacheKey, artToStore);
+      }
+    }
+
+    const newLoc: LocationPreset = {
+      id,
+      name: label,
+      artKey,
+      customArtUrl: artToStore || undefined,
+      artCacheKey,
+      artScale,
+      artPanX,
+      artPanY,
+      sourceCardName: name.trim() || undefined,
+      erasePasses: erasePassCount > 0 ? erasePassCount : undefined,
+      createdAt: Date.now(),
+    };
+    const next = [newLoc, ...locationPresets];
+    setLocationPresets(next);
+    savePersistedLocationPresets(next);
+    onPresetsChanged?.();
+    setSelectedLocationId(id);
+    setLocationNameInput('');
+    setLocationNotice(`Saved location "${label}"`);
+    soundEngine.playCardOverlay();
+  };
+
+  const handleApplyLocationPreset = (locationId: string) => {
+    if (!locationId) {
+      setSelectedLocationId('');
+      setLocationNotice(null);
+      return;
+    }
+    const found = locationPresets.find((l) => l.id === locationId);
+    if (!found) return;
+    soundEngine.playClick();
+    setSelectedLocationId(locationId);
+    const resolvedUrl =
+      (found.artCacheKey && effectiveCachedArtMap[found.artCacheKey]) || found.customArtUrl || '';
+    setPreviousCustomArtUrl(customArtUrl);
+    setPortraitHistory((prev) => [...prev.slice(-7), customArtUrl]);
+    setArtKey(found.artKey);
+    setCustomArtUrl(resolvedUrl);
+    setArtScale(found.artScale ?? 100);
+    setArtPanX(found.artPanX ?? 0);
+    setArtPanY(found.artPanY ?? 0);
+    setErasePassCount(0);
+    lastEraseMaskRef.current = null;
+    setSavedCard(null);
+    setAiPortraitError(null);
+    setAiPortraitNotice(`Applied saved location "${found.name}"`);
+    setLocationNotice(`Loaded location "${found.name}"`);
+  };
+
+  const handleDeleteLocationPreset = (locationId: string) => {
+    soundEngine.playClick();
+    const target = locationPresets.find((l) => l.id === locationId);
+    const next = locationPresets.filter((l) => l.id !== locationId);
+    setLocationPresets(next);
+    savePersistedLocationPresets(next);
+    if (target?.artCacheKey) {
+      setLocalCachedArt((prev) => {
+        const copy = { ...prev };
+        delete copy[target.artCacheKey!];
+        return copy;
+      });
+      void removeCachedArt(target.artCacheKey);
+    }
+    onPresetsChanged?.();
+    if (selectedLocationId === locationId) {
+      setSelectedLocationId('');
+    }
+    setLocationNotice(target ? `Removed location "${target.name}"` : null);
   };
 
   const handleDeletePreset = (presetId: string) => {
@@ -3546,8 +3444,13 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
     setAttackSpeed(DEFAULT_CARD_ATTACK_SPEED);
     setAttackSmoothness(DEFAULT_CARD_ATTACK_SMOOTHNESS);
     setKitsOpen(false);
-    setGallerySearch('');
-    setGalleryFocusIndex(0);
+    setPreviousCustomArtUrl(null);
+    setPortraitHistory([]);
+    setErasePassCount(0);
+    lastEraseMaskRef.current = null;
+    setAiPortraitError(null);
+    setAiPortraitNotice(null);
+    aiProgress.reset();
     setErrors([]);
     setSavedCard(null);
     setDeckNotice(null);
@@ -6923,111 +6826,386 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
             </div>
           </div>
 
-          {/* Gallery Grid with Always-Visible Scrollbar */}
-          <div className="flex-1 flex flex-col min-h-0">
-            <div className="flex items-center justify-between gap-2 mb-1.5">
-              <span className="font-display text-[10px] font-bold tracking-[0.14em] text-[#cbb89a]">
-                OR CHOOSE FROM GALLERY
+          {/* AI Character Removal & Background Studio */}
+          <div className="flex-1 flex flex-col gap-3 rounded-xl border border-[#4a3925] bg-[#120e0b]/95 p-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-display text-[10.5px] font-bold tracking-[0.14em] text-[#f3cf88] inline-flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                AI SCENE &amp; CHARACTER STUDIO
               </span>
-              <span className="font-mono-nums text-[9.5px] text-amber-300/90">
-                {filteredGalleryOptions.length > 0
-                  ? `${Math.min(galleryFocusIndex + 1, filteredGalleryOptions.length)} / ${filteredGalleryOptions.length} · ${ART_PRESET_OPTIONS.length}`
-                  : `0 / ${ART_PRESET_OPTIONS.length}`}
+              <span
+                className={`px-2 py-0.5 rounded text-[9px] font-bold border ${
+                  customArtUrl
+                    ? 'border-emerald-500/45 bg-emerald-950/60 text-emerald-200'
+                    : 'border-[#5a452b] bg-[#1b1510] text-[#cbb89a]'
+                }`}
+              >
+                {customArtUrl ? 'Custom / AI Art' : 'Card Portrait'}
               </span>
             </div>
 
-            <div className="relative mb-2">
-              <Search className="w-3 h-3 text-[#9b8c76] absolute left-2.5 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={gallerySearch}
-                onChange={(e) => setGallerySearch(e.target.value)}
-                placeholder="Filter photos (←→↑↓ navigate, Enter select)..."
-                aria-label="Filter gallery photos"
-                className="w-full rounded-md border border-[#4a3a27] bg-[#0e0c0b] pl-7 pr-7 py-1 text-[11px] text-[#f5ebd6] placeholder:text-[#6e614e] focus:outline-none focus:border-amber-400"
-              />
-              {gallerySearch && (
-                <button
-                  type="button"
-                  onClick={() => setGallerySearch('')}
-                  aria-label="Clear gallery filter"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-[#9b8c76] hover:text-amber-200 cursor-pointer"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              )}
-            </div>
-
-            <div
-              data-testid="forge-photo-gallery-scroll"
-              role="listbox"
-              aria-label="Portrait photo gallery — use arrow keys to browse, Enter to select"
-              tabIndex={-1}
-              onKeyDown={handleGalleryKeyDown}
-              className="grid grid-cols-4 gap-1.5 h-[300px] overflow-y-scroll forge-gallery-scroll rounded-lg border border-[#3f3122] bg-[#0d0a08]/80 p-1.5 content-start focus:outline-none focus:border-amber-400/70"
-            >
-              {filteredGalleryOptions.length === 0 ? (
-                <div className="col-span-4 py-12 text-center text-[11px] text-[#9b8c76]">
-                  No portraits match &ldquo;{gallerySearch}&rdquo;.
+            {/* Active Portrait Preview Strip */}
+            <div className="flex items-center gap-3 rounded-lg border border-[#3a2d1f] bg-[#0b0907] p-2.5">
+              <div className="w-16 h-20 rounded-md overflow-hidden border border-[#6e5635] bg-[#090b10] shrink-0">
+                <FantasyArt
+                  artKey={artKey}
+                  customArtUrl={customArtUrl || undefined}
+                  cachedArtMap={cachedArtMap}
+                  alt={name || 'Active card portrait'}
+                  artScale={artScale}
+                  artPanX={artPanX}
+                  artPanY={artPanY}
+                />
+              </div>
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="font-display text-[11px] font-bold text-amber-100 truncate">
+                  {name || 'ACTIVE PORTRAIT'}
                 </div>
-              ) : (
-                filteredGalleryOptions.map((opt, idx) => {
-                  const isSelected = !customArtUrl && artKey === opt.key;
-                  const isFocused = idx === galleryFocusIndex;
-                  const displayTitle = GALLERY_PORTRAIT_META[opt.key] ?? opt.label;
+                <p className="text-[10px] text-[#aa9a82] leading-snug">
+                  Remove the hero or creature from this portrait using AI, leaving only the clean dark-fantasy background scene inside the frame.
+                </p>
+              </div>
+            </div>
+
+            {/* Removal Engine / Fallback Method Switcher */}
+            <div className="space-y-1.5 rounded-lg border border-[#3a2d1f] bg-[#0b0907]/90 p-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-display text-[9.5px] font-bold tracking-[0.12em] text-[#cbb89a]">
+                  REMOVAL METHOD
+                </span>
+                <span className="text-[9px] text-amber-300/85 font-semibold">
+                  {removeMethod === 'auto'
+                    ? 'Auto-Switch Active'
+                    : removeMethod === 'gemini-image'
+                    ? 'Cloud Image AI'
+                    : removeMethod === 'vision-inpaint'
+                    ? 'Free Vision + Local'
+                    : '100% Offline'}
+                </span>
+              </div>
+
+              <div
+                data-testid="forge-remove-method-grid"
+                className="grid grid-cols-2 gap-1.5"
+              >
+                {(
+                  [
+                    {
+                      id: 'auto',
+                      label: 'Auto (Fallback)',
+                      sub: 'AI -> Free -> Offline',
+                      icon: RefreshCw,
+                    },
+                    {
+                      id: 'gemini-image',
+                      label: 'Gemini Image',
+                      sub: 'Full AI repaint',
+                      icon: Sparkles,
+                    },
+                    {
+                      id: 'vision-inpaint',
+                      label: 'Vision + Inpaint',
+                      sub: 'Free Vision mask',
+                      icon: Eye,
+                    },
+                    {
+                      id: 'local-eraser',
+                      label: 'Local Eraser',
+                      sub: 'Zero quota offline',
+                      icon: Cpu,
+                    },
+                  ] as const
+                ).map((opt) => {
+                  const Icon = opt.icon;
+                  const active = removeMethod === opt.id;
                   return (
                     <button
-                      key={opt.key}
-                      ref={(el) => {
-                        galleryItemRefs.current[idx] = el;
-                      }}
+                      key={opt.id}
                       type="button"
-                      role="option"
-                      aria-selected={isSelected}
-                      aria-label={displayTitle}
-                      title={`${displayTitle} — Enter to select`}
-                      tabIndex={isFocused ? 0 : -1}
-                      onFocus={() => setGalleryFocusIndex(idx)}
+                      data-testid={`forge-method-${opt.id}`}
+                      disabled={aiPortraitBusy !== null}
                       onClick={() => {
                         soundEngine.playClick();
-                        setCustomArtUrl('');
-                        setArtKey(opt.key);
-                        setSavedCard(null);
+                        setRemoveMethod(opt.id);
+                        setAiPortraitError(null);
                       }}
-                      className={`relative rounded-md overflow-hidden border text-left cursor-pointer transition-all focus:outline-none ${
-                        isSelected
-                          ? 'border-2 border-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.35)] bg-[#281f15]'
-                          : isFocused
-                            ? 'border-amber-300 ring-1 ring-amber-300/70 bg-[#1d1710]'
-                            : 'border-[#4a3a27] bg-[#14110f] hover:border-amber-400/70'
+                      className={`rounded-md border px-2 py-1.5 text-left transition-colors cursor-pointer disabled:opacity-55 ${
+                        active
+                          ? 'border-amber-400/85 bg-[#2d2112] text-amber-100 shadow-[0_0_12px_rgba(245,158,11,0.16)]'
+                          : 'border-[#3a2d1f] bg-[#15110d] text-[#b4a48b] hover:border-[#685033] hover:text-amber-100'
                       }`}
                     >
-                      <div className="aspect-[4/3] w-full overflow-hidden bg-[#0b0d12]">
-                        <FantasyArt
-                          artKey={opt.key}
-                          cachedArtMap={cachedArtMap}
-                          alt={displayTitle}
+                      <div className="flex items-center gap-1.5 text-[10px] font-display font-bold leading-tight">
+                        <Icon
+                          className={`w-3 h-3 shrink-0 ${
+                            active ? 'text-amber-300' : 'text-[#8e7a5e]'
+                          }`}
                         />
+                        <span className="truncate">{opt.label}</span>
                       </div>
-                      <div className="px-1 py-0.5 bg-[#14110e] border-t border-[#3b2f21] text-[8.5px] font-semibold text-[#e6d7bd] truncate">
-                        {displayTitle}
-                      </div>
-                      {isSelected && (
-                        <span
-                          aria-hidden="true"
-                          className="absolute top-1 right-1 w-3.5 h-3.5 rounded-full bg-amber-400 text-[#1d1509] flex items-center justify-center shadow"
-                        >
-                          <Check className="w-2 h-2" strokeWidth={4} />
-                        </span>
-                      )}
+                      <div className="text-[8.5px] text-[#8d7d67] mt-0.5 truncate">{opt.sub}</div>
                     </button>
                   );
-                })
+                })}
+              </div>
+
+              {removeMethod !== 'gemini-image' && (
+                <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#292016]">
+                  <span className="font-display text-[9px] font-bold tracking-wider text-[#9d8d76]">
+                    ERASE WIDTH
+                  </span>
+                  <div className="flex items-center gap-1">
+                    {(['tight', 'balanced', 'wide'] as const).map((cov) => (
+                      <button
+                        key={cov}
+                        type="button"
+                        data-testid={`forge-coverage-${cov}`}
+                        disabled={aiPortraitBusy !== null}
+                        onClick={() => {
+                          soundEngine.playClick();
+                          setMaskCoverage(cov);
+                        }}
+                        className={`px-2 py-0.5 rounded border text-[9px] font-display font-bold uppercase tracking-wider cursor-pointer transition-colors ${
+                          maskCoverage === cov
+                            ? 'border-amber-400/80 bg-[#322413] text-amber-200'
+                            : 'border-[#3a2d1f] bg-[#14100c] text-[#8e7f69] hover:text-amber-100'
+                        }`}
+                      >
+                        {cov}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               )}
             </div>
-            <p className="mt-1 text-[9px] text-[#8f7f69]">
-              Keyboard: ← → ↑ ↓ move · Home/End · PgUp/PgDn · Enter/Space select
-            </p>
+
+            {/* Primary Remove Character Button */}
+            <button
+              type="button"
+              data-testid="forge-remove-character-ai-btn"
+              disabled={aiPortraitBusy !== null}
+              onClick={handleRemoveCharacterWithAi}
+              className="w-full rounded-lg border border-amber-400/80 bg-gradient-to-b from-[#493317] via-[#34220f] to-[#23160a] hover:border-amber-300 hover:brightness-110 disabled:opacity-55 disabled:cursor-not-allowed px-3.5 py-2.5 flex items-center justify-center gap-2.5 cursor-pointer shadow-[0_0_18px_rgba(245,158,11,0.22)] transition-all"
+            >
+              <Eraser className="w-4 h-4 text-amber-300 shrink-0" />
+              <div className="text-left">
+                <div className="font-display text-xs font-extrabold tracking-wider text-amber-50">
+                  {aiPortraitBusy === 'remove-character'
+                    ? 'REMOVING CHARACTER...'
+                    : removeMethod === 'auto'
+                    ? 'REMOVE CHARACTER (AUTO AI / FALLBACK)'
+                    : removeMethod === 'gemini-image'
+                    ? 'REMOVE CHARACTER (GEMINI IMAGE AI)'
+                    : removeMethod === 'vision-inpaint'
+                    ? 'REMOVE CHARACTER (VISION + INPAINT)'
+                    : 'REMOVE CHARACTER (LOCAL SMART ERASER)'}
+                </div>
+                <div className="text-[9.5px] text-amber-200/80">
+                  {removeMethod === 'auto'
+                    ? 'Uses Gemini AI and auto-switches to free Vision / Local if quota fails'
+                    : removeMethod === 'gemini-image'
+                    ? 'Cloud image-to-image removal using Gemini Image'
+                    : removeMethod === 'vision-inpaint'
+                    ? 'Free Gemini Vision subject mask + local texture patch fill'
+                    : 'Upgraded local exemplar eraser with structure-guided patch fill'}
+                </div>
+              </div>
+            </button>
+
+            {/* Non-Repeating Additive Local Eraser ("ADD MORE") */}
+            <button
+              type="button"
+              data-testid="forge-add-more-erase-btn"
+              disabled={aiPortraitBusy !== null}
+              onClick={() => void handleAddMoreErase()}
+              className="w-full rounded-lg border border-emerald-500/70 bg-gradient-to-b from-[#1a3326] via-[#12241b] to-[#0b1711] hover:border-emerald-300 hover:brightness-110 disabled:opacity-55 disabled:cursor-not-allowed px-3 py-2 flex items-center justify-between gap-2 cursor-pointer transition-all"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <Plus className="w-4 h-4 text-emerald-300 shrink-0" />
+                <div className="text-left min-w-0">
+                  <div className="font-display text-[11px] font-extrabold tracking-wider text-emerald-100 truncate">
+                    ADD MORE (LOCAL ERASE EXPANSION)
+                  </div>
+                  <div className="text-[9px] text-emerald-200/75 truncate">
+                    Erases leftover fragments, capes, weapons &amp; glow without repeating
+                  </div>
+                </div>
+              </div>
+              {erasePassCount > 0 && (
+                <span className="px-1.5 py-0.5 rounded border border-emerald-400/60 bg-black/45 font-mono-nums text-[9px] font-bold text-emerald-200 shrink-0">
+                  PASS {erasePassCount}
+                </span>
+              )}
+            </button>
+
+            {/* Smooth Continuously Moving AI Loading Progress Bar */}
+            <AiProgressBar
+              active={aiProgress.active}
+              completed={aiProgress.completed}
+              progress={aiProgress.progress}
+              elapsedSec={aiProgress.elapsedSec}
+              stageLabel={aiProgress.stageLabel}
+            />
+
+            {aiPortraitNotice && !aiPortraitError && aiPortraitBusy === null && (
+              <div
+                role="status"
+                data-testid="forge-remove-notice"
+                className="rounded-lg border border-emerald-500/45 bg-emerald-950/45 px-3 py-2 text-[10px] text-emerald-200 leading-snug"
+              >
+                {aiPortraitNotice}
+              </div>
+            )}
+
+            {aiPortraitError && (
+              <div
+                role="alert"
+                className="rounded-lg border border-rose-500/65 bg-rose-950/60 px-3 py-2 text-[10.5px] text-rose-200 leading-snug space-y-2"
+              >
+                <div>{aiPortraitError}</div>
+                {removeMethod === 'gemini-image' && aiPortraitBusy === null && (
+                  <div className="flex flex-wrap gap-1.5 pt-0.5">
+                    <button
+                      type="button"
+                      data-testid="forge-fallback-vision-btn"
+                      onClick={() => {
+                        setRemoveMethod('vision-inpaint');
+                        void runRemoveCharacterMethod('vision-inpaint');
+                      }}
+                      className="rounded border border-amber-400/75 bg-[#2f2212] hover:bg-[#3f2e18] px-2.5 py-1 text-[9.5px] font-display font-bold text-amber-200 cursor-pointer"
+                    >
+                      Switch to Vision + Inpaint (Free)
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="forge-fallback-local-btn"
+                      onClick={() => {
+                        setRemoveMethod('local-eraser');
+                        void runRemoveCharacterMethod('local-eraser');
+                      }}
+                      className="rounded border border-[#6e5635] bg-[#1a140d] hover:bg-[#271e14] px-2.5 py-1 text-[9.5px] font-display font-bold text-[#e6d6bc] cursor-pointer"
+                    >
+                      Use Local Smart Eraser (Offline)
+                    </button>
+                  </div>
+                )}
+                {removeMethod === 'vision-inpaint' && aiPortraitBusy === null && (
+                  <div className="flex flex-wrap gap-1.5 pt-0.5">
+                    <button
+                      type="button"
+                      data-testid="forge-fallback-local-btn"
+                      onClick={() => {
+                        setRemoveMethod('local-eraser');
+                        void runRemoveCharacterMethod('local-eraser');
+                      }}
+                      className="rounded border border-amber-400/75 bg-[#2f2212] hover:bg-[#3f2e18] px-2.5 py-1 text-[9.5px] font-display font-bold text-amber-200 cursor-pointer"
+                    >
+                      Switch to Local Smart Eraser (Offline)
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Undo / Restore Previous Artwork */}
+            {previousCustomArtUrl !== null && aiPortraitBusy === null && (
+              <button
+                type="button"
+                data-testid="forge-restore-portrait-btn"
+                onClick={handleRestorePreviousPortrait}
+                className="w-full rounded-md border border-[#5f4a2f] bg-[#1a1510] hover:border-amber-400/70 hover:bg-[#241c14] px-3 py-1.5 text-[10.5px] font-display font-bold tracking-wider text-amber-200 inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <Undo2 className="w-3.5 h-3.5" />
+                {portraitHistory.length > 1
+                  ? `UNDO LAST STEP (${portraitHistory.length} STEPS)`
+                  : 'RESTORE PREVIOUS ARTWORK'}
+              </button>
+            )}
+
+            {/* Quick Save Current Cleaned Scene as Named Location */}
+            <div className="rounded-lg border border-[#3a2d1f] bg-[#0b0907]/90 p-2 space-y-1.5">
+              <div className="flex items-center justify-between text-[9.5px] font-display font-bold tracking-wider text-[#f3cf88]">
+                <span className="inline-flex items-center gap-1">
+                  <MapPin className="w-3 h-3 text-amber-300" />
+                  SAVE CLEANED LOCATION
+                </span>
+                <span className="font-mono-nums text-[9px] text-[#aa9a82]">
+                  {locationPresets.length} SAVED
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  maxLength={32}
+                  aria-label="Location Preset Name"
+                  value={locationNameInput}
+                  onChange={(e) => setLocationNameInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      void handleSaveLocationPreset();
+                    }
+                  }}
+                  placeholder="Name location (e.g. Sunken Crypt)"
+                  className="flex-1 min-w-0 rounded border border-[#4a3a27] bg-[#120f0c] px-2 py-1 text-[10.5px] text-[#f5ebd6] placeholder:text-[#6e614e] focus:outline-none focus:border-amber-400"
+                />
+                <button
+                  type="button"
+                  data-testid="forge-studio-save-location-btn"
+                  disabled={aiPortraitBusy !== null}
+                  onClick={() => void handleSaveLocationPreset()}
+                  className="px-2.5 py-1 rounded border border-amber-500/75 bg-gradient-to-b from-[#453118] to-[#261a0c] hover:border-amber-300 disabled:opacity-55 text-[9.5px] font-display font-bold tracking-wider text-amber-100 inline-flex items-center gap-1 cursor-pointer shrink-0"
+                >
+                  <BookmarkPlus className="w-3 h-3 text-amber-300" />
+                  <span>SAVE</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Optional Custom Prompt AI Generator */}
+            <div className="pt-2 border-t border-[#34281b]">
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  setAiPromptOpen((v) => !v);
+                }}
+                className="w-full flex items-center justify-between text-[10px] font-display font-bold tracking-wider text-[#b9a78e] hover:text-amber-200 cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <Wand2 className="w-3 h-3 text-amber-300" />
+                  OR GENERATE NEW ARTWORK BY AI PROMPT
+                </span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 transition-transform ${aiPromptOpen ? 'rotate-180' : ''}`}
+                />
+              </button>
+
+              {aiPromptOpen && (
+                <div className="mt-2 space-y-2">
+                  <textarea
+                    rows={2}
+                    value={aiCustomPrompt}
+                    onChange={(e) => setAiCustomPrompt(e.target.value)}
+                    placeholder={`Describe scene or character for ${name || 'this card'}...`}
+                    aria-label="AI Portrait Prompt"
+                    className="w-full rounded-md border border-[#4a3a27] bg-[#0e0c0b] px-2.5 py-1.5 text-[11px] text-[#f5ebd6] placeholder:text-[#6e614e] focus:outline-none focus:border-amber-400"
+                  />
+                  <button
+                    type="button"
+                    data-testid="forge-generate-art-ai-btn"
+                    disabled={aiPortraitBusy !== null}
+                    onClick={handleGeneratePortraitWithAi}
+                    className="w-full btn-bronze-purple py-2 px-3 rounded-md font-display text-[10.5px] font-bold tracking-wider flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-55"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                    {aiPortraitBusy === 'generate-art'
+                      ? 'GENERATING ARTWORK...'
+                      : 'GENERATE ARTWORK (AI)'}
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Portrait Scale & Pan */}
@@ -7789,6 +7967,156 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
             {presetNotice && (
               <div className="text-[9.5px] font-semibold text-emerald-300">{presetNotice}</div>
             )}
+
+            {/* LOCATIONS PRESET — Saved Under Character Presets */}
+            <div
+              data-testid="forge-locations-preset-section"
+              className="pt-2.5 mt-1 border-t border-[#3b2e1f] space-y-2"
+            >
+              <div className="flex items-center justify-between gap-2 text-[10px] font-display font-bold tracking-wider text-[#f3cf88]">
+                <span className="inline-flex items-center gap-1.5">
+                  <MapPin className="w-3.5 h-3.5 text-amber-300" />
+                  <span>LOCATIONS PRESET</span>
+                </span>
+                <span className="font-mono-nums text-[9.5px] text-amber-300/90">
+                  {locationPresets.length} SAVED
+                </span>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  maxLength={32}
+                  aria-label="Save Location Preset Name"
+                  value={locationNameInput}
+                  onChange={(e) => setLocationNameInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      void handleSaveLocationPreset();
+                    }
+                  }}
+                  placeholder="Save location name (e.g. Obsidian Crypt)"
+                  className="flex-1 min-w-0 rounded border border-[#4a3a27] bg-[#0e0c0b] px-2 py-1 text-[11px] text-[#f5ebd6] placeholder:text-[#6e614e] focus:outline-none focus:border-amber-400"
+                />
+                <button
+                  type="button"
+                  data-testid="forge-save-location-btn"
+                  disabled={aiPortraitBusy !== null}
+                  onClick={() => void handleSaveLocationPreset()}
+                  title="Save current portrait/background as reusable named location"
+                  className="px-2.5 py-1 rounded border border-amber-500/70 bg-gradient-to-b from-[#453118] to-[#261a0c] hover:border-amber-300 disabled:opacity-55 text-[10px] font-display font-bold tracking-wider text-amber-100 inline-flex items-center gap-1 cursor-pointer shrink-0"
+                >
+                  <BookmarkPlus className="w-3 h-3 text-amber-300" />
+                  <span>SAVE LOC</span>
+                </button>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <select
+                  aria-label="Load Location Preset"
+                  data-testid="forge-load-location-select"
+                  value={selectedLocationId}
+                  onChange={(e) => handleApplyLocationPreset(e.target.value)}
+                  className="flex-1 min-w-0 rounded border border-[#4a3a27] bg-[#0e0c0b] px-2 py-1 text-[11px] text-[#f5ebd6] focus:outline-none focus:border-amber-400 cursor-pointer"
+                >
+                  <option value="" className="bg-[#151210]">
+                    — Choose a saved named location —
+                  </option>
+                  {locationPresets.map((loc) => (
+                    <option key={loc.id} value={loc.id} className="bg-[#151210] text-[#f5ebd6]">
+                      {loc.name}
+                      {loc.sourceCardName ? ` (${loc.sourceCardName})` : ''}
+                    </option>
+                  ))}
+                </select>
+
+                {selectedLocationId && (
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteLocationPreset(selectedLocationId)}
+                    aria-label="Delete selected location preset"
+                    title="Delete selected location preset"
+                    className="p-1.5 rounded border border-rose-500/60 bg-rose-950/60 hover:bg-rose-900/80 text-rose-200 cursor-pointer shrink-0"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </button>
+                )}
+
+                {selectedLocationId && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setSelectedLocationId('');
+                      setLocationNotice(null);
+                    }}
+                    aria-label="Clear selected location preset"
+                    title="Clear location selection"
+                    className="p-1.5 rounded border border-[#4a3a27] bg-[#1a1511] hover:border-amber-400 text-[#d8c7ab] cursor-pointer shrink-0"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
+
+              {locationPresets.length > 0 && (
+                <div className="grid grid-cols-2 gap-1.5 max-h-36 overflow-y-auto forge-gallery-scroll pr-0.5">
+                  {locationPresets.map((loc) => {
+                    const isActive = selectedLocationId === loc.id;
+                    const locSrc =
+                      (loc.artCacheKey && effectiveCachedArtMap[loc.artCacheKey]) ||
+                      loc.customArtUrl;
+                    return (
+                      <div
+                        key={loc.id}
+                        className={`rounded-md border p-1.5 flex items-center gap-1.5 transition-colors ${
+                          isActive
+                            ? 'border-amber-400 bg-[#2a2013]'
+                            : 'border-[#3a2d1f] bg-[#0e0b09] hover:border-amber-400/60'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => handleApplyLocationPreset(loc.id)}
+                          className="flex items-center gap-1.5 min-w-0 flex-1 text-left cursor-pointer"
+                          title={`Apply location "${loc.name}"`}
+                        >
+                          <div className="w-7 h-9 rounded overflow-hidden border border-amber-500/40 bg-[#08090c] shrink-0">
+                            <FantasyArt
+                              artKey={loc.artKey}
+                              customArtUrl={locSrc}
+                              cachedArtMap={effectiveCachedArtMap}
+                              alt={loc.name}
+                            />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="font-display text-[9.5px] font-bold text-amber-100 truncate">
+                              {loc.name}
+                            </div>
+                            <div className="text-[8.5px] text-[#9b8c76] truncate">
+                              {loc.sourceCardName || 'Location'}
+                            </div>
+                          </div>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteLocationPreset(loc.id)}
+                          aria-label={`Delete location ${loc.name}`}
+                          className="p-1 rounded text-[#9a8670] hover:text-rose-300 cursor-pointer shrink-0"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {locationNotice && (
+                <div className="text-[9.5px] font-semibold text-amber-300">{locationNotice}</div>
+              )}
+            </div>
           </div>
 
           {/* Per-Card Free Width & Height Size Control */}
@@ -7988,7 +8316,7 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
             {forgePreviewView === 'normal' && (
               <GameCard
                 card={previewCard}
-                cachedArtMap={cachedArtMap}
+                cachedArtMap={effectiveCachedArtMap}
                 socketLayout="none"
                 compact
                 previewHalo
@@ -7999,7 +8327,7 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
             {forgePreviewView === 'hand' && (
               <BattleCardTile
                 card={previewCard}
-                cachedArtMap={cachedArtMap}
+                cachedArtMap={effectiveCachedArtMap}
                 variant="hand"
                 namePlateWrap
                 clearPortraitPreview
@@ -8010,7 +8338,7 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
             {forgePreviewView === 'field' && (
               <div className="relative flex items-center justify-center rounded-xl border border-[#6a5233] bg-[#090b10] px-8 py-6 overflow-visible">
                 <img
-                  src={cachedArtMap['bg-arena'] || BUNDLED_ART_URLS.arenaBg}
+                  src={effectiveCachedArtMap['bg-arena'] || BUNDLED_ART_URLS.arenaBg}
                   alt=""
                   aria-hidden="true"
                   className="absolute inset-0 w-full h-full object-cover opacity-70 rounded-xl"
@@ -8026,7 +8354,7 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
                 <div className="relative z-10">
                   <BattleCardTile
                     card={previewCard}
-                    cachedArtMap={cachedArtMap}
+                    cachedArtMap={effectiveCachedArtMap}
                     variant="board"
                     clearPortraitPreview
                     cardScale={1.65}
@@ -8141,14 +8469,18 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
       <FullCharactersPresetsModal
         open={presetsPreviewModalOpen}
         onClose={() => setPresetsPreviewModalOpen(false)}
-        cachedArtMap={cachedArtMap}
+        cachedArtMap={effectiveCachedArtMap}
         evolutionFamilies={evolutionFamilies}
         customForgedCards={customForgedCards}
         coreRosterCards={coreRosterCards}
         savedPresets={presets}
+        locationPresets={locationPresets}
         selectedPresetId={selectedPresetId}
+        selectedLocationId={selectedLocationId}
         onSelectPreset={handleApplyPreset}
+        onSelectLocationPreset={handleApplyLocationPreset}
         onDeleteSavedPreset={handleDeletePreset}
+        onDeleteLocationPreset={handleDeleteLocationPreset}
       />
     </div>
   );

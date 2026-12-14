@@ -8,12 +8,13 @@ import {
   ChevronsUpDown,
   Eye,
   Layers,
+  MapPin,
   Search,
   Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
-import type { CardData, ElementType, ForgePreset } from '../types/game';
+import type { CardData, ElementType, ForgePreset, LocationPreset } from '../types/game';
 import { FantasyArt } from './FantasyArt';
 import { GameCard } from './GameCard';
 import { getCardFrameSpec, getCardStyleSpec } from '../game/cardForgeStyles';
@@ -30,7 +31,7 @@ export interface EvolutionFamilyGroup {
   cards: CardData[];
 }
 
-type CategoryFilter = 'all' | 'evolution' | 'custom' | 'core' | 'saved';
+type CategoryFilter = 'all' | 'evolution' | 'custom' | 'core' | 'saved' | 'locations';
 
 interface FullCharactersPresetsModalProps {
   open: boolean;
@@ -40,9 +41,13 @@ interface FullCharactersPresetsModalProps {
   customForgedCards: CardData[];
   coreRosterCards: CardData[];
   savedPresets: ForgePreset[];
+  locationPresets?: LocationPreset[];
   selectedPresetId: string;
+  selectedLocationId?: string;
   onSelectPreset: (presetId: string) => void;
+  onSelectLocationPreset?: (locationId: string) => void;
   onDeleteSavedPreset?: (presetId: string) => void;
+  onDeleteLocationPreset?: (locationId: string) => void;
 }
 
 function forgePresetToPreviewCard(preset: ForgePreset): CardData {
@@ -107,9 +112,13 @@ export const FullCharactersPresetsModal: React.FC<FullCharactersPresetsModalProp
   customForgedCards,
   coreRosterCards,
   savedPresets,
+  locationPresets = [],
   selectedPresetId,
+  selectedLocationId = '',
   onSelectPreset,
+  onSelectLocationPreset,
   onDeleteSavedPreset,
+  onDeleteLocationPreset,
 }) => {
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<CategoryFilter>('all');
@@ -121,6 +130,7 @@ export const FullCharactersPresetsModal: React.FC<FullCharactersPresetsModalProp
     custom: true,
     core: true,
     saved: true,
+    locations: true,
   });
   const [previewTargetId, setPreviewTargetId] = useState<string>('');
 
@@ -217,6 +227,15 @@ export const FullCharactersPresetsModal: React.FC<FullCharactersPresetsModalProp
       return hay.includes(query);
     });
   }, [savedPresets, category, elementFilter, query]);
+
+  const filteredLocations = useMemo(() => {
+    if (category !== 'all' && category !== 'locations') return [];
+    return locationPresets.filter((loc) => {
+      if (!query) return true;
+      const hay = `${loc.name} ${loc.sourceCardName ?? ''} ${loc.artKey}`.toLowerCase();
+      return hay.includes(query);
+    });
+  }, [locationPresets, category, query]);
 
   const activePreview = useMemo<{
     presetId: string;
@@ -393,6 +412,7 @@ export const FullCharactersPresetsModal: React.FC<FullCharactersPresetsModalProp
                 { id: 'custom', label: `CUSTOM (${customForgedCards.length})` },
                 { id: 'core', label: `CORE (${coreRosterCards.length})` },
                 { id: 'saved', label: `SAVED (${savedPresets.length})` },
+                { id: 'locations', label: `LOCATIONS (${locationPresets.length})` },
               ] as const
             ).map((tab) => (
               <button
@@ -530,6 +550,103 @@ export const FullCharactersPresetsModal: React.FC<FullCharactersPresetsModalProp
                                 }}
                                 title="Move preset to Deleted Stuff"
                                 aria-label={`Delete preset ${preset.name}`}
+                                className="p-1.5 rounded border border-rose-500/50 bg-rose-950/60 hover:bg-rose-900/80 text-rose-200 cursor-pointer"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            )}
+
+            {/* 1b. Saved Locations Presets */}
+            {filteredLocations.length > 0 && (
+              <section className="rounded-xl border border-amber-500/45 bg-[#120f0b]/90 overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setSectionOpen((s) => ({ ...s, locations: !s.locations }));
+                  }}
+                  className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 bg-[#1a140d] border-b border-amber-700/35 text-left cursor-pointer"
+                >
+                  <div className="flex items-center gap-2">
+                    {sectionOpen.locations ? (
+                      <ChevronDown className="w-4 h-4 text-amber-300" />
+                    ) : (
+                      <ChevronRight className="w-4 h-4 text-amber-300" />
+                    )}
+                    <MapPin className="w-4 h-4 text-amber-300" />
+                    <span className="font-display text-xs font-extrabold tracking-wider text-amber-200">
+                      SAVED LOCATIONS PRESETS ({filteredLocations.length})
+                    </span>
+                  </div>
+                  <span className="text-[10px] text-amber-200/70">
+                    Apply clean background to any card
+                  </span>
+                </button>
+
+                {sectionOpen.locations && (
+                  <div className="p-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {filteredLocations.map((loc) => {
+                      const isActive = selectedLocationId === loc.id;
+                      const locArt =
+                        (loc.artCacheKey && cachedArtMap[loc.artCacheKey]) || loc.customArtUrl;
+                      return (
+                        <div
+                          key={loc.id}
+                          className={`rounded-lg border p-2 flex items-center gap-2.5 transition-all ${
+                            isActive
+                              ? 'border-amber-400 bg-[#281e12]'
+                              : 'border-[#4a3925] bg-[#0e0b09] hover:border-amber-400/70'
+                          }`}
+                        >
+                          <div className="w-11 h-14 rounded overflow-hidden border border-amber-400/40 bg-[#08090c] shrink-0">
+                            <FantasyArt
+                              artKey={loc.artKey}
+                              customArtUrl={locArt}
+                              cachedArtMap={cachedArtMap}
+                              alt={loc.name}
+                            />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="font-display text-xs font-bold text-amber-100 truncate">
+                              {loc.name}
+                            </div>
+                            <div className="text-[9.5px] text-[#9b8c76] truncate">
+                              {loc.sourceCardName
+                                ? `From ${loc.sourceCardName}`
+                                : 'Saved Location Scene'}
+                              {loc.erasePasses && loc.erasePasses > 0
+                                ? ` · ${loc.erasePasses} erase pass${loc.erasePasses > 1 ? 'es' : ''}`
+                                : ''}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            {onSelectLocationPreset && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  soundEngine.playClick();
+                                  onSelectLocationPreset(loc.id);
+                                  onClose();
+                                }}
+                                className="px-2.5 py-1 rounded border border-amber-400/70 bg-amber-900/60 hover:bg-amber-700 text-[10px] font-display font-bold tracking-wider text-amber-100 cursor-pointer"
+                              >
+                                APPLY
+                              </button>
+                            )}
+                            {onDeleteLocationPreset && (
+                              <button
+                                type="button"
+                                onClick={() => onDeleteLocationPreset(loc.id)}
+                                title="Delete location preset"
+                                aria-label={`Delete location ${loc.name}`}
                                 className="p-1.5 rounded border border-rose-500/50 bg-rose-950/60 hover:bg-rose-900/80 text-rose-200 cursor-pointer"
                               >
                                 <Trash2 className="w-3 h-3" />
@@ -937,9 +1054,10 @@ export const FullCharactersPresetsModal: React.FC<FullCharactersPresetsModalProp
             {filteredFamilies.length === 0 &&
               filteredCustom.length === 0 &&
               filteredCore.length === 0 &&
-              filteredSaved.length === 0 && (
+              filteredSaved.length === 0 &&
+              filteredLocations.length === 0 && (
                 <div className="rounded-xl border border-[#433322] bg-[#110e0b] py-14 text-center text-sm text-[#a89882]">
-                  No forged characters or presets match your filter. Clear search or switch category.
+                  No forged characters, locations, or presets match your filter. Clear search or switch category.
                 </div>
               )}
           </div>

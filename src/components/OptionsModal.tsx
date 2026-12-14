@@ -34,6 +34,10 @@ import {
   sanitizeSettings,
 } from '../game/cardLogic';
 import { soundEngine } from '../audio/soundEngine';
+import {
+  loadPersistedBattlefieldVfx,
+  savePersistedBattlefieldVfx,
+} from '../game/battlefieldVfxExtractY';
 import { AdvancedOptionsPanel } from './AdvancedOptionsPanel';
 
 const FadeSlider: React.FC<{
@@ -389,6 +393,34 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
     }
   };
 
+  const handleExportAllSettings = () => {
+    try {
+      const dateStr = new Date().toISOString().slice(0, 10);
+      const payload = {
+        format: 'abyssal-legends-settings',
+        version: 2,
+        exportedAt: new Date().toISOString(),
+        settings,
+        battlefieldVfx: loadPersistedBattlefieldVfx(),
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `abyssal-legends-all-settings-${dateStr}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      soundEngine.playClick();
+      setBackupError(null);
+      setBackupMessage('All settings exported to JSON (audio, display, graphics, arena & VFX).');
+    } catch {
+      setBackupMessage(null);
+      setBackupError('Could not export settings.');
+    }
+  };
+
   const handleExportAllData = () => {
     if (selectedCategoryCount === 0) {
       setBackupMessage(null);
@@ -400,9 +432,10 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
         ? onExportBackup(selectedBackupCategories)
         : {
             format: 'abyssal-legends-settings',
-            version: 1,
+            version: 2,
             exportedAt: new Date().toISOString(),
             settings,
+            battlefieldVfx: loadPersistedBattlefieldVfx(),
           };
       const dateStr = new Date().toISOString().slice(0, 10);
       const isFull = selectedCategoryCount === BACKUP_CATEGORY_OPTIONS.length;
@@ -437,21 +470,26 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
     event.target.value = '';
     if (!file) return;
 
-    if (selectedCategoryCount === 0) {
-      setBackupMessage(null);
-      setBackupError('Check at least one category before importing a backup file.');
-      return;
-    }
-
     setIsBackupBusy(true);
     const reader = new FileReader();
     reader.onload = async () => {
       try {
         const parsed = JSON.parse(String(reader.result)) as unknown;
+        const isStandaloneSettings =
+          Boolean(parsed && typeof parsed === 'object' && (parsed as { format?: string }).format === 'abyssal-legends-settings');
+        if (!isStandaloneSettings && selectedCategoryCount === 0) {
+          setBackupMessage(null);
+          setBackupError('Check at least one category before importing a backup file.');
+          return;
+        }
+        const effectiveSelection = isStandaloneSettings
+          ? { ...selectedBackupCategories, settings: true }
+          : selectedBackupCategories;
+
         if (onImportBackup) {
           const { importedCategories, availableCategories } = await onImportBackup(
             parsed,
-            selectedBackupCategories
+            effectiveSelection
           );
           if (importedCategories.length === 0) {
             const availNames = availableCategories
@@ -476,16 +514,19 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
             setBackupMessage(`Imported: ${importedNames}.`);
           }
         } else {
-          const legacy = parsed as { format?: string; settings?: unknown };
+          const legacy = parsed as { format?: string; settings?: unknown; battlefieldVfx?: unknown };
           if (legacy.format !== 'abyssal-legends-settings' || legacy.settings === undefined) {
             throw new Error('Invalid backup format');
           }
           const restored = sanitizeSettings(legacy.settings);
           soundEngine.setVolume(restored.soundVolume);
           onUpdateSettings(restored);
+          if (legacy.battlefieldVfx && typeof legacy.battlefieldVfx === 'object') {
+            savePersistedBattlefieldVfx(legacy.battlefieldVfx as Parameters<typeof savePersistedBattlefieldVfx>[0]);
+          }
           soundEngine.playClick();
           setBackupError(null);
-          setBackupMessage('Settings imported successfully.');
+          setBackupMessage('All settings imported successfully.');
         }
       } catch {
         setBackupMessage(null);
@@ -2647,6 +2688,16 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
                 })}
               </div>
 
+              <button
+                type="button"
+                data-testid="export-all-settings-store-button"
+                onClick={handleExportAllSettings}
+                className="w-full py-2 px-3 rounded-md border border-amber-400/65 bg-gradient-to-b from-[#3f2c16] to-[#23170b] hover:brightness-110 flex items-center justify-center gap-1.5 font-display text-[10.5px] font-bold tracking-wider text-amber-100 cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5 text-amber-300" />
+                EXPORT ALL SETTINGS (.JSON)
+              </button>
+
               <div className="grid grid-cols-2 gap-2 pt-1">
                 <button
                   type="button"
@@ -2659,7 +2710,7 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
                 </button>
                 <button
                   type="button"
-                  disabled={isBackupBusy || selectedCategoryCount === 0}
+                  disabled={isBackupBusy}
                   onClick={() => importInputRef.current?.click()}
                   className="btn-bronze-stone py-2.5 px-2 rounded-md flex items-center justify-center gap-1.5 font-display text-[10.5px] font-bold tracking-wider text-[#f3ead8] cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                 >
@@ -2694,22 +2745,32 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
         )}
 
         {/* Bottom Buttons */}
-        <div className="mt-5 flex justify-center gap-3">
+        <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
           <button
             type="button"
             onClick={() => {
               soundEngine.playClick();
               onClose();
             }}
-            className="btn-bronze-stone px-8 py-2 rounded-md font-display text-sm font-bold tracking-widest text-[#f3ead8] cursor-pointer"
+            className="btn-bronze-stone px-6 py-2 rounded-md font-display text-xs sm:text-sm font-bold tracking-widest text-[#f3ead8] cursor-pointer"
           >
             BACK
           </button>
           <button
             type="button"
+            data-testid="export-all-settings-button"
+            onClick={handleExportAllSettings}
+            aria-label="Export all settings to JSON"
+            className="btn-bronze-gold px-4 py-2 rounded-md flex items-center gap-1.5 font-display text-xs font-bold tracking-wider text-amber-100 cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5 text-amber-300" />
+            EXPORT ALL SETTINGS
+          </button>
+          <button
+            type="button"
             onClick={handleResetAll}
             aria-label="Reset all settings to default"
-            className="btn-bronze-crimson px-6 py-2 rounded-md font-display text-sm font-bold tracking-widest text-[#f3ead8] cursor-pointer"
+            className="btn-bronze-crimson px-5 py-2 rounded-md font-display text-xs sm:text-sm font-bold tracking-widest text-[#f3ead8] cursor-pointer"
           >
             RESET ALL
           </button>

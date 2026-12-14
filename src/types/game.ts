@@ -2664,6 +2664,20 @@ export interface ForgePreset {
   createdAt: number;
 }
 
+export interface LocationPreset {
+  id: string;
+  name: string;
+  artKey: ArtPresetKey;
+  customArtUrl?: string;
+  artCacheKey?: string;
+  artScale?: number;
+  artPanX?: number;
+  artPanY?: number;
+  sourceCardName?: string;
+  erasePasses?: number;
+  createdAt: number;
+}
+
 export interface StatusState {
   burn: number; // damage per turn tick
   burnTurns: number; // remaining burn turns
@@ -3221,10 +3235,12 @@ export interface FullGameBackupFile {
   exportedAt: string;
   categories: BackupCategoryId[];
   settings?: GameSettings;
+  battlefieldVfx?: BattlefieldVfxConfigMap;
   battleDecks?: BattleDecksState;
   chosenHeroIds?: string[];
   cards?: CardData[];
   forgePresets?: ForgePreset[];
+  locationPresets?: LocationPreset[];
   abilityPresets?: CharacterAbilityPreset[];
   deletedSeedIds?: string[];
   targetImpacts?: TargetImpactsMap;
