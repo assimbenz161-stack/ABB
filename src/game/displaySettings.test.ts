@@ -5,6 +5,7 @@ import {
   cardDisplaySettingsFromSettings,
   isRarityEffectButtonDisabled,
   shouldShowCardSubtitle,
+  shouldShowHandCardName,
 } from './displaySettings';
 import { DEFAULT_SETTINGS, sanitizeSettings } from './cardLogic';
 
@@ -14,10 +15,16 @@ test('cardDisplaySettingsFromSettings defaults to showing subtitles with rarity 
   assert.deepEqual(
     cardDisplaySettingsFromSettings({
       disableSubtitleInHand: true,
+      disableNameInHand: true,
       disableSubtitleInField: true,
       disableRarityEffectButton: true,
     }),
-    { disableSubtitleInHand: true, disableSubtitleInField: true, disableRarityEffectButton: true }
+    {
+      disableSubtitleInHand: true,
+      disableNameInHand: true,
+      disableSubtitleInField: true,
+      disableRarityEffectButton: true,
+    }
   );
 });
 
@@ -45,19 +52,30 @@ test('isRarityEffectButtonDisabled reflects the toggle', () => {
   assert.equal(isRarityEffectButtonDisabled(undefined), false);
 });
 
+test('shouldShowHandCardName reflects disableNameInHand (name text in hand)', () => {
+  assert.equal(shouldShowHandCardName({ disableNameInHand: true }), false);
+  assert.equal(shouldShowHandCardName({ disableNameInHand: false }), true);
+  assert.equal(shouldShowHandCardName(undefined), true);
+  assert.equal(shouldShowHandCardName({}), true);
+});
+
 test('sanitizeSettings defaults and preserves the new display toggles; card-display section starts open', () => {
   const fresh = sanitizeSettings({});
   assert.equal(fresh.disableSubtitleInHand, false);
+  assert.equal(fresh.disableNameInHand, false);
   assert.equal(fresh.disableSubtitleInField, false);
   assert.equal(fresh.disableRarityEffectButton, false);
   assert.equal(DEFAULT_SETTINGS.disableSubtitleInHand, false);
+  assert.equal(DEFAULT_SETTINGS.disableNameInHand, false);
   assert.equal(DEFAULT_SETTINGS.optionsSectionsOpen['card-display'], true);
 
   const restored = sanitizeSettings({
     disableSubtitleInHand: true,
+    disableNameInHand: true,
     disableRarityEffectButton: true,
   });
   assert.equal(restored.disableSubtitleInHand, true);
+  assert.equal(restored.disableNameInHand, true);
   assert.equal(restored.disableSubtitleInField, false);
   assert.equal(restored.disableRarityEffectButton, true);
 });

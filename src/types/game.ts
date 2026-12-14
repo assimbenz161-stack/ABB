@@ -2923,6 +2923,8 @@ export interface GameSettings {
   heroesNeverDieScope?: 'player' | 'both';
   /** When true, the card subtitle text (classification line + subtitle pill) is hidden on HAND cards. Default false. */
   disableSubtitleInHand?: boolean;
+  /** When true, the card NAME text (e.g. "TERRABANE LV1" printed over the artwork) is hidden on HAND cards. Default false. */
+  disableNameInHand?: boolean;
   /** When true, the card subtitle text is hidden on FIELD cards (and field previews). Default false. */
   disableSubtitleInField?: boolean;
   /**

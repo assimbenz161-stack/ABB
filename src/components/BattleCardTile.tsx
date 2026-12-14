@@ -56,6 +56,7 @@ import { useCardDisplaySettings } from './CardDisplaySettingsContext';
 import {
   isRarityEffectButtonDisabled,
   shouldShowCardSubtitle,
+  shouldShowHandCardName,
   type CardSubtitleContext,
 } from '../game/displaySettings';
 
@@ -374,6 +375,7 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
   const subtitleContext: CardSubtitleContext =
     variant === 'hand' ? 'hand' : isOnField || variant === 'board' ? 'field' : 'preview';
   const showSubtitle = shouldShowCardSubtitle(displaySettings, subtitleContext);
+  const showHandCardName = shouldShowHandCardName(displaySettings);
   const handleToggleEffectGuarded = () => {
     if (rarityEffectDisabled) return;
     handleToggleEffectGuarded();
@@ -522,6 +524,8 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
   const showCursorAgain = () => document.body.classList.remove('abyssal-card-grabbing');
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    // Clear forge/studio previews stay pixel-stable: no 3D tilt resampling of the portrait.
+    if (clearPortraitPreview) return;
     const rect = e.currentTarget.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
     const px = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
@@ -1624,7 +1628,7 @@ export const BattleCardTile: React.FC<BattleCardTileProps> = ({
           {/* Top-left Element Emblem & top-right Power Orb rendered outside inner frame so neither shifts the other */}
 
           {/* Compact always-visible name plate for hand cards */}
-          {!isOnField && (
+          {!isOnField && showHandCardName && (
             <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 px-1 pb-0.5 bg-gradient-to-t from-[#0b0d12]/85 to-transparent">
               <div
                 className={`${

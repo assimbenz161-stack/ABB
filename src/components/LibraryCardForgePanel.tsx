@@ -7992,6 +7992,7 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
                 socketLayout="none"
                 compact
                 previewHalo
+                enableTilt={false}
                 showPowerLabel={getCardStyleSpec(cardStyle).layout === 'crest-bar'}
               />
             )}

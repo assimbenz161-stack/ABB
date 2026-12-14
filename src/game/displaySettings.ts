@@ -3,18 +3,21 @@ import type { GameSettings } from '../types/game';
 /**
  * Card-display toggles derived from GameSettings (Options → Card Text & Effect Button).
  * - disableSubtitleInHand: hide subtitle text on cards in hand
+ * - disableNameInHand: hide the card name text (e.g. "TERRABANE LV1") on hand cards
  * - disableSubtitleInField: hide subtitle text on cards on the field
  * - disableRarityEffectButton: rarity/crest button no longer toggles the effect
  *   overlay anywhere (hand, field, small/normal/big previews)
  */
 export interface CardDisplaySettings {
   disableSubtitleInHand: boolean;
+  disableNameInHand: boolean;
   disableSubtitleInField: boolean;
   disableRarityEffectButton: boolean;
 }
 
 export const DEFAULT_CARD_DISPLAY_SETTINGS: CardDisplaySettings = {
   disableSubtitleInHand: false,
+  disableNameInHand: false,
   disableSubtitleInField: false,
   disableRarityEffectButton: false,
 };
@@ -24,6 +27,7 @@ export function cardDisplaySettingsFromSettings(
 ): CardDisplaySettings {
   return {
     disableSubtitleInHand: Boolean(settings?.disableSubtitleInHand),
+    disableNameInHand: Boolean(settings?.disableNameInHand),
     disableSubtitleInField: Boolean(settings?.disableSubtitleInField),
     disableRarityEffectButton: Boolean(settings?.disableRarityEffectButton),
   };
@@ -45,6 +49,13 @@ export function shouldShowCardSubtitle(
   if (context === 'hand') return !settings?.disableSubtitleInHand;
   if (context === 'field') return !settings?.disableSubtitleInField;
   return !(settings?.disableSubtitleInHand && settings?.disableSubtitleInField);
+}
+
+/** Hand cards only: hide the always-visible name plate printed over the artwork. */
+export function shouldShowHandCardName(
+  settings: Partial<CardDisplaySettings> | null | undefined
+): boolean {
+  return !settings?.disableNameInHand;
 }
 
 export function isRarityEffectButtonDisabled(

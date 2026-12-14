@@ -1771,6 +1771,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   heroesNeverDie: false,
   heroesNeverDieScope: 'player',
   disableSubtitleInHand: false,
+  disableNameInHand: false,
   disableSubtitleInField: false,
   disableRarityEffectButton: false,
   optionsSectionsOpen: { ...DEFAULT_OPTIONS_SECTIONS_OPEN },
@@ -1908,6 +1909,7 @@ export function sanitizeSettings(input: unknown): GameSettings {
       heroesNeverDieScope:
         parsed.heroesNeverDieScope === 'both' ? 'both' : 'player',
       disableSubtitleInHand: Boolean(parsed.disableSubtitleInHand),
+      disableNameInHand: Boolean(parsed.disableNameInHand),
       disableSubtitleInField: Boolean(parsed.disableSubtitleInField),
       disableRarityEffectButton: Boolean(parsed.disableRarityEffectButton),
       optionsSectionsOpen: loadOptionsSectionsOpen(parsed.optionsSectionsOpen),

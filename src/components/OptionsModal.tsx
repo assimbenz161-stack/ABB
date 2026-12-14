@@ -108,7 +108,7 @@ export const OPTIONS_SECTION_INDEX: { id: string; title: string; category: strin
   { id: 'battle-field-sizes', title: 'BATTLE FIELD SIZES', category: 'cat-display', keywords: 'battle field sizes scale slot hero monster hand deck graveyard gap subtitle' },
   { id: 'card-preview-timing', title: 'CARD PREVIEW TIMING', category: 'cat-display', keywords: 'card preview timing hover long hover normal preview right click big preview appear disappear fade subtitle rarity' },
   { id: 'fade-options', title: 'FADE OPTIONS', category: 'cat-display', keywords: 'fade preview hand field timing opacity' },
-  { id: 'card-display', title: 'CARD TEXT & EFFECT BUTTON', category: 'cat-display', keywords: 'card text subtitle disable subtitle hide subtitle hand field rarity gem crest effect button overlay' },
+  { id: 'card-display', title: 'CARD TEXT & EFFECT BUTTON', category: 'cat-display', keywords: 'card text subtitle disable subtitle hide subtitle name hand field rarity gem crest effect button overlay terrabane text' },
   { id: 'explain-banner', title: 'EXPLAIN BANNER & SCROLL WHEEL', category: 'cat-display', keywords: 'explain banner scroll wheel wheel side shape nameplate hover banner text' },
   { id: 'speed-draw-card', title: 'SPEED DRAW CARD', category: 'cat-speed', keywords: 'speed draw card hand spread timing animation' },
   { id: 'ai-control-speed', title: 'AI CONTROL SPEED', category: 'cat-speed', keywords: 'ai control speed delay summon attack turn enemy' },
@@ -1636,6 +1636,11 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
                   key: 'disableSubtitleInHand',
                   label: 'DISABLE SUBTITLE — IN HAND',
                   desc: 'Hide the subtitle text on cards in your hand (and hand-origin previews).',
+                },
+                {
+                  key: 'disableNameInHand',
+                  label: 'DISABLE TEXT — IN HAND',
+                  desc: 'Hide the card name text printed over the artwork in your hand (e.g. “TERRABANE LV1”) — hand cards and hand-origin previews only; field cards keep their name.',
                 },
                 {
                   key: 'disableSubtitleInField',
