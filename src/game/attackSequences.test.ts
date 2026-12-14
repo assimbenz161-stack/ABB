@@ -1,0 +1,559 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import {
+  BUILTIN_EXTRACT_Y_PRESETS,
+  CARD_ATTACK_SEQUENCE_OPTIONS,
+  CARD_SUMMON_SEQUENCE_OPTIONS,
+  DEFAULT_CARD_SUMMON_SMOOTHNESS,
+  EXTRACT_Y_PRESETS_STORAGE_KEY,
+  MALAKOR_ATTACK_EXAMPLES,
+  MALAKOR_ATTACK_GIF_URL,
+  MALAKOR_ATTACK_RGBA_SHEET_URL,
+  MALAKOR_ATTACK_SHEET_URL,
+  MALAKOR_ATTACK_STAGES,
+  MALAKOR_SUMMON_GIF_URL,
+  MALAKOR_SUMMON_RGBA_SHEET_URL,
+  MALAKOR_SUMMON_SHEET_URL,
+  MALAKOR_SUMMON_STAGES,
+  SUMMON_EXTRACT_Y_PRESETS,
+  TERRABANE_ATTACK_GIF_URL,
+  TERRABANE_ATTACK_RGBA_SHEET_URL,
+  TERRABANE_ATTACK_SHEET_URL,
+  TERRABANE_ATTACK_STAGES,
+  TERRABANE_SUMMON_GIF_URL,
+  TERRABANE_SUMMON_RGBA_SHEET_URL,
+  TERRABANE_SUMMON_SHEET_URL,
+  TERRABANE_LVL2_ATTACK_SEQUENCE_IDS,
+  TERRABANE_LVL2_BASALT_CLEAVE_ID,
+  TERRABANE_LVL2_MONOLITH_QUAKE_ID,
+  TERRABANE_SUMMON_STAGES,
+  abilitySequenceIdsForCard,
+  attackSequenceIdsForCard,
+  attackSequenceOptionsForCard,
+  buildMalakorDefaultExtractYCard,
+  buildTerrabaneDefaultExtractYCard,
+  summonSequenceIdsForCard,
+  cardAttackSequenceSpec,
+  cardSummonSequenceSpec,
+  clampAttackSmoothness,
+  clampAttackSpeed,
+  isTerrabaneLvl2AttackId,
+  defaultAttackSequenceForCard,
+  defaultSummonSequenceForCard,
+  deleteExtractYPreset,
+  loadExtractYPresets,
+  resolveCardAttackPlayback,
+  resolveCardAttackSequenceId,
+  ABILITY_EXTRACT_Y_PRESETS,
+  CARD_ABILITY_SEQUENCE_OPTIONS,
+  DEFAULT_CARD_ABILITY_SMOOTHNESS,
+  TERRABANE_ABILITY_DRAW_GIF_URL,
+  TERRABANE_ABILITY_DRAW_RGBA_SHEET_URL,
+  TERRABANE_ABILITY_DRAW_SHEET_URL,
+  TERRABANE_ABILITY_DRAW_STAGES,
+  cardAbilitySequenceSpec,
+  defaultAbilitySequenceForCard,
+  resolveCardAbilityPlayback,
+  resolveCardAbilitySequenceId,
+  resolveCardSummonPlayback,
+  resolveCardSummonSequenceId,
+  saveExtractYPreset,
+} from './attackSequences';
+import { SEED_CARDS } from '../data/seedCards';
+
+test('Terrabane attack WebP loop, RGBA strip, and 6-frame sheet assets exist in public assets', () => {
+  assert.equal(TERRABANE_ATTACK_GIF_URL, '/assets/aistudio/terrabane_hammer_strike_clean.webp');
+  assert.equal(TERRABANE_ATTACK_RGBA_SHEET_URL, '/assets/aistudio/terrabane_hammer_strike_rgba_sheet.webp');
+  assert.equal(TERRABANE_ATTACK_SHEET_URL, '/assets/aistudio/image_158a0444.png');
+
+  const gifPath = path.join(process.cwd(), 'public', TERRABANE_ATTACK_GIF_URL);
+  const rgbaSheetPath = path.join(process.cwd(), 'public', TERRABANE_ATTACK_RGBA_SHEET_URL);
+  const sheetPath = path.join(process.cwd(), 'public', TERRABANE_ATTACK_SHEET_URL);
+  assert.ok(fs.existsSync(gifPath), `Missing clean WebP file at ${gifPath}`);
+  assert.ok(fs.existsSync(rgbaSheetPath), `Missing RGBA WebP sheet file at ${rgbaSheetPath}`);
+  assert.ok(fs.existsSync(sheetPath), `Missing sheet PNG at ${sheetPath}`);
+});
+
+test('Malakor v1 attack WebP loop, RGBA strip, sheet assets, and all 3 Movie examples exist in public assets', () => {
+  assert.equal(MALAKOR_ATTACK_GIF_URL, '/assets/aistudio/malakor_twin_maul_clean.webp');
+  assert.equal(MALAKOR_ATTACK_RGBA_SHEET_URL, '/assets/aistudio/malakor_twin_maul_rgba_sheet.webp');
+  assert.equal(MALAKOR_ATTACK_SHEET_URL, '/assets/aistudio/malakor_twin_maul_sheet.jpg');
+  assert.equal(MALAKOR_ATTACK_EXAMPLES.length, 3);
+
+  for (const example of MALAKOR_ATTACK_EXAMPLES) {
+    assert.equal(example.stageTitles.length, 6);
+    const gifPath = path.join(process.cwd(), 'public', example.gifUrl);
+    const rgbaPath = path.join(process.cwd(), 'public', example.rgbaStripUrl);
+    const sheetPath = path.join(process.cwd(), 'public', example.sheetUrl);
+    assert.ok(fs.existsSync(gifPath), `Missing Malakor example GIF at ${gifPath}`);
+    assert.ok(fs.existsSync(rgbaPath), `Missing Malakor example RGBA strip at ${rgbaPath}`);
+    assert.ok(fs.existsSync(sheetPath), `Missing Malakor example sheet at ${sheetPath}`);
+  }
+});
+
+test('TERRABANE_ATTACK_STAGES and MALAKOR_ATTACK_STAGES expose 6 labeled frames with valid coords', () => {
+  assert.equal(TERRABANE_ATTACK_STAGES.length, 6);
+  const expectedTitles = [
+    'INITIAL STANCE',
+    'HAMMER RAISE',
+    'POWERFUL SWING',
+    'HEAVY STRIKE',
+    'STONE SHOCKWAVE',
+    'RECOVERY STANCE',
+  ];
+  TERRABANE_ATTACK_STAGES.forEach((stage, index) => {
+    assert.equal(stage.stageNumber, index + 1);
+    assert.equal(stage.frameLabel, `FRAME ${index + 1}`);
+    assert.equal(stage.stageTitle, expectedTitles[index]);
+    assert.ok(stage.bgSize.length > 0);
+    assert.ok(stage.bgPosition.length > 0);
+    assert.ok(stage.rgbaStripPosition.length > 0);
+  });
+
+  assert.equal(MALAKOR_ATTACK_STAGES.length, 6);
+  MALAKOR_ATTACK_STAGES.forEach((stage, index) => {
+    assert.equal(stage.stageNumber, index + 1);
+    assert.equal(stage.frameLabel, `FRAME ${index + 1}`);
+    assert.ok(stage.stageTitle.length > 0);
+    assert.ok(stage.bgSize.length > 0);
+    assert.ok(stage.bgPosition.length > 0);
+    assert.ok(stage.rgbaStripPosition.length > 0);
+  });
+});
+
+test('resolveCardAttackSequenceId enables Terrabane Lv1-Lv6 and Malakor v1 by default and respects overrides', () => {
+  for (let lvl = 1; lvl <= 6; lvl++) {
+    const terrabane = SEED_CARDS.find((c) => c.id === `card-terrabane-lvl${lvl}`)!;
+    assert.ok(terrabane, `SEED_CARDS should include card-terrabane-lvl${lvl}`);
+    const expectedSeq =
+      lvl === 1 ? 'terrabane-hammer-strike' : TERRABANE_LVL2_MONOLITH_QUAKE_ID;
+    assert.equal(terrabane.attackSequence, expectedSeq);
+    assert.equal(defaultAttackSequenceForCard(terrabane), expectedSeq);
+    assert.equal(resolveCardAttackSequenceId(terrabane), expectedSeq);
+  }
+
+  // Malakor LVL 1 (v1) defaults to malakor-caldera-strike while LVL 2+ stays 'none'
+  const malakor1 = SEED_CARDS.find((c) => c.id === 'card-malakor-lvl1')!;
+  assert.ok(malakor1, 'SEED_CARDS should include card-malakor-lvl1');
+  assert.equal(malakor1.attackSequence, 'malakor-caldera-strike');
+  assert.equal(defaultAttackSequenceForCard(malakor1), 'malakor-caldera-strike');
+  assert.equal(resolveCardAttackSequenceId(malakor1), 'malakor-caldera-strike');
+  assert.equal(resolveCardAttackSequenceId({ id: 'card-malakor-lvl1' }), 'malakor-caldera-strike');
+  assert.equal(resolveCardAttackSequenceId({ id: 'custom-m', artKey: 'malakor-lvl1' }), 'malakor-caldera-strike');
+  assert.equal(resolveCardAttackSequenceId({ id: 'card-malakor-lvl2' }), 'none');
+
+  // Legacy saved Terrabane without attackSequence property or custom Terrabane still defaults to the hammer strike
+  assert.equal(resolveCardAttackSequenceId({ id: 'card-terrabane-lvl1' }), 'terrabane-hammer-strike');
+  assert.equal(resolveCardAttackSequenceId({ id: 'card-terrabane-lvl4' }), TERRABANE_LVL2_MONOLITH_QUAKE_ID);
+  assert.equal(resolveCardAttackSequenceId({ id: 'custom-1', artKey: 'terrabane-lvl2' }), TERRABANE_LVL2_MONOLITH_QUAKE_ID);
+
+  // Explicit 'none' disables it
+  assert.equal(
+    resolveCardAttackSequenceId({ id: 'card-terrabane-lvl1', attackSequence: 'none' }),
+    'none'
+  );
+  assert.equal(
+    resolveCardAttackSequenceId({ id: 'card-malakor-lvl1', attackSequence: 'none' }),
+    'none'
+  );
+
+  // Other cards default to 'none' unless assigned
+  assert.equal(resolveCardAttackSequenceId({ id: 'card-frost-wraith' }), 'none');
+  assert.equal(
+    resolveCardAttackSequenceId({
+      id: 'card-frost-wraith',
+      attackSequence: 'terrabane-hammer-strike',
+    }),
+    'terrabane-hammer-strike'
+  );
+  assert.equal(
+    resolveCardAttackSequenceId({
+      id: 'custom-anim',
+      attackSequence: 'custom-movie-gif',
+    }),
+    'custom-movie-gif'
+  );
+});
+
+test('per-character sequence option helpers scope strike arts to the chosen character', () => {
+  const terrabane1 = SEED_CARDS.find((c) => c.id === 'card-terrabane-lvl1')!;
+  const terrabane2 = SEED_CARDS.find((c) => c.id === 'card-terrabane-lvl2')!;
+  const malakor1 = SEED_CARDS.find((c) => c.id === 'card-malakor-lvl1')!;
+
+  // Terrabane LVL 1 sees only its hammer (never Malakor caldera), LVL 2 sees Quake+Cleave.
+  assert.deepEqual(attackSequenceIdsForCard(terrabane1), ['none', 'terrabane-hammer-strike']);
+  assert.deepEqual(attackSequenceIdsForCard(terrabane2), [
+    'none',
+    TERRABANE_LVL2_MONOLITH_QUAKE_ID,
+    TERRABANE_LVL2_BASALT_CLEAVE_ID,
+  ]);
+  assert.deepEqual(attackSequenceIdsForCard(malakor1), ['none', 'malakor-caldera-strike']);
+  assert.ok(!attackSequenceOptionsForCard(terrabane1).some((o) => o.id === 'malakor-caldera-strike'));
+  assert.ok(!attackSequenceOptionsForCard(malakor1).some((o) => o.id === 'terrabane-hammer-strike'));
+
+  // Generic cards get none/custom only; an already-equipped cross sequence stays visible.
+  assert.deepEqual(attackSequenceIdsForCard({ id: 'card-frost-wraith' }), ['none']);
+  assert.deepEqual(
+    attackSequenceIdsForCard({ id: 'card-frost-wraith', attackSequence: 'terrabane-hammer-strike' }),
+    ['none', 'terrabane-hammer-strike']
+  );
+
+  // Summon/ability channels are likewise character-scoped.
+  assert.deepEqual(summonSequenceIdsForCard(terrabane1), ['none', 'terrabane-summon-rise']);
+  assert.deepEqual(summonSequenceIdsForCard(malakor1), ['none', 'malakor-summon-erupt']);
+  assert.deepEqual(summonSequenceIdsForCard({ id: 'card-frost-wraith' }), ['none']);
+  assert.deepEqual(abilitySequenceIdsForCard(terrabane2), ['none', 'terrabane-ability-draw']);
+  assert.deepEqual(abilitySequenceIdsForCard(malakor1), ['none']);
+});
+
+test('clampAttackSpeed and clampAttackSmoothness clamp values within safe bounds', () => {
+  assert.equal(clampAttackSpeed(undefined), 1.0);
+  assert.equal(clampAttackSpeed(0.1), 0.25);
+  assert.equal(clampAttackSpeed(5.0), 3.0);
+  assert.equal(clampAttackSpeed(1.75), 1.75);
+
+  assert.equal(clampAttackSmoothness(undefined), 70);
+  assert.equal(clampAttackSmoothness(-20), 0);
+  assert.equal(clampAttackSmoothness(150), 100);
+  assert.equal(clampAttackSmoothness(50), 50);
+});
+
+test('resolveCardAttackPlayback computes durations, Extract Y replacement, and custom framing for sequences and lunge', () => {
+  const terrabane = SEED_CARDS.find((c) => c.id === 'card-terrabane-lvl1')!;
+  const standardPlayback = resolveCardAttackPlayback(terrabane);
+  assert.equal(standardPlayback.sequenceId, 'terrabane-hammer-strike');
+  assert.equal(standardPlayback.durationMs, 1520);
+  assert.equal(standardPlayback.replacesStaticCard, true);
+
+  const malakor1 = SEED_CARDS.find((c) => c.id === 'card-malakor-lvl1')!;
+  const malakorPlayback = resolveCardAttackPlayback(malakor1);
+  assert.equal(malakorPlayback.sequenceId, 'malakor-caldera-strike');
+  assert.equal(malakorPlayback.durationMs, 1480);
+  assert.equal(malakorPlayback.replacesStaticCard, true);
+  assert.equal(malakorPlayback.boxWidthPct, 218);
+  assert.equal(malakorPlayback.boxHeightPct, 139);
+  assert.equal(malakorPlayback.gifUrl, MALAKOR_ATTACK_GIF_URL);
+  assert.equal(malakorPlayback.stripUrl, MALAKOR_ATTACK_RGBA_SHEET_URL);
+
+  // Scaled speed at 2.0x -> half duration (760ms)
+  const fastPlayback = resolveCardAttackPlayback({
+    ...terrabane,
+    attackSpeed: 2.0,
+    attackSmoothness: 80,
+  });
+  assert.equal(fastPlayback.durationMs, 760);
+  assert.equal(fastPlayback.smoothness, 80);
+
+  // Standard lunge card without sequence
+  const lungePlayback = resolveCardAttackPlayback({
+    id: 'generic-orc',
+    attackSpeed: 1.5,
+    attackSmoothness: 60,
+  });
+  assert.equal(lungePlayback.sequenceId, 'none');
+  assert.equal(lungePlayback.lungeDurationMs, Math.round(360 / 1.5));
+  assert.ok(lungePlayback.lungeEasing.length > 0);
+
+  // Custom Movie GIF sequence with Extract Y card-replacement & box alignment
+  const moviePlayback = resolveCardAttackPlayback({
+    id: 'custom-hero',
+    attackSequence: 'custom-movie-gif',
+    customAttackGifUrl: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
+    customAttackReplacesCard: true,
+    customAttackBoxWidthPct: 205,
+    customAttackBoxHeightPct: 129,
+    customAttackCenterLeftPct: 52.7,
+    customAttackCenterTopPct: 35.8,
+    attackSpeed: 1.0,
+  });
+  assert.equal(moviePlayback.sequenceId, 'custom-movie-gif');
+  assert.equal(moviePlayback.gifUrl, 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7');
+  assert.equal(moviePlayback.replacesStaticCard, true);
+  assert.equal(moviePlayback.boxWidthPct, 205);
+  assert.equal(moviePlayback.boxHeightPct, 129);
+  assert.equal(moviePlayback.centerLeftPct, '52.7%');
+  assert.equal(moviePlayback.centerTopPct, '35.8%');
+});
+
+test('cardAttackSequenceSpec returns complete spec with clean GIF and RGBA strip', () => {
+  assert.ok(CARD_ATTACK_SEQUENCE_OPTIONS.length >= 4);
+  const spec = cardAttackSequenceSpec('terrabane-hammer-strike');
+  assert.equal(spec.id, 'terrabane-hammer-strike');
+  assert.equal(spec.durationMs, 1520);
+  assert.equal(spec.gifUrl, TERRABANE_ATTACK_GIF_URL);
+  assert.equal(spec.sheetUrl, TERRABANE_ATTACK_SHEET_URL);
+  assert.equal(spec.rgbaStripUrl, TERRABANE_ATTACK_RGBA_SHEET_URL);
+  assert.equal(spec.stages.length, 6);
+
+  const malakorSpec = cardAttackSequenceSpec('malakor-caldera-strike');
+  assert.equal(malakorSpec.id, 'malakor-caldera-strike');
+  assert.equal(malakorSpec.durationMs, 1480);
+  assert.equal(malakorSpec.gifUrl, MALAKOR_ATTACK_GIF_URL);
+  assert.equal(malakorSpec.sheetUrl, MALAKOR_ATTACK_SHEET_URL);
+  assert.equal(malakorSpec.rgbaStripUrl, MALAKOR_ATTACK_RGBA_SHEET_URL);
+  assert.equal(malakorSpec.stages.length, 6);
+
+  const fallback = cardAttackSequenceSpec(undefined);
+  assert.equal(fallback.id, 'none');
+  assert.equal(fallback.gifUrl, null);
+});
+
+test('Terrabane LVL 2 exposes exactly two selectable Extract Y attacks (Quake default, Cleave alternate) preserving the static card', () => {
+  assert.deepEqual(TERRABANE_LVL2_ATTACK_SEQUENCE_IDS, [
+    TERRABANE_LVL2_MONOLITH_QUAKE_ID,
+    TERRABANE_LVL2_BASALT_CLEAVE_ID,
+  ]);
+  assert.ok(isTerrabaneLvl2AttackId(TERRABANE_LVL2_MONOLITH_QUAKE_ID));
+  assert.ok(isTerrabaneLvl2AttackId(TERRABANE_LVL2_BASALT_CLEAVE_ID));
+  assert.ok(!isTerrabaneLvl2AttackId('terrabane-hammer-strike'));
+  assert.ok(!isTerrabaneLvl2AttackId(undefined));
+
+  // Both new attacks are real selectable options (forge/tutorial surface), composites with no strip stages.
+  for (const id of TERRABANE_LVL2_ATTACK_SEQUENCE_IDS) {
+    const spec = cardAttackSequenceSpec(id);
+    assert.equal(spec.id, id);
+    assert.equal(spec.stages.length, 0);
+    assert.ok(spec.label.length > 0);
+    assert.ok(spec.subtitle.includes('Extract Y'));
+    assert.ok(spec.durationMs >= 800);
+    assert.ok(spec.rgbaStripUrl, `${id} needs a primary Extract Y texture`);
+    const texturePath = path.join(process.cwd(), 'public', spec.rgbaStripUrl!);
+    assert.ok(fs.existsSync(texturePath), `Missing LVL2 attack texture at ${texturePath}`);
+  }
+  assert.equal(cardAttackSequenceSpec(TERRABANE_LVL2_MONOLITH_QUAKE_ID).durationMs, 980);
+  assert.equal(cardAttackSequenceSpec(TERRABANE_LVL2_BASALT_CLEAVE_ID).durationMs, 1150);
+
+  // Legacy Fury Strike id is no longer a selectable option but still resolves (spec + card) to Attack A.
+  assert.ok(!CARD_ATTACK_SEQUENCE_OPTIONS.some((o) => o.id === 'terrabane-lvl2-fury-strike'));
+  assert.equal(
+    cardAttackSequenceSpec('terrabane-lvl2-fury-strike').id,
+    TERRABANE_LVL2_MONOLITH_QUAKE_ID
+  );
+  assert.equal(
+    resolveCardAttackSequenceId({ id: 'card-terrabane-lvl2', attackSequence: 'terrabane-lvl2-fury-strike' }),
+    TERRABANE_LVL2_MONOLITH_QUAKE_ID
+  );
+  // LVL 1 hammer assigned to LVL 2 upgrades to Attack A; explicit Attack B on LVL 2 is respected.
+  assert.equal(
+    resolveCardAttackSequenceId({ id: 'card-terrabane-lvl2', attackSequence: 'terrabane-hammer-strike' }),
+    TERRABANE_LVL2_MONOLITH_QUAKE_ID
+  );
+  assert.equal(
+    resolveCardAttackSequenceId({ id: 'card-terrabane-lvl2', attackSequence: TERRABANE_LVL2_BASALT_CLEAVE_ID }),
+    TERRABANE_LVL2_BASALT_CLEAVE_ID
+  );
+
+  // Seed LVL 2 defaults to Attack A and playback preserves the Granite Sentinel static card.
+  const lvl2 = SEED_CARDS.find((c) => c.id === 'card-terrabane-lvl2')!;
+  assert.equal(lvl2.attackSequence, TERRABANE_LVL2_MONOLITH_QUAKE_ID);
+  const playbackA = resolveCardAttackPlayback(lvl2);
+  assert.equal(playbackA.sequenceId, TERRABANE_LVL2_MONOLITH_QUAKE_ID);
+  assert.equal(playbackA.durationMs, 980);
+  assert.equal(playbackA.replacesStaticCard, false);
+  assert.equal(playbackA.frameCount, 1);
+  const playbackB = resolveCardAttackPlayback({ ...lvl2, attackSequence: TERRABANE_LVL2_BASALT_CLEAVE_ID });
+  assert.equal(playbackB.sequenceId, TERRABANE_LVL2_BASALT_CLEAVE_ID);
+  assert.equal(playbackB.durationMs, 1150);
+  assert.equal(playbackB.replacesStaticCard, false);
+
+  // Reset-to-default gives LVL 1 the hammer and LVL 2 Attack A.
+  assert.equal(buildTerrabaneDefaultExtractYCard(lvl2).attackSequence, TERRABANE_LVL2_MONOLITH_QUAKE_ID);
+});
+
+test('Terrabane and Malakor HD Extract Y summon assets exist on disk and expose 6 stages', () => {
+  assert.equal(SUMMON_EXTRACT_Y_PRESETS.length, 2);
+  assert.equal(TERRABANE_SUMMON_STAGES.length, 6);
+  assert.equal(MALAKOR_SUMMON_STAGES.length, 6);
+  assert.ok(CARD_SUMMON_SEQUENCE_OPTIONS.length >= 4);
+
+  const assetUrls = [
+    TERRABANE_SUMMON_GIF_URL,
+    TERRABANE_SUMMON_RGBA_SHEET_URL,
+    TERRABANE_SUMMON_SHEET_URL,
+    MALAKOR_SUMMON_GIF_URL,
+    MALAKOR_SUMMON_RGBA_SHEET_URL,
+    MALAKOR_SUMMON_SHEET_URL,
+  ];
+  for (const url of assetUrls) {
+    const absPath = path.join(process.cwd(), 'public', url);
+    assert.ok(fs.existsSync(absPath), `Missing HD summon asset at ${absPath}`);
+    assert.ok(fs.statSync(absPath).size > 1000, `Summon asset ${url} should not be empty`);
+  }
+});
+
+test('resolveCardSummonSequenceId and resolveCardSummonPlayback support Terrabane, Malakor v1, and custom Movie summons', () => {
+  for (let lvl = 1; lvl <= 6; lvl++) {
+    const terrabane = SEED_CARDS.find((c) => c.id === `card-terrabane-lvl${lvl}`)!;
+    assert.equal(terrabane.summonSequence, 'terrabane-summon-rise');
+    assert.equal(defaultSummonSequenceForCard(terrabane), 'terrabane-summon-rise');
+    assert.equal(resolveCardSummonSequenceId(terrabane), 'terrabane-summon-rise');
+  }
+
+  const malakor1 = SEED_CARDS.find((c) => c.id === 'card-malakor-lvl1')!;
+  assert.equal(malakor1.summonSequence, 'malakor-summon-erupt');
+  assert.equal(malakor1.summonSmoothness, DEFAULT_CARD_SUMMON_SMOOTHNESS);
+  assert.equal(defaultSummonSequenceForCard(malakor1), 'malakor-summon-erupt');
+  assert.equal(resolveCardSummonSequenceId(malakor1), 'malakor-summon-erupt');
+  assert.equal(resolveCardSummonSequenceId({ id: 'card-malakor-lvl2' }), 'none');
+
+  const malakorSummonPlayback = resolveCardSummonPlayback(malakor1);
+  assert.equal(malakorSummonPlayback.sequenceId, 'malakor-summon-erupt');
+  assert.equal(malakorSummonPlayback.durationMs, 1620);
+  assert.equal(malakorSummonPlayback.smoothness, DEFAULT_CARD_SUMMON_SMOOTHNESS);
+  assert.equal(malakorSummonPlayback.replacesStaticCard, true);
+  assert.equal(malakorSummonPlayback.boxWidthPct, 219);
+  assert.equal(malakorSummonPlayback.boxHeightPct, 146);
+  assert.equal(malakorSummonPlayback.stripUrl, MALAKOR_SUMMON_RGBA_SHEET_URL);
+
+  const fastTerrabane = resolveCardSummonPlayback({
+    id: 'card-terrabane-lvl1',
+    summonSpeed: 2.0,
+    summonSmoothness: 95,
+  });
+  assert.equal(fastTerrabane.sequenceId, 'terrabane-summon-rise');
+  assert.equal(fastTerrabane.durationMs, 810);
+  assert.equal(fastTerrabane.smoothness, 95);
+
+  const customSummon = resolveCardSummonPlayback({
+    id: 'custom-summon-card',
+    summonSequence: 'custom-movie-summon',
+    customSummonStripUrl: 'data:image/png;base64,iVBORw0KGgo=',
+    customSummonFrameCount: 6,
+    customSummonBoxWidthPct: 215,
+    customSummonBoxHeightPct: 144,
+    customSummonCenterLeftPct: 56,
+    customSummonCenterTopPct: 44,
+    summonSpeed: 1.5,
+  });
+  assert.equal(customSummon.sequenceId, 'custom-movie-summon');
+  assert.equal(customSummon.durationMs, 960);
+  assert.equal(customSummon.boxWidthPct, 215);
+  assert.equal(customSummon.centerLeftPct, '56%');
+  assert.equal(cardSummonSequenceSpec('malakor-summon-erupt').stages.length, 6);
+});
+
+test('buildMalakorDefaultExtractYCard and buildTerrabaneDefaultExtractYCard restore default Extract Y settings', () => {
+  const malakor1 = SEED_CARDS.find((c) => c.id === 'card-malakor-lvl1')!;
+  const modifiedMalakor = {
+    ...malakor1,
+    attackSequence: 'custom-movie-gif' as const,
+    attackSpeed: 2.2,
+    attackSmoothness: 25,
+    customAttackGifUrl: 'data:image/gif;base64,ABC',
+    summonSequence: 'none' as const,
+    summonSpeed: 0.5,
+    summonSmoothness: 10,
+    customSummonStripUrl: 'data:image/png;base64,XYZ',
+  };
+  const resetMalakor = buildMalakorDefaultExtractYCard(modifiedMalakor);
+  assert.equal(resetMalakor.attackSequence, 'malakor-caldera-strike');
+  assert.equal(resetMalakor.attackSpeed, 1.0);
+  assert.equal(resetMalakor.attackSmoothness, 75);
+  assert.equal(resetMalakor.customAttackGifUrl, undefined);
+  assert.equal(resetMalakor.summonSequence, 'malakor-summon-erupt');
+  assert.equal(resetMalakor.summonSpeed, 1.0);
+  assert.equal(resetMalakor.summonSmoothness, DEFAULT_CARD_SUMMON_SMOOTHNESS);
+  assert.equal(resetMalakor.customSummonStripUrl, undefined);
+
+  const terrabane1 = SEED_CARDS.find((c) => c.id === 'card-terrabane-lvl1')!;
+  const resetTerrabane = buildTerrabaneDefaultExtractYCard({
+    ...terrabane1,
+    attackSequence: 'none',
+    summonSequence: 'none',
+    summonSpeed: 2.5,
+  });
+  assert.equal(resetTerrabane.attackSequence, 'terrabane-hammer-strike');
+  assert.equal(resetTerrabane.summonSequence, 'terrabane-summon-rise');
+  assert.equal(resetTerrabane.summonSpeed, 1.0);
+  assert.equal(resetTerrabane.summonSmoothness, DEFAULT_CARD_SUMMON_SMOOTHNESS);
+});
+
+test('Extract Y preset storage supports built-in Malakor/Terrabane defaults plus save and delete', () => {
+  const store = new Map<string, string>();
+  const prevWindow = (globalThis as { window?: unknown }).window;
+  (globalThis as { window?: unknown }).window = {
+    localStorage: {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        store.set(key, value);
+      },
+    },
+  };
+
+  try {
+    const initial = loadExtractYPresets();
+    assert.equal(initial.length, BUILTIN_EXTRACT_Y_PRESETS.length);
+    assert.ok(initial.some((p) => p.id === 'builtin-malakor-default'));
+    assert.ok(initial.some((p) => p.id === 'builtin-terrabane-default'));
+
+    const afterSave = saveExtractYPreset({
+      name: 'Malakor Ultra Caldera',
+      characterKey: 'malakor',
+      mode: 'summon',
+      vfxCategory: 'summoning-effect',
+      vfxIntensity: 1.35,
+      vfxSpeed: 1.15,
+      vfxColorPreset: 'magma',
+      attackSequence: 'malakor-caldera-strike',
+      attackSpeed: 1.25,
+      attackSmoothness: 85,
+      summonSequence: 'malakor-summon-erupt',
+      summonSpeed: 1.1,
+      summonSmoothness: 95,
+    });
+    const customPreset = afterSave.find((p) => p.name === 'Malakor Ultra Caldera');
+    assert.ok(customPreset && !customPreset.isBuiltIn);
+    assert.ok(store.has(EXTRACT_Y_PRESETS_STORAGE_KEY));
+
+    // Built-in presets cannot be deleted, custom ones can
+    const afterAttemptBuiltinDelete = deleteExtractYPreset('builtin-malakor-default');
+    assert.equal(afterAttemptBuiltinDelete.length, afterSave.length);
+
+    const afterDelete = deleteExtractYPreset(customPreset!.id);
+    assert.equal(afterDelete.length, BUILTIN_EXTRACT_Y_PRESETS.length);
+  } finally {
+    (globalThis as { window?: unknown }).window = prevWindow;
+  }
+});
+
+test('Terrabane Extract Y Draw 1 Card ability WebP assets, stages, and playback resolve correctly', () => {
+  assert.equal(TERRABANE_ABILITY_DRAW_STAGES.length, 6);
+  assert.equal(TERRABANE_ABILITY_DRAW_GIF_URL, '/assets/aistudio/terrabane_ability_draw_clean.webp');
+  assert.equal(TERRABANE_ABILITY_DRAW_RGBA_SHEET_URL, '/assets/aistudio/terrabane_ability_draw_rgba_sheet.webp');
+
+  const gifPath = path.join(process.cwd(), 'public', TERRABANE_ABILITY_DRAW_GIF_URL);
+  const rgbaPath = path.join(process.cwd(), 'public', TERRABANE_ABILITY_DRAW_RGBA_SHEET_URL);
+  assert.ok(fs.existsSync(gifPath), `Missing Terrabane ability WebP at ${gifPath}`);
+  assert.ok(fs.existsSync(rgbaPath), `Missing Terrabane ability RGBA WebP strip at ${rgbaPath}`);
+
+  // Terrabane Lv1-Lv6 default to terrabane-ability-draw
+  for (let lvl = 1; lvl <= 6; lvl++) {
+    const terrabane = SEED_CARDS.find((c) => c.id === `card-terrabane-lvl${lvl}`)!;
+    assert.ok(terrabane);
+    assert.equal(defaultAbilitySequenceForCard(terrabane), 'terrabane-ability-draw');
+    assert.equal(resolveCardAbilitySequenceId(terrabane), 'terrabane-ability-draw');
+  }
+
+  // Non-Terrabane cards default to none
+  assert.equal(resolveCardAbilitySequenceId({ id: 'card-malakor-lvl1' }), 'none');
+
+  // Playback spec calculation
+  const playback = resolveCardAbilityPlayback({
+    id: 'card-terrabane-lvl1',
+    abilitySequence: 'terrabane-ability-draw',
+    abilitySpeed: 1.0,
+    abilitySmoothness: DEFAULT_CARD_ABILITY_SMOOTHNESS,
+  });
+  assert.equal(playback.sequenceId, 'terrabane-ability-draw');
+  assert.equal(playback.replacesStaticCard, true);
+  assert.equal(playback.frameCount, 6);
+  assert.ok(playback.durationMs >= 1000);
+  assert.equal(playback.stripUrl, TERRABANE_ABILITY_DRAW_RGBA_SHEET_URL);
+
+  // Ability spec lookup
+  const spec = cardAbilitySequenceSpec('terrabane-ability-draw');
+  assert.equal(spec.id, 'terrabane-ability-draw');
+  assert.equal(spec.stages.length, 6);
+});

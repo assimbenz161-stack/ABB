@@ -24,6 +24,12 @@ import { attackArtSpec } from '../game/attackVisuals';
 import { EffectAuraOverlay } from './EffectAuraOverlay';
 import { BUNDLED_ART_URLS } from '../data/artRegistry';
 import { soundEngine } from '../audio/soundEngine';
+import {
+  AbilityTriggerVfxOverlay,
+  useBattlefieldVfxConfig,
+} from './BattlefieldVfxShowcaseEffects';
+import { stepNonEmptyWheelSlot } from '../game/effectVisuals';
+import { EXTRACT_Y_TEXTURE_URLS } from '../game/battlefieldVfxExtractY';
 
 interface EffectPreviewModalProps {
   card: CardData;
@@ -64,6 +70,7 @@ export const EffectPreviewModal: React.FC<EffectPreviewModalProps> = ({
 }) => {
   const [animTriggerToken, setAnimTriggerToken] = useState(0);
   const [arenaShake, setArenaShake] = useState(false);
+  const vfxConfig = useBattlefieldVfxConfig();
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const slotRef = useRef<HTMLDivElement | null>(null);
@@ -75,22 +82,30 @@ export const EffectPreviewModal: React.FC<EffectPreviewModalProps> = ({
     [slots, card]
   );
 
-  const slotEffect =
-    activeSlotIndex !== undefined ? resolvedSlots[activeSlotIndex]?.effectId : null;
-  const resolvedEffectId: WheelEffectId =
-    effectId ?? slotEffect ?? modeIdToWheelEffect(modeId ?? card.effectTrigger?.mode);
-
-  const effectMeta = WHEEL_EFFECT_META[resolvedEffectId];
-
-  const resolvedWheelIndex = useMemo(() => {
+  const [previewSlotIdx, setPreviewSlotIdx] = useState<number>(() => {
     if (activeSlotIndex !== undefined && activeSlotIndex >= 0 && activeSlotIndex < 5) {
       return activeSlotIndex;
     }
-    const found = resolvedSlots.findIndex(
+    const initial = resolvedSlots.findIndex(
       (s) => s.enabled && s.effectId === resolvedEffectId
     );
-    return found >= 0 ? found : 0;
-  }, [activeSlotIndex, resolvedSlots, resolvedEffectId]);
+    return initial >= 0 ? initial : 0;
+  });
+
+  useEffect(() => {
+    if (activeSlotIndex !== undefined && activeSlotIndex >= 0 && activeSlotIndex < 5) {
+      setPreviewSlotIdx(activeSlotIndex);
+    }
+  }, [activeSlotIndex]);
+
+  const activeSlotObj = resolvedSlots[previewSlotIdx];
+  const resolvedEffectId: WheelEffectId =
+    activeSlotObj?.enabled && activeSlotObj.effectId
+      ? activeSlotObj.effectId
+      : effectId ?? modeIdToWheelEffect(modeId ?? card.effectTrigger?.mode);
+
+  const effectMeta = WHEEL_EFFECT_META[resolvedEffectId];
+  const resolvedWheelIndex = previewSlotIdx;
 
   const slotValue = resolveSlotValue(resolvedSlots[resolvedWheelIndex], resolvedEffectId);
   const bannerText = effectMeta.formatBannerText(slotValue);
@@ -334,7 +349,21 @@ export const EffectPreviewModal: React.FC<EffectPreviewModalProps> = ({
         <div
           ref={stageRef}
           data-testid="effect-preview-stage"
-          className={`relative w-full h-[380px] sm:h-[410px] rounded-xl overflow-hidden border border-[#6a5233] bg-[#0b090d] shadow-inner select-none flex items-center justify-center ${
+          onWheel={(e) => {
+            if (Math.abs(e.deltaY) < 1 && Math.abs(e.deltaX) < 1) return;
+            e.preventDefault();
+            const next = stepNonEmptyWheelSlot(
+              resolvedSlots,
+              resolvedWheelIndex,
+              e.deltaY >= 0 ? 1 : -1
+            );
+            if (next !== resolvedWheelIndex) {
+              soundEngine.playClick();
+              setPreviewSlotIdx(next);
+              playEffectAnimation();
+            }
+          }}
+          className={`relative w-full h-[390px] sm:h-[420px] rounded-xl overflow-hidden border border-[#6a5233] bg-[#0b090d] shadow-inner select-none flex items-center justify-center ${
             arenaShake ? 'animate-arena-shake' : ''
           }`}
         >
@@ -358,10 +387,10 @@ export const EffectPreviewModal: React.FC<EffectPreviewModalProps> = ({
             }}
           />
 
-          {/* Floating Banner Text Above Card (+3 CARDS, +200 HEAL, etc.) */}
+          {/* Floating Banner Text + Extracted Crest Above Card */}
           <div
-            key={`banner-${animTriggerToken}`}
-            className="pointer-events-none absolute top-7 left-1/2 -translate-x-1/2 z-30 animate-draw-callout"
+            key={`banner-${animTriggerToken}-${resolvedEffectId}`}
+            className="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center animate-draw-callout"
           >
             <span
               className="font-display text-lg sm:text-xl font-extrabold tracking-widest text-amber-100 whitespace-nowrap"
@@ -371,10 +400,17 @@ export const EffectPreviewModal: React.FC<EffectPreviewModalProps> = ({
             >
               {bannerText}
             </span>
+            <img
+              src={EXTRACT_Y_TEXTURE_URLS.abilityBannerCrest}
+              alt=""
+              draggable={false}
+              className="w-40 h-auto -mt-0.5 opacity-95 pointer-events-none select-none"
+              style={{ filter: `drop-shadow(0 0 8px ${stageGlowColor})` }}
+            />
           </div>
 
           {/* Centered Card + Attached Scroll Wheel + Orbiting Cards/Effect FX */}
-          <div ref={slotRef} className="relative z-10 flex items-center justify-center mt-4">
+          <div ref={slotRef} className="relative z-10 flex items-center justify-center mt-8">
             {/* Effect-specific orbiting / surrounding visuals */}
             {resolvedEffectId === 'draw' && (
               <div
@@ -449,7 +485,7 @@ export const EffectPreviewModal: React.FC<EffectPreviewModalProps> = ({
                 {[18, 38, 62, 82].map((leftPct, i) => (
                   <span
                     key={leftPct}
-                    className="animate-ember-rise absolute bottom-2 w-2.5 h-2.5 rounded-full bg-emerald-300 shadow-[0_0_10px_#4ade80]"
+                    className="animate-ember-rise absolute bottom-3 w-[2.5px] h-4 opacity-80 bg-gradient-to-t from-emerald-400 via-emerald-200 to-transparent"
                     style={{ left: `${leftPct}%`, animationDelay: `${i * 0.3}s` }}
                   />
                 ))}
@@ -464,42 +500,38 @@ export const EffectPreviewModal: React.FC<EffectPreviewModalProps> = ({
                 {[15, 36, 54, 74, 88].map((leftPct, i) => (
                   <span
                     key={leftPct}
-                    className="animate-ember-rise absolute bottom-1 w-2.5 h-2.5 rounded-full bg-orange-400 shadow-[0_0_10px_#fb923c]"
+                    className="animate-ember-rise absolute bottom-3 w-[2.5px] h-4 opacity-80 bg-gradient-to-t from-orange-500 via-amber-300 to-transparent"
                     style={{ left: `${leftPct}%`, animationDelay: `${i * 0.28}s` }}
                   />
                 ))}
               </div>
             )}
 
-            {isFountainAura && (
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -inset-6 z-20 overflow-hidden"
-              >
-                {[14, 30, 48, 66, 84].map((leftPct, i) => (
-                  <span
-                    key={leftPct}
-                    className="animate-ember-rise absolute bottom-2 w-2.5 h-2.5 rounded-full bg-sky-300 shadow-[0_0_12px_#38bdf8]"
-                    style={{ left: `${leftPct}%`, animationDelay: `${i * 0.24}s` }}
-                  />
-                ))}
-              </div>
-            )}
-
-            <div className="relative inline-flex">
+            <div className="relative inline-flex items-center">
               <div
                 className="relative rounded-t-[26px] rounded-b-[12px] p-[2px]"
                 style={{
                   boxShadow: hideAura
-                    ? '0 0 18px rgba(251,191,36,0.28)'
-                    : `0 0 28px ${stageGlowColor}, 0 0 56px rgba(56,189,248,0.28)`,
+                    ? '0 0 18px rgba(217,119,6,0.28)'
+                    : `0 0 22px ${stageGlowColor}`,
                 }}
               >
+                {vfxConfig['ability-trigger-effect'].enabled && (
+                  <AbilityTriggerVfxOverlay
+                    key={`ability-${animTriggerToken}-${resolvedEffectId}`}
+                    primaryColor={effectMeta.color}
+                    secondaryColor={effectMeta.secondary}
+                    intensity={Math.min(115, vfxConfig['ability-trigger-effect'].intensity)}
+                    speed={vfxConfig['ability-trigger-effect'].speed}
+                    showBanner={false}
+                    mode="oneshot"
+                  />
+                )}
                 <BattleCardTile
                   card={card}
                   cachedArtMap={cachedArtMap}
                   variant="board"
-                  cardScale={1.22}
+                  cardScale={1.2}
                   currentHealth={card.health}
                   maxHealth={card.health}
                   ariaLabel={`Preview card ${card.name}`}
@@ -517,8 +549,17 @@ export const EffectPreviewModal: React.FC<EffectPreviewModalProps> = ({
               <CardScrollWheel
                 selectedIndex={resolvedWheelIndex}
                 slots={resolvedSlots}
+                shape={card.wheelShape ?? 'octagon'}
+                showRuneHalo={false}
+                haloColor={effectMeta.glow}
                 inline
                 compact
+                interactive
+                onSelectSlot={(idx) => {
+                  soundEngine.playClick();
+                  setPreviewSlotIdx(idx);
+                  playEffectAnimation();
+                }}
               />
             </div>
           </div>

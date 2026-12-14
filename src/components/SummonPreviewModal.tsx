@@ -6,6 +6,7 @@ import { BattleVfxCanvas, type BattleVfxHandle } from './BattleVfxCanvas';
 import { SUMMON_ART_OPTIONS, summonArtColors } from '../game/summonVisuals';
 import { BUNDLED_ART_URLS } from '../data/artRegistry';
 import { soundEngine } from '../audio/soundEngine';
+import { resolveCardSummonPlayback } from '../game/attackSequences';
 
 interface SummonPreviewModalProps {
   card: CardData;
@@ -55,16 +56,38 @@ export const SummonPreviewModal: React.FC<SummonPreviewModalProps> = ({
     };
   };
 
+  const summonPlayback = useMemo(() => resolveCardSummonPlayback(card), [card]);
+  const hasExtractYSummon = summonPlayback.sequenceId !== 'none';
+
   const playSummonAnimation = useCallback(() => {
     clearTimers();
     setAnimTriggerToken((t) => t + 1);
-    setSummonPhase('portal');
+    setSummonPhase(hasExtractYSummon ? 'summon' : 'portal');
     setArenaShake(false);
 
     const schedule = (fn: () => void, ms: number) => {
       const id = window.setTimeout(fn, ms);
       timersRef.current.push(id);
     };
+
+    if (hasExtractYSummon) {
+      const impactAt = Math.round(summonPlayback.durationMs * 0.65);
+      schedule(() => {
+        const pos = getSlotCenter();
+        if (pos && vfxRef.current) {
+          soundEngine.playCardSlam();
+          vfxRef.current.spawnSummonPuff(pos.cx, pos.cy, colors.color, colors.secondary);
+          vfxRef.current.spawnShockwave(pos.cx, pos.cy, colors.color);
+        }
+        setArenaShake(true);
+        schedule(() => setArenaShake(false), 320);
+      }, impactAt);
+
+      schedule(() => {
+        setSummonPhase('settled');
+      }, summonPlayback.durationMs + 80);
+      return;
+    }
 
     // Phase 1: Empty battlefield slot charges the summon rift portal
     schedule(() => {
@@ -95,18 +118,19 @@ export const SummonPreviewModal: React.FC<SummonPreviewModalProps> = ({
     schedule(() => {
       setSummonPhase('settled');
     }, 1500);
-  }, [clearTimers, colors]);
+  }, [clearTimers, colors, hasExtractYSummon, summonPlayback.durationMs]);
 
   useEffect(() => {
     playSummonAnimation();
+    const loopDelay = hasExtractYSummon ? Math.max(3200, summonPlayback.durationMs + 1400) : 3200;
     const interval = window.setInterval(() => {
       playSummonAnimation();
-    }, 3200);
+    }, loopDelay);
     return () => {
       window.clearInterval(interval);
       clearTimers();
     };
-  }, [playSummonAnimation, clearTimers]);
+  }, [playSummonAnimation, clearTimers, hasExtractYSummon, summonPlayback.durationMs]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -117,7 +141,6 @@ export const SummonPreviewModal: React.FC<SummonPreviewModalProps> = ({
   }, [onClose]);
 
   const arenaBg = cachedArtMap['bg-arena'] || BUNDLED_ART_URLS.arenaBg;
-  const summonFx = { w: 122, h: 164, color: colors.color, secondary: colors.secondary };
   const cardVisible = summonPhase !== 'portal';
 
   return (
@@ -269,7 +292,9 @@ export const SummonPreviewModal: React.FC<SummonPreviewModalProps> = ({
               {cardVisible && (
                 <div
                   key={`card-${animTriggerToken}`}
-                  className="relative z-20 inline-flex animate-summon-materialize"
+                  className={`relative z-20 inline-flex ${
+                    hasExtractYSummon ? '' : 'animate-summon-materialize'
+                  }`}
                 >
                   <BattleCardTile
                     card={card}
@@ -278,99 +303,11 @@ export const SummonPreviewModal: React.FC<SummonPreviewModalProps> = ({
                     cardScale={0.92}
                     currentHealth={card.health}
                     maxHealth={card.health}
+                    animState={hasExtractYSummon && summonPhase === 'summon' ? 'summon' : 'idle'}
+                    summonSequenceActive={hasExtractYSummon && summonPhase === 'summon'}
+                    summonSequenceReplayKey={animTriggerToken}
                     ariaLabel={`Summon preview card ${card.name}`}
                   />
-                </div>
-              )}
-
-              {/* Circular Summon Portal, Rising Vertical Beams, Shockwave & Sparks erupting with card arrival */}
-              {cardVisible && (
-                <div
-                  key={`portal-erupt-${animTriggerToken}`}
-                  aria-hidden="true"
-                  className="pointer-events-none absolute left-1/2 top-1/2 z-30"
-                  style={{
-                    width: summonFx.w * 2.15,
-                    height: summonFx.h * 1.4,
-                    transform: 'translate(-50%, -50%)',
-                  }}
-                >
-                  {/* Ground portal glow */}
-                  <div
-                    className="absolute inset-0 rounded-full"
-                    style={{
-                      background: `radial-gradient(circle at center, ${summonFx.secondary}55 0%, ${summonFx.color}28 42%, transparent 72%)`,
-                    }}
-                  />
-
-                  {/* Five rising vertical beams matching battlefield summon screenshots */}
-                  {[0, 1, 2, 3, 4].map((i) => (
-                    <span
-                      key={`beam-${i}`}
-                      className="summon-beam absolute rounded-full"
-                      style={{
-                        left: `${20 + i * 15}%`,
-                        bottom: '16%',
-                        width: 4,
-                        height: summonFx.h * 1.35,
-                        background: `linear-gradient(to top, ${summonFx.color}00, ${summonFx.color}, ${summonFx.secondary})`,
-                        boxShadow: `0 0 14px ${summonFx.color}`,
-                        animationDelay: `${i * 40}ms`,
-                      }}
-                    />
-                  ))}
-
-                  {/* Crisp glowing circular portal ring framing the card */}
-                  <div
-                    className="summon-circle-ring absolute left-1/2 top-1/2 rounded-full border-2"
-                    style={{
-                      width: summonFx.w * 1.65,
-                      height: summonFx.w * 1.65,
-                      marginLeft: -summonFx.w * 0.825,
-                      marginTop: -summonFx.w * 0.825,
-                      borderColor: summonFx.secondary,
-                      boxShadow: `0 0 28px ${summonFx.color}, inset 0 0 24px ${summonFx.color}`,
-                    }}
-                  >
-                    <div
-                      className="summon-portal-spin absolute inset-2 rounded-full border border-dashed"
-                      style={{ borderColor: summonFx.secondary }}
-                    />
-                  </div>
-
-                  {/* Perspective ground shockwave */}
-                  <div
-                    className="summon-shockwave absolute left-1/2 top-1/2 rounded-full border-2"
-                    style={{
-                      width: summonFx.w * 1.6,
-                      height: summonFx.w * 1.6,
-                      marginLeft: -summonFx.w * 0.8,
-                      marginTop: -summonFx.w * 0.8,
-                      borderColor: summonFx.secondary,
-                      boxShadow: `0 0 20px ${summonFx.color}`,
-                    }}
-                  />
-
-                  {/* Elemental sparks */}
-                  {Array.from({ length: 12 }).map((_, i) => {
-                    const ang = (i / 12) * Math.PI * 2;
-                    return (
-                      <span
-                        key={`spark-${i}`}
-                        className="summon-spark absolute left-1/2 top-1/2 h-1.5 w-1.5 rounded-full"
-                        style={
-                          {
-                            background: summonFx.secondary,
-                            boxShadow: `0 0 10px ${summonFx.color}`,
-                            '--sx': `${Math.cos(ang) * summonFx.w * 0.92}px`,
-                            '--sy': `${Math.sin(ang) * summonFx.w * 0.65 - 24}px`,
-                            '--delay': `${i * 20}ms`,
-                            '--dur': `${620 + (i % 3) * 100}ms`,
-                          } as React.CSSProperties
-                        }
-                      />
-                    );
-                  })}
                 </div>
               )}
             </div>

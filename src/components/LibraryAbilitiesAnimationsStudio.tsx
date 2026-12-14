@@ -1,0 +1,3051 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Bookmark,
+  Check,
+  Crosshair,
+  Film,
+  Flame,
+  Pause,
+  Play,
+  Plus,
+  Repeat,
+  RotateCcw,
+  Save,
+  Search,
+  Skull,
+  Sparkles,
+  Sword,
+  X,
+  Zap,
+} from 'lucide-react';
+import type {
+  BattlefieldVfxCategoryId,
+  CardAbilitySequenceId,
+  CardAttackSequenceId,
+  CardData,
+  CardEffectRuleMeta,
+  CardSummonSequenceId,
+  CardWheelSlot,
+  CharacterAbilityPreset,
+  DeletedArchiveItem,
+  ElementType,
+  RarityTier,
+  TargetImpactConfig,
+  TargetImpactEffectId,
+  TargetImpactTiming,
+  TargetImpactsMap,
+  WheelEffectId,
+  WheelShapeId,
+} from '../types/game';
+import { BattleCardTile } from './BattleCardTile';
+import { CardScrollWheel, WHEEL_SHAPE_OPTIONS, WheelEffectBadge } from './CardScrollWheel';
+import { TargetImpactArtworkThumb, TargetImpactOverlay } from './TargetImpactOverlay';
+import { AttackSequenceFrameThumb } from './CardAttackSequenceOverlay';
+import { AttackPreviewModal } from './AttackPreviewModal';
+import { EffectPreviewModal } from './EffectPreviewModal';
+import { SummonPreviewModal } from './SummonPreviewModal';
+import { TargetImpactPreviewModal } from './TargetImpactPreviewModal';
+import { ElementEmblem } from './PowerSocketIcon';
+import { BUNDLED_ART_URLS, BUNDLED_CARD_ART } from '../data/artRegistry';
+import { soundEngine } from '../audio/soundEngine';
+import {
+  applyCharacterAbilityPresetToCard,
+  applyCrimsonhornLv5ExtractYExample,
+  applyTerrabaneDrawAbilityExample,
+  cardHasAnyEffects,
+  deleteCharacterAbilityPreset,
+  getDefaultNextEvolutionCard,
+  getEvolutionPackCards,
+  loadCharacterAbilityPresets,
+  saveNamedCharacterAbilityPreset,
+  stripEffectsFromCard,
+  upsertAutoSavedCharacterPreset,
+} from '../game/cardLogic';
+import {
+  DEFAULT_SLOT_DURATION_MS,
+  EFFECT_GALLERY_ITEMS,
+  MAX_SLOT_DURATION_MS,
+  MIN_SLOT_DURATION_MS,
+  WHEEL_EFFECT_META,
+  buildEffectTextFromSlots,
+  clampSlotDurationMs,
+  clampSlotValue,
+  getCardWheelSlots,
+  getSlotRequiredTurns,
+  isWheelSlotActive,
+  isWheelSlotUnlocked,
+  resolveSlotValue,
+  stepNonEmptyWheelSlot,
+  wheelEffectToModeId,
+} from '../game/effectVisuals';
+import {
+  CARD_ABILITY_SEQUENCE_OPTIONS,
+  CARD_ATTACK_SEQUENCE_OPTIONS,
+  CARD_SUMMON_SEQUENCE_OPTIONS,
+  DEFAULT_CARD_ABILITY_SMOOTHNESS,
+  DEFAULT_CARD_ATTACK_SMOOTHNESS,
+  DEFAULT_CARD_ATTACK_SPEED,
+  DEFAULT_CARD_SUMMON_SMOOTHNESS,
+  TERRABANE_LVL2_ATTACK_SEQUENCE_IDS,
+  abilitySequenceIdsForCard,
+  abilitySequenceOptionsForCard,
+  attackSequenceIdsForCard,
+  attackSequenceOptionsForCard,
+  summonSequenceIdsForCard,
+  buildMalakorDefaultExtractYCard,
+  cardAbilitySequenceSpec,
+  cardAttackSequenceSpec,
+  cardSummonSequenceSpec,
+  summonSequenceOptionsForCard,
+  clampAttackSmoothness,
+  clampAttackSpeed,
+  isTerrabaneLvl2AttackId,
+  resolveCardAbilityPlayback,
+  resolveCardAbilitySequenceId,
+  resolveCardAttackPlayback,
+  resolveCardAttackSequenceId,
+  resolveCardSummonPlayback,
+  resolveCardSummonSequenceId,
+} from '../game/attackSequences';
+import {
+  TARGET_IMPACT_EFFECTS,
+  TARGET_IMPACT_TIMING_LABELS,
+  artworksForImpactEffect,
+  clampImpactSpeed,
+  clampImpactTransparency,
+  formatImpactSpeedLabel,
+  loadPersistedTargetImpacts,
+  savePersistedTargetImpacts,
+  targetImpactArtworkById,
+  targetImpactEffectMeta,
+} from '../game/targetImpactVisuals';
+
+interface LibraryAbilitiesAnimationsStudioProps {
+  cards: CardData[];
+  cachedArtMap: Record<string, string>;
+  onUpdateCard?: (card: CardData) => void;
+  onReplaceAllCards?: (cards: CardData[]) => void;
+  onArchiveDeletedEffects?: (
+    entry: Omit<Extract<DeletedArchiveItem, { kind: 'effect' }>, 'id' | 'deletedAt' | 'kind'>
+  ) => void;
+  targetImpacts?: TargetImpactsMap;
+  onUpdateTargetImpacts?: (next: TargetImpactsMap) => void;
+  externalPresetsSyncKey?: number;
+  onPresetsChanged?: () => void;
+}
+
+type StudioCenterTab = 'ability' | 'extract-y' | 'target-impact';
+type ExtractYChannel = 'ability' | 'summon' | 'attack';
+type StageMode = 'idle' | 'ability' | 'summon' | 'attack' | 'target-impact';
+
+/** Abilities flow remembers the last chosen card across restarts (default: Terrabane LVL 1). */
+const ABILITIES_LAST_CARD_STORAGE_KEY = 'abyssal_abilities_last_card_v1';
+const ABILITIES_DRAFTS_STORAGE_KEY = 'abyssal_abilities_drafts_v1';
+const ABILITIES_TABS_STORAGE_KEY = 'abyssal_abilities_tabs_v1';
+
+/** Unsaved tweak state kept per character/level, so each card has its own settings. */
+interface AbilityDraftSnapshot {
+  draftSlots: CardWheelSlot[];
+  selectedSlotIdx: number;
+  wheelShape: WheelShapeId;
+  ruleMeta: CardEffectRuleMeta;
+  abilitySequenceId: CardAbilitySequenceId;
+  abilitySpeed: number;
+  abilitySmoothness: number;
+  summonSequenceId: CardSummonSequenceId;
+  summonSpeed: number;
+  summonSmoothness: number;
+  attackSequenceId: CardAttackSequenceId;
+  attackSpeed: number;
+  attackSmoothness: number;
+}
+
+function loadPersistedAbilityDrafts(): Record<string, AbilityDraftSnapshot> {
+  try {
+    const raw = localStorage.getItem(ABILITIES_DRAFTS_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, AbilityDraftSnapshot>)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+function savePersistedAbilityDrafts(drafts: Record<string, AbilityDraftSnapshot>): void {
+  try {
+    const entries = Object.entries(drafts).slice(-40);
+    localStorage.setItem(ABILITIES_DRAFTS_STORAGE_KEY, JSON.stringify(Object.fromEntries(entries)));
+  } catch {}
+}
+
+function loadPersistedAbilitiesTabs(): { centerTab: StudioCenterTab; extractChannel: ExtractYChannel } {
+  const fallback: { centerTab: StudioCenterTab; extractChannel: ExtractYChannel } = {
+    centerTab: 'ability',
+    extractChannel: 'ability',
+  };
+  try {
+    const raw = localStorage.getItem(ABILITIES_TABS_STORAGE_KEY);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw) as Partial<typeof fallback>;
+    return {
+      centerTab:
+        parsed.centerTab === 'extract-y' || parsed.centerTab === 'target-impact'
+          ? parsed.centerTab
+          : 'ability',
+      extractChannel:
+        parsed.extractChannel === 'summon' || parsed.extractChannel === 'attack'
+          ? parsed.extractChannel
+          : 'ability',
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+export function cardLevelNumber(card: Pick<CardData, 'id' | 'artKey' | 'name'>): number {
+  const fromId = card.id.match(/lvl(\d+)/i)?.[1] ?? card.artKey?.match(/lvl(\d+)/i)?.[1];
+  const fromName = card.name?.match(/LVL\s*(\d+)/i)?.[1];
+  const parsed = Number(fromId ?? fromName ?? 1);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
+}
+
+/** Groups a card with its LVL 1–6 family (e.g. card-terrabane-lvl2 -> card-terrabane). */
+export function characterBaseKey(card: Pick<CardData, 'id' | 'artKey' | 'name'>): string {
+  const fromId = card.id.replace(/-lvl\d+$/i, '');
+  if (fromId !== card.id) return fromId;
+  const fromArt = card.artKey?.replace(/-lvl\d+$/i, '');
+  if (fromArt && fromArt !== card.artKey) return fromArt;
+  return card.name.replace(/\s*LVL\s*\d+.*$/i, '').trim().toLowerCase() || card.id;
+}
+
+export function characterDisplayName(groupCards: CardData[]): string {
+  const lowest = [...groupCards].sort((a, b) => cardLevelNumber(a) - cardLevelNumber(b))[0];
+  return (lowest?.name ?? 'Card').replace(/\s*LVL\s*\d+.*$/i, '').trim() || 'Card';
+}
+
+const DEFAULT_RULE_META: CardEffectRuleMeta = {
+  triggerCondition: 'manual',
+  targeting: 'single',
+  statusDurationTurns: 3,
+  maxStacks: 1,
+  onTurnStart: 'none',
+  environmental: 'none',
+  triggerTiming: 'instant',
+  durationOnEnemy: 'end-of-turn',
+  screenShake: 'none',
+};
+
+const FILTER_LABEL_CLASS =
+  'block text-[9.5px] font-display font-bold tracking-[0.13em] text-[#b8aa93] mb-1 uppercase';
+const FILTER_INPUT_CLASS =
+  'bg-[#13100e] border border-[#5b472f] rounded-md px-2.5 py-1.5 text-[11px] text-[#f3ead8] placeholder:text-[#7a6c58] focus:outline-none focus:border-amber-400/80';
+
+const SLOT_DURATION_TICKS_SEC = [0.5, 1.0, 1.5, 2.0, 3.0];
+
+{}
+
+export const LibraryAbilitiesAnimationsStudio: React.FC<
+  LibraryAbilitiesAnimationsStudioProps
+> = ({
+  cards,
+  cachedArtMap,
+  onUpdateCard,
+  onReplaceAllCards: _onReplaceAllCards,
+  onArchiveDeletedEffects,
+  targetImpacts: targetImpactsProp,
+  onUpdateTargetImpacts,
+  externalPresetsSyncKey = 0,
+  onPresetsChanged,
+}) => {
+  // ================= STEP 1+2: CHARACTER -> LEVEL (persisted; default Terrabane LVL 1) =================
+  const [selectedCardId, setSelectedCardId] = useState<string>(() => {
+    try {
+      const saved = localStorage.getItem(ABILITIES_LAST_CARD_STORAGE_KEY);
+      if (saved && cards.some((c) => c.id === saved)) return saved;
+    } catch {}
+    return (
+      cards.find((c) => c.id === 'card-terrabane-lvl1')?.id ??
+      cards.find((c) => c.name.toUpperCase().startsWith('TERRABANE'))?.id ??
+      cards.find((c) => c.id === 'card-malakor-lvl1')?.id ??
+      cards[0]?.id ??
+      ''
+    );
+  });
+
+  const selectedCard = useMemo(
+    () => cards.find((c) => c.id === selectedCardId) ?? cards[0] ?? null,
+    [cards, selectedCardId]
+  );
+
+  // Remember the last chosen card so restarting the app returns to it.
+  useEffect(() => {
+    if (!selectedCard?.id) return;
+    try {
+      localStorage.setItem(ABILITIES_LAST_CARD_STORAGE_KEY, selectedCard.id);
+    } catch {}
+  }, [selectedCard?.id]);
+
+  const characterGroups = useMemo(() => {
+    const groups = new Map<string, CardData[]>();
+    for (const card of cards) {
+      const base = characterBaseKey(card);
+      const list = groups.get(base) ?? [];
+      list.push(card);
+      groups.set(base, list);
+    }
+    return [...groups.entries()].map(([base, groupCards]) => ({
+      base,
+      label: characterDisplayName(groupCards),
+      cards: [...groupCards].sort((a, b) => cardLevelNumber(a) - cardLevelNumber(b)),
+    }));
+  }, [cards]);
+
+  const selectedCharacterGroup = useMemo(
+    () =>
+      characterGroups.find((g) => selectedCard && g.base === characterBaseKey(selectedCard)) ??
+      characterGroups[0] ??
+      null,
+    [characterGroups, selectedCard]
+  );
+
+  // Fast character search (filters the Step 1 grid by name/element/level).
+  const [characterSearch, setCharacterSearch] = useState('');
+  const filteredCharacterGroups = useMemo(() => {
+    const q = characterSearch.trim().toLowerCase();
+    if (!q) return characterGroups;
+    return characterGroups.filter((g) =>
+      g.cards.some(
+        (c) =>
+          c.name.toLowerCase().includes(q) ||
+          c.element.toLowerCase().includes(q) ||
+          `lv${cardLevelNumber(c)}`.includes(q) ||
+          `lvl${cardLevelNumber(c)}`.includes(q) ||
+          g.label.toLowerCase().includes(q)
+      )
+    );
+  }, [characterGroups, characterSearch]);
+
+  // Per-card draft cache: stash the outgoing card's tweaks before switching so each
+  // character/level keeps its own ability + animation settings (persisted across restarts).
+  const draftCacheRef = React.useRef<Record<string, AbilityDraftSnapshot>>(
+    loadPersistedAbilityDrafts()
+  );
+  function selectCardAndStash(nextId: string) {
+    if (selectedCard?.id && selectedCard.id !== nextId) {
+      const snapshot: AbilityDraftSnapshot = {
+        draftSlots,
+        selectedSlotIdx,
+        wheelShape,
+        ruleMeta,
+        abilitySequenceId,
+        abilitySpeed,
+        abilitySmoothness,
+        summonSequenceId,
+        summonSpeed,
+        summonSmoothness,
+        attackSequenceId,
+        attackSpeed,
+        attackSmoothness,
+      };
+      draftCacheRef.current = { ...draftCacheRef.current, [selectedCard.id]: snapshot };
+      savePersistedAbilityDrafts(draftCacheRef.current);
+    }
+    setSelectedCardId(nextId);
+  }
+
+  const handleChooseCharacter = (base: string) => {
+    const group = characterGroups.find((g) => g.base === base);
+    if (!group?.cards.length) return;
+    soundEngine.playClick();
+    const wantedLevel = selectedCard ? cardLevelNumber(selectedCard) : 1;
+    const sameLevel = group.cards.find((c) => cardLevelNumber(c) === wantedLevel);
+    selectCardAndStash((sameLevel ?? group.cards[0]).id);
+  };
+
+  const handleChooseLevel = (cardId: string) => {
+    soundEngine.playClick();
+    selectCardAndStash(cardId);
+  };
+
+  // ================= COLUMN 2 & 3 WORKSPACE STATE =================
+  const [centerTab, setCenterTab] = useState<StudioCenterTab>(() => loadPersistedAbilitiesTabs().centerTab);
+  const [extractChannel, setExtractChannel] = useState<ExtractYChannel>(
+    () => loadPersistedAbilitiesTabs().extractChannel
+  );
+  useEffect(() => {
+    try {
+      localStorage.setItem(ABILITIES_TABS_STORAGE_KEY, JSON.stringify({ centerTab, extractChannel }));
+    } catch {}
+  }, [centerTab, extractChannel]);
+  const [stageMode, setStageMode] = useState<StageMode>('idle');
+  const [stageReplayToken, setStageReplayToken] = useState(0);
+  const [stagePaused, setStagePaused] = useState(false);
+  const [stageLoop, setStageLoop] = useState(false);
+  const [stage3dEnabled, setStage3dEnabled] = useState(true);
+  const [stage3dTilt, setStage3dTilt] = useState({ rx: 3, ry: -5 });
+  const [simTurnsSurvived, setSimTurnsSurvived] = useState<number>(2);
+  const [transformedPreviewCard, setTransformedPreviewCard] = useState<CardData | null>(null);
+  const [wheelScrollPulseActive, setWheelScrollPulseActive] = useState(false);
+  const transformTimerRef = React.useRef<number | null>(null);
+  const wheelPulseTimerRef = React.useRef<number | null>(null);
+  const wheelStageRef = React.useRef<HTMLDivElement | null>(null);
+  const wheelScrollHandlerRef = React.useRef<(dir: 1 | -1) => void>(() => {});
+
+  // Wheel Slots & Shape & Trigger Rule
+  const [draftSlots, setDraftSlots] = useState<CardWheelSlot[]>(() =>
+    getCardWheelSlots(selectedCard)
+  );
+  const [selectedSlotIdx, setSelectedSlotIdx] = useState<number>(() => {
+    const slots = getCardWheelSlots(selectedCard);
+    const nonStrikeActive = slots.findIndex((s, i) => i > 0 && isWheelSlotActive(s) && s.effectId);
+    return nonStrikeActive >= 0 ? nonStrikeActive : 1;
+  });
+  const [wheelShape, setWheelShape] = useState<WheelShapeId>(
+    () => selectedCard?.wheelShape ?? 'octagon'
+  );
+  const [ruleMeta, setRuleMeta] = useState<CardEffectRuleMeta>(
+    () => selectedCard?.effectRuleMeta ?? DEFAULT_RULE_META
+  );
+  const [studioNotice, setStudioNotice] = useState<string | null>(null);
+  const [abilityPresets, setAbilityPresets] = useState<CharacterAbilityPreset[]>(() =>
+    loadCharacterAbilityPresets()
+  );
+  const [presetNameDraft, setPresetNameDraft] = useState('');
+
+  useEffect(() => {
+    if (!externalPresetsSyncKey) return;
+    setAbilityPresets(loadCharacterAbilityPresets());
+  }, [externalPresetsSyncKey]);
+
+  // Extract Y Channels: Ability, Summon, Combat Strike
+  const [abilitySequenceId, setAbilitySequenceId] = useState<CardAbilitySequenceId>(() =>
+    resolveCardAbilitySequenceId(selectedCard)
+  );
+  const [abilitySpeed, setAbilitySpeed] = useState<number>(() =>
+    clampAttackSpeed(selectedCard?.abilitySpeed)
+  );
+  const [abilitySmoothness, setAbilitySmoothness] = useState<number>(() =>
+    clampAttackSmoothness(selectedCard?.abilitySmoothness ?? DEFAULT_CARD_ABILITY_SMOOTHNESS)
+  );
+
+  const [summonSequenceId, setSummonSequenceId] = useState<CardSummonSequenceId>(() =>
+    resolveCardSummonSequenceId(selectedCard)
+  );
+  const [summonSpeed, setSummonSpeed] = useState<number>(() =>
+    clampAttackSpeed(selectedCard?.summonSpeed)
+  );
+  const [summonSmoothness, setSummonSmoothness] = useState<number>(() =>
+    clampAttackSmoothness(selectedCard?.summonSmoothness ?? DEFAULT_CARD_SUMMON_SMOOTHNESS)
+  );
+
+  const [attackSequenceId, setAttackSequenceId] = useState<CardAttackSequenceId>(() =>
+    resolveCardAttackSequenceId(selectedCard)
+  );
+  const [attackSpeed, setAttackSpeed] = useState<number>(() =>
+    clampAttackSpeed(selectedCard?.attackSpeed)
+  );
+  const [attackSmoothness, setAttackSmoothness] = useState<number>(() =>
+    clampAttackSmoothness(selectedCard?.attackSmoothness ?? DEFAULT_CARD_ATTACK_SMOOTHNESS)
+  );
+
+  const [selectedExtractStage, setSelectedExtractStage] = useState<number | null>(null);
+  const [sheetModalOpen, setSheetModalOpen] = useState(false);
+
+  // Target Impacts (Continuous Burn/Poison/Curse DOT config)
+  const [savedTargetImpacts, setSavedTargetImpacts] = useState<TargetImpactsMap>(() =>
+    targetImpactsProp ?? loadPersistedTargetImpacts()
+  );
+  useEffect(() => {
+    if (targetImpactsProp) setSavedTargetImpacts(targetImpactsProp);
+  }, [targetImpactsProp]);
+  const [selectedImpactEffectId, setSelectedImpactEffectId] =
+    useState<TargetImpactEffectId>('burn');
+  const [draftImpactConfig, setDraftImpactConfig] = useState<TargetImpactConfig>(() =>
+    (targetImpactsProp ?? loadPersistedTargetImpacts()).burn
+  );
+  useEffect(() => {
+    setDraftImpactConfig(savedTargetImpacts[selectedImpactEffectId]);
+  }, [selectedImpactEffectId, savedTargetImpacts]);
+
+  // Modals
+  const [effectPreviewOpen, setEffectPreviewOpen] = useState(false);
+  const [attackPreviewOpen, setAttackPreviewOpen] = useState(false);
+  const [summonPreviewOpen, setSummonPreviewOpen] = useState(false);
+  const [impactPreviewOpen, setImpactPreviewOpen] = useState(false);
+
+  const hydratedCardIdRef = React.useRef<string | null>(null);
+
+  // Hydrate when switching cards in Column 1 — restore this card's own stashed tweaks if any.
+  useEffect(() => {
+    hydratedCardIdRef.current = selectedCard?.id ?? null;
+    const cachedDraft = selectedCard ? draftCacheRef.current[selectedCard.id] : undefined;
+    if (cachedDraft) {
+      setDraftSlots(cachedDraft.draftSlots);
+      setSelectedSlotIdx(cachedDraft.selectedSlotIdx);
+      setWheelShape(cachedDraft.wheelShape);
+      setRuleMeta(cachedDraft.ruleMeta);
+      setAbilitySequenceId(cachedDraft.abilitySequenceId);
+      setAbilitySpeed(clampAttackSpeed(cachedDraft.abilitySpeed));
+      setAbilitySmoothness(clampAttackSmoothness(cachedDraft.abilitySmoothness));
+      setSummonSequenceId(cachedDraft.summonSequenceId);
+      setSummonSpeed(clampAttackSpeed(cachedDraft.summonSpeed));
+      setSummonSmoothness(clampAttackSmoothness(cachedDraft.summonSmoothness));
+      setAttackSequenceId(cachedDraft.attackSequenceId);
+      setAttackSpeed(clampAttackSpeed(cachedDraft.attackSpeed));
+      setAttackSmoothness(clampAttackSmoothness(cachedDraft.attackSmoothness));
+      setSelectedExtractStage(null);
+      setStageMode('idle');
+      setStageLoop(false);
+      setStagePaused(false);
+      setTransformedPreviewCard(null);
+      setWheelScrollPulseActive(false);
+      setStudioNotice(null);
+      return;
+    }
+    const loadedSlots = getCardWheelSlots(selectedCard);
+    setDraftSlots(loadedSlots);
+    const nonStrikeIdx = loadedSlots.findIndex(
+      (s, i) => i > 0 && isWheelSlotActive(s) && s.effectId
+    );
+    setSelectedSlotIdx(nonStrikeIdx >= 0 ? nonStrikeIdx : 1);
+    setWheelShape(selectedCard?.wheelShape ?? 'octagon');
+    setRuleMeta({ ...DEFAULT_RULE_META, ...(selectedCard?.effectRuleMeta ?? {}) });
+
+    setAbilitySequenceId(resolveCardAbilitySequenceId(selectedCard));
+    setAbilitySpeed(clampAttackSpeed(selectedCard?.abilitySpeed));
+    setAbilitySmoothness(
+      clampAttackSmoothness(selectedCard?.abilitySmoothness ?? DEFAULT_CARD_ABILITY_SMOOTHNESS)
+    );
+
+    setSummonSequenceId(resolveCardSummonSequenceId(selectedCard));
+    setSummonSpeed(clampAttackSpeed(selectedCard?.summonSpeed));
+    setSummonSmoothness(
+      clampAttackSmoothness(selectedCard?.summonSmoothness ?? DEFAULT_CARD_SUMMON_SMOOTHNESS)
+    );
+
+    setAttackSequenceId(resolveCardAttackSequenceId(selectedCard));
+    setAttackSpeed(clampAttackSpeed(selectedCard?.attackSpeed));
+    setAttackSmoothness(
+      clampAttackSmoothness(selectedCard?.attackSmoothness ?? DEFAULT_CARD_ATTACK_SMOOTHNESS)
+    );
+
+    setSelectedExtractStage(null);
+    setStageMode('idle');
+    setStageLoop(false);
+    setStagePaused(false);
+    setTransformedPreviewCard(null);
+    setWheelScrollPulseActive(false);
+    if (transformTimerRef.current !== null) {
+      window.clearTimeout(transformTimerRef.current);
+      transformTimerRef.current = null;
+    }
+    if (wheelPulseTimerRef.current !== null) {
+      window.clearTimeout(wheelPulseTimerRef.current);
+      wheelPulseTimerRef.current = null;
+    }
+    setStudioNotice(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedCard?.id]);
+
+  // Persist this card's live tweaks (skipped during switch transitions via hydratedCardIdRef).
+  useEffect(() => {
+    if (!selectedCard?.id || hydratedCardIdRef.current !== selectedCard.id) return;
+    const snapshot: AbilityDraftSnapshot = {
+      draftSlots,
+      selectedSlotIdx,
+      wheelShape,
+      ruleMeta,
+      abilitySequenceId,
+      abilitySpeed,
+      abilitySmoothness,
+      summonSequenceId,
+      summonSpeed,
+      summonSmoothness,
+      attackSequenceId,
+      attackSpeed,
+      attackSmoothness,
+    };
+    draftCacheRef.current = { ...draftCacheRef.current, [selectedCard.id]: snapshot };
+    savePersistedAbilityDrafts(draftCacheRef.current);
+  }, [
+    selectedCard?.id,
+    draftSlots,
+    selectedSlotIdx,
+    wheelShape,
+    ruleMeta,
+    abilitySequenceId,
+    abilitySpeed,
+    abilitySmoothness,
+    summonSequenceId,
+    summonSpeed,
+    summonSmoothness,
+    attackSequenceId,
+    attackSpeed,
+    attackSmoothness,
+  ]);
+
+  useEffect(() => {
+    const el = wheelStageRef.current;
+    if (!el) return;
+    const onNativeWheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaY) < 1 && Math.abs(e.deltaX) < 1) return;
+      e.preventDefault();
+      e.stopPropagation();
+      wheelScrollHandlerRef.current(e.deltaY >= 0 ? 1 : -1);
+    };
+    el.addEventListener('wheel', onNativeWheel, { passive: false });
+    return () => {
+      el.removeEventListener('wheel', onNativeWheel);
+    };
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (transformTimerRef.current !== null) {
+        window.clearTimeout(transformTimerRef.current);
+      }
+      if (wheelPulseTimerRef.current !== null) {
+        window.clearTimeout(wheelPulseTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Auto-clear one-shot stage animations back to idle unless looping or frozen on a frame
+  useEffect(() => {
+    if (
+      stageLoop ||
+      stagePaused ||
+      selectedExtractStage !== null ||
+      stageMode === 'idle' ||
+      stageMode === 'target-impact'
+    ) {
+      return;
+    }
+    const cardSnapshot: CardData = {
+      ...(selectedCard ?? { id: 'preview' }),
+      abilitySequence: abilitySequenceId,
+      abilitySpeed,
+      abilitySmoothness,
+      summonSequence: summonSequenceId,
+      summonSpeed,
+      summonSmoothness,
+      attackSequence: attackSequenceId,
+      attackSpeed,
+      attackSmoothness,
+    } as CardData;
+
+    const ms =
+      stageMode === 'ability'
+        ? resolveCardAbilityPlayback(cardSnapshot).durationMs
+        : stageMode === 'summon'
+          ? resolveCardSummonPlayback(cardSnapshot).durationMs
+          : resolveCardAttackPlayback(cardSnapshot).durationMs;
+
+    const timer = window.setTimeout(() => {
+      setStageMode('idle');
+    }, ms + 60);
+    return () => window.clearTimeout(timer);
+  }, [
+    stageMode,
+    stageReplayToken,
+    stageLoop,
+    stagePaused,
+    selectedExtractStage,
+    selectedCard,
+    abilitySequenceId,
+    abilitySpeed,
+    abilitySmoothness,
+    summonSequenceId,
+    summonSpeed,
+    summonSmoothness,
+    attackSequenceId,
+    attackSpeed,
+    attackSmoothness,
+  ]);
+
+  const currentSlot = draftSlots[selectedSlotIdx] ?? draftSlots[1];
+  const activeSlotEffectId: WheelEffectId | null =
+    currentSlot && isWheelSlotActive(currentSlot) ? currentSlot.effectId : null;
+  const activeEffectMeta = activeSlotEffectId ? WHEEL_EFFECT_META[activeSlotEffectId] : null;
+  const activeSlotValue = activeSlotEffectId
+    ? resolveSlotValue(currentSlot, activeSlotEffectId)
+    : 0;
+  const activeSlotDurationSec = Number(
+    (clampSlotDurationMs(currentSlot?.durationMs ?? DEFAULT_SLOT_DURATION_MS) / 1000).toFixed(1)
+  );
+
+  const resolvedAbilitySpec = useMemo(
+    () => cardAbilitySequenceSpec(abilitySequenceId),
+    [abilitySequenceId]
+  );
+  const resolvedSummonSpec = useMemo(
+    () => cardSummonSequenceSpec(summonSequenceId),
+    [summonSequenceId]
+  );
+  const resolvedAttackSpec = useMemo(
+    () => cardAttackSequenceSpec(attackSequenceId),
+    [attackSequenceId]
+  );
+
+  const activeExtractSpec =
+    extractChannel === 'ability'
+      ? resolvedAbilitySpec
+      : extractChannel === 'summon'
+        ? resolvedSummonSpec
+        : resolvedAttackSpec;
+
+  const activeImpactMeta = useMemo(
+    () => targetImpactEffectMeta(selectedImpactEffectId),
+    [selectedImpactEffectId]
+  );
+  const availableImpactArtworks = useMemo(
+    () => artworksForImpactEffect(selectedImpactEffectId),
+    [selectedImpactEffectId]
+  );
+  const activeImpactArtwork = useMemo(
+    () => targetImpactArtworkById(draftImpactConfig.artworkId),
+    [draftImpactConfig.artworkId]
+  );
+
+  // ================= PERSISTENCE HANDLERS =================
+  const persistCardConfig = (
+    nextSlots: CardWheelSlot[],
+    nextShape: WheelShapeId,
+    nextMeta: CardEffectRuleMeta,
+    nextAbilitySeq: CardAbilitySequenceId,
+    nextAbilitySpd: number,
+    nextAbilitySm: number,
+    nextSummonSeq: CardSummonSequenceId,
+    nextSummonSpd: number,
+    nextSummonSm: number,
+    nextAttackSeq: CardAttackSequenceId,
+    nextAttackSpd: number,
+    nextAttackSm: number,
+    noticeText?: string
+  ) => {
+    if (!selectedCard) return;
+    const primaryActive =
+      nextSlots.find((s, i) => i > 0 && isWheelSlotActive(s)) ??
+      nextSlots.find((s) => isWheelSlotActive(s));
+    const focusEffId =
+      nextSlots[selectedSlotIdx]?.effectId ?? primaryActive?.effectId ?? 'strike';
+    const syncedMode = wheelEffectToModeId(focusEffId);
+
+    const updatedCard: CardData = {
+      ...selectedCard,
+      wheelShape: nextShape,
+      effectRuleMeta: nextMeta,
+      effectSlots: nextSlots,
+      attackMode: syncedMode,
+      effectText: buildEffectTextFromSlots(nextSlots),
+      drawOnSummon: undefined,
+      abilitySequence: nextAbilitySeq,
+      abilitySpeed: clampAttackSpeed(nextAbilitySpd),
+      abilitySmoothness: clampAttackSmoothness(nextAbilitySm),
+      summonSequence: nextSummonSeq,
+      summonSpeed: clampAttackSpeed(nextSummonSpd),
+      summonSmoothness: clampAttackSmoothness(nextSummonSm),
+      attackSequence: nextAttackSeq,
+      attackSpeed: clampAttackSpeed(nextAttackSpd),
+      attackSmoothness: clampAttackSmoothness(nextAttackSm),
+    };
+
+    onUpdateCard?.(updatedCard);
+    setAbilityPresets(upsertAutoSavedCharacterPreset(updatedCard));
+    onPresetsChanged?.();
+
+    if (noticeText) setStudioNotice(noticeText);
+  };
+
+  const applyPresetToSelectedCard = (preset: CharacterAbilityPreset) => {
+    if (!selectedCard) return;
+    soundEngine.playClick();
+    const updatedCard = applyCharacterAbilityPresetToCard(selectedCard, preset);
+    onUpdateCard?.(updatedCard);
+    const nextSlots = getCardWheelSlots(updatedCard);
+    setDraftSlots(nextSlots);
+    const nonStrikeIdx = nextSlots.findIndex(
+      (s, i) => i > 0 && isWheelSlotActive(s) && s.effectId
+    );
+    setSelectedSlotIdx(nonStrikeIdx >= 0 ? nonStrikeIdx : 1);
+    setWheelShape(updatedCard.wheelShape ?? 'octagon');
+    setRuleMeta({ ...DEFAULT_RULE_META, ...(updatedCard.effectRuleMeta ?? {}) });
+    setAbilitySequenceId(resolveCardAbilitySequenceId(updatedCard));
+    setAbilitySpeed(clampAttackSpeed(updatedCard.abilitySpeed));
+    setAbilitySmoothness(
+      clampAttackSmoothness(updatedCard.abilitySmoothness ?? DEFAULT_CARD_ABILITY_SMOOTHNESS)
+    );
+    setSummonSequenceId(resolveCardSummonSequenceId(updatedCard));
+    setSummonSpeed(clampAttackSpeed(updatedCard.summonSpeed));
+    setSummonSmoothness(
+      clampAttackSmoothness(updatedCard.summonSmoothness ?? DEFAULT_CARD_SUMMON_SMOOTHNESS)
+    );
+    setAttackSequenceId(resolveCardAttackSequenceId(updatedCard));
+    setAttackSpeed(clampAttackSpeed(updatedCard.attackSpeed));
+    setAttackSmoothness(
+      clampAttackSmoothness(updatedCard.attackSmoothness ?? DEFAULT_CARD_ATTACK_SMOOTHNESS)
+    );
+    setStudioNotice(`Loaded preset "${preset.name}" onto ${selectedCard.name}.`);
+  };
+
+  const handleSaveNamedPreset = () => {
+    if (!selectedCard) return;
+    soundEngine.playClick();
+    const updatedCard: CardData = {
+      ...selectedCard,
+      wheelShape,
+      effectRuleMeta: ruleMeta,
+      effectSlots: draftSlots,
+      effectText: buildEffectTextFromSlots(draftSlots),
+      abilitySequence: abilitySequenceId,
+      abilitySpeed,
+      abilitySmoothness,
+      summonSequence: summonSequenceId,
+      summonSpeed,
+      summonSmoothness,
+      attackSequence: attackSequenceId,
+      attackSpeed,
+      attackSmoothness,
+    };
+    const nextName =
+      presetNameDraft.trim() ||
+      `${selectedCard.name} · ${buildEffectTextFromSlots(draftSlots).split('\n')[0] || 'Custom'}`;
+    const nextPresets = saveNamedCharacterAbilityPreset(nextName, updatedCard);
+    setAbilityPresets(nextPresets);
+    setPresetNameDraft('');
+    onPresetsChanged?.();
+    setStudioNotice(`Saved ability preset "${nextName}".`);
+  };
+
+  const handleDeletePreset = (presetId: string) => {
+    soundEngine.playClick();
+    const nextPresets = deleteCharacterAbilityPreset(presetId);
+    setAbilityPresets(nextPresets);
+    onPresetsChanged?.();
+  };
+
+  const handleSaveCard = (customNotice?: string) => {
+    soundEngine.playClick();
+    if (!selectedCard) return;
+    const label = activeEffectMeta
+      ? `${activeEffectMeta.label} (${activeEffectMeta.formatShortDetail(activeSlotValue)})`
+      : 'Wheel configuration';
+    persistCardConfig(
+      draftSlots,
+      wheelShape,
+      ruleMeta,
+      abilitySequenceId,
+      abilitySpeed,
+      abilitySmoothness,
+      summonSequenceId,
+      summonSpeed,
+      summonSmoothness,
+      attackSequenceId,
+      attackSpeed,
+      attackSmoothness,
+      customNotice ?? `Saved ${label} & Extract Y settings to ${selectedCard.name}.`
+    );
+  };
+
+  const handleToggleStrikeSlot = () => {
+    soundEngine.playClick();
+    const nextSlots = draftSlots.map((slot, idx) =>
+      idx === 0 ? { ...slot, effectId: 'strike' as const, enabled: !slot.enabled } : slot
+    );
+    setDraftSlots(nextSlots);
+    persistCardConfig(
+      nextSlots,
+      wheelShape,
+      ruleMeta,
+      abilitySequenceId,
+      abilitySpeed,
+      abilitySmoothness,
+      summonSequenceId,
+      summonSpeed,
+      summonSmoothness,
+      attackSequenceId,
+      attackSpeed,
+      attackSmoothness,
+      `Strike Mode ${nextSlots[0].enabled ? 'enabled' : 'disabled'} on ${selectedCard?.name}.`
+    );
+  };
+
+  const handleSelectGalleryEffect = (effectId: WheelEffectId) => {
+    soundEngine.playClick();
+    const targetIdx = selectedSlotIdx === 0 ? 1 : selectedSlotIdx;
+    if (selectedSlotIdx === 0) setSelectedSlotIdx(1);
+    const nextSlots = draftSlots.map((slot, idx) =>
+      idx === targetIdx
+        ? {
+            ...slot,
+            effectId,
+            enabled: true,
+            durationMs: clampSlotDurationMs(slot.durationMs || DEFAULT_SLOT_DURATION_MS),
+            value: clampSlotValue(effectId, slot.effectId === effectId ? slot.value : undefined),
+            ...(effectId === 'transform'
+              ? {
+                  requiredTurns: clampSlotValue(
+                    'transform',
+                    slot.effectId === 'transform' ? slot.requiredTurns ?? slot.value : undefined
+                  ),
+                  targetCardId:
+                    slot.targetCardId ??
+                    (selectedCard ? getDefaultNextEvolutionCard(selectedCard, cards)?.id : undefined),
+                }
+              : {}),
+          }
+        : slot
+    );
+    setDraftSlots(nextSlots);
+    setStudioNotice(null);
+  };
+
+  const handleClearSlot = (slotIdx: number) => {
+    if (slotIdx === 0) return;
+    soundEngine.playClick();
+    const removedSlot = draftSlots[slotIdx];
+    if (selectedCard && removedSlot?.effectId) {
+      onArchiveDeletedEffects?.({
+        title: `${selectedCard.name} · Slot ${slotIdx + 1} (${WHEEL_EFFECT_META[removedSlot.effectId].label})`,
+        summary: `Removed ${WHEEL_EFFECT_META[removedSlot.effectId].label} from Wheel Slot ${slotIdx + 1} on ${selectedCard.name}.`,
+        scope: 'wheel-slot',
+        cardSnapshots: [selectedCard],
+      });
+    }
+    const nextSlots = draftSlots.map((slot, idx) =>
+      idx === slotIdx ? { ...slot, effectId: null, enabled: false, value: undefined } : slot
+    );
+    setDraftSlots(nextSlots);
+    persistCardConfig(
+      nextSlots,
+      wheelShape,
+      ruleMeta,
+      abilitySequenceId,
+      abilitySpeed,
+      abilitySmoothness,
+      summonSequenceId,
+      summonSpeed,
+      summonSmoothness,
+      attackSequenceId,
+      attackSpeed,
+      attackSmoothness,
+      `Cleared Slot ${slotIdx + 1} on ${selectedCard?.name}.`
+    );
+  };
+
+  const handleClearExtraSlots = () => {
+    soundEngine.playClick();
+    if (selectedCard && draftSlots.some((s, idx) => idx > 0 && Boolean(s.effectId))) {
+      onArchiveDeletedEffects?.({
+        title: `${selectedCard.name} · Wheel Slots 2–5`,
+        summary: `Cleared Slots 2–5 wheel abilities from ${selectedCard.name}.`,
+        scope: 'wheel-slot',
+        cardSnapshots: [selectedCard],
+      });
+    }
+    const nextSlots = draftSlots.map((slot, idx) =>
+      idx === 0 ? slot : { ...slot, effectId: null, enabled: false, value: undefined }
+    );
+    setDraftSlots(nextSlots);
+    setSelectedSlotIdx(1);
+    persistCardConfig(
+      nextSlots,
+      wheelShape,
+      ruleMeta,
+      abilitySequenceId,
+      abilitySpeed,
+      abilitySmoothness,
+      summonSequenceId,
+      summonSpeed,
+      summonSmoothness,
+      attackSequenceId,
+      attackSpeed,
+      attackSmoothness,
+      `Cleared Slots 2–5 on ${selectedCard?.name}.`
+    );
+  };
+
+  const handleResetSelectedCardToDefault = () => {
+    soundEngine.playClick();
+    if (!selectedCard) return;
+
+    const isTerrabane =
+      selectedCard.id.startsWith('card-terrabane-') ||
+      selectedCard.name.toUpperCase().startsWith('TERRABANE');
+    const isMalakor =
+      selectedCard.id === 'card-malakor-lvl1' || selectedCard.name.toUpperCase() === 'MALAKOR LVL 1';
+
+    let nextCard: CardData;
+    if (isTerrabane) {
+      nextCard = applyTerrabaneDrawAbilityExample(selectedCard);
+    } else if (isMalakor) {
+      nextCard = buildMalakorDefaultExtractYCard(selectedCard);
+    } else if (selectedCard.id === 'card-crimsonhorn-lvl5') {
+      nextCard = applyCrimsonhornLv5ExtractYExample(selectedCard);
+    } else {
+      if (cardHasAnyEffects(selectedCard)) {
+        onArchiveDeletedEffects?.({
+          title: `${selectedCard.name} · All Card Effects`,
+          summary: `Cleared all wheel slots and custom effect rules from ${selectedCard.name}.`,
+          scope: 'card-effects',
+          cardSnapshots: [selectedCard],
+        });
+      }
+      nextCard = stripEffectsFromCard(selectedCard);
+    }
+
+    // Reset wins over any stashed unsaved draft for this card.
+    delete draftCacheRef.current[selectedCard.id];
+    savePersistedAbilityDrafts(draftCacheRef.current);
+    onUpdateCard?.(nextCard);
+    const nextSlots = getCardWheelSlots(nextCard);
+    setDraftSlots(nextSlots);
+    const nonStrikeIdx = nextSlots.findIndex((s, i) => i > 0 && isWheelSlotActive(s) && s.effectId);
+    setSelectedSlotIdx(nonStrikeIdx >= 0 ? nonStrikeIdx : 1);
+    setWheelShape(nextCard.wheelShape ?? 'octagon');
+    setRuleMeta(nextCard.effectRuleMeta ?? DEFAULT_RULE_META);
+    setAbilitySequenceId(resolveCardAbilitySequenceId(nextCard));
+    setAbilitySpeed(clampAttackSpeed(nextCard.abilitySpeed));
+    setAbilitySmoothness(
+      clampAttackSmoothness(nextCard.abilitySmoothness ?? DEFAULT_CARD_ABILITY_SMOOTHNESS)
+    );
+    setSummonSequenceId(resolveCardSummonSequenceId(nextCard));
+    setSummonSpeed(clampAttackSpeed(nextCard.summonSpeed));
+    setSummonSmoothness(
+      clampAttackSmoothness(nextCard.summonSmoothness ?? DEFAULT_CARD_SUMMON_SMOOTHNESS)
+    );
+    setAttackSequenceId(resolveCardAttackSequenceId(nextCard));
+    setAttackSpeed(clampAttackSpeed(nextCard.attackSpeed));
+    setAttackSmoothness(
+      clampAttackSmoothness(nextCard.attackSmoothness ?? DEFAULT_CARD_ATTACK_SMOOTHNESS)
+    );
+    setSelectedExtractStage(null);
+    setStageMode('idle');
+
+    setStudioNotice(
+      isTerrabane
+        ? `Restored ${selectedCard.name} to default Slot 2 Draw : 1 Card & Extract Y animations.`
+        : isMalakor
+          ? `Restored ${selectedCard.name} to default Extract Y Summon & Caldera Strike.`
+          : `Reset ${selectedCard.name} abilities to default.`
+    );
+  };
+
+  const handleSaveTargetImpact = () => {
+    soundEngine.playClick();
+    const normalized: TargetImpactConfig = {
+      effectId: selectedImpactEffectId,
+      artworkId: draftImpactConfig.artworkId,
+      timing: draftImpactConfig.timing,
+      speed: clampImpactSpeed(draftImpactConfig.speed),
+      transparency: clampImpactTransparency(draftImpactConfig.transparency),
+    };
+    const nextMap: TargetImpactsMap = {
+      ...savedTargetImpacts,
+      [selectedImpactEffectId]: normalized,
+    };
+    setSavedTargetImpacts(nextMap);
+    savePersistedTargetImpacts(nextMap);
+    onUpdateTargetImpacts?.(nextMap);
+    setStudioNotice(
+      `Saved ${activeImpactMeta.title}: ${activeImpactArtwork.shortName} (${TARGET_IMPACT_TIMING_LABELS[normalized.timing]} · ${formatImpactSpeedLabel(normalized.speed)} · ${normalized.transparency}%).`
+    );
+  };
+
+  // ================= SCROLL → CLICK INTERACTIVE STAGE HANDLERS =================
+  const triggerSlotAnimationOnStage = (slotIdx: number) => {
+    const slot = draftSlots[slotIdx];
+    if (!slot || !isWheelSlotActive(slot) || !slot.effectId) return;
+
+    if (!isWheelSlotUnlocked(slot, simTurnsSurvived)) {
+      const req = getSlotRequiredTurns(slot);
+      setStudioNotice(
+        `Slot ${slot.slotNumber} Transformation is locked until Turn ${req + 1} (currently ${simTurnsSurvived}/${req} turns survived).`
+      );
+      return;
+    }
+
+    soundEngine.playCardOverlay();
+    setSelectedExtractStage(null);
+    setStagePaused(false);
+    setStageLoop(false);
+    if (transformTimerRef.current !== null) {
+      window.clearTimeout(transformTimerRef.current);
+      transformTimerRef.current = null;
+    }
+
+    if (slot.effectId === 'transform' && selectedCard) {
+      const targetCard =
+        (slot.targetCardId ? cards.find((c) => c.id === slot.targetCardId) : undefined) ??
+        getDefaultNextEvolutionCard(selectedCard, cards);
+      if (targetCard) {
+        setTransformedPreviewCard(targetCard);
+        setStageMode('idle');
+        setStageReplayToken((t) => t + 1);
+        setStudioNotice(
+          `In-Place Evolution: ${selectedCard.name} → ${targetCard.name}!`
+        );
+        transformTimerRef.current = window.setTimeout(() => {
+          setTransformedPreviewCard(null);
+          transformTimerRef.current = null;
+        }, 1750);
+        return;
+      }
+    }
+
+    setTransformedPreviewCard(null);
+    if (slot.effectId === 'strike') {
+      setStageMode('attack');
+    } else {
+      setStageMode('ability');
+    }
+    setStageReplayToken((t) => t + 1);
+  };
+
+  const handlePreviewWheelScroll = (dir: 1 | -1) => {
+    setWheelScrollPulseActive(true);
+    if (wheelPulseTimerRef.current !== null) {
+      window.clearTimeout(wheelPulseTimerRef.current);
+    }
+    wheelPulseTimerRef.current = window.setTimeout(() => {
+      setWheelScrollPulseActive(false);
+      wheelPulseTimerRef.current = null;
+    }, 900);
+
+    const nextIdx = stepNonEmptyWheelSlot(draftSlots, selectedSlotIdx, dir, simTurnsSurvived);
+    if (nextIdx !== selectedSlotIdx) {
+      soundEngine.playClick();
+      setSelectedSlotIdx(nextIdx);
+    }
+  };
+  wheelScrollHandlerRef.current = handlePreviewWheelScroll;
+
+  const handleWheelSlotClickOnStage = (slotIdx: number) => {
+    const slot = draftSlots[slotIdx];
+    if (!slot || !isWheelSlotActive(slot) || !slot.effectId) return;
+    if (!isWheelSlotUnlocked(slot, simTurnsSurvived)) {
+      const req = getSlotRequiredTurns(slot);
+      setStudioNotice(
+        `Slot ${slot.slotNumber} Transformation is locked until Turn ${req + 1} (${simTurnsSurvived}/${req}T). Switch SIMULATE TURN to T${req + 1} to test.`
+      );
+      return;
+    }
+    setSelectedSlotIdx(slotIdx);
+    triggerSlotAnimationOnStage(slotIdx);
+  };
+
+  const cardPortraitUrl = selectedCard
+    ? cachedArtMap[selectedCard.id] ||
+      selectedCard.customArtUrl ||
+      BUNDLED_CARD_ART[selectedCard.artKey] ||
+      ''
+    : '';
+
+  // STEP 4 options: only this character's own strike arts (Terrabane LVL 2 → Attack 1/2).
+  const isLvl2TerrabaneSelected = Boolean(
+    selectedCard &&
+      (selectedCard.id === 'card-terrabane-lvl2' ||
+        selectedCard.artKey === 'terrabane-lvl2' ||
+        selectedCard.name?.toUpperCase() === 'TERRABANE LVL 2')
+  );
+  const step4AttackOptions: CardAttackSequenceId[] = attackSequenceIdsForCard(selectedCard).filter(
+    (id) => id !== 'none'
+  );
+  // Per-character allowed Extract Y sequences for the Step 5 animation picker.
+  const allowedAbilitySequenceIds = abilitySequenceIdsForCard(selectedCard);
+  const allowedSummonSequenceIds = summonSequenceIdsForCard(selectedCard);
+  const allowedAttackSequenceIds = attackSequenceIdsForCard(selectedCard);
+
+  const previewCardWithDraft: CardData | null = selectedCard
+    ? {
+        ...selectedCard,
+        wheelShape,
+        effectRuleMeta: ruleMeta,
+        effectSlots: draftSlots,
+        effectText: buildEffectTextFromSlots(draftSlots),
+        abilitySequence: abilitySequenceId,
+        abilitySpeed,
+        abilitySmoothness,
+        summonSequence: summonSequenceId,
+        summonSpeed,
+        summonSmoothness,
+        attackSequence: attackSequenceId,
+        attackSpeed,
+        attackSmoothness,
+      }
+    : null;
+
+  return (
+    <div className="space-y-4 mb-8">
+      {/* Studio Header */}
+      <div className="fantasy-panel rounded-xl px-5 py-3.5 border border-[#7c5d36] flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className="font-display text-lg sm:text-xl font-bold tracking-wider text-[#f5d28c] flex items-center gap-2">
+            <Sparkles className="w-5 h-5 text-amber-300" />
+            ACTION STUDIO · WEBP &amp; WEBGL2
+          </h2>
+          <p className="text-xs text-[#c8b99f] mt-0.5">
+            Flow: 1 Choose character → 2 Choose level → 3 Choose wheel ability → 4 Choose attack
+            mode → 5 Tweak it → 6 Play it on the field preview. Your last character is remembered
+            on restart (default: Terrabane LVL 1).
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={!selectedCard}
+            onClick={handleResetSelectedCardToDefault}
+            className="btn-bronze-stone px-3 py-1.5 rounded-lg font-display text-[10.5px] font-bold tracking-wider inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+          >
+            <RotateCcw className="w-3.5 h-3.5 text-amber-300" />
+            RESET DEFAULT
+          </button>
+          <button
+            type="button"
+            disabled={!selectedCard}
+            onClick={() => handleSaveCard()}
+            className="btn-bronze-gold px-3.5 py-1.5 rounded-lg font-display text-[10.5px] font-bold tracking-wider inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+          >
+            <Check className="w-3.5 h-3.5" />
+            SAVE TO CARD
+          </button>
+        </div>
+      </div>
+
+      {studioNotice && (
+        <div
+          role="status"
+          className="fantasy-inset rounded-lg px-3.5 py-2 text-xs text-emerald-300 flex items-center justify-between gap-2 border border-emerald-500/40"
+        >
+          <span className="flex items-center gap-2">
+            <Check className="w-4 h-4 shrink-0" />
+            <span>{studioNotice}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setStudioNotice(null)}
+            className="text-[#9e8e76] hover:text-white cursor-pointer"
+            aria-label="Dismiss notice"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Saved Character Ability Presets (Auto-Saved + Built-In + Custom) */}
+      <div
+        data-testid="ability-presets-bar"
+        className="fantasy-inset rounded-xl px-4 py-3 border border-[#5f4a30] space-y-2.5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Bookmark className="w-4 h-4 text-amber-300 shrink-0" />
+            <span className="font-display text-xs font-bold tracking-wider text-[#f3cf88]">
+              CHARACTER ABILITY PRESETS
+            </span>
+            <span className="text-[11px] text-[#b4a48a]">
+              Edits auto-save for your cards &amp; sync to cloud so Slot 2/3 setups are always ready.
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <input
+              type="text"
+              value={presetNameDraft}
+              onChange={(e) => setPresetNameDraft(e.target.value)}
+              placeholder="Preset name..."
+              aria-label="New ability preset name"
+              className={`${FILTER_INPUT_CLASS} w-40 sm:w-48`}
+            />
+            <button
+              type="button"
+              disabled={!selectedCard}
+              onClick={handleSaveNamedPreset}
+              className="btn-bronze-stone px-3 py-1.5 rounded-md font-display text-[10px] font-bold tracking-wider inline-flex items-center gap-1 cursor-pointer whitespace-nowrap disabled:opacity-50"
+            >
+              <Save className="w-3 h-3 text-amber-300" />
+              SAVE PRESET
+            </button>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-1.5">
+          {abilityPresets.map((preset) => {
+            const matchesSelected = selectedCard?.id === preset.cardId;
+            return (
+              <div
+                key={preset.id}
+                className={`inline-flex items-center rounded-md border text-[10px] font-display font-bold tracking-wider transition-colors ${
+                  matchesSelected
+                    ? 'border-amber-400/80 bg-[#2d2113] text-amber-100'
+                    : 'border-[#54412b] bg-[#16120e] text-[#d6c6ac]'
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => applyPresetToSelectedCard(preset)}
+                  title={`Apply "${preset.name}" onto ${selectedCard?.name ?? 'card'}`}
+                  className="px-2.5 py-1 cursor-pointer hover:text-amber-200 inline-flex items-center gap-1.5 whitespace-nowrap"
+                >
+                  <span className="text-[9px] text-amber-300/90">
+                    {preset.isBuiltIn ? 'CORE' : preset.isAutoSaved ? 'AUTO' : 'SAVED'}
+                  </span>
+                  <span>{preset.name}</span>
+                </button>
+                {!preset.isBuiltIn && (
+                  <button
+                    type="button"
+                    onClick={() => handleDeletePreset(preset.id)}
+                    aria-label={`Delete preset ${preset.name}`}
+                    className="pr-2 pl-1 py-1 text-[#9b8b74] hover:text-rose-300 cursor-pointer"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Full 6-Stage Reference Sheet Drawer */}
+      {sheetModalOpen && activeExtractSpec.sheetUrl && (
+        <div className="fantasy-panel rounded-xl p-4 border border-amber-400/50 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h3 className="font-display text-sm font-bold tracking-wider text-[#f3cf88]">
+                {activeExtractSpec.label} · 6-STAGE EXTRACT Y SHEET
+              </h3>
+              <p className="text-xs text-[#c8b99f]">{activeExtractSpec.subtitle}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSheetModalOpen(false)}
+              className="w-7 h-7 rounded bg-[#99382f] text-white flex items-center justify-center cursor-pointer"
+              aria-label="Close reference sheet"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          <div className="rounded-lg overflow-hidden border border-[#5b472f] bg-black/75 p-2 flex justify-center">
+            <img
+              src={activeExtractSpec.sheetUrl}
+              alt={`${activeExtractSpec.label} 6-Frame Sheet`}
+              className="max-h-[480px] w-auto object-contain rounded"
+            />
+          </div>
+        </div>
+      )}
+
+      {/* ================= CLEAN 3-COLUMN WORKSPACE ================= */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        {/* ============ COL 1 (4/12): CARD PICKER & WHEEL SLOTS ============ */}
+        <section
+          data-testid="unified-manage-cards"
+          className="lg:col-span-4 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto rounded-xl border border-[#6e5635] bg-gradient-to-b from-[#1a1511] to-[#110f0d] p-4 shadow-[0_12px_30px_rgba(0,0,0,0.65)] flex flex-col gap-3"
+        >
+          <div className="flex items-center justify-between gap-2 border-b border-[#443523] pb-2">
+            <h3 className="font-display text-sm font-bold tracking-wider text-[#f3cf88]">
+              STEPS 1–4 · CHARACTER, LEVEL, WHEEL &amp; ATTACK
+            </h3>
+            <span className="text-[10px] font-display font-bold tracking-wider text-[#cbb89a] tabular-nums">
+              {characterGroups.length} characters
+            </span>
+          </div>
+
+          {/* Active Card Banner */}
+          <div>
+            <div className="mb-1">
+              <span className={FILTER_LABEL_CLASS}>NOW EDITING</span>
+            </div>
+            {selectedCard && (
+              <div className="rounded-lg border border-[#745a36] bg-[#14100d] p-2 flex items-center gap-2.5">
+                {cardPortraitUrl && (
+                  <img
+                    src={cardPortraitUrl}
+                    alt={selectedCard.name}
+                    className="w-10 h-12 rounded object-cover border border-amber-400/50 shrink-0"
+                  />
+                )}
+                <div className="min-w-0 flex-1">
+                  <div className="font-display text-xs font-bold tracking-wider text-[#f6e6c4] truncate">
+                    {selectedCard.name}
+                  </div>
+                  <div className="text-[10px] text-[#baa78b] flex items-center gap-1.5 mt-0.5">
+                    <ElementEmblem element={selectedCard.element} className="w-3 h-3" />
+                    <span>{selectedCard.element}</span>
+                    <span>·</span>
+                    <span className="text-amber-200 truncate">
+                      {buildEffectTextFromSlots(draftSlots) || 'No Ability'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* STEP 1 — CHOOSE CHARACTER (choice is remembered across restarts) */}
+          <div>
+            <span className={FILTER_LABEL_CLASS}>STEP 1 · CHOOSE CHARACTER</span>
+            <div className="relative mb-1.5">
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#8a7d6a] pointer-events-none" />
+              <input
+                type="search"
+                value={characterSearch}
+                onChange={(e) => setCharacterSearch(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && filteredCharacterGroups[0]) {
+                    handleChooseCharacter(filteredCharacterGroups[0].base);
+                  }
+                }}
+                placeholder="Fast search character… (name, element, LV)"
+                aria-label="Search characters in Abilities studio"
+                data-testid="abilities-character-search"
+                className={`${FILTER_INPUT_CLASS} w-full pl-8`}
+              />
+              {characterSearch && (
+                <button
+                  type="button"
+                  aria-label="Clear character search"
+                  onClick={() => setCharacterSearch('')}
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[#9b8b74] hover:text-rose-300 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+            {filteredCharacterGroups.length === 0 ? (
+              <p className="text-[10.5px] text-[#b8aa93] py-2">
+                No character matches “{characterSearch.trim()}”.
+              </p>
+            ) : (
+            <div className="grid grid-cols-2 gap-1.5 max-h-[168px] overflow-y-auto forge-gallery-scroll pr-1">
+              {filteredCharacterGroups.map((group) => {
+                const active = selectedCharacterGroup?.base === group.base;
+                return (
+                  <button
+                    key={group.base}
+                    type="button"
+                    data-testid={`abilities-character-${group.base}`}
+                    aria-pressed={active}
+                    onClick={() => handleChooseCharacter(group.base)}
+                    className={`px-2 py-1.5 rounded-md border text-left cursor-pointer transition-all ${
+                      active
+                        ? 'border-amber-400 bg-[#362715] text-amber-100 shadow-[0_0_10px_rgba(251,191,36,0.28)]'
+                        : 'border-[#4a3a27] bg-[#16120f] text-[#b8a78f] hover:border-[#8a6a3e]'
+                    }`}
+                  >
+                    <span className="block font-display text-[10.5px] font-bold tracking-wider truncate">
+                      {group.label}
+                    </span>
+                    <span className="block text-[9px] opacity-75 mt-0.5">
+                      LV {group.cards.map((c) => cardLevelNumber(c)).join(' · ')}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            )}
+          </div>
+
+          {/* STEP 2 - CHOOSE LEVEL */}
+          {selectedCharacterGroup && (
+            <div>
+              <span className={FILTER_LABEL_CLASS}>
+                STEP 2 · CHOOSE LEVEL — {selectedCharacterGroup.label}
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {selectedCharacterGroup.cards.map((card) => {
+                  const lvl = cardLevelNumber(card);
+                  const active = selectedCard?.id === card.id;
+                  return (
+                    <button
+                      key={card.id}
+                      type="button"
+                      data-testid={`abilities-level-${card.id}`}
+                      aria-pressed={active}
+                      onClick={() => handleChooseLevel(card.id)}
+                      className={`px-2.5 py-1 rounded-md border font-display text-[10px] font-bold tracking-wider cursor-pointer transition-all ${
+                        active
+                          ? 'border-amber-400 bg-amber-400/90 text-[#241a0c]'
+                          : 'border-[#4a3a27] bg-[#16120f] text-[#b8a78f] hover:border-[#8a6a3e]'
+                      }`}
+                    >
+                      LV {lvl}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* 5 Scroll Wheel Slots */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <span className={FILTER_LABEL_CLASS}>
+                STEP 3 · WHEEL ABILITY — CHOOSE A SLOT ({draftSlots.filter((s) => isWheelSlotActive(s)).length}/5)
+              </span>
+              {draftSlots.slice(1).some((s) => isWheelSlotActive(s)) && (
+                <button
+                  type="button"
+                  onClick={handleClearExtraSlots}
+                  className="inline-flex items-center gap-1 text-[9.5px] font-display font-bold tracking-wider text-[#a7977e] hover:text-rose-300 cursor-pointer"
+                >
+                  <RotateCcw className="w-2.5 h-2.5" />
+                  Clear 2–5
+                </button>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              {draftSlots.map((slot, slotIdx) => {
+                const isSelected = selectedSlotIdx === slotIdx;
+                const hasEffect = isWheelSlotActive(slot) && slot.effectId;
+                const meta = hasEffect ? WHEEL_EFFECT_META[slot.effectId!] : null;
+
+                return (
+                  <div
+                    key={`studio-slot-${slot.slotNumber}`}
+                    data-testid={slotIdx > 0 ? `forge-slot-${slot.slotNumber}` : 'forge-slot-1'}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setSelectedSlotIdx(slotIdx);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        soundEngine.playClick();
+                        setSelectedSlotIdx(slotIdx);
+                      }
+                    }}
+                    className={`relative rounded-lg px-2.5 py-1.5 cursor-pointer transition-all flex items-center gap-2 ${
+                      isSelected
+                        ? 'border-2 border-amber-400 bg-gradient-to-r from-[#3a2b19] to-[#1b150f] shadow-[0_0_12px_rgba(251,191,36,0.25)]'
+                        : hasEffect
+                          ? 'border border-[#614b31] bg-[#181410] hover:border-amber-400/60'
+                          : 'border border-dashed border-[#493b2c] bg-[#14110f] hover:border-[#785e3a]'
+                    }`}
+                  >
+                    <span
+                      className={`w-5 h-5 rounded-full flex items-center justify-center font-display text-[10px] font-bold shrink-0 border ${
+                        isSelected
+                          ? 'bg-amber-400 text-[#221608] border-amber-200'
+                          : 'bg-[#221b15] text-[#cbb89a] border-[#5b472f]'
+                      }`}
+                    >
+                      {slot.slotNumber}
+                    </span>
+
+                    {meta ? (
+                      <WheelEffectBadge effectId={meta.id} size="sm" />
+                    ) : (
+                      <div className="w-7 h-7 rounded-lg border border-[#493b2c] bg-[#1d1814] flex items-center justify-center shrink-0">
+                        <Plus className="w-3.5 h-3.5 text-[#8c7b65]" />
+                      </div>
+                    )}
+
+                    <div className="flex-1 min-w-0">
+                      <div className="font-display text-[10.5px] font-bold tracking-wider text-[#f3e5c8] truncate flex items-center gap-1.5">
+                        <span className="truncate">
+                          {meta ? `Slot ${slot.slotNumber} · ${meta.label}` : `Slot ${slot.slotNumber} · Empty`}
+                        </span>
+                        {meta?.id === 'transform' && !isWheelSlotUnlocked(slot, simTurnsSurvived) && (
+                          <span className="px-1 py-0.2 rounded bg-amber-950/90 border border-amber-500/60 text-[8px] text-amber-300 shrink-0">
+                            LOCKED {simTurnsSurvived}/{getSlotRequiredTurns(slot)}T
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[9px] text-[#9c8c75] truncate">
+                        {meta
+                          ? meta.id === 'transform'
+                            ? `Survive ${getSlotRequiredTurns(slot)}T → ${
+                                (slot.targetCardId
+                                  ? cards.find((c) => c.id === slot.targetCardId)?.name
+                                  : selectedCard
+                                    ? getDefaultNextEvolutionCard(selectedCard, cards)?.name
+                                    : undefined) ?? 'Next Tier'
+                              } · ${(slot.durationMs / 1000).toFixed(1)}s`
+                            : `${meta.formatShortDetail(resolveSlotValue(slot))} · ${(slot.durationMs / 1000).toFixed(1)}s`
+                          : 'Click to assign an ability'}
+                      </div>
+                    </div>
+
+                    {slotIdx === 0 ? (
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={slot.enabled}
+                        aria-label="Toggle Slot 1 Strike Mode"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleToggleStrikeSlot();
+                        }}
+                        className={`relative w-8 h-4 rounded-full transition-colors cursor-pointer border shrink-0 ${
+                          slot.enabled
+                            ? 'bg-[#c58932] border-amber-200/80'
+                            : 'bg-[#2a231c] border-[#5a4733]'
+                        }`}
+                      >
+                        <span
+                          className={`absolute top-0.5 w-2.5 h-2.5 rounded-full bg-white shadow transition-transform ${
+                            slot.enabled ? 'left-[17px]' : 'left-0.5 opacity-60'
+                          }`}
+                        />
+                      </button>
+                    ) : hasEffect ? (
+                      <button
+                        type="button"
+                        aria-label={`Clear Slot ${slot.slotNumber}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleClearSlot(slotIdx);
+                        }}
+                        className="w-5 h-5 rounded-full bg-black/45 hover:bg-rose-900/80 border border-[#614b34] text-[#b8a78f] hover:text-white flex items-center justify-center shrink-0 cursor-pointer"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* STEP 4 — ATTACK MODE (Attack 1 / 2 / …) */}
+          <div>
+            <span className={FILTER_LABEL_CLASS}>
+              STEP 4 · ATTACK MODE — CHOOSE ONE
+            </span>
+            {step4AttackOptions.length > 0 ? (
+              <div className="flex flex-col gap-1.5">
+                {step4AttackOptions.map((optId, idx) => {
+                  const spec = cardAttackSequenceSpec(optId);
+                  const active = attackSequenceId === optId;
+                  return (
+                    <button
+                      key={optId}
+                      type="button"
+                      data-testid={`abilities-attack-mode-${optId}`}
+                      aria-pressed={active}
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setAttackSequenceId(optId);
+                        setExtractChannel('attack');
+                        setCenterTab('extract-y');
+                        setSelectedExtractStage(null);
+                        setStagePaused(false);
+                        setStageMode('attack');
+                        setStageReplayToken((t) => t + 1);
+                      }}
+                      className={`px-2.5 py-2 rounded-md border text-left cursor-pointer transition-all ${
+                        active
+                          ? 'border-amber-400 bg-[#362715] text-amber-100 shadow-[0_0_10px_rgba(251,191,36,0.28)]'
+                          : 'border-[#4a3a27] bg-[#16120f] text-[#b8a78f] hover:border-[#8a6a3e]'
+                      }`}
+                    >
+                      <span className="block font-display text-[10px] font-bold tracking-wider">
+                        ATTACK {idx + 1}
+                        {isLvl2TerrabaneSelected ? ' / 2' : ''} · {spec.label}
+                      </span>
+                      <span className="block text-[9px] opacity-75 mt-0.5 truncate">{spec.subtitle}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="text-[10.5px] text-[#9c8c75] leading-snug">
+                No Extract Y attack equipped for this level — pick one in STEP 5 → Extract Y tab →
+                Combat Strike.
+              </p>
+            )}
+          </div>
+
+          {/* Wheel Shape */}
+          <div>
+            <span className={FILTER_LABEL_CLASS}>WHEEL NODE SHAPE</span>
+            <div className="grid grid-cols-5 gap-1">
+              {WHEEL_SHAPE_OPTIONS.map((opt) => {
+                const active = wheelShape === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    data-testid={`wheel-shape-${opt.id}`}
+                    aria-pressed={active}
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setWheelShape(opt.id);
+                      if (selectedCard) {
+                        persistCardConfig(
+                          draftSlots,
+                          opt.id,
+                          ruleMeta,
+                          abilitySequenceId,
+                          abilitySpeed,
+                          abilitySmoothness,
+                          summonSequenceId,
+                          summonSpeed,
+                          summonSmoothness,
+                          attackSequenceId,
+                          attackSpeed,
+                          attackSmoothness,
+                          `Updated ${selectedCard.name} wheel shape to ${opt.label}.`
+                        );
+                      }
+                    }}
+                    className={`py-1.5 px-1 rounded-md border flex flex-col items-center gap-1 cursor-pointer transition-all ${
+                      active
+                        ? 'border-amber-400 bg-[#362715] text-amber-100 shadow-[0_0_10px_rgba(251,191,36,0.28)]'
+                        : 'border-[#4a3a27] bg-[#16120f] text-[#b8a78f] hover:border-[#8a6a3e]'
+                    }`}
+                  >
+                    <span
+                      className="w-4 h-4 block"
+                      style={{
+                        clipPath: opt.clipPath,
+                        background: active
+                          ? 'linear-gradient(155deg, #fde68a, #f97316)'
+                          : 'linear-gradient(155deg, #8b7e6b, #3a332b)',
+                      }}
+                    />
+                    <span className="font-display text-[8px] font-bold tracking-wider truncate w-full text-center">
+                      {opt.label.split(' ')[0]}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        {/* ============ COL 2 (4/12): MODIFY ABILITY & EXTRACT Y SEQUENCES ============ */}
+        <section className="lg:col-span-4 rounded-xl border border-[#6e5635] bg-gradient-to-b from-[#1a1511] to-[#110f0d] p-4 shadow-[0_12px_30px_rgba(0,0,0,0.65)] flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-2 border-b border-[#443523] pb-2">
+            <h3 className="font-display text-sm font-bold tracking-wider text-[#f3cf88]">
+              STEP 5 · TWEAK THIS ABILITY
+            </h3>
+            <span className="text-[10px] font-display font-bold text-amber-300">
+              SLOT {selectedSlotIdx + 1}
+            </span>
+          </div>
+
+          {/* Clean 3-Tab Switcher */}
+          <div className="grid grid-cols-3 gap-1.5">
+            {(
+              [
+                ['ability', 'ABILITY', Sparkles],
+                ['extract-y', 'ABILITY ANIMATION', Zap],
+                ['target-impact', 'STATUS DOT', Crosshair],
+              ] as [StudioCenterTab, string, React.ComponentType<{ className?: string }>][]
+            ).map(([tabId, label, Icon]) => {
+              const active = centerTab === tabId;
+              return (
+                <button
+                  key={tabId}
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setCenterTab(tabId);
+                    if (tabId === 'target-impact') {
+                      setStageMode('target-impact');
+                    } else if (tabId === 'extract-y') {
+                      setStageMode(extractChannel);
+                      setStagePaused(false);
+                      setStageReplayToken((t) => t + 1);
+                    } else {
+                      setStageMode('idle');
+                    }
+                  }}
+                  className={`py-1.5 px-2 rounded-md font-display text-[10px] font-bold tracking-wider cursor-pointer border inline-flex items-center justify-center gap-1 transition-all ${
+                    active
+                      ? 'btn-bronze-gold text-amber-100 border-amber-300 shadow-[0_0_12px_rgba(251,191,36,0.28)]'
+                      : 'bg-[#171310] text-[#b9a88e] border-[#4b3b29] hover:border-amber-400/60'
+                  }`}
+                >
+                  <Icon className="w-3 h-3 shrink-0" />
+                  <span className="truncate">{label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <p className="text-[10.5px] text-[#b8aa93] leading-snug">
+            {centerTab === 'ability' && (
+              <>Tweak 1 of 2 — <strong className="text-amber-200">the ability itself</strong>: which wheel effect this slot casts, its value, duration, trigger and targeting.</>
+            )}
+            {centerTab === 'extract-y' && (
+              <>Tweak 2 of 2 — <strong className="text-amber-200">its animation</strong>: only <strong>{selectedCharacterGroup?.label ?? 'this character'}</strong>’s own sequences are listed (Terrabane LVL 1 never sees Malakor strike arts). Pick sequence, speed and 60fps smoothness per channel.</>
+            )}
+            {centerTab === 'target-impact' && (
+              <>Tweak <strong className="text-amber-200">status damage-over-time</strong> visuals (burn / poison / curse impacts) applied on targets.</>
+            )}
+          </p>
+
+          {/* ---- TAB 1: MODIFY ABILITY (POTENCY, DRAW COUNT, RULES) ---- */}
+          {centerTab === 'ability' && (
+            <div className="space-y-3">
+              {/* Ability Picker Grid for Slots 2-5 */}
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <span className={FILTER_LABEL_CLASS}>
+                    ASSIGN ABILITY &rarr; SLOT {selectedSlotIdx === 0 ? 2 : selectedSlotIdx + 1}
+                  </span>
+                  <span className="text-[9.5px] text-amber-300/80 font-display font-bold">
+                    {EFFECT_GALLERY_ITEMS.length} ABILITIES
+                  </span>
+                </div>
+                <div className="grid grid-cols-3 gap-1.5 max-h-[210px] overflow-y-auto forge-gallery-scroll pr-1">
+                  {EFFECT_GALLERY_ITEMS.map((item) => {
+                    const assigned = currentSlot?.effectId === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        data-testid={`gallery-effect-${item.id}`}
+                        aria-pressed={assigned}
+                        onClick={() => handleSelectGalleryEffect(item.id)}
+                        className={`rounded-lg border p-1.5 flex flex-col items-center justify-center gap-1 cursor-pointer transition-all ${
+                          assigned
+                            ? 'border-amber-400 bg-[#352614] shadow-[0_0_12px_rgba(251,191,36,0.3)]'
+                            : 'border-[#4a3a28] bg-[#161310] hover:border-amber-400/60'
+                        }`}
+                      >
+                        <WheelEffectBadge effectId={item.id} size="sm" />
+                        <span className="font-display text-[9px] font-bold tracking-wider text-center text-[#f3ead8] leading-tight">
+                          {item.label}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Potency / Value Modifier (Draw Card Count / Heal HP / Burn DMG / etc.) */}
+              <div className="rounded-lg border border-[#5a422a] bg-[#14110f] p-3 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className={FILTER_LABEL_CLASS}>
+                    MODIFY SLOT {selectedSlotIdx + 1} POWER
+                  </span>
+                  {activeEffectMeta && (
+                    <span className="text-[10px] font-display font-bold text-amber-300">
+                      {activeEffectMeta.label}
+                    </span>
+                  )}
+                </div>
+
+                {activeEffectMeta?.tweak ? (
+                  <div className="space-y-2.5">
+                    <div>
+                      <div className="flex items-center justify-between text-[11px] font-display font-bold tracking-wider mb-1.5">
+                        <span className="text-[#d6c6ac]">{activeEffectMeta.tweak.label}</span>
+                        <span
+                          data-testid="slot-value-readout"
+                          className="text-amber-200 tabular-nums text-xs"
+                        >
+                          {activeEffectMeta.formatShortDetail(activeSlotValue)}
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={activeEffectMeta.tweak.min}
+                        max={activeEffectMeta.tweak.max}
+                        step={activeEffectMeta.tweak.step}
+                        value={activeSlotValue}
+                        onChange={(e) => {
+                          const val = Number(e.target.value);
+                          setDraftSlots((prev) =>
+                            prev.map((slot, idx) =>
+                              idx === selectedSlotIdx && slot.effectId
+                                ? {
+                                    ...slot,
+                                    value: clampSlotValue(slot.effectId, val),
+                                    ...(slot.effectId === 'transform'
+                                      ? { requiredTurns: clampSlotValue('transform', val) }
+                                      : {}),
+                                  }
+                                : slot
+                            )
+                          );
+                        }}
+                        aria-label={activeEffectMeta.tweak.label}
+                        className="fantasy-slider w-full cursor-pointer"
+                      />
+                      <div className="grid grid-cols-5 gap-1 mt-2">
+                        {activeEffectMeta.tweak.presets.map((preset) => {
+                          const isPreset = activeSlotValue === preset;
+                          return (
+                            <button
+                              key={preset}
+                              type="button"
+                              onClick={() => {
+                                soundEngine.playClick();
+                                setDraftSlots((prev) =>
+                                  prev.map((slot, idx) =>
+                                    idx === selectedSlotIdx && slot.effectId
+                                      ? {
+                                          ...slot,
+                                          value: clampSlotValue(slot.effectId, preset),
+                                          ...(slot.effectId === 'transform'
+                                            ? { requiredTurns: clampSlotValue('transform', preset) }
+                                            : {}),
+                                        }
+                                      : slot
+                                  )
+                                );
+                              }}
+                              className={`py-1 rounded border text-[10px] font-display font-bold cursor-pointer transition-colors ${
+                                isPreset
+                                  ? 'border-amber-400 bg-[#3a2a16] text-amber-100'
+                                  : 'border-[#4a3a27] bg-[#16120f] text-[#a7977e] hover:text-[#e6d6bc]'
+                              }`}
+                            >
+                              {activeSlotEffectId === 'draw'
+                                ? `${preset} ${preset === 1 ? 'Card' : 'Cards'}`
+                                : activeSlotEffectId === 'transform'
+                                  ? `${preset} ${preset === 1 ? 'Turn' : 'Turns'}`
+                                  : activeEffectMeta.tweak?.unit === '%'
+                                    ? `+${preset}%`
+                                    : preset}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {selectedCard && (activeSlotEffectId === 'fury' || activeSlotEffectId === 'overcharge') && (
+                        <div className="mt-2 rounded-md border border-orange-400/45 bg-[#24140b] px-2.5 py-1.5 flex items-center justify-between text-[10.5px]">
+                          <span className="font-display font-bold tracking-wider text-orange-200">
+                            BATTLE ATK SURGE
+                          </span>
+                          <span className="font-mono-nums font-bold text-amber-200">
+                            {selectedCard.attack} ATK &rarr;{' '}
+                            {Math.min(
+                              1000,
+                              Math.round(selectedCard.attack * ((100 + activeSlotValue) / 100))
+                            )}{' '}
+                            ATK (+{activeSlotValue}%)
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    {activeSlotEffectId === 'transform' && selectedCard && (() => {
+                      const packCards = getEvolutionPackCards(selectedCard, cards).filter(
+                        (c) => c.id !== selectedCard.id
+                      );
+                      const packIds = new Set(packCards.map((c) => c.id));
+                      const otherCards = cards.filter(
+                        (c) => c.id !== selectedCard.id && !packIds.has(c.id)
+                      );
+                      const resolvedTargetId =
+                        currentSlot?.targetCardId ??
+                        getDefaultNextEvolutionCard(selectedCard, cards)?.id ??
+                        packCards[0]?.id ??
+                        '';
+                      return (
+                        <div className="rounded-md border border-sky-500/40 bg-[#0d1420] p-2 space-y-1.5">
+                          <div className="flex items-center justify-between text-[10px] font-display font-bold tracking-wider">
+                            <span className="text-sky-200">EVOLVES INTO TARGET CARD</span>
+                            <span className="text-amber-300">
+                              Unlocks Turn {activeSlotValue + 1}
+                            </span>
+                          </div>
+                          <select
+                            id="studio-transform-target"
+                            value={resolvedTargetId}
+                            onChange={(e) => {
+                              const nextTargetId = e.target.value;
+                              soundEngine.playClick();
+                              setDraftSlots((prev) =>
+                                prev.map((slot, idx) =>
+                                  idx === selectedSlotIdx && slot.effectId === 'transform'
+                                    ? { ...slot, targetCardId: nextTargetId }
+                                    : slot
+                                )
+                              );
+                            }}
+                            aria-label="Target evolution card"
+                            className={`${FILTER_INPUT_CLASS} w-full cursor-pointer`}
+                          >
+                            {packCards.length > 0 && (
+                              <optgroup label="Evolution Pack Tiers" className="bg-[#181412]">
+                                {packCards.map((c) => (
+                                  <option key={c.id} value={c.id} className="bg-[#181412]">
+                                    {c.name} (ATK {c.attack} · HP {c.health})
+                                  </option>
+                                ))}
+                              </optgroup>
+                            )}
+                            <optgroup label="All Cards" className="bg-[#181412]">
+                              {otherCards.map((c) => (
+                                <option key={c.id} value={c.id} className="bg-[#181412]">
+                                  {c.name} (ATK {c.attack} · HP {c.health})
+                                </option>
+                              ))}
+                            </optgroup>
+                          </select>
+                          <div className="text-[9.5px] text-sky-200/80">
+                            Slot stays locked until Turn {activeSlotValue + 1} (Survive{' '}
+                            {activeSlotValue} {activeSlotValue === 1 ? 'Turn' : 'Turns'}), then
+                            scrolling &amp; clicking bridges both cards with Extract Y.
+                          </div>
+                        </div>
+                      );
+                    })()}
+                  </div>
+                ) : (
+                  <div className="text-[11px] text-[#a9987e]">
+                    {selectedSlotIdx === 0
+                      ? 'Slot 1 is Physical Strike Attack. Pick Slot 2–5 above to assign & modify an ability (such as Draw Cards or Transformation).'
+                      : 'Select an ability from the grid above to customize its potency.'}
+                  </div>
+                )}
+
+                {/* Trigger Duration */}
+                <div>
+                  <div className="flex items-center justify-between text-[10.5px] font-display font-bold tracking-wider mb-1">
+                    <span className="text-[#c5b396]">ACTIVATION TIMING</span>
+                    <span className="text-amber-200 tabular-nums">
+                      {activeSlotDurationSec.toFixed(1)}s
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={MIN_SLOT_DURATION_MS / 1000}
+                    max={MAX_SLOT_DURATION_MS / 1000}
+                    step={0.1}
+                    value={activeSlotDurationSec}
+                    onChange={(e) => {
+                      const ms = clampSlotDurationMs(Math.round(Number(e.target.value) * 1000));
+                      setDraftSlots((prev) =>
+                        prev.map((slot, idx) =>
+                          idx === selectedSlotIdx ? { ...slot, durationMs: ms } : slot
+                        )
+                      );
+                    }}
+                    aria-label="Trigger duration in seconds"
+                    className="fantasy-slider w-full cursor-pointer"
+                  />
+                  <div className="flex items-center justify-between mt-1">
+                    {SLOT_DURATION_TICKS_SEC.map((sec) => {
+                      const match = Math.abs(activeSlotDurationSec - sec) < 0.06;
+                      return (
+                        <button
+                          key={sec}
+                          type="button"
+                          onClick={() => {
+                            soundEngine.playClick();
+                            const ms = clampSlotDurationMs(Math.round(sec * 1000));
+                            setDraftSlots((prev) =>
+                              prev.map((slot, idx) =>
+                                idx === selectedSlotIdx ? { ...slot, durationMs: ms } : slot
+                              )
+                            );
+                          }}
+                          className={`text-[10px] font-display font-bold cursor-pointer ${
+                            match ? 'text-amber-200' : 'text-[#8a7d6a] hover:text-[#d6c4a8]'
+                          }`}
+                        >
+                          {sec.toFixed(1)}s
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Compact Rule Dropdowns */}
+                <div className="grid grid-cols-2 gap-2 pt-1">
+                  <div>
+                    <label htmlFor="studio-trigger-condition" className={FILTER_LABEL_CLASS}>
+                      ACTIVATION
+                    </label>
+                    <select
+                      id="studio-trigger-condition"
+                      value={ruleMeta.triggerCondition}
+                      onChange={(e) =>
+                        setRuleMeta((prev) => ({
+                          ...prev,
+                          triggerCondition: e.target.value as CardEffectRuleMeta['triggerCondition'],
+                        }))
+                      }
+                      className={`${FILTER_INPUT_CLASS} w-full cursor-pointer`}
+                    >
+                      <option value="manual" className="bg-[#181412]">
+                        Scroll → Click (Manual)
+                      </option>
+                      <option value="on-summon" className="bg-[#181412]">
+                        On Summon (Auto)
+                      </option>
+                      <option value="on-turn-start" className="bg-[#181412]">
+                        On Turn Start
+                      </option>
+                      <option value="on-hit" className="bg-[#181412]">
+                        On Taking Damage
+                      </option>
+                      <option value="on-death" className="bg-[#181412]">
+                        On Death
+                      </option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label htmlFor="studio-targeting" className={FILTER_LABEL_CLASS}>
+                      TARGETING
+                    </label>
+                    <select
+                      id="studio-targeting"
+                      value={ruleMeta.targeting}
+                      onChange={(e) =>
+                        setRuleMeta((prev) => ({
+                          ...prev,
+                          targeting: e.target.value as CardEffectRuleMeta['targeting'],
+                        }))
+                      }
+                      className={`${FILTER_INPUT_CLASS} w-full cursor-pointer`}
+                    >
+                      <option value="single" className="bg-[#181412]">
+                        Single Target
+                      </option>
+                      <option value="neighbors-aoe" className="bg-[#181412]">
+                        Target &amp; Neighbors
+                      </option>
+                      <option value="all-enemies" className="bg-[#181412]">
+                        All Enemies
+                      </option>
+                      <option value="self-buff" className="bg-[#181412]">
+                        Self / Draw
+                      </option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => handleSaveCard()}
+                disabled={!selectedCard}
+                className="w-full btn-bronze-gold py-2 rounded-lg font-display text-xs font-bold tracking-wider cursor-pointer disabled:opacity-50"
+              >
+                APPLY ABILITY CHANGES TO CARD
+              </button>
+            </div>
+          )}
+
+          {/* ---- TAB 2: EXTRACT Y 60FPS SEQUENCES (ABILITY / SUMMON / STRIKE) ---- */}
+          {centerTab === 'extract-y' && (
+            <div className="space-y-3">
+              {/* 3-Channel Selector */}
+              <div className="grid grid-cols-3 gap-1.5">
+                {(
+                  [
+                    ['ability', 'ABILITY', Sparkles],
+                    ['summon', 'SUMMON', Flame],
+                    ['attack', 'STRIKE', Sword],
+                  ] as [ExtractYChannel, string, React.ComponentType<{ className?: string }>][]
+                ).map(([ch, label, Icon]) => {
+                  const active = extractChannel === ch;
+                  return (
+                    <button
+                      key={ch}
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setExtractChannel(ch);
+                        setSelectedExtractStage(null);
+                        setStageMode(ch);
+                        setStagePaused(false);
+                        setStageReplayToken((t) => t + 1);
+                      }}
+                      className={`py-1.5 px-2 rounded-md border font-display text-[10px] font-bold tracking-wider inline-flex items-center justify-center gap-1 cursor-pointer ${
+                        active
+                          ? 'bg-[#362615] border-amber-400 text-amber-100 shadow-[0_0_10px_rgba(251,191,36,0.25)]'
+                          : 'bg-[#171310] border-[#4b3b29] text-[#b9a88e] hover:border-amber-400/60'
+                      }`}
+                    >
+                      <Icon className="w-3 h-3 shrink-0" />
+                      <span>{label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Channel Sequence Picker */}
+              <div className="space-y-1.5">
+                {extractChannel === 'ability' &&
+                  abilitySequenceOptionsForCard(selectedCard).filter((opt) =>
+                    allowedAbilitySequenceIds.includes(opt.id)
+                  ).map((seqOpt) => {
+                    const isSel = abilitySequenceId === seqOpt.id;
+                    return (
+                      <button
+                        key={seqOpt.id}
+                        type="button"
+                        aria-pressed={isSel}
+                        onClick={() => {
+                          soundEngine.playClick();
+                          setAbilitySequenceId(seqOpt.id);
+                          setSelectedExtractStage(null);
+                          setStageMode('ability');
+                          setStagePaused(false);
+                          setStageReplayToken((t) => t + 1);
+                        }}
+                        className={`w-full px-3 py-2 rounded-lg border flex items-center gap-2.5 cursor-pointer text-left transition-all ${
+                          isSel
+                            ? 'bg-gradient-to-b from-[#4a3620] to-[#241a10] border-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.3)]'
+                            : 'bg-[#181310] border-[#5a442e] hover:border-[#8f6e43]'
+                        }`}
+                      >
+                        {seqOpt.stages.length > 0 ? (
+                          <AttackSequenceFrameThumb
+                            sequenceId={seqOpt.id}
+                            stageNumber={4}
+                            className="w-10 h-10 rounded border border-amber-400/40 shrink-0"
+                          />
+                        ) : (
+                          <div className="w-10 h-10 rounded border border-[#5a442e] bg-[#120e0b] flex items-center justify-center shrink-0">
+                            <Sparkles className="w-4 h-4 text-[#b9a88e]" />
+                          </div>
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <div className="font-display text-[11px] font-bold tracking-wider text-[#f3ead8] truncate">
+                            {seqOpt.label}
+                          </div>
+                          <div className="text-[10px] text-[#b4a48a] truncate">
+                            {seqOpt.subtitle}
+                          </div>
+                        </div>
+                        {isSel && <Check className="w-4 h-4 text-amber-300 shrink-0" />}
+                      </button>
+                    );
+                  })}
+
+                {extractChannel === 'summon' &&
+                  summonSequenceOptionsForCard(selectedCard).filter((opt) =>
+                    allowedSummonSequenceIds.includes(opt.id)
+                  ).map((seqOpt) => {
+                    const isSel = summonSequenceId === seqOpt.id;
+                    return (
+                      <button
+                        key={seqOpt.id}
+                        type="button"
+                        aria-pressed={isSel}
+                        onClick={() => {
+                          soundEngine.playClick();
+                          setSummonSequenceId(seqOpt.id);
+                          setSelectedExtractStage(null);
+                          setStageMode('summon');
+                          setStagePaused(false);
+                          setStageReplayToken((t) => t + 1);
+                        }}
+                        className={`w-full px-3 py-2 rounded-lg border flex items-center gap-2.5 cursor-pointer text-left transition-all ${
+                          isSel
+                            ? 'bg-gradient-to-b from-[#4a3620] to-[#241a10] border-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.3)]'
+                            : 'bg-[#181310] border-[#5a442e] hover:border-[#8f6e43]'
+                        }`}
+                      >
+                        {seqOpt.stages.length > 0 ? (
+                          <AttackSequenceFrameThumb
+                            sequenceId={seqOpt.id}
+                            stageNumber={4}
+                            className="w-10 h-10 rounded border border-amber-400/40 shrink-0"
+                          />
+                        ) : (
+                          <div className="w-10 h-10 rounded border border-[#5a442e] bg-[#120e0b] flex items-center justify-center shrink-0">
+                            <Flame className="w-4 h-4 text-[#b9a88e]" />
+                          </div>
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <div className="font-display text-[11px] font-bold tracking-wider text-[#f3ead8] truncate">
+                            {seqOpt.label}
+                          </div>
+                          <div className="text-[10px] text-[#b4a48a] truncate">
+                            {seqOpt.subtitle}
+                          </div>
+                        </div>
+                        {isSel && <Check className="w-4 h-4 text-amber-300 shrink-0" />}
+                      </button>
+                    );
+                  })}
+
+                {extractChannel === 'attack' &&
+                  attackSequenceOptionsForCard(selectedCard).filter((opt) =>
+                    allowedAttackSequenceIds.includes(opt.id)
+                  ).map((seqOpt) => {
+                    const isSel = attackSequenceId === seqOpt.id;
+                    return (
+                      <button
+                        key={seqOpt.id}
+                        type="button"
+                        aria-pressed={isSel}
+                        onClick={() => {
+                          soundEngine.playClick();
+                          setAttackSequenceId(seqOpt.id);
+                          setSelectedExtractStage(null);
+                          setStageMode('attack');
+                          setStagePaused(false);
+                          setStageReplayToken((t) => t + 1);
+                        }}
+                        className={`w-full px-3 py-2 rounded-lg border flex items-center gap-2.5 cursor-pointer text-left transition-all ${
+                          isSel
+                            ? 'bg-gradient-to-b from-[#4a3620] to-[#241a10] border-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.3)]'
+                            : 'bg-[#181310] border-[#5a442e] hover:border-[#8f6e43]'
+                        }`}
+                      >
+                        {seqOpt.stages.length > 0 ? (
+                          <AttackSequenceFrameThumb
+                            sequenceId={seqOpt.id}
+                            stageNumber={4}
+                            className="w-10 h-10 rounded border border-amber-400/40 shrink-0"
+                          />
+                        ) : (
+                          <div className="w-10 h-10 rounded border border-[#5a442e] bg-[#120e0b] flex items-center justify-center shrink-0">
+                            <Sword className="w-4 h-4 text-[#b9a88e]" />
+                          </div>
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <div className="font-display text-[11px] font-bold tracking-wider text-[#f3ead8] truncate">
+                            {seqOpt.label}
+                          </div>
+                          <div className="text-[10px] text-[#b4a48a] truncate">
+                            {seqOpt.subtitle}
+                          </div>
+                        </div>
+                        {isSel && <Check className="w-4 h-4 text-amber-300 shrink-0" />}
+                      </button>
+                    );
+                  })}
+              </div>
+
+              {/* Speed & Smoothness Controls for active channel */}
+              <div className="rounded-lg border border-[#4a3a28] bg-[#14110f] p-2.5 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-display text-[10px] font-bold tracking-wider text-[#f3cf88]">
+                    {extractChannel.toUpperCase()} SPEED &amp; 60FPS SMOOTHNESS
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      if (extractChannel === 'ability') {
+                        setAbilitySpeed(1.0);
+                        setAbilitySmoothness(DEFAULT_CARD_ABILITY_SMOOTHNESS);
+                      } else if (extractChannel === 'summon') {
+                        setSummonSpeed(1.0);
+                        setSummonSmoothness(DEFAULT_CARD_SUMMON_SMOOTHNESS);
+                      } else {
+                        setAttackSpeed(DEFAULT_CARD_ATTACK_SPEED);
+                        setAttackSmoothness(DEFAULT_CARD_ATTACK_SMOOTHNESS);
+                      }
+                    }}
+                    className="text-[9.5px] font-display font-bold text-[#bfb097] hover:text-amber-200 cursor-pointer"
+                  >
+                    RESET
+                  </button>
+                </div>
+
+                <div>
+                  <div className="flex justify-between text-[10px] text-[#cbb89a] mb-1">
+                    <span>Playback Speed</span>
+                    <span className="font-mono-nums text-amber-200 font-bold">
+                      {(extractChannel === 'ability'
+                        ? abilitySpeed
+                        : extractChannel === 'summon'
+                          ? summonSpeed
+                          : attackSpeed
+                      ).toFixed(2)}
+                      x
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0.25}
+                    max={3.0}
+                    step={0.05}
+                    value={
+                      extractChannel === 'ability'
+                        ? abilitySpeed
+                        : extractChannel === 'summon'
+                          ? summonSpeed
+                          : attackSpeed
+                    }
+                    onChange={(e) => {
+                      const val = clampAttackSpeed(Number(e.target.value));
+                      if (extractChannel === 'ability') setAbilitySpeed(val);
+                      else if (extractChannel === 'summon') setSummonSpeed(val);
+                      else setAttackSpeed(val);
+                      setStageMode(extractChannel);
+                    }}
+                    aria-label="Playback speed multiplier"
+                    className="w-full fantasy-slider"
+                  />
+                </div>
+
+                <div>
+                  <div className="flex justify-between text-[10px] text-[#cbb89a] mb-1">
+                    <span>60fps Smoothstep Blend</span>
+                    <span className="font-mono-nums text-amber-200 font-bold">
+                      {extractChannel === 'ability'
+                        ? abilitySmoothness
+                        : extractChannel === 'summon'
+                          ? summonSmoothness
+                          : attackSmoothness}
+                      %
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={5}
+                    value={
+                      extractChannel === 'ability'
+                        ? abilitySmoothness
+                        : extractChannel === 'summon'
+                          ? summonSmoothness
+                          : attackSmoothness
+                    }
+                    onChange={(e) => {
+                      const val = clampAttackSmoothness(Number(e.target.value));
+                      if (extractChannel === 'ability') setAbilitySmoothness(val);
+                      else if (extractChannel === 'summon') setSummonSmoothness(val);
+                      else setAttackSmoothness(val);
+                      setStageMode(extractChannel);
+                    }}
+                    aria-label="Smoothness blend"
+                    className="w-full fantasy-slider"
+                  />
+                </div>
+              </div>
+
+              {/* 6-Stage Thumbnail Strip */}
+              {activeExtractSpec.stages.length > 0 && (
+                <div className="space-y-2 rounded-lg border border-[#4a3a28] bg-[#14110f] p-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-display text-[10px] font-bold tracking-wider text-[#f3cf88]">
+                      6-STAGE SEQUENCE
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundEngine.playClick();
+                          setSelectedExtractStage(null);
+                          setStageMode(extractChannel);
+                          setStagePaused(false);
+                          setStageReplayToken((t) => t + 1);
+                        }}
+                        className={`px-2 py-0.5 rounded font-display text-[9px] font-bold tracking-wider border cursor-pointer ${
+                          selectedExtractStage === null
+                            ? 'bg-amber-950/70 border-amber-400/70 text-amber-200'
+                            : 'bg-[#1d1712] border-[#5a4733] text-[#bfb097] hover:border-amber-400/50'
+                        }`}
+                      >
+                        LIVE 60FPS
+                      </button>
+                      {activeExtractSpec.sheetUrl && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            soundEngine.playClick();
+                            setSheetModalOpen((v) => !v);
+                          }}
+                          className="px-2 py-0.5 rounded font-display text-[9px] font-bold tracking-wider border border-[#5a4733] bg-[#1d1712] hover:border-amber-400/60 text-amber-200 cursor-pointer inline-flex items-center gap-1"
+                        >
+                          <Film className="w-2.5 h-2.5" />
+                          SHEET
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {activeExtractSpec.stages.map((st) => {
+                      const isStageSel = selectedExtractStage === st.stageNumber;
+                      return (
+                        <button
+                          key={st.stageNumber}
+                          type="button"
+                          onClick={() => {
+                            soundEngine.playClick();
+                            setSelectedExtractStage(st.stageNumber);
+                            setStageMode(extractChannel);
+                            setStagePaused(false);
+                          }}
+                          className={`rounded-lg border overflow-hidden text-left cursor-pointer transition-all bg-[#0e0b0a] ${
+                            isStageSel
+                              ? 'border-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.35)]'
+                              : 'border-[#4a3a27] hover:border-[#8c6b3f]'
+                          }`}
+                        >
+                          <div className="relative h-12 w-full">
+                            <AttackSequenceFrameThumb
+                              sequenceId={activeExtractSpec.id}
+                              stageNumber={st.stageNumber}
+                              className="w-full h-full"
+                            />
+                            <span className="absolute top-1 left-1 px-1 rounded bg-black/80 font-display text-[8px] font-bold text-amber-300">
+                              F{st.stageNumber}
+                            </span>
+                          </div>
+                          <div className="px-1.5 py-1 border-t border-[#2b2218]">
+                            <div className="font-display text-[8px] font-bold tracking-wide text-[#f2e4c7] truncate">
+                              {st.stageTitle}
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <button
+                type="button"
+                disabled={!selectedCard}
+                onClick={() =>
+                  handleSaveCard(
+                    `Saved Extract Y ${extractChannel} animation onto ${selectedCard?.name}.`
+                  )
+                }
+                className="w-full btn-bronze-gold py-2 rounded-lg font-display text-xs font-bold tracking-wider cursor-pointer disabled:opacity-50"
+              >
+                APPLY EXTRACT Y TO CARD
+              </button>
+            </div>
+          )}
+
+          {/* ---- TAB 3: CONTINUOUS STATUS DOT ---- */}
+          {centerTab === 'target-impact' && (
+            <div className="space-y-3">
+              <div className="grid grid-cols-5 gap-1">
+                {TARGET_IMPACT_EFFECTS.map((eff) => {
+                  const isSel = selectedImpactEffectId === eff.id;
+                  return (
+                    <button
+                      key={eff.id}
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setSelectedImpactEffectId(eff.id);
+                        setStageMode('target-impact');
+                      }}
+                      className={`p-1.5 rounded-lg border flex flex-col items-center gap-1 cursor-pointer ${
+                        isSel
+                          ? 'border-orange-400 bg-[#2d1b10] shadow-[0_0_12px_rgba(249,115,22,0.3)]'
+                          : 'border-[#4a3a27] bg-[#16120f] hover:border-[#8a6a3e]'
+                      }`}
+                    >
+                      <WheelEffectBadge effectId={eff.wheelEffectId} size="sm" />
+                      <span className="font-display text-[8.5px] font-bold tracking-wider text-[#efe2c8] truncate w-full text-center">
+                        {eff.title.split(' ')[0]}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="space-y-1.5 max-h-[165px] overflow-y-auto forge-gallery-scroll pr-1">
+                {availableImpactArtworks.map((artOpt) => {
+                  const isSel = draftImpactConfig.artworkId === artOpt.id;
+                  return (
+                    <button
+                      key={artOpt.id}
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setDraftImpactConfig((prev) => ({ ...prev, artworkId: artOpt.id }));
+                      }}
+                      className={`w-full text-left rounded-lg border p-2 flex items-center gap-2.5 cursor-pointer ${
+                        isSel
+                          ? 'border-amber-400 bg-[#2a1f12]'
+                          : 'border-[#4a3a27] bg-[#16120f] hover:border-[#8a6a3e]'
+                      }`}
+                    >
+                      <TargetImpactArtworkThumb artwork={artOpt} className="w-11 h-11 shrink-0" />
+                      <div className="min-w-0 flex-1">
+                        <div className="font-display text-[10.5px] font-bold text-[#fde68a] truncate">
+                          {artOpt.title}
+                        </div>
+                        <div className="text-[10px] text-[#b4a48a] line-clamp-1">
+                          {artOpt.description}
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="rounded-lg border border-[#4a3a28] bg-[#14110f] p-2.5 space-y-2">
+                <div>
+                  <label htmlFor="studio-impact-timing" className={FILTER_LABEL_CLASS}>
+                    TRIGGER TIMING
+                  </label>
+                  <select
+                    id="studio-impact-timing"
+                    value={draftImpactConfig.timing}
+                    onChange={(e) => {
+                      setDraftImpactConfig((prev) => ({
+                        ...prev,
+                        timing: e.target.value as TargetImpactTiming,
+                      }));
+                    }}
+                    className={`${FILTER_INPUT_CLASS} w-full cursor-pointer`}
+                  >
+                    <option value="start-of-turn" className="bg-[#181412]">
+                      Start of Turn
+                    </option>
+                    <option value="end-of-turn" className="bg-[#181412]">
+                      End of Turn
+                    </option>
+                    <option value="always" className="bg-[#181412]">
+                      Always Animated
+                    </option>
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <div className="flex justify-between text-[9.5px] font-display font-bold text-[#cbb89a] mb-1">
+                      <span>SPEED</span>
+                      <span className="text-amber-200 tabular-nums">
+                        {formatImpactSpeedLabel(draftImpactConfig.speed)}
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0.5}
+                      max={2.0}
+                      step={0.05}
+                      value={draftImpactConfig.speed}
+                      onChange={(e) => {
+                        setDraftImpactConfig((prev) => ({
+                          ...prev,
+                          speed: clampImpactSpeed(Number(e.target.value)),
+                        }));
+                      }}
+                      className="fantasy-slider w-full cursor-pointer"
+                    />
+                  </div>
+                  <div>
+                    <div className="flex justify-between text-[9.5px] font-display font-bold text-[#cbb89a] mb-1">
+                      <span>OPACITY</span>
+                      <span className="text-amber-200 tabular-nums">
+                        {draftImpactConfig.transparency}%
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={20}
+                      max={100}
+                      step={5}
+                      value={draftImpactConfig.transparency}
+                      onChange={(e) => {
+                        setDraftImpactConfig((prev) => ({
+                          ...prev,
+                          transparency: clampImpactTransparency(Number(e.target.value)),
+                        }));
+                      }}
+                      className="fantasy-slider w-full cursor-pointer"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playModalOpen();
+                    setImpactPreviewOpen(true);
+                  }}
+                  className="btn-bronze-stone py-2 rounded-lg font-display text-[10.5px] font-bold tracking-wider inline-flex items-center justify-center gap-1 cursor-pointer"
+                >
+                  <Play className="w-3.5 h-3.5 text-amber-300 fill-current" />
+                  PREVIEW
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveTargetImpact}
+                  className="btn-bronze-gold py-2 rounded-lg font-display text-[10.5px] font-bold tracking-wider cursor-pointer"
+                >
+                  SAVE DOT
+                </button>
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* ============ COL 3 (4/12): INTERACTIVE SCROLL -> CLICK STAGE ============ */}
+        <section className="lg:col-span-4 lg:sticky lg:top-4 rounded-xl border border-amber-400/45 bg-gradient-to-b from-[#1d1813] to-[#110f0d] p-4 shadow-[0_12px_30px_rgba(0,0,0,0.65)] flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-2 border-b border-[#443523] pb-2">
+            <h3 className="font-display text-sm font-bold tracking-wider text-[#f3cf88]">
+              STEP 6 · PREVIEW ON THE FIELD
+            </h3>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                aria-pressed={stage3dEnabled}
+                onClick={() => {
+                  soundEngine.playClick();
+                  setStage3dEnabled((v) => !v);
+                }}
+                className={`px-2 py-0.5 rounded border font-display text-[9px] font-bold tracking-wider cursor-pointer ${
+                  stage3dEnabled
+                    ? 'border-amber-400/70 bg-amber-950/50 text-amber-200'
+                    : 'border-[#5a4733] bg-[#1a1510] text-[#9b8b74]'
+                }`}
+              >
+                3D {stage3dEnabled ? 'ON' : 'OFF'}
+              </button>
+              <button
+                type="button"
+                aria-pressed={stageLoop}
+                onClick={() => {
+                  soundEngine.playClick();
+                  const next = !stageLoop;
+                  setStageLoop(next);
+                  if (next && stageMode === 'idle') {
+                    setStageMode(extractChannel);
+                  }
+                  setStagePaused(false);
+                  setStageReplayToken((t) => t + 1);
+                }}
+                className={`px-2 py-0.5 rounded border font-display text-[9px] font-bold cursor-pointer inline-flex items-center gap-1 ${
+                  stageLoop
+                    ? 'border-amber-400 bg-[#3a2a16] text-amber-100'
+                    : 'border-[#5d472d] bg-[#1a1510] text-[#d8cab2]'
+                }`}
+              >
+                <Repeat className="w-2.5 h-2.5" />
+                LOOP
+              </button>
+            </div>
+          </div>
+
+          {/* STEP 6 — Play the chosen wheel ability on the field preview */}
+          <button
+            type="button"
+            data-testid="abilities-play-selected"
+            disabled={!selectedCard}
+            onClick={() => triggerSlotAnimationOnStage(selectedSlotIdx)}
+            className="w-full py-2 rounded-lg font-display text-xs font-bold tracking-widest inline-flex items-center justify-center gap-2 cursor-pointer btn-bronze-gold disabled:opacity-50"
+          >
+            <Play className="w-4 h-4 fill-current" />
+            PLAY SELECTED ABILITY · SLOT {selectedSlotIdx + 1}
+          </button>
+
+          {/* Interactive Transport Controls */}
+          <div className="grid grid-cols-3 gap-1.5">
+            <button
+              type="button"
+              disabled={!selectedCard}
+              onClick={() => {
+                soundEngine.playCardOverlay();
+                setSelectedExtractStage(null);
+                setStagePaused(false);
+                setStageMode('ability');
+                setStageReplayToken((t) => t + 1);
+              }}
+              className="py-1.5 px-2 rounded-md border border-[#5d472d] bg-[#1a1510] hover:border-amber-400 font-display text-[9.5px] font-bold text-amber-100 inline-flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
+            >
+              <Sparkles className="w-3 h-3 text-amber-300" />
+              TEST ABILITY
+            </button>
+            <button
+              type="button"
+              disabled={!selectedCard}
+              onClick={() => {
+                soundEngine.playCardOverlay();
+                setSelectedExtractStage(null);
+                setStagePaused(false);
+                setStageMode('summon');
+                setStageReplayToken((t) => t + 1);
+              }}
+              className="py-1.5 px-2 rounded-md border border-[#5d472d] bg-[#1a1510] hover:border-amber-400 font-display text-[9.5px] font-bold text-amber-100 inline-flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
+            >
+              <Flame className="w-3 h-3 text-orange-300" />
+              TEST SUMMON
+            </button>
+            <button
+              type="button"
+              aria-pressed={stagePaused}
+              onClick={() => {
+                soundEngine.playClick();
+                setStagePaused((p) => !p);
+              }}
+              className={`py-1.5 px-2 rounded-md border font-display text-[9.5px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer ${
+                stagePaused
+                  ? 'border-amber-400 bg-[#3a2a16] text-amber-100'
+                  : 'border-[#5d472d] bg-[#1a1510] hover:border-amber-400 text-[#d8cab2]'
+              }`}
+            >
+              <Pause className="w-3 h-3" />
+              {stagePaused ? 'RESUME' : 'PAUSE'}
+            </button>
+          </div>
+
+          {/* Turn Survival Simulator & WebGL2 Transform Test Strip */}
+          {draftSlots.some((s) => isWheelSlotActive(s) && s.effectId === 'transform') && (
+            <div className="rounded-lg border border-sky-500/40 bg-[#0d1420] px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2">
+              <span className="font-display text-[9.5px] font-bold tracking-wider text-sky-200 uppercase">
+                SIMULATE TURN
+              </span>
+              <div className="flex items-center gap-1">
+                {[0, 1, 2, 3].map((survived) => {
+                  const active = simTurnsSurvived === survived;
+                  return (
+                    <button
+                      key={survived}
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setSimTurnsSurvived(survived);
+                      }}
+                      className={`px-2 py-0.5 rounded font-display text-[9px] font-bold border cursor-pointer transition-colors ${
+                        active
+                          ? 'bg-sky-600/80 border-sky-300 text-white shadow-[0_0_8px_rgba(56,189,248,0.5)]'
+                          : 'bg-[#141a26] border-[#334155] text-slate-300 hover:border-sky-400/60'
+                      }`}
+                    >
+                      T{survived + 1} ({survived}T)
+                    </button>
+                  );
+                })}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const tIdx = draftSlots.findIndex(
+                      (s) => isWheelSlotActive(s) && s.effectId === 'transform'
+                    );
+                    if (tIdx >= 0) {
+                      const req = getSlotRequiredTurns(draftSlots[tIdx]);
+                      if (simTurnsSurvived < req) setSimTurnsSurvived(req);
+                      setSelectedSlotIdx(tIdx);
+                      window.setTimeout(() => triggerSlotAnimationOnStage(tIdx), 20);
+                    }
+                  }}
+                  className="ml-1 px-2 py-0.5 rounded font-display text-[9px] font-bold border border-amber-400/80 bg-amber-950/70 text-amber-200 hover:bg-amber-800/70 cursor-pointer"
+                >
+                  WEBGL2 MORPH
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Live Cavern Stage (Scroll Wheel highlights without scrolling page, Click activates!) */}
+          <div
+            ref={wheelStageRef}
+            data-testid="forge-live-preview-stage"
+            onMouseMove={(e) => {
+              if (!stage3dEnabled) return;
+              const rect = e.currentTarget.getBoundingClientRect();
+              if (rect.width <= 0 || rect.height <= 0) return;
+              const px = (e.clientX - rect.left) / rect.width - 0.5;
+              const py = (e.clientY - rect.top) / rect.height - 0.5;
+              setStage3dTilt({
+                rx: Number((-py * 18).toFixed(2)),
+                ry: Number((px * 22).toFixed(2)),
+              });
+            }}
+            onMouseLeave={() => {
+              setStage3dTilt({ rx: 3, ry: -5 });
+            }}
+            className="relative h-[350px] rounded-xl overflow-visible border border-[#6a5233] bg-[#090b10] flex items-center justify-center select-none shadow-inner overscroll-contain"
+            style={{ perspective: '980px' }}
+          >
+            <img
+              src={cachedArtMap['bg-arena'] || BUNDLED_ART_URLS.arenaBg}
+              alt=""
+              aria-hidden="true"
+              className="absolute inset-0 w-full h-full object-cover opacity-75 rounded-xl"
+            />
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 bg-gradient-to-b from-black/55 via-[#0d0a12]/20 to-black/80 rounded-xl"
+            />
+            {/* Battlefield field: enemy row (top), midfield line, your slot podium (bottom) */}
+            <div aria-hidden="true" className="absolute inset-0 rounded-xl overflow-hidden pointer-events-none">
+              <span className="absolute top-2 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded bg-black/60 border border-rose-400/40 font-display text-[8px] font-bold tracking-widest text-rose-200">
+                ENEMY FIELD
+              </span>
+              <span className="absolute top-10 left-1/2 -translate-x-1/2 w-16 h-20 rounded-lg border border-dashed border-rose-300/30 bg-black/30 flex items-center justify-center opacity-60">
+                <Skull className="w-5 h-5 text-rose-200/60" />
+              </span>
+              <span className="absolute left-0 right-0 top-1/2 h-px bg-amber-200/25" />
+              <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-24 h-6 rounded-full border border-amber-200/20" />
+              <span className="absolute bottom-5 left-1/2 -translate-x-1/2 w-44 h-8 rounded-[50%] bg-amber-400/15 border border-amber-300/40 shadow-[0_0_18px_rgba(251,191,36,0.25)]" />
+              <span className="absolute bottom-1.5 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded bg-black/60 border border-amber-400/40 font-display text-[8px] font-bold tracking-widest text-amber-200">
+                YOUR FIELD SLOT
+              </span>
+            </div>
+
+            {previewCardWithDraft ? (
+              <div
+                key={`studio-stage-${stageMode}-${stageReplayToken}-${stageLoop}-${transformedPreviewCard?.id ?? 'base'}`}
+                className="relative z-10 inline-flex items-center -ml-3 transition-transform duration-150 ease-out"
+                style={{
+                  transformStyle: 'preserve-3d',
+                  transform: stage3dEnabled
+                    ? `rotateX(${stage3dTilt.rx}deg) rotateY(${stage3dTilt.ry}deg)`
+                    : 'none',
+                }}
+              >
+                <div className="relative" style={{ transformStyle: 'preserve-3d' }}>
+                  <BattleCardTile
+                    card={transformedPreviewCard ?? previewCardWithDraft}
+                    cachedArtMap={cachedArtMap}
+                    variant="board"
+                    cardScale={1.15}
+                    currentHealth={(transformedPreviewCard ?? previewCardWithDraft).health}
+                    maxHealth={(transformedPreviewCard ?? previewCardWithDraft).health}
+                    turnsSurvived={simTurnsSurvived}
+                    animState={transformedPreviewCard ? 'transform' : 'idle'}
+                    prepareThinkingVfx={wheelScrollPulseActive}
+                    onClick={() => triggerSlotAnimationOnStage(selectedSlotIdx)}
+                    attackSequenceActive={stageMode === 'attack'}
+                    attackSequenceStage={stageMode === 'attack' ? selectedExtractStage : null}
+                    attackSequencePaused={stageMode === 'attack' ? stagePaused : false}
+                    attackSequenceReplayKey={stageMode === 'attack' ? stageReplayToken : undefined}
+                    attackSequenceLoop={stageLoop}
+                    showAttackSequenceStageBadge={stageMode === 'attack'}
+                    summonSequenceActive={stageMode === 'summon'}
+                    summonSequenceStage={stageMode === 'summon' ? selectedExtractStage : null}
+                    summonSequencePaused={stageMode === 'summon' ? stagePaused : false}
+                    summonSequenceReplayKey={stageMode === 'summon' ? stageReplayToken : undefined}
+                    summonSequenceLoop={stageLoop}
+                    showSummonSequenceStageBadge={stageMode === 'summon'}
+                    abilitySequenceActive={stageMode === 'ability'}
+                    abilitySequenceStage={stageMode === 'ability' ? selectedExtractStage : null}
+                    abilitySequencePaused={stageMode === 'ability' ? stagePaused : false}
+                    abilitySequenceReplayKey={stageMode === 'ability' ? stageReplayToken : undefined}
+                    abilitySequenceLoop={stageLoop}
+                    showAbilitySequenceStageBadge={stageMode === 'ability'}
+                    ariaLabel={`Interactive preview ${(transformedPreviewCard ?? previewCardWithDraft).name}`}
+                  />
+
+                  {stageMode === 'target-impact' && (
+                    <TargetImpactOverlay
+                      artworkId={draftImpactConfig.artworkId}
+                      speed={draftImpactConfig.speed}
+                      transparency={draftImpactConfig.transparency}
+                      variant="preview"
+                    />
+                  )}
+                </div>
+
+                <CardScrollWheel
+                  selectedIndex={selectedSlotIdx}
+                  slots={draftSlots}
+                  shape={wheelShape}
+                  showRuneHalo={false}
+                  haloColor={activeEffectMeta?.glow ?? 'rgba(217, 119, 6, 0.78)'}
+                  inline
+                  compact
+                  interactive
+                  turnsSurvived={simTurnsSurvived}
+                  onSelectSlot={(idx) => handleWheelSlotClickOnStage(idx)}
+                />
+              </div>
+            ) : (
+              <div className="relative z-10 text-xs text-[#9b8b74]">Step 1–2: choose a character and level</div>
+            )}
+          </div>
+
+          <div className="fantasy-inset rounded-lg px-3 py-2 text-[10.5px] text-[#d6c6ac] flex items-center justify-between gap-2">
+            <span>
+              Scroll wheel to select <strong className="text-amber-300">Slot 2</strong>, then{' '}
+              <strong className="text-amber-300">Click slot or card</strong> to trigger Extract Y.
+            </span>
+            <button
+              type="button"
+              disabled={!selectedCard || !activeSlotEffectId}
+              onClick={() => triggerSlotAnimationOnStage(selectedSlotIdx)}
+              className="px-2.5 py-1 rounded bg-amber-600/80 hover:bg-amber-500 text-white font-display text-[9.5px] font-bold tracking-wider cursor-pointer shrink-0 disabled:opacity-40"
+            >
+              ACTIVATE
+            </button>
+          </div>
+
+          {/* Modal Launchers */}
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              disabled={!selectedCard}
+              onClick={() => {
+                soundEngine.playModalOpen();
+                if (extractChannel === 'summon') setSummonPreviewOpen(true);
+                else if (activeSlotEffectId && activeSlotEffectId !== 'strike') {
+                  setEffectPreviewOpen(true);
+                } else {
+                  setAttackPreviewOpen(true);
+                }
+              }}
+              className="btn-bronze-stone py-2 rounded-lg font-display text-[10.5px] font-bold tracking-wider inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <Play className="w-3.5 h-3.5 text-amber-300 fill-current" />
+              FULL STAGE MODAL
+            </button>
+            <button
+              type="button"
+              disabled={!selectedCard}
+              onClick={() => handleSaveCard()}
+              className="btn-bronze-gold py-2 rounded-lg font-display text-[10.5px] font-bold tracking-wider inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <Check className="w-3.5 h-3.5" />
+              SAVE TO CARD
+            </button>
+          </div>
+        </section>
+      </div>
+
+      {/* Preview Modals */}
+      {attackPreviewOpen && previewCardWithDraft && (
+        <AttackPreviewModal
+          attackerCard={previewCardWithDraft}
+          enemyCards={cards}
+          attackArtId="element"
+          attackModeLabel={activeEffectMeta?.label ?? 'Strike Mode'}
+          cachedArtMap={cachedArtMap}
+          onClose={() => setAttackPreviewOpen(false)}
+        />
+      )}
+
+      {effectPreviewOpen && previewCardWithDraft && activeSlotEffectId && (
+        <EffectPreviewModal
+          card={previewCardWithDraft}
+          effectId={activeSlotEffectId}
+          slots={draftSlots}
+          activeSlotIndex={selectedSlotIdx}
+          visualArtId="none"
+          hideAura
+          attackArtId="element"
+          durationMs={currentSlot?.durationMs ?? DEFAULT_SLOT_DURATION_MS}
+          cachedArtMap={cachedArtMap}
+          onClose={() => setEffectPreviewOpen(false)}
+        />
+      )}
+
+      {summonPreviewOpen && previewCardWithDraft && (
+        <SummonPreviewModal
+          card={previewCardWithDraft}
+          summonArtId="element"
+          cachedArtMap={cachedArtMap}
+          onClose={() => setSummonPreviewOpen(false)}
+        />
+      )}
+
+      {impactPreviewOpen && (
+        <TargetImpactPreviewModal
+          cards={cards}
+          config={draftImpactConfig}
+          cachedArtMap={cachedArtMap}
+          onClose={() => setImpactPreviewOpen(false)}
+        />
+      )}
+
+    </div>
+  );
+};

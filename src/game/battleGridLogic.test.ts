@@ -5,6 +5,7 @@ import {
   CENTER_SLOT_INDEX,
   checkBattleGridVictory,
   createInitialBattleGridState,
+  findMagneticOpenSlot,
   getCardSummonPowerCost,
   getTurnMaxPower,
   GRID_SLOT_COUNT,
@@ -19,6 +20,7 @@ import {
   summonCardToSlot,
 } from './battleGridLogic';
 import { DEFAULT_TARGET_IMPACTS } from './targetImpactVisuals';
+import { getCardWheelSlots, stepNonEmptyWheelSlot } from './effectVisuals';
 import { roundStat } from './cardLogic';
 import { SEED_CARDS } from '../data/seedCards';
 
@@ -454,3 +456,407 @@ test('benchmark Emberfang Lv 4 stats use clean integers in summon cost and comba
   assert.equal(roundStat(169.31 - 24.75, 2), 144.56);
 });
 
+test('heroesNeverDie testing option protects player hero at 1 HP from lethal direct attacks and suppresses defeat', () => {
+  const baseState = createInitialBattleGridState(SEED_CARDS, ['card-shadow-fiend']);
+  // Set player hero in slot 4 to 10 HP
+  const woundedState = {
+    ...baseState,
+    playerBoard: baseState.playerBoard.map((u, idx) =>
+      idx === CENTER_SLOT_INDEX && u ? { ...u, currentHealth: 10 } : u
+    ),
+  };
+
+  // Normal lethal attack: kills hero
+  const normalAtk = resolveBoardUnitAttack(
+    woundedState,
+    'enemy',
+    CENTER_SLOT_INDEX,
+    CENTER_SLOT_INDEX
+  );
+  assert.equal(normalAtk.event?.ko, true);
+  assert.equal(normalAtk.nextState.playerBoard[CENTER_SLOT_INDEX], null);
+  const normalEnd = checkBattleGridVictory(normalAtk.nextState);
+  assert.equal(normalEnd.finished, true);
+  assert.equal(normalEnd.victory, false);
+
+  // With heroesNeverDie: true (default player scope)
+  const immortalAtk = resolveBoardUnitAttack(
+    woundedState,
+    'enemy',
+    CENTER_SLOT_INDEX,
+    CENTER_SLOT_INDEX,
+    undefined,
+    undefined,
+    undefined,
+    { heroesNeverDie: true, heroesNeverDieScope: 'player' }
+  );
+  assert.equal(immortalAtk.event?.ko, false);
+  assert.equal(immortalAtk.nextState.playerBoard[CENTER_SLOT_INDEX]?.currentHealth, 1);
+  assert.ok(immortalAtk.nextState.playerBoard[CENTER_SLOT_INDEX]);
+  const immortalCheck = checkBattleGridVictory(immortalAtk.nextState, {
+    heroesNeverDie: true,
+    heroesNeverDieScope: 'player',
+  });
+  assert.equal(immortalCheck.finished, false);
+
+  // But enemy commander CAN be defeated under 'player' scope
+  const woundedEnemyState = {
+    ...immortalAtk.nextState,
+    enemyBoard: immortalAtk.nextState.enemyBoard.map((u, idx) =>
+      idx === CENTER_SLOT_INDEX && u ? { ...u, currentHealth: 5 } : u
+    ),
+  };
+  const killEnemyAtk = resolveBoardUnitAttack(
+    woundedEnemyState,
+    'player',
+    CENTER_SLOT_INDEX,
+    CENTER_SLOT_INDEX,
+    undefined,
+    undefined,
+    undefined,
+    { heroesNeverDie: true, heroesNeverDieScope: 'player' }
+  );
+  assert.equal(killEnemyAtk.event?.ko, true);
+  assert.equal(killEnemyAtk.nextState.enemyBoard[CENTER_SLOT_INDEX], null);
+  const victoryCheck = checkBattleGridVictory(killEnemyAtk.nextState, {
+    heroesNeverDie: true,
+    heroesNeverDieScope: 'player',
+  });
+  assert.equal(victoryCheck.finished, true);
+  assert.equal(victoryCheck.victory, true);
+
+  // Under 'both' scope, enemy commander is ALSO immortal
+  const killEnemyBothAtk = resolveBoardUnitAttack(
+    woundedEnemyState,
+    'player',
+    CENTER_SLOT_INDEX,
+    CENTER_SLOT_INDEX,
+    undefined,
+    undefined,
+    undefined,
+    { heroesNeverDie: true, heroesNeverDieScope: 'both' }
+  );
+  assert.equal(killEnemyBothAtk.event?.ko, false);
+  assert.equal(killEnemyBothAtk.nextState.enemyBoard[CENTER_SLOT_INDEX]?.currentHealth, 1);
+  const bothEndCheck = checkBattleGridVictory(killEnemyBothAtk.nextState, {
+    heroesNeverDie: true,
+    heroesNeverDieScope: 'both',
+  });
+  assert.equal(bothEndCheck.finished, false);
+});
+
+test('heroesNeverDie protects hero from lethal DoT ticks in processBoardTargetImpactTicks', () => {
+  const baseState = createInitialBattleGridState(SEED_CARDS, ['card-shadow-fiend']);
+  const heroWithBurn = {
+    ...baseState.playerBoard[CENTER_SLOT_INDEX]!,
+    currentHealth: 5,
+    activeImpacts: [
+      {
+        effectId: 'burn' as const,
+        sourceCardName: 'Flame Titan',
+        timing: 'start-of-turn' as const,
+        turnsRemaining: 2,
+        tickDamage: 50,
+        tickHeal: 0,
+        speed: 1,
+        transparency: 0.9,
+        artworkId: 'fire-burning' as const,
+      },
+    ],
+  };
+
+  const stateWithImpact = {
+    ...baseState,
+    playerBoard: baseState.playerBoard.map((u, idx) =>
+      idx === CENTER_SLOT_INDEX ? heroWithBurn : u
+    ),
+  };
+
+  const tickRes = processBoardTargetImpactTicks(stateWithImpact, 'player', 'start-of-turn', {
+    heroesNeverDie: true,
+    heroesNeverDieScope: 'player',
+  });
+
+  assert.equal(tickRes.events[0]?.ko, false);
+  assert.equal(tickRes.nextState.playerBoard[CENTER_SLOT_INDEX]?.currentHealth, 1);
+  assert.ok(tickRes.nextState.playerBoard[CENTER_SLOT_INDEX]);
+});
+
+test('Terrabane LVL 1 Slot 3 Transformation locks until Start of Turn 3 (2 turns survived) then evolves to LVL 2', () => {
+  const terrabaneLv1 = SEED_CARDS.find((c) => c.id === 'card-terrabane-lvl1')!;
+  const terrabaneLv2 = SEED_CARDS.find((c) => c.id === 'card-terrabane-lvl2')!;
+  const baseState = createInitialBattleGridState(SEED_CARDS, ['card-shadow-fiend']);
+
+  const withTerrabaneHand = {
+    ...baseState,
+    playerHand: [terrabaneLv1, ...baseState.playerHand.slice(1)],
+  };
+
+  const sumRes = summonCardToSlot(withTerrabaneHand, 'player', 0, 2, 'tb-unit', false, {
+    allCardsCostOnePower: true,
+  });
+  assert.equal(sumRes.summoned, true);
+  assert.equal(sumRes.nextState.playerBoard[2]?.turnsSurvived, 0);
+
+  // Turn 1 (0 turns survived): Slot 3 transform is locked and cannot trigger
+  const t1Slots = getCardWheelSlots(sumRes.nextState.playerBoard[2]!.card);
+  assert.equal(stepNonEmptyWheelSlot(t1Slots, 1, 1, 0), 0);
+  const blockedT1 = resolveBoardWheelEffectTrigger(
+    {
+      ...sumRes.nextState,
+      playerBoard: sumRes.nextState.playerBoard.map((u, idx) =>
+        idx === 2 && u ? { ...u, hasAttacked: false } : u
+      ),
+    },
+    'player',
+    2,
+    'transform',
+    true,
+    undefined,
+    DEFAULT_TARGET_IMPACTS,
+    undefined,
+    SEED_CARDS
+  );
+  assert.equal(blockedT1.triggered, false);
+
+  // Turn 2 (1 turn survived): still locked
+  const turn2 = beginNextPlayerTurn(sumRes.nextState);
+  assert.equal(turn2.playerBoard[2]?.turnsSurvived, 1);
+  const blockedT2 = resolveBoardWheelEffectTrigger(
+    turn2,
+    'player',
+    2,
+    'transform',
+    true,
+    undefined,
+    DEFAULT_TARGET_IMPACTS,
+    undefined,
+    SEED_CARDS
+  );
+  assert.equal(blockedT2.triggered, false);
+
+  // Start of Turn 3 (2 turns survived): unlocks and transforms into Terrabane LVL 2!
+  const turn3 = beginNextPlayerTurn(turn2);
+  assert.equal(turn3.turnNumber, 3);
+  assert.equal(turn3.playerBoard[2]?.turnsSurvived, 2);
+  assert.equal(stepNonEmptyWheelSlot(t1Slots, 1, 1, turn3.playerBoard[2]?.turnsSurvived), 2);
+
+  const evolved = resolveBoardWheelEffectTrigger(
+    turn3,
+    'player',
+    2,
+    'transform',
+    true,
+    undefined,
+    DEFAULT_TARGET_IMPACTS,
+    undefined,
+    SEED_CARDS
+  );
+  assert.equal(evolved.triggered, true);
+  assert.equal(evolved.event?.transformedFromCard?.id, 'card-terrabane-lvl1');
+  assert.equal(evolved.event?.transformedToCard?.id, 'card-terrabane-lvl2');
+  assert.equal(evolved.nextState.playerBoard[2]?.card.id, 'card-terrabane-lvl2');
+  assert.equal(evolved.nextState.playerBoard[2]?.attack, terrabaneLv2.attack);
+  assert.equal(evolved.nextState.playerBoard[2]?.maxHealth, terrabaneLv2.health);
+  assert.equal(evolved.nextState.playerBoard[2]?.hasAttacked, true);
+});
+
+test('custom Transform turn counts (1 turn and 3 turns) unlock at Turn 2 and Turn 4 respectively', () => {
+  const terrabaneLv1 = SEED_CARDS.find((c) => c.id === 'card-terrabane-lvl1')!;
+  const oneTurnCard = {
+    ...terrabaneLv1,
+    effectSlots: terrabaneLv1.effectSlots!.map((s) =>
+      s.effectId === 'transform' ? { ...s, value: 1, requiredTurns: 1 } : s
+    ),
+  };
+  const threeTurnCard = {
+    ...terrabaneLv1,
+    effectSlots: terrabaneLv1.effectSlots!.map((s) =>
+      s.effectId === 'transform' ? { ...s, value: 3, requiredTurns: 3 } : s
+    ),
+  };
+
+  const baseState = createInitialBattleGridState(SEED_CARDS, ['card-shadow-fiend']);
+  const seeded = {
+    ...baseState,
+    playerBoard: baseState.playerBoard.map((u, idx) => {
+      if (idx === 1) {
+        return {
+          uid: 'u-1t',
+          card: oneTurnCard,
+          currentHealth: oneTurnCard.health,
+          maxHealth: oneTurnCard.health,
+          attack: oneTurnCard.attack,
+          isCommander: false,
+          hasAttacked: false,
+          turnsSurvived: 0,
+        };
+      }
+      if (idx === 3) {
+        return {
+          uid: 'u-3t',
+          card: threeTurnCard,
+          currentHealth: threeTurnCard.health,
+          maxHealth: threeTurnCard.health,
+          attack: threeTurnCard.attack,
+          isCommander: false,
+          hasAttacked: false,
+          turnsSurvived: 0,
+        };
+      }
+      return u;
+    }),
+  };
+
+  // Start of Turn 2: 1-turn unlocks, 3-turn stays locked
+  const t2 = beginNextPlayerTurn(seeded);
+  assert.equal(
+    resolveBoardWheelEffectTrigger(t2, 'player', 1, 'transform', true, undefined, undefined, undefined, SEED_CARDS)
+      .triggered,
+    true
+  );
+  assert.equal(
+    resolveBoardWheelEffectTrigger(t2, 'player', 3, 'transform', true, undefined, undefined, undefined, SEED_CARDS)
+      .triggered,
+    false
+  );
+
+  // Start of Turn 4 (3 turns survived): 3-turn unlocks
+  const t4 = beginNextPlayerTurn(beginNextPlayerTurn(t2));
+  assert.equal(
+    resolveBoardWheelEffectTrigger(t4, 'player', 3, 'transform', true, undefined, undefined, undefined, SEED_CARDS)
+      .triggered,
+    true
+  );
+});
+
+test('createInitialBattleGridState honors custom enemyBattleDeck leadHeroId and deck cards', () => {
+  const customEnemyIds = [
+    'card-solar-valkyrie',
+    'card-ember-drake',
+    'card-shadow-fiend',
+    'card-terrabane-lvl1',
+    'card-abyssal-oracle',
+    'card-emberfang-lvl1',
+  ];
+  const state = createInitialBattleGridState(
+    SEED_CARDS,
+    ['card-terrabane-lvl1', 'card-shadow-fiend'],
+    { leadHeroId: 'card-terrabane-lvl1', cardIds: customEnemyIds },
+    {
+      leadHeroId: 'card-malakor-lvl1',
+      cardIds: customEnemyIds,
+    }
+  );
+
+  assert.equal(state.enemyBoard[CENTER_SLOT_INDEX]?.card.id, 'card-malakor-lvl1');
+  assert.equal(state.enemyBoard[CENTER_SLOT_INDEX]?.isCommander, true);
+  assert.equal(state.enemyHand.length, 5);
+  const firstSixIds = [...state.enemyHand, ...state.enemyDeck].slice(0, customEnemyIds.length).map((c) => c.id);
+  assert.deepEqual(firstSixIds, customEnemyIds);
+});
+
+test('Terrabane LVL 2 Slot 3 Fury boosts ATK by default +20% and obeys adjustable custom percentages', () => {
+  const terrabaneLv2 = SEED_CARDS.find((c) => c.id === 'card-terrabane-lvl2')!;
+  assert.equal(terrabaneLv2.power, 16);
+  assert.equal(terrabaneLv2.attack, 18);
+  assert.equal(terrabaneLv2.health, 120);
+
+  const lv2Slots = getCardWheelSlots(terrabaneLv2);
+  assert.equal(lv2Slots[2].effectId, 'fury');
+  assert.equal(lv2Slots[2].value, 20);
+
+  const customLv2 = {
+    ...terrabaneLv2,
+    effectSlots: lv2Slots.map((s) => (s.slotNumber === 3 ? { ...s, value: 35 } : s)),
+  };
+
+  const baseState = createInitialBattleGridState(SEED_CARDS, ['card-shadow-fiend']);
+  const seeded = {
+    ...baseState,
+    playerBoard: baseState.playerBoard.map((u, idx) => {
+      if (idx === 1) {
+        return {
+          uid: 'tb-lv2-default',
+          card: terrabaneLv2,
+          currentHealth: terrabaneLv2.health,
+          maxHealth: terrabaneLv2.health,
+          attack: terrabaneLv2.attack,
+          isCommander: false,
+          hasAttacked: false,
+          turnsSurvived: 0,
+        };
+      }
+      if (idx === 3) {
+        return {
+          uid: 'tb-lv2-custom',
+          card: customLv2,
+          currentHealth: customLv2.health,
+          maxHealth: customLv2.health,
+          attack: customLv2.attack,
+          isCommander: false,
+          hasAttacked: false,
+          turnsSurvived: 0,
+        };
+      }
+      return u;
+    }),
+  };
+
+  const defaultRes = resolveBoardWheelEffectTrigger(
+    seeded,
+    'player',
+    1,
+    'fury',
+    false,
+    undefined,
+    DEFAULT_TARGET_IMPACTS,
+    undefined,
+    SEED_CARDS
+  );
+  assert.equal(defaultRes.triggered, true);
+  // 18 * 1.20 = 21.6 -> Math.round = 22
+  assert.equal(defaultRes.nextState.playerBoard[1]?.attack, Math.round(18 * 1.2));
+
+  const customRes = resolveBoardWheelEffectTrigger(
+    defaultRes.nextState,
+    'player',
+    3,
+    'fury',
+    false,
+    undefined,
+    DEFAULT_TARGET_IMPACTS,
+    undefined,
+    SEED_CARDS
+  );
+  assert.equal(customRes.triggered, true);
+  // 18 * 1.35 = 24.3 -> Math.round = 24
+  assert.equal(customRes.nextState.playerBoard[3]?.attack, Math.round(18 * 1.35));
+});
+
+test('findMagneticOpenSlot handles exact hits, padded gap hits, magnetic row snap, occupied skipping, and out-of-band nulls', () => {
+  const slotRects = [
+    { index: 0, left: 0, right: 80, top: 300, bottom: 420 },
+    { index: 1, left: 100, right: 180, top: 300, bottom: 420 },
+    { index: 2, left: 200, right: 280, top: 300, bottom: 420 },
+  ];
+  // Slot 1 is occupied, Slots 0 & 2 are open
+  const occupancy = [null, { uid: 'occupied' }, null];
+
+  // Exact hit inside open slot 0
+  assert.equal(findMagneticOpenSlot(40, 360, slotRects, occupancy), 0);
+
+  // Gap-tolerant padded hit near slot 2 (190 is between 180 and 200, within 18px padX of slot 2 and slot 1 is occupied)
+  assert.equal(findMagneticOpenSlot(190, 360, slotRects, occupancy), 2);
+
+  // Dropping on occupied slot 1 center (140, 360): inside padX of neither open slot, snaps magnetically to nearest open slot (0 vs 2; 140 -> 0 center=40 dist=100, 2 center=240 dist=100; tie picks 0, slightly right 150 picks 2)
+  assert.equal(findMagneticOpenSlot(150, 360, slotRects, occupancy), 2);
+
+  // Magnetic snap slightly above/below player row within row margins
+  assert.equal(findMagneticOpenSlot(45, 260, slotRects, occupancy), 0);
+  assert.equal(findMagneticOpenSlot(240, 465, slotRects, occupancy), 2);
+
+  // Far out of band returns null so cancelling summon drops back to hand
+  assert.equal(findMagneticOpenSlot(40, 120, slotRects, occupancy), null);
+  assert.equal(findMagneticOpenSlot(600, 360, slotRects, occupancy), null);
+});

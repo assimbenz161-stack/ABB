@@ -338,8 +338,8 @@ export const WHEEL_EFFECT_META: Record<WheelEffectId, WheelEffectMeta> = {
     id: 'fury',
     label: 'TITAN FURY',
     modeTitle: 'TITAN FURY MODE',
-    shortDetail: '+25% Fury',
-    bannerText: 'FURY +25% ATK',
+    shortDetail: '+20% Fury',
+    bannerText: 'FURY +20% ATK',
     color: '#ea580c',
     secondary: '#fed7aa',
     glow: 'rgba(251, 146, 60, 0.95)',
@@ -352,11 +352,11 @@ export const WHEEL_EFFECT_META: Record<WheelEffectId, WheelEffectMeta> = {
     tweak: {
       label: 'FURY BONUS',
       unit: '%',
-      min: 15,
-      max: 60,
+      min: 5,
+      max: 80,
       step: 5,
-      defaultValue: 25,
-      presets: [15, 25, 35, 50, 60],
+      defaultValue: 20,
+      presets: [10, 20, 35, 50, 65],
     },
     formatShortDetail: (v) => `+${v}% Fury`,
     formatBannerText: (v) => `FURY +${v}% ATK`,
@@ -474,6 +474,35 @@ export const WHEEL_EFFECT_META: Record<WheelEffectId, WheelEffectMeta> = {
     formatBannerText: (v) => `BLESSING +${v} HP`,
     formatEffectTextLine: (v) => `Summon Blessing : +${v} Ally Heal on Summon`,
   },
+  transform: {
+    id: 'transform',
+    label: 'TRANSFORMATION',
+    modeTitle: 'TRANSFORMATION MODE',
+    shortDetail: 'Survive 2 Turns',
+    bannerText: 'EVOLVE +LVL',
+    color: '#f59e0b',
+    secondary: '#38bdf8',
+    glow: 'rgba(245, 158, 11, 0.96)',
+    aura: {
+      art: 'radial-gradient(circle at 50% 35%, #fef3c7 0%, #f59e0b 38%, #0284c7 75%, #0c1220 100%)',
+      ring: 'rgba(251,191,36,0.95)',
+      glow: '0 0 28px rgba(245,158,11,0.95), 0 0 68px rgba(56,189,248,0.58)',
+      wash: 'radial-gradient(ellipse at 50% 114%, rgba(251,191,36,0.62) 0%, rgba(56,189,248,0.28) 48%, rgba(56,189,248,0) 76%)',
+    },
+    tweak: {
+      label: 'TURNS TO UNLOCK',
+      unit: 'Turns',
+      min: 0,
+      max: 6,
+      step: 1,
+      defaultValue: 2,
+      presets: [1, 2, 3, 4],
+    },
+    formatShortDetail: (v) => (v <= 0 ? 'Ready Instantly' : `Survive ${v} ${v === 1 ? 'Turn' : 'Turns'}`),
+    formatBannerText: (v) => (v <= 0 ? 'TRANSFORM READY' : `TRANSFORM (${v}T)`),
+    formatEffectTextLine: (v) =>
+      v <= 0 ? 'Transform : Evolve Instantly' : `Transform : Survive ${v} ${v === 1 ? 'Turn' : 'Turns'}`,
+  },
 };
 
 /** All non-strike effects in the game, collected in the Effect Gallery. */
@@ -492,6 +521,7 @@ export const EFFECT_GALLERY_IDS: WheelEffectId[] = [
   'crit',
   'summon-burst',
   'summon-bless',
+  'transform',
 ];
 
 export const EFFECT_GALLERY_ITEMS: WheelEffectMeta[] = EFFECT_GALLERY_IDS.map(
@@ -527,6 +557,15 @@ export function resolveSlotValue(
   return clampSlotValue(eff, slot?.value) ?? spec.defaultValue;
 }
 
+/** Resolve required survival turns for a transform slot. */
+export function getSlotRequiredTurns(
+  slot: Pick<CardWheelSlot, 'effectId' | 'requiredTurns' | 'value'> | null | undefined
+): number {
+  if (!slot || slot.effectId !== 'transform') return 0;
+  const raw = slot.requiredTurns ?? slot.value ?? 2;
+  return clampSlotValue('transform', raw) ?? 2;
+}
+
 /** Generate clean Card Effect description lines from a card's configured slots (empty if none). */
 export function buildEffectTextFromSlots(slots: CardWheelSlot[]): string {
   const lines: string[] = [];
@@ -534,6 +573,17 @@ export function buildEffectTextFromSlots(slots: CardWheelSlot[]): string {
     if (!slot || !slot.enabled || !slot.effectId || slot.effectId === 'strike') continue;
     const meta = WHEEL_EFFECT_META[slot.effectId];
     if (!meta) continue;
+    if (slot.effectId === 'transform') {
+      const reqTurns = getSlotRequiredTurns(slot);
+      const targetLvlMatch = slot.targetCardId?.match(/lvl(\d+)/i);
+      const targetTag = targetLvlMatch ? `LVL ${targetLvlMatch[1]}` : 'Next LVL';
+      lines.push(
+        reqTurns <= 0
+          ? `Transform : Evolve -> ${targetTag}`
+          : `Transform : ${targetTag} (Survive ${reqTurns} ${reqTurns === 1 ? 'Turn' : 'Turns'})`
+      );
+      continue;
+    }
     const val = resolveSlotValue(slot);
     const line = meta.formatEffectTextLine(val);
     if (line) lines.push(line);
@@ -575,6 +625,7 @@ export function wheelEffectToModeId(effectId: WheelEffectId | null | undefined):
       return 'curse';
     case 'overcharge':
     case 'draw':
+    case 'transform':
       return 'lightning';
     case 'burn':
     case 'fury':
@@ -605,12 +656,26 @@ export function getCardWheelSlots(
       }
       const effectId =
         slot?.effectId && slot.effectId in WHEEL_EFFECT_META ? slot.effectId : null;
+      const clampedValue =
+        effectId === 'transform'
+          ? getSlotRequiredTurns({
+              effectId: 'transform',
+              requiredTurns: slot?.requiredTurns,
+              value: slot?.value,
+            })
+          : clampSlotValue(effectId, slot?.value);
       return {
         slotNumber,
         effectId,
         enabled: effectId !== null && slot?.enabled !== false,
         durationMs: clampSlotDurationMs(slot?.durationMs),
-        value: clampSlotValue(effectId, slot?.value),
+        value: clampedValue,
+        ...(effectId === 'transform'
+          ? {
+              requiredTurns: clampedValue,
+              ...(slot?.targetCardId ? { targetCardId: slot.targetCardId } : {}),
+            }
+          : {}),
       };
     });
   }
@@ -643,27 +708,41 @@ export function isWheelSlotActive(slot: CardWheelSlot | undefined | null): boole
   return Boolean(slot && slot.enabled && slot.effectId !== null);
 }
 
+/** Whether a wheel slot is unlocked for selection & activation given turns survived on the battlefield. */
+export function isWheelSlotUnlocked(
+  slot: CardWheelSlot | undefined | null,
+  turnsSurvived?: number
+): boolean {
+  if (!isWheelSlotActive(slot) || !slot) return false;
+  if (slot.effectId === 'transform') {
+    if (turnsSurvived === undefined) return true;
+    return turnsSurvived >= getSlotRequiredTurns(slot);
+  }
+  return true;
+}
+
 /**
- * Step to the next active (non-empty & enabled) slot in the 5-slot wheel,
- * skipping empty or disabled slots cleanly.
+ * Step to the next active (and unlocked, when turnsSurvived is supplied) slot in the 5-slot wheel,
+ * skipping empty, disabled, or mission-locked slots cleanly.
  */
 export function stepNonEmptyWheelSlot(
   slots: CardWheelSlot[],
   currentIndex: number,
-  dir: 1 | -1
+  dir: 1 | -1,
+  turnsSurvived?: number
 ): number {
   const count = slots.length || 5;
   for (let step = 1; step <= count; step++) {
     const candidate = (((currentIndex + dir * step) % count) + count) % count;
-    if (isWheelSlotActive(slots[candidate])) {
+    if (isWheelSlotUnlocked(slots[candidate], turnsSurvived)) {
       return candidate;
     }
   }
   return ((currentIndex % count) + count) % count;
 }
 
-export function findFirstActiveWheelSlot(slots: CardWheelSlot[]): number {
-  const idx = slots.findIndex((s) => isWheelSlotActive(s));
+export function findFirstActiveWheelSlot(slots: CardWheelSlot[], turnsSurvived?: number): number {
+  const idx = slots.findIndex((s) => isWheelSlotUnlocked(s, turnsSurvived));
   return idx >= 0 ? idx : 0;
 }
 

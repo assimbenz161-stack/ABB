@@ -320,12 +320,26 @@ export const TargetImpactOverlay: React.FC<TargetImpactOverlayProps> = ({
     <div
       aria-hidden="true"
       className="pointer-events-none absolute inset-0 z-30"
-      style={{ opacity: opacityFrac }}
+      style={{
+        opacity: opacityFrac,
+        perspective: '880px',
+        transformStyle: 'preserve-3d',
+      }}
     >
+      {/* 3D Tilted Continuous Energy Ring */}
+      <div
+        className="animate-extract-y-3d-ring pointer-events-none absolute left-1/2 top-1/2 w-[168%] aspect-square rounded-full border"
+        style={{
+          borderColor: art.secondaryColor,
+          boxShadow: `0 0 18px ${art.primaryColor}`,
+        }}
+      />
+
       {/* Blazing perimeter frame glow right on the card edge */}
       <div
         className="absolute -inset-[3px] rounded-[11px]"
         style={{
+          transform: 'translateZ(12px)',
           border: `2px solid ${art.secondaryColor}`,
           boxShadow: `0 0 18px ${art.primaryColor}, inset 0 0 14px ${art.primaryColor}`,
         }}
@@ -337,6 +351,7 @@ export const TargetImpactOverlay: React.FC<TargetImpactOverlayProps> = ({
           viewBox="0 0 100 140"
           preserveAspectRatio="none"
           className="absolute inset-0 w-full h-full opacity-65 mix-blend-screen"
+          style={{ transform: 'translateZ(16px)' }}
         >
           <path
             d="M8 122 L28 106 L34 114 L52 94 L66 105 L90 88 M16 135 L46 118 L60 128 L88 112"
@@ -360,6 +375,7 @@ export const TargetImpactOverlay: React.FC<TargetImpactOverlayProps> = ({
       <canvas
         ref={canvasRef}
         className="pointer-events-none absolute -inset-5 w-[calc(100%+40px)] h-[calc(100%+40px)]"
+        style={{ transform: 'translateZ(24px)' }}
       />
     </div>
   );

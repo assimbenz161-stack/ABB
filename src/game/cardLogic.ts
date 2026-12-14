@@ -4,6 +4,7 @@ import { buildEffectTextFromSlots, getCardWheelSlots } from './effectVisuals';
 import type {
   BattleDecksState,
   CardData,
+  CharacterAbilityPreset,
   CombatantState,
   DeletedArchiveItem,
   ElementType,
@@ -21,12 +22,21 @@ export const STORAGE_KEYS = {
   BATTLE_DECKS: 'abyssal_legends_battle_decks_v1',
   EFFECTS_RESET_V2: 'abyssal_legends_effects_reset_v2',
   FORGE_PRESETS: 'abyssal_legends_forge_presets_v1',
+  ABILITY_PRESETS: 'abyssal_legends_ability_presets_v1',
   DELETED_ITEMS: 'abyssal_legends_deleted_items_v1',
   DELETED_SEED_IDS: 'abyssal_legends_deleted_seed_ids_v1',
   EMBERFANG_SCALING_V1: 'abyssal_legends_emberfang_scaling_v1',
   MONSTER_AVG_REBALANCE_V1: 'abyssal_legends_monster_avg_rebalance_v1',
   NEW5_EVOLVE_REFRESH_V1: 'abyssal_legends_new5_evolve_refresh_v1',
   PORTRAITS_SYNC_V1: 'abyssal_legends_portraits_sync_v1',
+  CRIMSONHORN_EXTRACT_Y_FRESH_V1: 'abyssal_legends_crimsonhorn_extract_y_fresh_v1',
+  TERRABANE_DRAW_SLOT2_V1: 'abyssal_legends_terrabane_draw_slot2_v1',
+  TERRABANE_TRANSFORM_SLOT3_V1: 'abyssal_legends_terrabane_transform_slot3_v1',
+  TERRABANE_LVL2_ATK_SLOT3_V1: 'abyssal_legends_terrabane_lvl2_atk_slot3_v1',
+  TERRABANE_POWERS_SYNC_V2: 'abyssal_legends_terrabane_powers_sync_v2',
+  TERRABANE_LVL2_ATTACKS_V1: 'abyssal_legends_terrabane_lvl2_attacks_v1',
+  LEGACY_VISUAL_ART_STRIP_V1: 'abyssal_legends_legacy_art_strip_v1',
+  OPTIONS_SECTIONS_OPEN_V2: 'abyssal_legends_options_open_v2',
 };
 
 /** Battle Deck Builder limits (see BattleDeckBuilderView). */
@@ -71,6 +81,79 @@ export const EMBERFANG_STAT_BASE = {
   powerStepGain: 3,
   growthFactor: EVOLUTION_GAIN_MULTIPLIER,
 } as const;
+
+export interface CardEvolutionInfo {
+  familyId: string;
+  level: number;
+  isBaseTier: boolean;
+  isEvolutionTier: boolean;
+}
+
+/**
+ * Inspect whether a card belongs to an evolution line (`card-<family>-lvl<N>`).
+ * LVL 2–6 tiers are evolution-locked: they cannot be added directly to decks
+ * and arrive in battle as linked evolution packs unlocked by transforming LVL 1.
+ */
+export function getCardEvolutionInfo(
+  card: Pick<CardData, 'id' | 'name'> | null | undefined
+): CardEvolutionInfo | null {
+  if (!card) return null;
+  const idMatch = card.id.match(/^(.+)-lvl(\d+)$/i);
+  if (idMatch) {
+    const level = Number(idMatch[2]);
+    return {
+      familyId: idMatch[1].toLowerCase(),
+      level,
+      isBaseTier: level === 1,
+      isEvolutionTier: level >= 2,
+    };
+  }
+  return null;
+}
+
+export function isEvolutionLockedTier(
+  card: Pick<CardData, 'id' | 'name'> | null | undefined
+): boolean {
+  const info = getCardEvolutionInfo(card);
+  return Boolean(info && info.isEvolutionTier);
+}
+
+/**
+ * Collect the full LVL 1 -> LVL 6 evolution pack associated with a card (sorted by level).
+ * Returns an empty array if the card does not belong to a multi-tier evolution family.
+ */
+export function getEvolutionPackCards(
+  card: Pick<CardData, 'id' | 'name'> | null | undefined,
+  allCards: CardData[]
+): CardData[] {
+  const info = getCardEvolutionInfo(card);
+  if (!info) return [];
+  const members: Array<{ card: CardData; level: number }> = [];
+  for (const candidate of allCards) {
+    const cInfo = getCardEvolutionInfo(candidate);
+    if (cInfo && cInfo.familyId === info.familyId) {
+      members.push({ card: candidate, level: cInfo.level });
+    }
+  }
+  members.sort((a, b) => a.level - b.level);
+  return members.map((m) => m.card);
+}
+
+/** Resolve the default next evolution card (`LVL N+1`) in the same family, if present. */
+export function getDefaultNextEvolutionCard(
+  card: Pick<CardData, 'id' | 'name'> | null | undefined,
+  allCards: CardData[]
+): CardData | null {
+  const info = getCardEvolutionInfo(card);
+  if (!info) return null;
+  const pack = getEvolutionPackCards(card, allCards);
+  return (
+    pack.find((c) => {
+      const cInfo = getCardEvolutionInfo(c);
+      return cInfo && cInfo.level === info.level + 1;
+    }) ?? null
+  );
+}
 
 export interface EvolutionLevelRow {
   level: number;
@@ -204,6 +287,39 @@ export function validateAndBuildCustomCard(input: {
   healthSize?: number;
   healthOffsetX?: number;
   healthOffsetY?: number;
+  attackSequence?: CardData['attackSequence'];
+  attackSpeed?: number;
+  attackSmoothness?: number;
+  customAttackGifUrl?: string;
+  customAttackStripUrl?: string;
+  customAttackFrameCount?: number;
+  customAttackReplacesCard?: boolean;
+  customAttackBoxWidthPct?: number;
+  customAttackBoxHeightPct?: number;
+  customAttackCenterLeftPct?: number;
+  customAttackCenterTopPct?: number;
+  summonSequence?: CardData['summonSequence'];
+  summonSpeed?: number;
+  summonSmoothness?: number;
+  customSummonGifUrl?: string;
+  customSummonStripUrl?: string;
+  customSummonFrameCount?: number;
+  customSummonReplacesCard?: boolean;
+  customSummonBoxWidthPct?: number;
+  customSummonBoxHeightPct?: number;
+  customSummonCenterLeftPct?: number;
+  customSummonCenterTopPct?: number;
+  abilitySequence?: CardData['abilitySequence'];
+  abilitySpeed?: number;
+  abilitySmoothness?: number;
+  customAbilityGifUrl?: string;
+  customAbilityStripUrl?: string;
+  customAbilityFrameCount?: number;
+  customAbilityReplacesCard?: boolean;
+  customAbilityBoxWidthPct?: number;
+  customAbilityBoxHeightPct?: number;
+  customAbilityCenterLeftPct?: number;
+  customAbilityCenterTopPct?: number;
 }): CardValidationResult {
   const errors: string[] = [];
   const trimmedName = input.name.trim().toUpperCase();
@@ -329,6 +445,81 @@ export function validateAndBuildCustomCard(input: {
     ...(clampedHealthSize !== 100 ? { healthSize: clampedHealthSize } : {}),
     ...(clampedHealthOffsetX !== 0 ? { healthOffsetX: clampedHealthOffsetX } : {}),
     ...(clampedHealthOffsetY !== 0 ? { healthOffsetY: clampedHealthOffsetY } : {}),
+    ...(input.attackSequence ? { attackSequence: input.attackSequence } : {}),
+    ...(typeof input.attackSpeed === 'number'
+      ? { attackSpeed: clampNumber(Math.round(input.attackSpeed * 100) / 100, 0.25, 3.0) }
+      : {}),
+    ...(typeof input.attackSmoothness === 'number'
+      ? { attackSmoothness: clampNumber(Math.round(input.attackSmoothness), 0, 100) }
+      : {}),
+    ...(input.customAttackGifUrl ? { customAttackGifUrl: input.customAttackGifUrl } : {}),
+    ...(input.customAttackStripUrl ? { customAttackStripUrl: input.customAttackStripUrl } : {}),
+    ...(typeof input.customAttackFrameCount === 'number'
+      ? { customAttackFrameCount: clampNumber(Math.round(input.customAttackFrameCount), 1, 32) }
+      : {}),
+    ...(input.customAttackReplacesCard ? { customAttackReplacesCard: true } : {}),
+    ...(typeof input.customAttackBoxWidthPct === 'number'
+      ? { customAttackBoxWidthPct: clampNumber(Math.round(input.customAttackBoxWidthPct), 80, 320) }
+      : {}),
+    ...(typeof input.customAttackBoxHeightPct === 'number'
+      ? { customAttackBoxHeightPct: clampNumber(Math.round(input.customAttackBoxHeightPct), 80, 320) }
+      : {}),
+    ...(typeof input.customAttackCenterLeftPct === 'number'
+      ? { customAttackCenterLeftPct: Math.round(clampNumber(input.customAttackCenterLeftPct, 10, 90) * 10) / 10 }
+      : {}),
+    ...(typeof input.customAttackCenterTopPct === 'number'
+      ? { customAttackCenterTopPct: Math.round(clampNumber(input.customAttackCenterTopPct, 10, 90) * 10) / 10 }
+      : {}),
+    ...(input.summonSequence ? { summonSequence: input.summonSequence } : {}),
+    ...(typeof input.summonSpeed === 'number'
+      ? { summonSpeed: clampNumber(Math.round(input.summonSpeed * 100) / 100, 0.25, 3.0) }
+      : {}),
+    ...(typeof input.summonSmoothness === 'number'
+      ? { summonSmoothness: clampNumber(Math.round(input.summonSmoothness), 0, 100) }
+      : {}),
+    ...(input.customSummonGifUrl ? { customSummonGifUrl: input.customSummonGifUrl } : {}),
+    ...(input.customSummonStripUrl ? { customSummonStripUrl: input.customSummonStripUrl } : {}),
+    ...(typeof input.customSummonFrameCount === 'number'
+      ? { customSummonFrameCount: clampNumber(Math.round(input.customSummonFrameCount), 1, 32) }
+      : {}),
+    ...(input.customSummonReplacesCard ? { customSummonReplacesCard: true } : {}),
+    ...(typeof input.customSummonBoxWidthPct === 'number'
+      ? { customSummonBoxWidthPct: clampNumber(Math.round(input.customSummonBoxWidthPct), 80, 320) }
+      : {}),
+    ...(typeof input.customSummonBoxHeightPct === 'number'
+      ? { customSummonBoxHeightPct: clampNumber(Math.round(input.customSummonBoxHeightPct), 80, 320) }
+      : {}),
+    ...(typeof input.customSummonCenterLeftPct === 'number'
+      ? { customSummonCenterLeftPct: Math.round(clampNumber(input.customSummonCenterLeftPct, 10, 90) * 10) / 10 }
+      : {}),
+    ...(typeof input.customSummonCenterTopPct === 'number'
+      ? { customSummonCenterTopPct: Math.round(clampNumber(input.customSummonCenterTopPct, 10, 90) * 10) / 10 }
+      : {}),
+    ...(input.abilitySequence ? { abilitySequence: input.abilitySequence } : {}),
+    ...(typeof input.abilitySpeed === 'number'
+      ? { abilitySpeed: Math.max(0.25, Math.min(3.0, Math.round(input.abilitySpeed * 100) / 100)) }
+      : {}),
+    ...(typeof input.abilitySmoothness === 'number'
+      ? { abilitySmoothness: clampNumber(Math.round(input.abilitySmoothness), 0, 100) }
+      : {}),
+    ...(input.customAbilityGifUrl ? { customAbilityGifUrl: input.customAbilityGifUrl } : {}),
+    ...(input.customAbilityStripUrl ? { customAbilityStripUrl: input.customAbilityStripUrl } : {}),
+    ...(typeof input.customAbilityFrameCount === 'number'
+      ? { customAbilityFrameCount: clampNumber(Math.round(input.customAbilityFrameCount), 1, 32) }
+      : {}),
+    ...(input.customAbilityReplacesCard ? { customAbilityReplacesCard: true } : {}),
+    ...(typeof input.customAbilityBoxWidthPct === 'number'
+      ? { customAbilityBoxWidthPct: clampNumber(Math.round(input.customAbilityBoxWidthPct), 80, 320) }
+      : {}),
+    ...(typeof input.customAbilityBoxHeightPct === 'number'
+      ? { customAbilityBoxHeightPct: clampNumber(Math.round(input.customAbilityBoxHeightPct), 80, 320) }
+      : {}),
+    ...(typeof input.customAbilityCenterLeftPct === 'number'
+      ? { customAbilityCenterLeftPct: Math.round(clampNumber(input.customAbilityCenterLeftPct, 10, 90) * 10) / 10 }
+      : {}),
+    ...(typeof input.customAbilityCenterTopPct === 'number'
+      ? { customAbilityCenterTopPct: Math.round(clampNumber(input.customAbilityCenterTopPct, 10, 90) * 10) / 10 }
+      : {}),
     isCustom: true,
     createdAt: Date.now(),
   };
@@ -756,6 +947,168 @@ export function savePersistedDeletedSeedIds(ids: string[]): void {
   }
 }
 
+/** Strip every effect, slot customization, aura, beam, and summon art from a card. */
+export function stripEffectsFromCard(card: CardData): CardData {
+  return {
+    ...card,
+    effectText: '',
+    drawOnSummon: undefined,
+    effectTrigger: undefined,
+    effectArtByMode: undefined,
+    effectDurationByMode: undefined,
+    attackMode: 'strike',
+    attackArt: undefined,
+    attackArtByMode: undefined,
+    summonArt: undefined,
+    effectSlots: undefined,
+    effectArtByWheel: undefined,
+    effectDurationByWheel: undefined,
+    attackArtByWheel: undefined,
+    wheelShape: undefined,
+    effectRuleMeta: undefined,
+  };
+}
+
+/** Check whether a card currently carries any configured effect, wheel slot customization, aura, beam, or summon art. */
+export function cardHasAnyEffects(card: CardData): boolean {
+  const hasSlotEffects = Boolean(
+    card.effectSlots?.some(
+      (s) => s.slotNumber !== 1 && (Boolean(s.effectId) || s.enabled)
+    ) ||
+      card.effectSlots?.some(
+        (s) =>
+          s.slotNumber === 1 &&
+          (s.effectId !== 'strike' || s.enabled === false || typeof s.value === 'number')
+      )
+  );
+  return Boolean(
+    hasSlotEffects ||
+      (card.effectText && card.effectText.trim().length > 0) ||
+      card.drawOnSummon ||
+      card.effectTrigger ||
+      (card.effectArtByMode && Object.keys(card.effectArtByMode).length > 0) ||
+      (card.effectDurationByMode && Object.keys(card.effectDurationByMode).length > 0) ||
+      (card.attackMode && card.attackMode !== 'strike') ||
+      card.attackArt ||
+      (card.attackArtByMode && Object.keys(card.attackArtByMode).length > 0) ||
+      (card.summonArt && card.summonArt !== 'element') ||
+      (card.effectArtByWheel && Object.keys(card.effectArtByWheel).length > 0) ||
+      (card.effectDurationByWheel && Object.keys(card.effectDurationByWheel).length > 0) ||
+      (card.attackArtByWheel && Object.keys(card.attackArtByWheel).length > 0) ||
+      card.wheelShape ||
+      card.effectRuleMeta
+  );
+}
+
+/**
+ * Configure CRIMSONHORN LVL 5 as the signature Extract Y Fire & Burn showcase:
+ * Inferno Summon Portal, Hellfire Burn & Molten Fury 5-slot Octagon Wheel,
+ * Scorching Flame Slash beams, and 2.6s Infernal Skull Death VFX.
+ */
+export function applyCrimsonhornLv5ExtractYExample(card: CardData): CardData {
+  const slots: import('../types/game').CardWheelSlot[] = [
+    { slotNumber: 1, effectId: 'strike', enabled: true, durationMs: 1500 },
+    { slotNumber: 2, effectId: 'burn', enabled: true, durationMs: 2400, value: 85 },
+    { slotNumber: 3, effectId: 'fury', enabled: true, durationMs: 2000, value: 45 },
+    { slotNumber: 4, effectId: 'crit', enabled: true, durationMs: 1800, value: 200 },
+    { slotNumber: 5, effectId: 'curse', enabled: true, durationMs: 2600, value: 75 },
+  ];
+  return {
+    ...stripEffectsFromCard(card),
+    wheelShape: 'octagon',
+    summonArt: 'crimson-forge',
+    attackMode: 'strike',
+    attackArt: 'flame-slash',
+    effectSlots: slots,
+    effectText: buildEffectTextFromSlots(slots),
+    attackArtByWheel: {
+      strike: 'flame-slash',
+      burn: 'flame-slash',
+      fury: 'crimson-slash',
+      crit: 'crimson-slash',
+      curse: 'skull-curse',
+    },
+    effectDurationByWheel: {
+      strike: 1500,
+      burn: 2500,
+      fury: 2000,
+      crit: 1800,
+      curse: 2600,
+    },
+    effectDurationByMode: {
+      strike: 2500,
+      lightning: 1800,
+      curse: 2600,
+    },
+    attackArtByMode: {
+      strike: 'flame-slash',
+      lightning: 'crimson-slash',
+      curse: 'skull-curse',
+    },
+    effectRuleMeta: {
+      triggerCondition: 'manual',
+      targeting: 'neighbors-aoe',
+      statusDurationTurns: 3,
+      maxStacks: 3,
+      onTurnStart: 'burn-tick',
+      environmental: 'ignites-terrain',
+      triggerTiming: 'delay-3s',
+      durationOnEnemy: 'end-of-turn',
+      screenShake: 'medium',
+    },
+  };
+}
+
+/** Delete all effects from every character, then configure Crimsonhorn Lv5 as the Extract Y example. */
+export function resetAllCharactersAndApplyCrimsonhornExample(cards: CardData[]): CardData[] {
+  return cards.map((c) => {
+    const clean = stripEffectsFromCard(c);
+    if (c.id === 'card-crimsonhorn-lvl5') {
+      return applyCrimsonhornLv5ExtractYExample(clean);
+    }
+    return clean;
+  });
+}
+
+/** Configure Terrabane with Slot 2 Draw 1 Card, LVL 1 Slot 3 Transform -> LVL 2, and LVL 2 Slot 3 Fury +20% ATK. */
+export function applyTerrabaneDrawAbilityExample(card: CardData): CardData {
+  const isLvl1 = card.id === 'card-terrabane-lvl1';
+  const isLvl2 = card.id === 'card-terrabane-lvl2';
+  const slots: import('../types/game').CardWheelSlot[] = [
+    { slotNumber: 1, effectId: 'strike', enabled: true, durationMs: 1500 },
+    { slotNumber: 2, effectId: 'draw', enabled: true, durationMs: 1600, value: 1 },
+    isLvl1
+      ? {
+          slotNumber: 3,
+          effectId: 'transform',
+          enabled: true,
+          durationMs: 2200,
+          value: 2,
+          requiredTurns: 2,
+          targetCardId: 'card-terrabane-lvl2',
+        }
+      : isLvl2
+        ? {
+            slotNumber: 3,
+            effectId: 'fury',
+            enabled: true,
+            durationMs: 1600,
+            value: 20,
+          }
+        : { slotNumber: 3, effectId: null, enabled: false, durationMs: 1500 },
+    { slotNumber: 4, effectId: null, enabled: false, durationMs: 1500 },
+    { slotNumber: 5, effectId: null, enabled: false, durationMs: 1500 },
+  ];
+  return {
+    ...card,
+    effectSlots: slots,
+    effectText: buildEffectTextFromSlots(slots),
+    abilitySequence: 'terrabane-ability-draw',
+    abilitySpeed: card.abilitySpeed ?? 1.0,
+    abilitySmoothness: card.abilitySmoothness ?? 85,
+  };
+}
+
 export function loadPersistedCards(): CardData[] {
   try {
     if (typeof localStorage === 'undefined') return SEED_CARDS;
@@ -765,7 +1118,19 @@ export function loadPersistedCards(): CardData[] {
       localStorage.setItem(STORAGE_KEYS.EMBERFANG_SCALING_V1, '1');
       localStorage.setItem(STORAGE_KEYS.MONSTER_AVG_REBALANCE_V1, '1');
       localStorage.setItem(STORAGE_KEYS.NEW5_EVOLVE_REFRESH_V1, '1');
-      return SEED_CARDS;
+      localStorage.setItem(STORAGE_KEYS.PORTRAITS_SYNC_V1, '1');
+      localStorage.setItem(STORAGE_KEYS.CRIMSONHORN_EXTRACT_Y_FRESH_V1, '1');
+      localStorage.setItem(STORAGE_KEYS.TERRABANE_DRAW_SLOT2_V1, '1');
+      localStorage.setItem(STORAGE_KEYS.TERRABANE_TRANSFORM_SLOT3_V1, '1');
+      localStorage.setItem(STORAGE_KEYS.TERRABANE_LVL2_ATK_SLOT3_V1, '1');
+      localStorage.setItem(STORAGE_KEYS.TERRABANE_POWERS_SYNC_V2, '1');
+      localStorage.setItem(STORAGE_KEYS.TERRABANE_LVL2_ATTACKS_V1, '1');
+      localStorage.setItem(STORAGE_KEYS.LEGACY_VISUAL_ART_STRIP_V1, '1');
+      const seededFresh = resetAllCharactersAndApplyCrimsonhornExample(SEED_CARDS).map((c) =>
+        c.id.startsWith('card-terrabane-lvl') ? applyTerrabaneDrawAbilityExample(c) : c
+      );
+      localStorage.setItem(STORAGE_KEYS.CARDS, JSON.stringify(seededFresh));
+      return seededFresh;
     }
     const parsed = JSON.parse(raw) as CardData[];
     if (!Array.isArray(parsed)) return SEED_CARDS;
@@ -908,6 +1273,209 @@ export function loadPersistedCards(): CardData[] {
       localStorage.setItem(STORAGE_KEYS.PORTRAITS_SYNC_V1, '1');
     }
 
+    // One-time migration: fresh-reset all character effects and install Extract Y Fire/Burn example on Crimsonhorn Lv5.
+    if (!localStorage.getItem(STORAGE_KEYS.CRIMSONHORN_EXTRACT_Y_FRESH_V1)) {
+      merged = resetAllCharactersAndApplyCrimsonhornExample(merged);
+      changed = true;
+      localStorage.setItem(STORAGE_KEYS.CRIMSONHORN_EXTRACT_Y_FRESH_V1, '1');
+    }
+
+    // One-time migration: equip Terrabane Lv 1-6 with Slot 2 Draw 1 Card and Extract Y Draw sequence.
+    if (!localStorage.getItem(STORAGE_KEYS.TERRABANE_DRAW_SLOT2_V1)) {
+      merged = merged.map((c) =>
+        !c.isCustom && c.id.startsWith('card-terrabane-lvl')
+          ? applyTerrabaneDrawAbilityExample(c)
+          : c
+      );
+      changed = true;
+      localStorage.setItem(STORAGE_KEYS.TERRABANE_DRAW_SLOT2_V1, '1');
+    }
+
+    // One-time migration: equip Terrabane LVL 1 with Slot 3 Transformation -> LVL 2 (Survive 2 Turns).
+    if (!localStorage.getItem(STORAGE_KEYS.TERRABANE_TRANSFORM_SLOT3_V1)) {
+      merged = merged.map((c) => {
+        if (c.id === 'card-terrabane-lvl1') {
+          const baseSlots = getCardWheelSlots(c);
+          const nextSlots = baseSlots.map((slot) =>
+            slot.slotNumber === 3 && !slot.effectId
+              ? {
+                  slotNumber: 3 as const,
+                  effectId: 'transform' as const,
+                  enabled: true,
+                  durationMs: 2200,
+                  value: 2,
+                  requiredTurns: 2,
+                  targetCardId: 'card-terrabane-lvl2',
+                }
+              : slot
+          );
+          return {
+            ...c,
+            effectSlots: nextSlots,
+            effectText: buildEffectTextFromSlots(nextSlots),
+          };
+        }
+        return c;
+      });
+      changed = true;
+      localStorage.setItem(STORAGE_KEYS.TERRABANE_TRANSFORM_SLOT3_V1, '1');
+    }
+
+    // One-time migration: strip all legacy CSS gradient template arts & safeguard Terrabane Slot 2 Draw + Slot 3 Transform.
+    if (!localStorage.getItem(STORAGE_KEYS.LEGACY_VISUAL_ART_STRIP_V1)) {
+      merged = merged.map((c) => {
+        const next: CardData = {
+          ...c,
+          effectArtByWheel: undefined,
+          effectArtByMode: undefined,
+          effectTrigger: undefined,
+        };
+        if (next.id === 'card-terrabane-lvl1') {
+          const baseSlots = getCardWheelSlots(next);
+          const repaired = baseSlots.map((slot) => {
+            if (slot.slotNumber === 2 && !slot.effectId) {
+              return {
+                slotNumber: 2 as const,
+                effectId: 'draw' as const,
+                enabled: true,
+                durationMs: 1600,
+                value: 1,
+              };
+            }
+            if (slot.slotNumber === 3 && !slot.effectId) {
+              return {
+                slotNumber: 3 as const,
+                effectId: 'transform' as const,
+                enabled: true,
+                durationMs: 2200,
+                value: 2,
+                requiredTurns: 2,
+                targetCardId: 'card-terrabane-lvl2',
+              };
+            }
+            return slot;
+          });
+          next.effectSlots = repaired;
+          next.effectText = buildEffectTextFromSlots(repaired);
+          next.abilitySequence = next.abilitySequence ?? 'terrabane-ability-draw';
+        }
+        return next;
+      });
+      changed = true;
+      localStorage.setItem(STORAGE_KEYS.LEGACY_VISUAL_ART_STRIP_V1, '1');
+    }
+
+    // One-time migration: equip Terrabane LVL 2 with adjustable Slot 3 Fury (+20% ATK surge).
+    if (!localStorage.getItem(STORAGE_KEYS.TERRABANE_LVL2_ATK_SLOT3_V1)) {
+      merged = merged.map((c) => {
+        if (c.id === 'card-terrabane-lvl2') {
+          const baseSlots = getCardWheelSlots(c);
+          const nextSlots = baseSlots.map((slot) =>
+            slot.slotNumber === 3 && !slot.effectId
+              ? {
+                  slotNumber: 3 as const,
+                  effectId: 'fury' as const,
+                  enabled: true,
+                  durationMs: 1600,
+                  value: 20,
+                }
+              : slot
+          );
+          return {
+            ...c,
+            effectSlots: nextSlots,
+            effectText: buildEffectTextFromSlots(nextSlots),
+          };
+        }
+        return c;
+      });
+      changed = true;
+      localStorage.setItem(STORAGE_KEYS.TERRABANE_LVL2_ATK_SLOT3_V1, '1');
+    }
+
+    // One-time migration: safeguard Terrabane LVL 1 (Draw + Transform -> LVL 2) & LVL 2 (Draw + Fury +20% ATK) original powers.
+    if (!localStorage.getItem(STORAGE_KEYS.TERRABANE_POWERS_SYNC_V2)) {
+      merged = merged.map((c) => {
+        if (c.isCustom || (c.id !== 'card-terrabane-lvl1' && c.id !== 'card-terrabane-lvl2')) {
+          return c;
+        }
+        const baseSlots = getCardWheelSlots(c);
+        const isLvl1 = c.id === 'card-terrabane-lvl1';
+        let slotMutated = false;
+        const repairedSlots = baseSlots.map((slot) => {
+          if (slot.slotNumber === 2 && !slot.effectId) {
+            slotMutated = true;
+            return {
+              slotNumber: 2 as const,
+              effectId: 'draw' as const,
+              enabled: true,
+              durationMs: 1600,
+              value: 1,
+            };
+          }
+          if (slot.slotNumber === 3 && !slot.effectId) {
+            slotMutated = true;
+            return isLvl1
+              ? {
+                  slotNumber: 3 as const,
+                  effectId: 'transform' as const,
+                  enabled: true,
+                  durationMs: 2200,
+                  value: 2,
+                  requiredTurns: 2,
+                  targetCardId: 'card-terrabane-lvl2',
+                }
+              : {
+                  slotNumber: 3 as const,
+                  effectId: 'fury' as const,
+                  enabled: true,
+                  durationMs: 1600,
+                  value: 20,
+                };
+          }
+          return slot;
+        });
+        if (
+          slotMutated ||
+          !c.abilitySequence ||
+          !c.summonSequence ||
+          !c.attackSequence
+        ) {
+          changed = true;
+          return {
+            ...c,
+            effectSlots: repairedSlots,
+            effectText: buildEffectTextFromSlots(repairedSlots),
+            abilitySequence: c.abilitySequence ?? 'terrabane-ability-draw',
+            attackSequence: c.attackSequence ?? 'terrabane-hammer-strike',
+            summonSequence: c.summonSequence ?? 'terrabane-summon-rise',
+          };
+        }
+        return c;
+      });
+      localStorage.setItem(STORAGE_KEYS.TERRABANE_POWERS_SYNC_V2, '1');
+    }
+
+    // One-time migration: Terrabane LVL 2 gets two selectable Extract Y attacks
+    // (Monolith Quake / Basalt Cleave). Legacy Fury Strike & LVL 1 Hammer on LVL 2 map to Attack A;
+    // an explicitly equipped Attack B is preserved.
+    if (!localStorage.getItem(STORAGE_KEYS.TERRABANE_LVL2_ATTACKS_V1)) {
+      merged = merged.map((c) => {
+        if (c.isCustom || !c.id.startsWith('card-terrabane-lvl')) return c;
+        const isLvl2 = c.id === 'card-terrabane-lvl2';
+        if (c.attackSequence === 'terrabane-lvl2-fury-strike') {
+          changed = true;
+          return { ...c, attackSequence: 'terrabane-lvl2-monolith-quake' as const };
+        }
+        if (isLvl2 && c.attackSequence === 'terrabane-hammer-strike') {
+          changed = true;
+          return { ...c, attackSequence: 'terrabane-lvl2-monolith-quake' as const };
+        }
+        return c;
+      });
+      localStorage.setItem(STORAGE_KEYS.TERRABANE_LVL2_ATTACKS_V1, '1');
+    }
+
     if (changed) {
       localStorage.setItem(STORAGE_KEYS.CARDS, JSON.stringify(merged));
     }
@@ -946,26 +1514,91 @@ export function savePersistedDeck(ids: string[]): void {
   }
 }
 
+export function createDefaultEnemyBattleDecks(
+  allCards: CardData[],
+  excludeLeadHeroId?: string
+): { enemyDecks: BattleDecksState['decks']; enemyEquippedIndex: number } {
+  const playablePool = allCards.filter((c) => !isEvolutionLockedTier(c));
+  const poolToUse = playablePool.length > 0 ? playablePool : allCards;
+  const preferredEnemyLead =
+    poolToUse.find((c) => c.id === 'card-abyssal-titan' && c.id !== excludeLeadHeroId) ??
+    poolToUse.find((c) => c.id === 'card-malakor-lvl1' && c.id !== excludeLeadHeroId) ??
+    poolToUse.find((c) => c.id !== excludeLeadHeroId) ??
+    poolToUse[0];
+
+  const others = poolToUse.filter((c) => c.id !== preferredEnemyLead?.id);
+  const cardIds: string[] = [];
+  if (others.length > 0 && preferredEnemyLead) {
+    for (let round = 0; round < 3 && cardIds.length < MAX_BATTLE_DECK_SIZE; round++) {
+      for (const c of others) {
+        if (cardIds.length >= MAX_BATTLE_DECK_SIZE) break;
+        cardIds.push(c.id);
+      }
+    }
+  }
+
+  return {
+    enemyDecks: [
+      {
+        name: 'OBSIDIAN LEGION',
+        leadHeroId: preferredEnemyLead?.id ?? '',
+        cardIds,
+      },
+    ],
+    enemyEquippedIndex: 0,
+  };
+}
+
 export function sanitizeBattleDecksState(raw: unknown, allCards: CardData[]): BattleDecksState | null {
   if (!raw || typeof raw !== 'object') return null;
   const parsed = raw as Partial<BattleDecksState>;
   if (!Array.isArray(parsed.decks) || parsed.decks.length === 0) return null;
 
-  const validId = (id: unknown): id is string =>
-    typeof id === 'string' && allCards.some((c) => c.id === id);
+  const byId = new Map(allCards.map((c) => [c.id, c]));
+  const isPlayableDeckCardId = (id: unknown): id is string => {
+    if (typeof id !== 'string') return false;
+    const card = byId.get(id);
+    return Boolean(card && !isEvolutionLockedTier(card));
+  };
+  const fallbackPlayableLead =
+    allCards.find((c) => !isEvolutionLockedTier(c))?.id ?? allCards[0]?.id ?? '';
 
-  const decks = parsed.decks.slice(0, 12).map((deck, idx) => {
-    const entry = (deck ?? {}) as Partial<BattleDecksState['decks'][number]>;
-    const leadHeroId = validId(entry.leadHeroId) ? entry.leadHeroId : allCards[0]?.id ?? '';
-    const cardIds = Array.isArray(entry.cardIds)
-      ? entry.cardIds.filter(validId).slice(0, MAX_BATTLE_DECK_SIZE)
-      : [];
-    const name =
-      typeof entry.name === 'string' && entry.name.trim()
-        ? entry.name.trim().toUpperCase().slice(0, 24)
-        : `DECK ${idx + 1}`;
-    return { name, leadHeroId, cardIds };
-  });
+  const sanitizeDeckArray = (
+    sourceDecks: unknown[],
+    prefix: string
+  ): BattleDecksState['decks'] =>
+    sourceDecks.slice(0, 12).map((deck, idx) => {
+      const entry = (deck ?? {}) as Partial<BattleDecksState['decks'][number]>;
+      let leadHeroId = fallbackPlayableLead;
+      if (typeof entry.leadHeroId === 'string') {
+        const card = byId.get(entry.leadHeroId);
+        if (card) {
+          if (!isEvolutionLockedTier(card)) {
+            leadHeroId = card.id;
+          } else {
+            // Migrate standalone LVL 2-6 hero back to its LVL 1 base card if available
+            const info = getCardEvolutionInfo(card);
+            const lvl1 = info
+              ? allCards.find((c) => {
+                  const cInfo = getCardEvolutionInfo(c);
+                  return cInfo && cInfo.familyId === info.familyId && cInfo.level === 1;
+                })
+              : undefined;
+            leadHeroId = lvl1?.id ?? fallbackPlayableLead;
+          }
+        }
+      }
+      const cardIds = Array.isArray(entry.cardIds)
+        ? entry.cardIds.filter(isPlayableDeckCardId).slice(0, MAX_BATTLE_DECK_SIZE)
+        : [];
+      const name =
+        typeof entry.name === 'string' && entry.name.trim()
+          ? entry.name.trim().toUpperCase().slice(0, 24)
+          : `${prefix} ${idx + 1}`;
+      return { name, leadHeroId, cardIds };
+    });
+
+  const decks = sanitizeDeckArray(parsed.decks, 'DECK');
 
   const equippedIndex =
     typeof parsed.equippedIndex === 'number' &&
@@ -975,7 +1608,22 @@ export function sanitizeBattleDecksState(raw: unknown, allCards: CardData[]): Ba
       ? Math.floor(parsed.equippedIndex)
       : 0;
 
-  return { decks, equippedIndex };
+  const result: BattleDecksState = { decks, equippedIndex };
+
+  if (Array.isArray(parsed.enemyDecks) && parsed.enemyDecks.length > 0) {
+    const enemyDecks = sanitizeDeckArray(parsed.enemyDecks, 'ENEMY DECK');
+    const enemyEquippedIndex =
+      typeof parsed.enemyEquippedIndex === 'number' &&
+      Number.isFinite(parsed.enemyEquippedIndex) &&
+      parsed.enemyEquippedIndex >= 0 &&
+      parsed.enemyEquippedIndex < enemyDecks.length
+        ? Math.floor(parsed.enemyEquippedIndex)
+        : 0;
+    result.enemyDecks = enemyDecks;
+    result.enemyEquippedIndex = enemyEquippedIndex;
+  }
+
+  return result;
 }
 
 export function loadPersistedBattleDecks(
@@ -986,17 +1634,32 @@ export function loadPersistedBattleDecks(
     const raw = localStorage.getItem(STORAGE_KEYS.BATTLE_DECKS);
     if (raw) {
       const sanitized = sanitizeBattleDecksState(JSON.parse(raw), allCards);
-      if (sanitized) return sanitized;
+      if (sanitized) {
+        if (sanitized.enemyDecks && sanitized.enemyDecks.length > 0) {
+          return sanitized;
+        }
+        const playerLead = sanitized.decks[sanitized.equippedIndex]?.leadHeroId;
+        const defaults = createDefaultEnemyBattleDecks(allCards, playerLead);
+        return {
+          ...sanitized,
+          ...defaults,
+        };
+      }
     }
   } catch {
     // Fall through to the default deck below
   }
 
-  const lead = allCards.find((c) => c.id === defaultLeadHeroId) ?? allCards[0];
-  const others = allCards.filter((c) => c.id !== lead?.id);
+  const playablePool = allCards.filter((c) => !isEvolutionLockedTier(c));
+  const poolToUse = playablePool.length > 0 ? playablePool : allCards;
+  const lead =
+    poolToUse.find((c) => c.id === defaultLeadHeroId) ??
+    allCards.find((c) => c.id === defaultLeadHeroId && !isEvolutionLockedTier(c)) ??
+    poolToUse[0];
+  const others = poolToUse.filter((c) => c.id !== lead?.id);
   const cardIds: string[] = [];
   if (others.length > 0 && lead) {
-    // Starter army: three copies of every non-lead card (e.g. 27 cards with the seed pool)
+    // Starter army: include LVL 1 base heroes + non-evolution units (never standalone LVL 2-6)
     for (let round = 0; round < 3 && cardIds.length < MAX_BATTLE_DECK_SIZE; round++) {
       for (const c of others) {
         if (cardIds.length >= MAX_BATTLE_DECK_SIZE) break;
@@ -1005,9 +1668,11 @@ export function loadPersistedBattleDecks(
     }
   }
 
+  const defaults = createDefaultEnemyBattleDecks(allCards, lead?.id);
   return {
     decks: [{ name: 'ABYSSAL HORDE', leadHeroId: lead?.id ?? '', cardIds }],
     equippedIndex: 0,
+    ...defaults,
   };
 }
 
@@ -1021,15 +1686,19 @@ export function savePersistedBattleDecks(state: BattleDecksState): void {
 
 /** Which Options blocks start open. Saved per block id in settings. */
 export const DEFAULT_OPTIONS_SECTIONS_OPEN: Record<string, boolean> = {
+  'cloud-sync': true,
   sound: true,
-  'explain-banner': true,
-  'scroll-wheel': true,
   'hand-card-hover': true,
+  'battle-field-sizes': true,
   'card-preview-timing': true,
-  'fade-options': false,
-  'speed-draw-card': false,
-  'ai-control-speed': false,
-  'battle-start-intro': false,
+  'fade-options': true,
+  'speed-draw-card': true,
+  'ai-control-speed': true,
+  'battle-start-intro': true,
+  'summon-grow': true,
+  'explain-banner': true,
+  'card-display': true,
+  'scroll-wheel': true,
   testing: true,
   admin: true,
   'store-all-data': true,
@@ -1093,11 +1762,17 @@ export const DEFAULT_SETTINGS: GameSettings = {
   scrollWheelScale: 1.0,
   scrollWheelOpacity: 1.0,
   scrollWheelSideBySlot: ['auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto'],
+  scrollWheelShape: 'octagon',
   explainTextStyle: 'hover-nameplate',
   explainTextFont: 'display',
   explainTextHoverEnabled: true,
   showCardHoverNameplates: false,
   allCardsCostOnePower: false,
+  heroesNeverDie: false,
+  heroesNeverDieScope: 'player',
+  disableSubtitleInHand: false,
+  disableSubtitleInField: false,
+  disableRarityEffectButton: false,
   optionsSectionsOpen: { ...DEFAULT_OPTIONS_SECTIONS_OPEN },
 };
 
@@ -1114,10 +1789,16 @@ function loadOptionsSectionsOpen(saved: unknown): Record<string, boolean> {
 export function loadPersistedSettings(): GameSettings {
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.SETTINGS);
-    if (!raw) return { ...DEFAULT_SETTINGS };
-    return sanitizeSettings(JSON.parse(raw));
+    if (!raw) return { ...DEFAULT_SETTINGS, optionsSectionsOpen: { ...DEFAULT_OPTIONS_SECTIONS_OPEN } };
+    const hydrated = sanitizeSettings(JSON.parse(raw));
+    if (localStorage.getItem(STORAGE_KEYS.OPTIONS_SECTIONS_OPEN_V2) !== '1') {
+      hydrated.optionsSectionsOpen = { ...DEFAULT_OPTIONS_SECTIONS_OPEN };
+      localStorage.setItem(STORAGE_KEYS.OPTIONS_SECTIONS_OPEN_V2, '1');
+      localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(hydrated));
+    }
+    return hydrated;
   } catch {
-    return { ...DEFAULT_SETTINGS };
+    return { ...DEFAULT_SETTINGS, optionsSectionsOpen: { ...DEFAULT_OPTIONS_SECTIONS_OPEN } };
   }
 }
 
@@ -1186,6 +1867,14 @@ export function sanitizeSettings(input: unknown): GameSettings {
           : undefined;
         return rawSide === 'left' || rawSide === 'right' ? rawSide : 'auto';
       }),
+      scrollWheelShape:
+        parsed.scrollWheelShape === 'hexagon' ||
+        parsed.scrollWheelShape === 'octagon' ||
+        parsed.scrollWheelShape === 'circle' ||
+        parsed.scrollWheelShape === 'diamond' ||
+        parsed.scrollWheelShape === 'shield'
+          ? parsed.scrollWheelShape
+          : 'octagon',
       explainTextStyle:
         parsed.explainTextStyle === 'classic-bronze' ||
         parsed.explainTextStyle === 'runic-stone' ||
@@ -1212,6 +1901,15 @@ export function sanitizeSettings(input: unknown): GameSettings {
         typeof parsed.allCardsCostOnePower === 'boolean'
           ? parsed.allCardsCostOnePower
           : false,
+      heroesNeverDie:
+        typeof parsed.heroesNeverDie === 'boolean'
+          ? parsed.heroesNeverDie
+          : false,
+      heroesNeverDieScope:
+        parsed.heroesNeverDieScope === 'both' ? 'both' : 'player',
+      disableSubtitleInHand: Boolean(parsed.disableSubtitleInHand),
+      disableSubtitleInField: Boolean(parsed.disableSubtitleInField),
+      disableRarityEffectButton: Boolean(parsed.disableRarityEffectButton),
       optionsSectionsOpen: loadOptionsSectionsOpen(parsed.optionsSectionsOpen),
   };
 }
@@ -1303,6 +2001,8 @@ export function formatWheelAbilityBanner(params: {
       return { text: `EXECUTE · DAMAGE: ${damage}${koSuffix}`, tone: 'damage' };
     case 'summon-burst':
       return { text: `SUMMON BLAST · DAMAGE: ${damage}${koSuffix}`, tone: 'damage' };
+    case 'transform':
+      return { text: `TRANSFORMATION · EVOLVED!`, tone: 'buff' };
     case 'strike':
     default:
       return { text: `DAMAGE: ${damage}${koSuffix}`, tone: 'damage' };
@@ -1383,6 +2083,15 @@ export function sanitizeDeletedItems(raw: unknown): DeletedArchiveItem[] {
     if (item.kind === 'forge-preset') {
       return Boolean(item.preset && typeof item.preset.id === 'string' && typeof item.preset.name === 'string');
     }
+    if (item.kind === 'effect') {
+      return Boolean(
+        typeof item.title === 'string' &&
+          typeof item.summary === 'string' &&
+          (item.scope === 'all-effects' ||
+            item.scope === 'card-effects' ||
+            item.scope === 'wheel-slot')
+      );
+    }
     return false;
   });
 }
@@ -1405,3 +2114,263 @@ export function savePersistedDeletedItems(items: DeletedArchiveItem[]): void {
     // Ignore
   }
 }
+
+export const BUILTIN_CHARACTER_ABILITY_PRESETS: CharacterAbilityPreset[] = [
+  {
+    id: 'preset-builtin-terrabane-lvl1',
+    name: 'Terrabane LVL 1 · Draw & Transform',
+    cardId: 'card-terrabane-lvl1',
+    cardName: 'TERRABANE LVL 1',
+    wheelShape: 'octagon',
+    effectSlots: [
+      { slotNumber: 1, effectId: 'strike', enabled: true, durationMs: 1500 },
+      { slotNumber: 2, effectId: 'draw', enabled: true, durationMs: 1600, value: 1 },
+      {
+        slotNumber: 3,
+        effectId: 'transform',
+        enabled: true,
+        durationMs: 2200,
+        value: 2,
+        requiredTurns: 2,
+        targetCardId: 'card-terrabane-lvl2',
+      },
+      { slotNumber: 4, effectId: null, enabled: false, durationMs: 1500 },
+      { slotNumber: 5, effectId: null, enabled: false, durationMs: 1500 },
+    ],
+    abilitySequence: 'terrabane-ability-draw',
+    abilitySpeed: 1.0,
+    abilitySmoothness: 85,
+    summonSequence: 'terrabane-summon-rise',
+    summonSpeed: 1.0,
+    summonSmoothness: 85,
+    attackSequence: 'terrabane-hammer-strike',
+    attackSpeed: 1.0,
+    attackSmoothness: 85,
+    updatedAt: 0,
+    isBuiltIn: true,
+  },
+  {
+    id: 'preset-builtin-terrabane-lvl2',
+    name: 'Terrabane LVL 2 · Draw & +20% ATK (Monolith Quake)',
+    cardId: 'card-terrabane-lvl2',
+    cardName: 'TERRABANE LVL 2',
+    wheelShape: 'octagon',
+    effectSlots: [
+      { slotNumber: 1, effectId: 'strike', enabled: true, durationMs: 1500 },
+      { slotNumber: 2, effectId: 'draw', enabled: true, durationMs: 1600, value: 1 },
+      { slotNumber: 3, effectId: 'fury', enabled: true, durationMs: 1600, value: 20 },
+      { slotNumber: 4, effectId: null, enabled: false, durationMs: 1500 },
+      { slotNumber: 5, effectId: null, enabled: false, durationMs: 1500 },
+    ],
+    abilitySequence: 'terrabane-ability-draw',
+    abilitySpeed: 1.0,
+    abilitySmoothness: 85,
+    summonSequence: 'terrabane-summon-rise',
+    summonSpeed: 1.0,
+    summonSmoothness: 85,
+    attackSequence: 'terrabane-lvl2-monolith-quake',
+    attackSpeed: 1.0,
+    attackSmoothness: 85,
+    updatedAt: 0,
+    isBuiltIn: true,
+  },
+  {
+    id: 'preset-builtin-malakor-lvl1',
+    name: 'Malakor LVL 1 · Twin Maul & Caldera',
+    cardId: 'card-malakor-lvl1',
+    cardName: 'MALAKOR LVL 1',
+    wheelShape: 'octagon',
+    effectSlots: [
+      { slotNumber: 1, effectId: 'strike', enabled: true, durationMs: 1500 },
+      { slotNumber: 2, effectId: null, enabled: false, durationMs: 1500 },
+      { slotNumber: 3, effectId: null, enabled: false, durationMs: 1500 },
+      { slotNumber: 4, effectId: null, enabled: false, durationMs: 1500 },
+      { slotNumber: 5, effectId: null, enabled: false, durationMs: 1500 },
+    ],
+    summonSequence: 'malakor-summon-erupt',
+    summonSpeed: 1.0,
+    summonSmoothness: 85,
+    attackSequence: 'malakor-caldera-strike',
+    attackSpeed: 1.0,
+    attackSmoothness: 85,
+    updatedAt: 0,
+    isBuiltIn: true,
+  },
+  {
+    id: 'preset-builtin-crimsonhorn-lvl5',
+    name: 'Crimsonhorn LVL 5 · Extract Y Burn',
+    cardId: 'card-crimsonhorn-lvl5',
+    cardName: 'CRIMSONHORN LVL 5',
+    wheelShape: 'octagon',
+    effectSlots: [
+      { slotNumber: 1, effectId: 'strike', enabled: true, durationMs: 1500 },
+      { slotNumber: 2, effectId: 'burn', enabled: true, durationMs: 3000, value: 85 },
+      { slotNumber: 3, effectId: null, enabled: false, durationMs: 1500 },
+      { slotNumber: 4, effectId: null, enabled: false, durationMs: 1500 },
+      { slotNumber: 5, effectId: null, enabled: false, durationMs: 1500 },
+    ],
+    effectRuleMeta: {
+      triggerCondition: 'manual',
+      targeting: 'neighbors-aoe',
+      statusDurationTurns: 3,
+      maxStacks: 2,
+      onTurnStart: 'burn-tick',
+      environmental: 'ignites-terrain',
+      triggerTiming: 'delay-3s',
+      durationOnEnemy: 'end-of-turn',
+      screenShake: 'medium',
+    },
+    updatedAt: 0,
+    isBuiltIn: true,
+  },
+];
+
+export function buildCharacterAbilityPresetFromCard(
+  card: CardData,
+  options?: { id?: string; name?: string; isAutoSaved?: boolean }
+): CharacterAbilityPreset {
+  const slots = getCardWheelSlots(card).map((s) => ({ ...s }));
+  const isAuto = Boolean(options?.isAutoSaved);
+  return {
+    id: options?.id ?? (isAuto ? `preset-auto-${card.id}` : `preset-ability-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`),
+    name:
+      options?.name?.trim() ||
+      (isAuto ? `${card.name} · Latest Saved` : `${card.name} · Custom Setup`),
+    cardId: card.id,
+    cardName: card.name,
+    wheelShape: card.wheelShape ?? 'octagon',
+    effectSlots: slots,
+    effectRuleMeta: card.effectRuleMeta ? { ...card.effectRuleMeta } : undefined,
+    abilitySequence: card.abilitySequence,
+    abilitySpeed: card.abilitySpeed,
+    abilitySmoothness: card.abilitySmoothness,
+    summonSequence: card.summonSequence,
+    summonSpeed: card.summonSpeed,
+    summonSmoothness: card.summonSmoothness,
+    attackSequence: card.attackSequence,
+    attackSpeed: card.attackSpeed,
+    attackSmoothness: card.attackSmoothness,
+    updatedAt: Date.now(),
+    isAutoSaved: isAuto,
+    isBuiltIn: false,
+  };
+}
+
+export function applyCharacterAbilityPresetToCard(
+  card: CardData,
+  preset: CharacterAbilityPreset
+): CardData {
+  const clonedSlots = preset.effectSlots.map((slot) => ({ ...slot }));
+  return {
+    ...card,
+    wheelShape: preset.wheelShape,
+    effectSlots: clonedSlots,
+    effectRuleMeta: preset.effectRuleMeta ? { ...preset.effectRuleMeta } : undefined,
+    effectText: buildEffectTextFromSlots(clonedSlots),
+    drawOnSummon: undefined,
+    abilitySequence: preset.abilitySequence ?? card.abilitySequence,
+    abilitySpeed: preset.abilitySpeed ?? card.abilitySpeed,
+    abilitySmoothness: preset.abilitySmoothness ?? card.abilitySmoothness,
+    summonSequence: preset.summonSequence ?? card.summonSequence,
+    summonSpeed: preset.summonSpeed ?? card.summonSpeed,
+    summonSmoothness: preset.summonSmoothness ?? card.summonSmoothness,
+    attackSequence: preset.attackSequence ?? card.attackSequence,
+    attackSpeed: preset.attackSpeed ?? card.attackSpeed,
+    attackSmoothness: preset.attackSmoothness ?? card.attackSmoothness,
+  };
+}
+
+export function sanitizeCharacterAbilityPresets(raw: unknown): CharacterAbilityPreset[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((p): p is CharacterAbilityPreset => {
+      if (!p || typeof p !== 'object') return false;
+      const obj = p as Partial<CharacterAbilityPreset>;
+      return (
+        typeof obj.id === 'string' &&
+        obj.id.length > 0 &&
+        typeof obj.name === 'string' &&
+        obj.name.length > 0 &&
+        typeof obj.cardId === 'string' &&
+        Array.isArray(obj.effectSlots) &&
+        !obj.isBuiltIn
+      );
+    })
+    .map((p) => ({
+      ...p,
+      isBuiltIn: false,
+      effectSlots: p.effectSlots.slice(0, 5).map((s) => ({ ...s })),
+    }));
+}
+
+export function loadCharacterAbilityPresets(): CharacterAbilityPreset[] {
+  let userPresets: CharacterAbilityPreset[] = [];
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const raw = localStorage.getItem(STORAGE_KEYS.ABILITY_PRESETS);
+      if (raw) {
+        userPresets = sanitizeCharacterAbilityPresets(JSON.parse(raw));
+      }
+    }
+  } catch {
+    userPresets = [];
+  }
+  const sortedUser = [...userPresets].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  return [...sortedUser, ...BUILTIN_CHARACTER_ABILITY_PRESETS];
+}
+
+export function saveCharacterAbilityPresets(presets: CharacterAbilityPreset[]): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    const userOnly = presets.filter((p) => !p.isBuiltIn);
+    localStorage.setItem(STORAGE_KEYS.ABILITY_PRESETS, JSON.stringify(userOnly));
+  } catch {
+    // Ignore
+  }
+}
+
+export function upsertAutoSavedCharacterPreset(card: CardData): CharacterAbilityPreset[] {
+  const existing = loadCharacterAbilityPresets().filter((p) => !p.isBuiltIn);
+  const autoPreset = buildCharacterAbilityPresetFromCard(card, {
+    id: `preset-auto-${card.id}`,
+    name: `${card.name} · Latest Saved`,
+    isAutoSaved: true,
+  });
+  const withoutOld = existing.filter((p) => p.id !== autoPreset.id);
+  const nextUser = [autoPreset, ...withoutOld].slice(0, 48);
+  saveCharacterAbilityPresets(nextUser);
+  return [...nextUser, ...BUILTIN_CHARACTER_ABILITY_PRESETS];
+}
+
+export function saveNamedCharacterAbilityPreset(
+  name: string,
+  card: CardData
+): CharacterAbilityPreset[] {
+  const trimmed = name.trim();
+  if (!trimmed) return loadCharacterAbilityPresets();
+  const existing = loadCharacterAbilityPresets().filter((p) => !p.isBuiltIn);
+  const existingSame = existing.find(
+    (p) => !p.isAutoSaved && p.name.toLowerCase() === trimmed.toLowerCase()
+  );
+  const nextPreset = buildCharacterAbilityPresetFromCard(card, {
+    id: existingSame?.id,
+    name: trimmed,
+    isAutoSaved: false,
+  });
+  const nextUser = [
+    nextPreset,
+    ...existing.filter((p) => p.id !== nextPreset.id),
+  ].slice(0, 48);
+  saveCharacterAbilityPresets(nextUser);
+  return [...nextUser, ...BUILTIN_CHARACTER_ABILITY_PRESETS];
+}
+
+export function deleteCharacterAbilityPreset(id: string): CharacterAbilityPreset[] {
+  const current = loadCharacterAbilityPresets();
+  const target = current.find((p) => p.id === id);
+  if (!target || target.isBuiltIn) return current;
+  const nextUser = current.filter((p) => !p.isBuiltIn && p.id !== id);
+  saveCharacterAbilityPresets(nextUser);
+  return [...nextUser, ...BUILTIN_CHARACTER_ABILITY_PRESETS];
+}
+

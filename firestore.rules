@@ -1,0 +1,143 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -----------------------------------------------------------------------
+    // Global Hardened Primitives
+    // -----------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSlotId(slotId) {
+      return slotId in ['settings', 'decks', 'cards', 'presets', 'impacts', 'archive'];
+    }
+
+    // Master Gate: saveSlots access requires an existing matching UserProfile root doc
+    function hasActiveUserProfile(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId)) &&
+        get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid;
+    }
+
+    // Strict Schema Blueprint for UserProfile (/users/{userId})
+    function isValidUserProfile(data, userId) {
+      return data is map &&
+        data.keys().hasAll(['uid', 'displayName', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'createdAt', 'updatedAt']) &&
+        data.uid is string &&
+        isValidId(data.uid) &&
+        data.uid == request.auth.uid &&
+        data.uid == userId &&
+        data.displayName is string &&
+        data.displayName.size() >= 1 &&
+        data.displayName.size() <= 120 &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 256)) &&
+        (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 512)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Strict Schema Blueprint for CloudSaveSlot (/users/{userId}/saveSlots/{slotId})
+    function isValidSaveSlot(data, userId, slotId) {
+      return data is map &&
+        data.keys().hasAll(['uid', 'category', 'schemaVersion', 'payload', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'category', 'schemaVersion', 'payload', 'createdAt', 'updatedAt']) &&
+        data.uid is string &&
+        isValidId(data.uid) &&
+        data.uid == request.auth.uid &&
+        data.uid == userId &&
+        data.category is string &&
+        isValidSlotId(data.category) &&
+        data.category == slotId &&
+        data.schemaVersion is int &&
+        data.schemaVersion >= 1 &&
+        data.schemaVersion <= 100 &&
+        data.payload is map &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // -----------------------------------------------------------------------
+    // Private User Profile Root (PII isolated to owner only)
+    // -----------------------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'updatedAt']);
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // ---------------------------------------------------------------------
+      // Domain Cloud Save Slots Subcollection
+      // ---------------------------------------------------------------------
+      match /saveSlots/{slotId} {
+        allow get: if isValidId(userId) &&
+          isValidId(slotId) &&
+          isValidSlotId(slotId) &&
+          isOwner(userId) &&
+          hasActiveUserProfile(userId);
+
+        allow list: if isValidId(userId) &&
+          isOwner(userId) &&
+          existing().uid == request.auth.uid;
+
+        allow create: if isValidId(userId) &&
+          isValidId(slotId) &&
+          isValidSlotId(slotId) &&
+          isOwner(userId) &&
+          isValidSaveSlot(incoming(), userId, slotId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasActiveUserProfile(userId);
+
+        allow update: if isValidId(userId) &&
+          isValidId(slotId) &&
+          isValidSlotId(slotId) &&
+          isOwner(userId) &&
+          isValidSaveSlot(incoming(), userId, slotId) &&
+          incoming().uid == existing().uid &&
+          incoming().category == existing().category &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['schemaVersion', 'payload', 'updatedAt']) &&
+          hasActiveUserProfile(userId);
+
+        allow delete: if isValidId(userId) &&
+          isValidId(slotId) &&
+          isValidSlotId(slotId) &&
+          isOwner(userId) &&
+          hasActiveUserProfile(userId);
+      }
+    }
+  }
+}

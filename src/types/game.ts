@@ -2394,6 +2394,141 @@ export interface CardData {
   effectDurationByWheel?: WheelEffectDurationMap;
   /** Attack / cast VFX projectile art customized per wheel ability. */
   attackArtByWheel?: WheelAttackArtMap;
+  /** Scroll wheel node socket shape customized for this card. */
+  wheelShape?: WheelShapeId;
+  /** Extended trigger & behavior rules configured in Card Effects Studio. */
+  effectRuleMeta?: CardEffectRuleMeta;
+  /** Animated card attack sequence (e.g. 6-frame GIF + sprite sheet attack). */
+  attackSequence?: CardAttackSequenceId;
+  /** Per-card attack animation playback speed multiplier (0.25 to 3.0, default 1.0). */
+  attackSpeed?: number;
+  /** Per-card attack animation smoothness (0 to 100, default 70). */
+  attackSmoothness?: number;
+  /** Custom transparent animated GIF exported from Movie Studio for this card. */
+  customAttackGifUrl?: string;
+  /** Custom horizontal transparent RGBA sprite strip for smooth variable-speed playback. */
+  customAttackStripUrl?: string;
+  /** Frame count in customAttackStripUrl (default 6). */
+  customAttackFrameCount?: number;
+  /** When true, a custom-movie-gif hides and replaces the static card art during strike (Extract Y mode). */
+  customAttackReplacesCard?: boolean;
+  /** Custom attack overlay width % relative to the card slot (default 145). */
+  customAttackBoxWidthPct?: number;
+  /** Custom attack overlay height % relative to the card slot (default 145). */
+  customAttackBoxHeightPct?: number;
+  /** Custom attack overlay horizontal center % relative to the card slot (default 50). */
+  customAttackCenterLeftPct?: number;
+  /** Custom attack overlay vertical center % relative to the card slot (default 50). */
+  customAttackCenterTopPct?: number;
+  /** Animated card summoning-into-the-field sequence (Extract Y HD portal emergence). */
+  summonSequence?: CardSummonSequenceId;
+  /** Per-card summon animation playback speed multiplier (0.25 to 3.0, default 1.0). */
+  summonSpeed?: number;
+  /** Per-card summon animation smoothness (0 to 100, default 85). */
+  summonSmoothness?: number;
+  /** Custom transparent animated GIF exported from Movie Studio for summoning. */
+  customSummonGifUrl?: string;
+  /** Custom horizontal transparent RGBA sprite strip for HD 60fps summoning. */
+  customSummonStripUrl?: string;
+  /** Frame count in customSummonStripUrl (default 6). */
+  customSummonFrameCount?: number;
+  /** When true, custom summon sequence replaces the static card shell during emergence. */
+  customSummonReplacesCard?: boolean;
+  /** Custom summon overlay width % relative to the card slot. */
+  customSummonBoxWidthPct?: number;
+  /** Custom summon overlay height % relative to the card slot. */
+  customSummonBoxHeightPct?: number;
+  /** Custom summon overlay horizontal center % relative to the card slot. */
+  customSummonCenterLeftPct?: number;
+  /** Custom summon overlay vertical center % relative to the card slot. */
+  customSummonCenterTopPct?: number;
+  /** Animated card ability-activation sequence (e.g. Extract Y Draw Card). */
+  abilitySequence?: CardAbilitySequenceId;
+  /** Per-card ability animation playback speed multiplier (0.25 to 3.0, default 1.0). */
+  abilitySpeed?: number;
+  /** Per-card ability animation smoothness (0 to 100, default 85). */
+  abilitySmoothness?: number;
+  /** Custom transparent animated GIF exported from Movie Studio for wheel ability activation. */
+  customAbilityGifUrl?: string;
+  /** Custom horizontal transparent RGBA sprite strip for HD 60fps wheel ability playback. */
+  customAbilityStripUrl?: string;
+  /** Frame count in customAbilityStripUrl (default 6). */
+  customAbilityFrameCount?: number;
+  /** When true, custom ability sequence replaces static card art while activating. */
+  customAbilityReplacesCard?: boolean;
+  /** Custom ability overlay width % relative to the card slot. */
+  customAbilityBoxWidthPct?: number;
+  /** Custom ability overlay height % relative to the card slot. */
+  customAbilityBoxHeightPct?: number;
+  /** Custom ability overlay horizontal center % relative to the card slot. */
+  customAbilityCenterLeftPct?: number;
+  /** Custom ability overlay vertical center % relative to the card slot. */
+  customAbilityCenterTopPct?: number;
+}
+
+export type CardAttackSequenceId =
+  | 'none'
+  | 'terrabane-hammer-strike'
+  | 'terrabane-lvl2-monolith-quake'
+  | 'terrabane-lvl2-basalt-cleave'
+  /** @deprecated Legacy LVL 2 attack; resolves to 'terrabane-lvl2-monolith-quake' (kept for saved cards/presets). */
+  | 'terrabane-lvl2-fury-strike'
+  | 'malakor-caldera-strike'
+  | 'custom-movie-gif';
+
+export type CardSummonSequenceId =
+  | 'none'
+  | 'terrabane-summon-rise'
+  | 'malakor-summon-erupt'
+  | 'custom-movie-summon';
+
+export type CardAbilitySequenceId =
+  | 'none'
+  | 'terrabane-ability-draw'
+  | 'custom-movie-ability';
+
+export interface ExtractYPreset {
+  id: string;
+  name: string;
+  characterKey: 'malakor' | 'terrabane';
+  mode: 'summon' | 'ability' | 'attack';
+  vfxCategory: BattlefieldVfxCategoryId;
+  vfxIntensity: number;
+  vfxSpeed: number;
+  vfxColorPreset: 'magma' | 'void' | 'emerald' | 'frost';
+  attackSequence: CardAttackSequenceId;
+  attackSpeed: number;
+  attackSmoothness: number;
+  summonSequence: CardSummonSequenceId;
+  summonSpeed: number;
+  summonSmoothness: number;
+  abilitySequence?: CardAbilitySequenceId;
+  abilitySpeed?: number;
+  abilitySmoothness?: number;
+  updatedAt: number;
+  isBuiltIn?: boolean;
+}
+
+export interface CharacterAbilityPreset {
+  id: string;
+  name: string;
+  cardId: string;
+  cardName: string;
+  wheelShape: WheelShapeId;
+  effectSlots: CardWheelSlot[];
+  effectRuleMeta?: CardEffectRuleMeta;
+  abilitySequence?: CardAbilitySequenceId;
+  abilitySpeed?: number;
+  abilitySmoothness?: number;
+  summonSequence?: CardSummonSequenceId;
+  summonSpeed?: number;
+  summonSmoothness?: number;
+  attackSequence?: CardAttackSequenceId;
+  attackSpeed?: number;
+  attackSmoothness?: number;
+  updatedAt: number;
+  isAutoSaved?: boolean;
+  isBuiltIn?: boolean;
 }
 
 export interface ForgePreset {
@@ -2498,7 +2633,22 @@ export type WheelEffectId =
   | 'thorns'
   | 'crit'
   | 'summon-burst'
-  | 'summon-bless';
+  | 'summon-bless'
+  | 'transform';
+
+export type WheelShapeId = 'hexagon' | 'octagon' | 'circle' | 'diamond' | 'shield';
+
+export interface CardEffectRuleMeta {
+  triggerCondition?: 'manual' | 'on-summon' | 'on-turn-start' | 'on-death' | 'when-attacked';
+  targeting?: 'single' | 'neighbors-aoe' | 'all-enemies' | 'self-buff';
+  statusDurationTurns?: number;
+  maxStacks?: number;
+  onTurnStart?: 'none' | 'burn-tick' | 'heal-pulse' | 'poison-tick' | 'shield-refresh';
+  environmental?: 'none' | 'ignites-terrain' | 'storm-field' | 'shadow-mist';
+  triggerTiming?: 'instant' | 'delay-1.5s' | 'delay-3s' | 'channeled-2.5s';
+  durationOnEnemy?: '1-turn' | 'end-of-turn' | '3-turns' | 'permanent';
+  screenShake?: 'none' | 'light' | 'medium' | 'heavy';
+}
 
 /** Single slot configuration (Slots 1-5) stored on a card's scroll wheel. */
 export interface CardWheelSlot {
@@ -2508,6 +2658,10 @@ export interface CardWheelSlot {
   durationMs: number;
   /** Per-slot tweaked potency/value (e.g. number of cards drawn, heal HP, burn DMG). */
   value?: number;
+  /** For 'transform': turns unit must survive on the field before this slot unlocks (default 2 -> Turn 3). */
+  requiredTurns?: number;
+  /** For 'transform': target evolved card ID (e.g. 'card-terrabane-lvl2'). */
+  targetCardId?: string;
 }
 
 /**
@@ -2604,6 +2758,28 @@ export interface ActiveBoardTargetImpact {
   tickHeal: number;
   sourceCardName: string;
 }
+
+export type BattlefieldVfxCategoryId =
+  | 'summoning-effect'
+  | 'ability-trigger-effect'
+  | 'death-effect'
+  | 'touched-by-effect'
+  | 'scroll-wheel-interaction'
+  | 'effect-impact';
+
+export interface BattlefieldVfxSlotConfig {
+  categoryId: BattlefieldVfxCategoryId;
+  enabled: boolean;
+  presetId: string;
+  primaryColor: string;
+  secondaryColor: string;
+  /** Visual intensity percentage (50 to 150). */
+  intensity: number;
+  /** Animation speed multiplier (0.5 to 2.0). */
+  speed: number;
+}
+
+export type BattlefieldVfxConfigMap = Record<BattlefieldVfxCategoryId, BattlefieldVfxSlotConfig>;
 
 export type AppScreen =
   | 'title'
@@ -2729,6 +2905,8 @@ export interface GameSettings {
    * 'auto' uses the side that has room.
    */
   scrollWheelSideBySlot: ('auto' | 'left' | 'right')[];
+  /** Default socket shape for the 5-slot card scroll wheel. */
+  scrollWheelShape?: WheelShapeId;
   /** Visual frame and badge style for the top explain text banner. */
   explainTextStyle: 'hover-nameplate' | 'classic-bronze' | 'runic-stone' | 'minimal-onyx';
   /** Typographic font family for the top explain text banner. */
@@ -2739,6 +2917,20 @@ export interface GameSettings {
   showCardHoverNameplates: boolean;
   /** When true, every card costs 1 Power to summon in battle (for testing). Default false. */
   allCardsCostOnePower: boolean;
+  /** When true, heroes never drop below 1 HP and cannot be KO'd in battle (for testing). Default false. */
+  heroesNeverDie?: boolean;
+  /** Scope for heroesNeverDie: 'player' (player hero only) or 'both' (both player and enemy heroes). Default 'player'. */
+  heroesNeverDieScope?: 'player' | 'both';
+  /** When true, the card subtitle text (classification line + subtitle pill) is hidden on HAND cards. Default false. */
+  disableSubtitleInHand?: boolean;
+  /** When true, the card subtitle text is hidden on FIELD cards (and field previews). Default false. */
+  disableSubtitleInField?: boolean;
+  /**
+   * When true, the rarity/crest button no longer toggles the card effect overlay anywhere
+   * (hand, field, small hover preview, normal long-hover preview, big right-click preview).
+   * The button renders inert and the effect overlay stays closed. Default false.
+   */
+  disableRarityEffectButton?: boolean;
   /** Open/closed state of each collapsible Options block, saved by block id. */
   optionsSectionsOpen: Record<string, boolean>;
 }
@@ -2761,6 +2953,8 @@ export interface BattleBoardUnit {
   attack: number;
   isCommander: boolean;
   hasAttacked: boolean;
+  /** Completed player turns survived on the battlefield since summon/last transform (0 on summon turn). */
+  turnsSurvived?: number;
   /** Continuous Target Impact visuals/DoTs attached to this unit on the field. */
   activeImpacts?: ActiveBoardTargetImpact[];
 }
@@ -2785,6 +2979,9 @@ export interface BattleDeckEntry {
 export interface BattleDecksState {
   decks: BattleDeckEntry[];
   equippedIndex: number;
+  /** Optional saved enemy army decks built in Battle Deck Builder (team mode: 'enemy'). */
+  enemyDecks?: BattleDeckEntry[];
+  enemyEquippedIndex?: number;
 }
 
 export type DeletedArchiveItem =
@@ -2799,6 +2996,16 @@ export type DeletedArchiveItem =
       deletedAt: number;
       kind: 'forge-preset';
       preset: ForgePreset;
+    }
+  | {
+      id: string;
+      deletedAt: number;
+      kind: 'effect';
+      title: string;
+      summary: string;
+      scope: 'all-effects' | 'card-effects' | 'wheel-slot';
+      cardSnapshots?: CardData[];
+      battlefieldVfxSnapshot?: BattlefieldVfxConfigMap;
     };
 
 export type BackupCategoryId =
@@ -2819,6 +3026,7 @@ export interface FullGameBackupFile {
   chosenHeroIds?: string[];
   cards?: CardData[];
   forgePresets?: ForgePreset[];
+  abilityPresets?: CharacterAbilityPreset[];
   deletedSeedIds?: string[];
   targetImpacts?: TargetImpactsMap;
   deletedItems?: DeletedArchiveItem[];

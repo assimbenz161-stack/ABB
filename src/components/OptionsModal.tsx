@@ -1,8 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Check,
+  Cloud,
   Database,
   Download,
+  LogIn,
+  LogOut,
+  RefreshCw,
   Volume2,
   Settings,
   X,
@@ -13,11 +17,13 @@ import {
   ChevronDown,
   Sparkles,
   Layout,
+  Search,
   Upload,
   Zap,
+  Shield,
 } from 'lucide-react';
 import type { BackupCategoryId, FullGameBackupFile, GameSettings } from '../types/game';
-import { DEFAULT_SETTINGS, sanitizeSettings } from '../game/cardLogic';
+import { DEFAULT_OPTIONS_SECTIONS_OPEN, DEFAULT_SETTINGS, sanitizeSettings } from '../game/cardLogic';
 import { soundEngine } from '../audio/soundEngine';
 
 const FadeSlider: React.FC<{
@@ -59,8 +65,11 @@ const OptionsSection: React.FC<{
   icon: React.ReactNode;
   isOpen: boolean;
   onToggle: () => void;
+  /** When searching Options, non-matching sections render nothing. */
+  hidden?: boolean;
   children: React.ReactNode;
-}> = ({ title, icon, isOpen, onToggle, children }) => {
+}> = ({ title, icon, isOpen, onToggle, hidden = false, children }) => {
+  if (hidden) return null;
   const panelId = `options-section-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
 
   return (
@@ -91,6 +100,25 @@ const OptionsSection: React.FC<{
   );
 };
 
+/** Search index for Options sections: keywords name the actual controls inside each panel. */
+export const OPTIONS_SECTION_INDEX: { id: string; title: string; category: string; keywords: string }[] = [
+  { id: 'cloud-sync', title: 'CLOUD SAVE SYNC', category: 'cat-data', keywords: 'cloud sync google save backup account sign in' },
+  { id: 'sound', title: 'SOUND', category: 'cat-data', keywords: 'sound volume ambient audio mute' },
+  { id: 'hand-card-hover', title: 'HAND CARD HOVER', category: 'cat-display', keywords: 'hand hover enlarge preview scale small hover' },
+  { id: 'battle-field-sizes', title: 'BATTLE FIELD SIZES', category: 'cat-display', keywords: 'battle field sizes scale slot hero monster hand deck graveyard gap subtitle' },
+  { id: 'card-preview-timing', title: 'CARD PREVIEW TIMING', category: 'cat-display', keywords: 'card preview timing hover long hover normal preview right click big preview appear disappear fade subtitle rarity' },
+  { id: 'fade-options', title: 'FADE OPTIONS', category: 'cat-display', keywords: 'fade preview hand field timing opacity' },
+  { id: 'card-display', title: 'CARD TEXT & EFFECT BUTTON', category: 'cat-display', keywords: 'card text subtitle disable subtitle hide subtitle hand field rarity gem crest effect button overlay' },
+  { id: 'explain-banner', title: 'EXPLAIN BANNER & SCROLL WHEEL', category: 'cat-display', keywords: 'explain banner scroll wheel wheel side shape nameplate hover banner text' },
+  { id: 'speed-draw-card', title: 'SPEED DRAW CARD', category: 'cat-speed', keywords: 'speed draw card hand spread timing animation' },
+  { id: 'ai-control-speed', title: 'AI CONTROL SPEED', category: 'cat-speed', keywords: 'ai control speed delay summon attack turn enemy' },
+  { id: 'battle-start-intro', title: 'BATTLE START INTRO', category: 'cat-speed', keywords: 'battle start intro hero alert speed portrait' },
+  { id: 'summon-grow', title: 'SUMMON GROW ANIMATION', category: 'cat-speed', keywords: 'summon grow enlarge animation delay pop' },
+  { id: 'testing', title: 'TESTING', category: 'cat-data', keywords: 'testing heroes never die cost one power all cards cheap' },
+  { id: 'admin', title: 'ADMIN', category: 'cat-data', keywords: 'admin credentials password activation' },
+  { id: 'store-all-data', title: 'STORE ALL DATA', category: 'cat-data', keywords: 'store backup export import data archive cloud deleted' },
+];
+
 const BACKUP_CATEGORY_OPTIONS: {
   id: BackupCategoryId;
   label: string;
@@ -109,7 +137,7 @@ const BACKUP_CATEGORY_OPTIONS: {
   {
     id: 'cards',
     label: 'CARDS & FORGED CARDS',
-    description: 'Custom forged cards, edited cards, forge presets & deleted seed state.',
+    description: 'Custom forged cards, edited cards, forge & ability presets & deleted seed state.',
   },
   {
     id: 'targetImpacts',
@@ -146,6 +174,13 @@ interface BackupCounts {
   customArt: number;
 }
 
+export interface CloudUserSummary {
+  uid: string;
+  email?: string | null;
+  displayName?: string | null;
+  photoURL?: string | null;
+}
+
 interface OptionsModalProps {
   isOpen: boolean;
   settings: GameSettings;
@@ -164,6 +199,13 @@ interface OptionsModalProps {
     importedCategories: BackupCategoryId[];
     availableCategories: BackupCategoryId[];
   }>;
+  cloudUser?: CloudUserSummary | null;
+  cloudSyncStatus?: 'signed-out' | 'syncing' | 'synced' | 'error';
+  cloudLastSyncedAt?: number | null;
+  cloudSyncMessage?: string | null;
+  onCloudSignIn?: () => Promise<void> | void;
+  onCloudSignOut?: () => Promise<void> | void;
+  onCloudSyncNow?: () => Promise<void> | void;
 }
 
 export const OptionsModal: React.FC<OptionsModalProps> = ({
@@ -177,6 +219,13 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
   backupCounts,
   onExportBackup,
   onImportBackup,
+  cloudUser = null,
+  cloudSyncStatus = 'signed-out',
+  cloudLastSyncedAt = null,
+  cloudSyncMessage = null,
+  onCloudSignIn,
+  onCloudSignOut,
+  onCloudSyncNow,
 }) => {
   const [position, setPosition] = useState(() => ({
     x: typeof window !== 'undefined' ? window.innerWidth / 2 : 0,
@@ -191,6 +240,7 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
   const [isBackupBusy, setIsBackupBusy] = useState(false);
   const [backupMessage, setBackupMessage] = useState<string | null>(null);
   const [backupError, setBackupError] = useState<string | null>(null);
+  const [optionsSearch, setOptionsSearch] = useState('');
   const importInputRef = useRef<HTMLInputElement | null>(null);
   const dragStartRef = useRef({ x: 0, y: 0 });
 
@@ -435,7 +485,19 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
     reader.readAsText(file);
   };
 
-  const isSectionOpen = (id: string) => settings.optionsSectionsOpen?.[id] ?? true;
+  const searchQuery = optionsSearch.trim().toLowerCase();
+  const sectionMatchesSearch = (id: string): boolean => {
+    if (!searchQuery) return true;
+    const entry = OPTIONS_SECTION_INDEX.find((s) => s.id === id);
+    if (!entry) return true;
+    const haystack = `${entry.title} ${entry.keywords} ${entry.category}`.toLowerCase();
+    return searchQuery.split(/\s+/).every((term) => haystack.includes(term));
+  };
+  const searchMatchCount = OPTIONS_SECTION_INDEX.filter((s) => sectionMatchesSearch(s.id)).length;
+
+  // While searching, matching sections are forced open and non-matches hidden (see `hidden` prop).
+  const isSectionOpen = (id: string) =>
+    searchQuery ? sectionMatchesSearch(id) : (settings.optionsSectionsOpen?.[id] ?? true);
 
   const handleToggleSection = (id: string) => {
     const current = settingsRef.current;
@@ -446,6 +508,21 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
     };
     settingsRef.current = nextSettings;
     soundEngine.playToggle(nextOpen);
+    onUpdateSettings(nextSettings);
+  };
+
+  const handleSetAllSectionsOpen = (open: boolean) => {
+    const current = settingsRef.current;
+    const nextSections: Record<string, boolean> = {};
+    for (const key of Object.keys(DEFAULT_OPTIONS_SECTIONS_OPEN)) {
+      nextSections[key] = open;
+    }
+    const nextSettings = {
+      ...current,
+      optionsSectionsOpen: { ...current.optionsSectionsOpen, ...nextSections },
+    };
+    settingsRef.current = nextSettings;
+    soundEngine.playToggle(open);
     onUpdateSettings(nextSettings);
   };
 
@@ -515,7 +592,7 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
         )}
 
         {/* Title Plaque */}
-        <div className="flex justify-center -mt-10 mb-5">
+        <div className="flex justify-center -mt-10 mb-3">
           <div className="px-8 py-2 rounded-lg bg-gradient-to-b from-[#3d3126] to-[#211a14] border-2 border-[#b78c4f] shadow-[0_6px_18px_rgba(0,0,0,0.8)]">
             <h2
               id="options-modal-title"
@@ -526,12 +603,204 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
           </div>
         </div>
 
+        {/* Search Options — filters sections by their control keywords */}
+        <div className="sticky top-8 z-[9998] mb-3 rounded-lg border border-amber-500/45 bg-[#171008]/95 backdrop-blur px-2.5 py-2 space-y-1.5">
+          <div className="flex items-center gap-2">
+            <Search className="w-4 h-4 text-amber-300 shrink-0" />
+            <input
+              type="search"
+              value={optionsSearch}
+              onChange={(e) => setOptionsSearch(e.target.value)}
+              placeholder="Search options… try “subtitle”, “rarity”, “hover”, “speed”"
+              aria-label="Search options"
+              data-testid="options-search-input"
+              className="flex-1 min-w-0 bg-[#0d0a08] border border-[#5a4630] rounded-md px-2.5 py-1.5 text-xs text-[#f3ead8] placeholder:text-[#7a6c58] focus:outline-none focus:border-amber-400"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setOptionsSearch('')}
+                className="px-2 py-1 rounded border border-[#5a442e] bg-[#181310] text-[9.5px] font-display font-bold tracking-wider text-[#a99a82] hover:border-amber-400 cursor-pointer"
+              >
+                CLEAR
+              </button>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                ['cat-display', 'DISPLAY & PREVIEWS'],
+                ['cat-speed', 'BATTLE SPEED'],
+                ['cat-data', 'SOUND & DATA'],
+              ] as const
+            ).map(([token, label]) => (
+              <button
+                key={token}
+                type="button"
+                onClick={() => setOptionsSearch(optionsSearch.trim() === token ? '' : token)}
+                className={`px-2 py-0.5 rounded border text-[9px] font-display font-bold tracking-wider cursor-pointer ${
+                  searchQuery === token
+                    ? 'border-amber-400 bg-[#2f2214] text-amber-200'
+                    : 'border-[#5a442e] bg-[#181310] text-[#a99a82] hover:border-amber-400'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+            <span className="ml-auto text-[9.5px] text-[#a99a82]">
+              {searchQuery
+                ? `${searchMatchCount} panel${searchMatchCount === 1 ? '' : 's'} match`
+                : `${OPTIONS_SECTION_INDEX.length} panels`}
+            </span>
+          </div>
+          {searchQuery && searchMatchCount === 0 && (
+            <p className="text-[10px] text-rose-200">
+              No option panel matches “{optionsSearch.trim()}”. Try: subtitle, rarity, hover,
+              preview, speed, sound, cloud, scale.
+            </p>
+          )}
+        </div>
+
+        {/* Expand / Collapse All Sections Controls */}
+        <div className="flex items-center justify-between gap-2 mb-3 px-1">
+          <span className="text-[10px] font-display tracking-wider text-[#a99a82]">
+            ALL PANELS
+          </span>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => handleSetAllSectionsOpen(true)}
+              className="px-2.5 py-1 rounded border border-amber-500/45 bg-[#231910] text-[9.5px] font-display font-bold tracking-wider text-amber-200 hover:border-amber-300 cursor-pointer"
+            >
+              EXPAND ALL
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSetAllSectionsOpen(false)}
+              className="px-2.5 py-1 rounded border border-[#5a442e] bg-[#181310] text-[9.5px] font-display font-bold tracking-wider text-[#a99a82] hover:border-[#8e6e43] cursor-pointer"
+            >
+              COLLAPSE ALL
+            </button>
+          </div>
+        </div>
+
         <div className="space-y-3">
+          {/* CLOUD SAVE SYNC Section */}
+          {(onCloudSignIn || onCloudSignOut) && (
+            <OptionsSection
+              title="CLOUD SAVE SYNC (AUTO ACROSS DEVICES)"
+              icon={<Cloud className="w-5 h-5 text-sky-300" />}
+              isOpen={isSectionOpen('cloud-sync')} hidden={!sectionMatchesSearch('cloud-sync')}
+              onToggle={() => handleToggleSection('cloud-sync')}
+            >
+              <p className="text-[10.5px] leading-relaxed text-[#b8aa93] mb-3">
+                Sign in with Google to automatically save and sync your cards, Player &amp; Enemy decks, settings, and character ability presets across PCs without manual JSON exports.
+              </p>
+
+              {cloudUser ? (
+                <div className="space-y-2.5">
+                  <div className="flex items-center gap-2.5 p-2.5 rounded-lg bg-[#14110e] border border-sky-500/35">
+                    {cloudUser.photoURL ? (
+                      <img
+                        src={cloudUser.photoURL}
+                        alt={cloudUser.displayName || 'Profile'}
+                        className="w-8 h-8 rounded-full border border-sky-300/60 shrink-0"
+                        referrerPolicy="no-referrer"
+                      />
+                    ) : (
+                      <div className="w-8 h-8 rounded-full bg-sky-900/60 border border-sky-400/50 flex items-center justify-center text-sky-200 font-display text-xs font-bold shrink-0">
+                        {(cloudUser.displayName || cloudUser.email || 'C')[0]?.toUpperCase()}
+                      </div>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-bold text-[#f3ead8] truncate">
+                        {cloudUser.displayName || 'Commander'}
+                      </div>
+                      {cloudUser.email && (
+                        <div className="text-[10px] text-[#a99a82] truncate">
+                          {cloudUser.email}
+                        </div>
+                      )}
+                    </div>
+                    <span
+                      className={`shrink-0 px-2 py-0.5 rounded text-[9.5px] font-display font-bold tracking-wider border ${
+                        cloudSyncStatus === 'syncing'
+                          ? 'bg-sky-950/60 border-sky-400/60 text-sky-200'
+                          : cloudSyncStatus === 'error'
+                            ? 'bg-rose-950/60 border-rose-400/60 text-rose-200'
+                            : 'bg-emerald-950/60 border-emerald-400/60 text-emerald-200'
+                      }`}
+                    >
+                      {cloudSyncStatus === 'syncing'
+                        ? 'SYNCING...'
+                        : cloudSyncStatus === 'error'
+                          ? 'SYNC ERROR'
+                          : 'CLOUD SYNCED'}
+                    </span>
+                  </div>
+
+                  {cloudLastSyncedAt && (
+                    <div className="text-[10px] text-[#a99a82]">
+                      Last cloud sync: {new Date(cloudLastSyncedAt).toLocaleTimeString()}
+                    </div>
+                  )}
+                  {cloudSyncMessage && (
+                    <div className="text-[10px] text-sky-200">{cloudSyncMessage}</div>
+                  )}
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      disabled={cloudSyncStatus === 'syncing'}
+                      onClick={() => {
+                        soundEngine.playClick();
+                        void onCloudSyncNow?.();
+                      }}
+                      className="btn-bronze-gold py-2 px-3 rounded-md flex items-center justify-center gap-1.5 font-display text-[10.5px] font-bold tracking-wider text-amber-100 cursor-pointer disabled:opacity-50"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${cloudSyncStatus === 'syncing' ? 'animate-spin' : ''}`} />
+                      SYNC NOW
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        void onCloudSignOut?.();
+                      }}
+                      className="btn-bronze-stone py-2 px-3 rounded-md flex items-center justify-center gap-1.5 font-display text-[10.5px] font-bold tracking-wider text-[#f3ead8] cursor-pointer"
+                    >
+                      <LogOut className="w-3.5 h-3.5" />
+                      SIGN OUT
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <button
+                    type="button"
+                    disabled={cloudSyncStatus === 'syncing'}
+                    onClick={() => {
+                      soundEngine.playClick();
+                      void onCloudSignIn?.();
+                    }}
+                    className="w-full py-2.5 px-4 rounded-lg border border-sky-400/70 bg-gradient-to-b from-sky-800/80 to-sky-950/90 hover:brightness-110 flex items-center justify-center gap-2 font-display text-xs font-bold tracking-wider text-sky-50 cursor-pointer shadow-[0_0_14px_rgba(56,189,248,0.28)] disabled:opacity-50"
+                  >
+                    <LogIn className="w-4 h-4 text-sky-300" />
+                    {cloudSyncStatus === 'syncing' ? 'CONNECTING...' : 'SIGN IN WITH GOOGLE (AUTO-SYNC)'}
+                  </button>
+                  {cloudSyncMessage && (
+                    <div className="text-[10px] text-rose-300">{cloudSyncMessage}</div>
+                  )}
+                </div>
+              )}
+            </OptionsSection>
+          )}
+
           {/* SOUND Slider Section */}
           <OptionsSection
             title="SOUND"
             icon={<Volume2 className="w-5 h-5 text-[#e6b96d]" />}
-            isOpen={isSectionOpen('sound')}
+            isOpen={isSectionOpen('sound')} hidden={!sectionMatchesSearch('sound')}
             onToggle={() => handleToggleSection('sound')}
           >
             <div className="flex items-center justify-between mb-3">
@@ -592,7 +861,7 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
                 <Eye className="w-4 h-4 text-[#e6b96d]" />
               )
             }
-            isOpen={isSectionOpen('hand-card-hover')}
+            isOpen={isSectionOpen('hand-card-hover')} hidden={!sectionMatchesSearch('hand-card-hover')}
             onToggle={() => handleToggleSection('hand-card-hover')}
           >
             <div className="grid grid-cols-2 gap-2">
@@ -635,7 +904,7 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
           <OptionsSection
             title="BATTLE FIELD SIZES"
             icon={<Layout className="w-4 h-4 text-[#e6b96d]" />}
-            isOpen={isSectionOpen('battle-field-sizes')}
+            isOpen={isSectionOpen('battle-field-sizes')} hidden={!sectionMatchesSearch('battle-field-sizes')}
             onToggle={() => handleToggleSection('battle-field-sizes')}
           >
             <p className="text-[10px] leading-relaxed text-[#a99a82] mb-3">
@@ -936,7 +1205,7 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
           <OptionsSection
             title="CARD PREVIEW TIMING"
             icon={<Eye className="w-4 h-4 text-[#e6b96d]" />}
-            isOpen={isSectionOpen('card-preview-timing')}
+            isOpen={isSectionOpen('card-preview-timing')} hidden={!sectionMatchesSearch('card-preview-timing')}
             onToggle={() => handleToggleSection('card-preview-timing')}
           >
             <p className="text-[10px] leading-relaxed text-[#a99a82] mb-3">
@@ -1039,7 +1308,7 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
           <OptionsSection
             title="FADE OPTIONS"
             icon={<Eye className="w-4 h-4 text-[#e6b96d]" />}
-            isOpen={isSectionOpen('fade-options')}
+            isOpen={isSectionOpen('fade-options')} hidden={!sectionMatchesSearch('fade-options')}
             onToggle={() => handleToggleSection('fade-options')}
           >
             <p className="text-[10px] leading-relaxed text-[#a99a82] mb-3">
@@ -1076,7 +1345,7 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
           <OptionsSection
             title="SPEED DRAW CARD"
             icon={<Sparkles className="w-4 h-4 text-[#e6b96d]" />}
-            isOpen={isSectionOpen('speed-draw-card')}
+            isOpen={isSectionOpen('speed-draw-card')} hidden={!sectionMatchesSearch('speed-draw-card')}
             onToggle={() => handleToggleSection('speed-draw-card')}
           >
             <p className="text-[10px] leading-relaxed text-[#a99a82] mb-3">
@@ -1160,7 +1429,7 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
           <OptionsSection
             title="AI CONTROL SPEED"
             icon={<Sparkles className="w-4 h-4 text-[#e6b96d]" />}
-            isOpen={isSectionOpen('ai-control-speed')}
+            isOpen={isSectionOpen('ai-control-speed')} hidden={!sectionMatchesSearch('ai-control-speed')}
             onToggle={() => handleToggleSection('ai-control-speed')}
           >
             <p className="text-[10px] leading-relaxed text-[#a99a82] mb-3">
@@ -1235,7 +1504,7 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
           <OptionsSection
             title="BATTLE START INTRO"
             icon={<Sparkles className="w-4 h-4 text-[#e6b96d]" />}
-            isOpen={isSectionOpen('battle-start-intro')}
+            isOpen={isSectionOpen('battle-start-intro')} hidden={!sectionMatchesSearch('battle-start-intro')}
             onToggle={() => handleToggleSection('battle-start-intro')}
           >
             <p className="text-[10px] leading-relaxed text-[#a99a82] mb-3">
@@ -1328,7 +1597,7 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
           <OptionsSection
             title="SUMMON GROW ANIMATION"
             icon={<Sparkles className="w-4 h-4 text-[#e6b96d]" />}
-            isOpen={isSectionOpen('summon-grow')}
+            isOpen={isSectionOpen('summon-grow')} hidden={!sectionMatchesSearch('summon-grow')}
             onToggle={() => handleToggleSection('summon-grow')}
           >
             <p className="text-[10px] leading-relaxed text-[#a99a82] mb-3">
@@ -1349,10 +1618,83 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
           </OptionsSection>
 
           {/* EXPLAIN BANNER & SCROLL WHEEL Section */}
+          {/* CARD TEXT & EFFECT BUTTON — subtitle + rarity toggles */}
+          <OptionsSection
+            title="CARD TEXT & EFFECT BUTTON"
+            icon={<Eye className="w-4 h-4 text-[#e6b96d]" />}
+            isOpen={isSectionOpen('card-display')} hidden={!sectionMatchesSearch('card-display')}
+            onToggle={() => handleToggleSection('card-display')}
+          >
+            <p className="text-[10px] leading-relaxed text-[#a99a82] mb-3">
+              Subtitle = the classification line under the card name plus the italic subtitle pill
+              (e.g. “Granite Sentinel”). Hand and field cards are independent here, and previews
+              follow the hand/field origin they came from.
+            </p>
+            {(
+              [
+                {
+                  key: 'disableSubtitleInHand',
+                  label: 'DISABLE SUBTITLE — IN HAND',
+                  desc: 'Hide the subtitle text on cards in your hand (and hand-origin previews).',
+                },
+                {
+                  key: 'disableSubtitleInField',
+                  label: 'DISABLE SUBTITLE — IN FIELD',
+                  desc: 'Hide the subtitle text on battlefield cards, heroes, and field-origin previews.',
+                },
+                {
+                  key: 'disableRarityEffectButton',
+                  label: 'DISABLE RARITY EFFECT BUTTON',
+                  desc: 'The rarity gem/crest stops toggling the effect overlay everywhere: hand, field, small hover preview, normal long-hover preview, and big right-click preview.',
+                },
+              ] as const
+            ).map((item) => {
+              const enabled = Boolean(settings[item.key]);
+              return (
+                <div
+                  key={item.key}
+                  className="flex items-center justify-between gap-3 pt-3 border-t border-[#3b2d1f] mb-3"
+                >
+                  <div>
+                    <div className="text-[11px] font-semibold tracking-wide text-[#d9ccb4]">
+                      {item.label}
+                    </div>
+                    <div className="text-[9.5px] text-[#a99a82]">{item.desc}</div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={enabled}
+                    aria-label={item.label}
+                    onClick={() =>
+                      onUpdateSettings({
+                        ...settings,
+                        [item.key]: !enabled,
+                      } as GameSettings)
+                    }
+                    className={`relative inline-flex items-center w-12 h-6 rounded-full border transition-colors cursor-pointer shrink-0 ${
+                      enabled
+                        ? 'bg-amber-600 border-amber-300 shadow-[0_0_10px_rgba(245,158,11,0.5)]'
+                        : 'bg-[#221c17] border-[#59432d]'
+                    }`}
+                  >
+                    <span
+                      className={`inline-block w-4 h-4 rounded-full transition-transform duration-150 ${
+                        enabled
+                          ? 'translate-x-6 bg-gradient-to-b from-[#fff3c4] to-[#f59e0b]'
+                          : 'translate-x-1 bg-[#837666]'
+                      }`}
+                    />
+                  </button>
+                </div>
+              );
+            })}
+          </OptionsSection>
+
           <OptionsSection
             title="EXPLAIN BANNER & SCROLL WHEEL"
             icon={<Sparkles className="w-4 h-4 text-[#e6b96d]" />}
-            isOpen={isSectionOpen('explain-banner')}
+            isOpen={isSectionOpen('explain-banner')} hidden={!sectionMatchesSearch('explain-banner')}
             onToggle={() => handleToggleSection('explain-banner')}
           >
             <p className="text-[10px] leading-relaxed text-[#a99a82] mb-3">
@@ -1530,46 +1872,139 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
           <OptionsSection
             title="TESTING"
             icon={<Zap className="w-4 h-4 text-sky-300" />}
-            isOpen={isSectionOpen('testing')}
+            isOpen={isSectionOpen('testing')} hidden={!sectionMatchesSearch('testing')}
             onToggle={() => handleToggleSection('testing')}
           >
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <div className="text-[11px] font-semibold tracking-wide text-[#f3ead8]">
-                  ALL CARDS COST 1 POWER (TESTING)
+            <div className="space-y-4">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <div className="text-[11px] font-semibold tracking-wide text-[#f3ead8]">
+                    ALL CARDS COST 1 POWER (TESTING)
+                  </div>
+                  <p className="text-[10px] leading-relaxed text-[#a99a82] mt-0.5">
+                    Normally cards cost their Power rating and max Power increases by +2 each turn
+                    (Turn 1 = 2, Turn 10 = 20). Turn this ON to make every card cost 1 Power for testing.
+                  </p>
                 </div>
-                <p className="text-[10px] leading-relaxed text-[#a99a82] mt-0.5">
-                  Normally cards cost their Power rating and max Power increases by +2 each turn
-                  (Turn 1 = 2, Turn 10 = 20). Turn this ON to make every card cost 1 Power for testing.
-                </p>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={settings.allCardsCostOnePower ?? false}
-                aria-label="All Cards Cost 1 Power For Testing"
-                onClick={() => {
-                  const nextVal = !(settings.allCardsCostOnePower ?? false);
-                  soundEngine.playToggle(nextVal);
-                  onUpdateSettings({
-                    ...settings,
-                    allCardsCostOnePower: nextVal,
-                  });
-                }}
-                className={`relative inline-flex items-center w-14 h-7 rounded-full border-2 transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 ${
-                  settings.allCardsCostOnePower
-                    ? 'bg-sky-600 border-sky-300 shadow-[0_0_12px_rgba(56,189,248,0.55)]'
-                    : 'bg-[#221c17] border-[#59432d]'
-                }`}
-              >
-                <span
-                  className={`inline-block w-5 h-5 rounded-full transition-transform duration-150 ${
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={settings.allCardsCostOnePower ?? false}
+                  aria-label="All Cards Cost 1 Power For Testing"
+                  onClick={() => {
+                    const nextVal = !(settings.allCardsCostOnePower ?? false);
+                    soundEngine.playToggle(nextVal);
+                    onUpdateSettings({
+                      ...settings,
+                      allCardsCostOnePower: nextVal,
+                    });
+                  }}
+                  className={`relative inline-flex items-center w-14 h-7 rounded-full border-2 transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 ${
                     settings.allCardsCostOnePower
-                      ? 'translate-x-7 bg-gradient-to-b from-[#e0f2fe] to-[#38bdf8]'
-                      : 'translate-x-1 bg-[#837666]'
+                      ? 'bg-sky-600 border-sky-300 shadow-[0_0_12px_rgba(56,189,248,0.55)]'
+                      : 'bg-[#221c17] border-[#59432d]'
                   }`}
-                />
-              </button>
+                >
+                  <span
+                    className={`inline-block w-5 h-5 rounded-full transition-transform duration-150 ${
+                      settings.allCardsCostOnePower
+                        ? 'translate-x-7 bg-gradient-to-b from-[#e0f2fe] to-[#38bdf8]'
+                        : 'translate-x-1 bg-[#837666]'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              {/* HEROES NEVER DIE (TESTING) */}
+              <div className="pt-3 border-t border-[#4b3a26]/70 space-y-2.5">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-[#f3ead8]">
+                      <Shield className="w-3.5 h-3.5 text-emerald-400" />
+                      <span>HEROES NEVER DIE (TESTING)</span>
+                    </div>
+                    <p className="text-[10px] leading-relaxed text-[#a99a82] mt-0.5">
+                      Prevents hero/commander cards from dying or dropping below 1 HP from attacks, wheel triggers, or DoT ticks. Perfect for testing VFX, scroll wheel interactions, and long combat sequences without losing the board.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={settings.heroesNeverDie ?? false}
+                    aria-label="Heroes Never Die For Testing"
+                    onClick={() => {
+                      const nextVal = !(settings.heroesNeverDie ?? false);
+                      soundEngine.playToggle(nextVal);
+                      onUpdateSettings({
+                        ...settings,
+                        heroesNeverDie: nextVal,
+                      });
+                    }}
+                    className={`relative inline-flex items-center w-14 h-7 rounded-full border-2 transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 ${
+                      settings.heroesNeverDie
+                        ? 'bg-emerald-600 border-emerald-300 shadow-[0_0_12px_rgba(16,185,129,0.55)]'
+                        : 'bg-[#221c17] border-[#59432d]'
+                    }`}
+                  >
+                    <span
+                      className={`inline-block w-5 h-5 rounded-full transition-transform duration-150 ${
+                        settings.heroesNeverDie
+                          ? 'translate-x-7 bg-gradient-to-b from-[#d1fae5] to-[#10b981]'
+                          : 'translate-x-1 bg-[#837666]'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {settings.heroesNeverDie && (
+                  <div className="mt-2.5 p-2.5 rounded border border-emerald-800/40 bg-emerald-950/25 space-y-2">
+                    <span className="text-[10px] font-bold tracking-wider text-emerald-300 uppercase">
+                      Immortality Scope:
+                    </span>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundEngine.playClick();
+                          onUpdateSettings({
+                            ...settings,
+                            heroesNeverDieScope: 'player',
+                          });
+                        }}
+                        className={`px-2.5 py-1.5 rounded text-[10px] font-bold tracking-wide transition-all cursor-pointer ${
+                          (settings.heroesNeverDieScope ?? 'player') === 'player'
+                            ? 'bg-emerald-600 text-white border border-emerald-300 shadow-[0_0_8px_rgba(16,185,129,0.5)]'
+                            : 'bg-[#1e1915] text-[#bcaaa4] border border-[#59432d] hover:border-emerald-500/50'
+                        }`}
+                      >
+                        PLAYER HERO ONLY
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundEngine.playClick();
+                          onUpdateSettings({
+                            ...settings,
+                            heroesNeverDieScope: 'both',
+                          });
+                        }}
+                        className={`px-2.5 py-1.5 rounded text-[10px] font-bold tracking-wide transition-all cursor-pointer ${
+                          settings.heroesNeverDieScope === 'both'
+                            ? 'bg-emerald-600 text-white border border-emerald-300 shadow-[0_0_8px_rgba(16,185,129,0.5)]'
+                            : 'bg-[#1e1915] text-[#bcaaa4] border border-[#59432d] hover:border-emerald-500/50'
+                        }`}
+                      >
+                        BOTH HEROES (ENDLESS)
+                      </button>
+                    </div>
+                    <p className="text-[9px] text-[#9ca3af] italic leading-tight">
+                      {(settings.heroesNeverDieScope ?? 'player') === 'player'
+                        ? 'Your Commander survives all lethal blows. Enemy Commander can be defeated to win.'
+                        : 'Both Commanders are immortal. The battle continues endlessly for continuous testing.'}
+                    </p>
+                  </div>
+                )}
+              </div>
             </div>
           </OptionsSection>
 
@@ -1577,7 +2012,7 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
           <OptionsSection
             title="ADMIN"
             icon={<Settings className="w-4 h-4 text-[#e6b96d]" />}
-            isOpen={isSectionOpen('admin')}
+            isOpen={isSectionOpen('admin')} hidden={!sectionMatchesSearch('admin')}
             onToggle={() => handleToggleSection('admin')}
           >
             <div className="flex items-center justify-between gap-4">
@@ -1904,7 +2339,7 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
           <OptionsSection
             title="STORE ALL DATA"
             icon={<Database className="w-4 h-4 text-[#e6b96d]" />}
-            isOpen={isSectionOpen('store-all-data')}
+            isOpen={isSectionOpen('store-all-data')} hidden={!sectionMatchesSearch('store-all-data')}
             onToggle={() => handleToggleSection('store-all-data')}
           >
             <div className="space-y-3">

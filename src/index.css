@@ -202,19 +202,19 @@ input[type="range"].fantasy-slider::-moz-range-thumb {
 }
 
 .animate-lunge-right {
-  animation: cardLungeRight 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: cardLungeRight var(--card-lunge-duration, 360ms) var(--card-lunge-ease, cubic-bezier(0.16, 1, 0.3, 1)) both;
 }
 
 .animate-lunge-left {
-  animation: cardLungeLeft 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: cardLungeLeft var(--card-lunge-duration, 360ms) var(--card-lunge-ease, cubic-bezier(0.16, 1, 0.3, 1)) both;
 }
 
 .animate-lunge-up {
-  animation: cardLungeUp 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: cardLungeUp var(--card-lunge-duration, 360ms) var(--card-lunge-ease, cubic-bezier(0.16, 1, 0.3, 1)) both;
 }
 
 .animate-lunge-down {
-  animation: cardLungeDown 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: cardLungeDown var(--card-lunge-duration, 360ms) var(--card-lunge-ease, cubic-bezier(0.16, 1, 0.3, 1)) both;
 }
 
 @keyframes dragonBreathe {
@@ -327,14 +327,14 @@ input[type="range"].fantasy-slider::-moz-range-thumb {
 @keyframes emberRise {
   0% {
     opacity: 0;
-    transform: translateY(10px) scale(0.7);
+    transform: translateY(2px) scaleY(0.8);
   }
-  30% {
-    opacity: 0.95;
+  28% {
+    opacity: 0.78;
   }
   100% {
     opacity: 0;
-    transform: translateY(-54px) scale(1.15);
+    transform: translateY(-48px) scaleY(1.25);
   }
 }
 
@@ -780,3 +780,646 @@ body.abyssal-card-grabbing * {
 .animate-draw-callout {
   animation: drawCalloutFloat 1.5s ease-out both;
 }
+
+/* ---- Extract Y Battlefield VFX Showcase Animations (HD 3D Video-Scene Depth) ---- */
+@keyframes extractYSpinSlow {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes extractYSpinReverse {
+  0% { transform: rotate(360deg); }
+  100% { transform: rotate(0deg); }
+}
+
+@keyframes extractY3dOrbitRingSpin {
+  0% {
+    opacity: 0.72;
+    transform: translate(-50%, -50%) perspective(820px) rotateX(68deg) rotateY(-14deg) rotateZ(0deg) translateZ(18px) scale(0.96);
+  }
+  50% {
+    opacity: 1;
+    transform: translate(-50%, -50%) perspective(820px) rotateX(64deg) rotateY(-10deg) rotateZ(180deg) translateZ(26px) scale(1.03);
+  }
+  100% {
+    opacity: 0.72;
+    transform: translate(-50%, -50%) perspective(820px) rotateX(68deg) rotateY(-14deg) rotateZ(360deg) translateZ(18px) scale(0.96);
+  }
+}
+
+@keyframes extractY3dOrbitRingCounter {
+  0% {
+    opacity: 0.65;
+    transform: translate(-50%, -50%) perspective(820px) rotateX(66deg) rotateY(16deg) rotateZ(360deg) translateZ(24px) scale(0.94);
+  }
+  50% {
+    opacity: 0.96;
+    transform: translate(-50%, -50%) perspective(820px) rotateX(62deg) rotateY(12deg) rotateZ(180deg) translateZ(32px) scale(1.02);
+  }
+  100% {
+    opacity: 0.65;
+    transform: translate(-50%, -50%) perspective(820px) rotateX(66deg) rotateY(16deg) rotateZ(0deg) translateZ(24px) scale(0.94);
+  }
+}
+
+@keyframes extractY3dShockwaveExpand {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) perspective(780px) rotateX(62deg) rotateY(-14deg) translateZ(10px) scale(0.45);
+  }
+  22% {
+    opacity: 0.95;
+    transform: translate(-50%, -50%) perspective(780px) rotateX(60deg) rotateY(-10deg) translateZ(26px) scale(0.96);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) perspective(780px) rotateX(58deg) rotateY(-6deg) translateZ(44px) scale(1.38);
+  }
+}
+
+@keyframes extractYSummonFloorLoop {
+  0% {
+    opacity: 0;
+    transform: translateX(-50%) perspective(540px) rotateX(56deg) translateZ(-26px) scale(0.76);
+  }
+  18% {
+    opacity: 0.96;
+    transform: translateX(-50%) perspective(540px) rotateX(50deg) translateZ(-18px) scale(1.02);
+  }
+  55% {
+    opacity: 1;
+    transform: translateX(-50%) perspective(540px) rotateX(54deg) translateZ(-14px) scale(1.06);
+  }
+  84% {
+    opacity: 0.92;
+    transform: translateX(-50%) perspective(540px) rotateX(49deg) translateZ(-20px) scale(1);
+  }
+  100% {
+    opacity: 0.85;
+    transform: translateX(-50%) perspective(540px) rotateX(52deg) translateZ(-22px) scale(1.01);
+  }
+}
+
+@keyframes extractYSummonFloorOneshot {
+  0% {
+    opacity: 0;
+    transform: translateX(-50%) perspective(540px) rotateX(58deg) translateZ(-30px) scale(0.66);
+  }
+  18% {
+    opacity: 0.98;
+    transform: translateX(-50%) perspective(540px) rotateX(48deg) translateZ(-14px) scale(1.04);
+  }
+  68% {
+    opacity: 0.94;
+    transform: translateX(-50%) perspective(540px) rotateX(54deg) translateZ(-10px) scale(1.07);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(-50%) perspective(540px) rotateX(46deg) translateZ(-6px) scale(1.18);
+  }
+}
+
+@keyframes extractYVortexLoop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) perspective(740px) rotateX(10deg) rotateY(-6deg) translateZ(12px) scale(0.86);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(-50%, -50%) perspective(740px) rotateX(3deg) rotateY(0deg) translateZ(24px) scale(1.01);
+  }
+  55% {
+    opacity: 1;
+    transform: translate(-50%, -50%) perspective(740px) rotateX(-5deg) rotateY(6deg) translateZ(30px) scale(1.05);
+  }
+  100% {
+    opacity: 0.9;
+    transform: translate(-50%, -50%) perspective(740px) rotateX(4deg) rotateY(-4deg) translateZ(18px) scale(1);
+  }
+}
+
+@keyframes extractYVortexOneshot {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -44%) perspective(740px) rotateX(12deg) rotateY(-8deg) translateZ(6px) scale(0.8);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -50%) perspective(740px) rotateX(0deg) rotateY(0deg) translateZ(26px) scale(1.04);
+  }
+  70% {
+    opacity: 0.92;
+    transform: translate(-50%, -52%) perspective(740px) rotateX(-5deg) rotateY(6deg) translateZ(32px) scale(1.07);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -56%) perspective(740px) rotateX(-8deg) rotateY(10deg) translateZ(42px) scale(1.14);
+  }
+}
+
+@keyframes extractYOrbital3D {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) perspective(720px) rotateY(-14deg) rotateX(8deg) translateZ(24px) scale(0.88);
+  }
+  16% {
+    opacity: 1;
+    transform: translate(-50%, -50%) perspective(720px) rotateY(-6deg) rotateX(3deg) translateZ(36px) scale(1.01);
+  }
+  55% {
+    opacity: 1;
+    transform: translate(-50%, -50%) perspective(720px) rotateY(10deg) rotateX(-6deg) translateZ(44px) scale(1.045);
+  }
+  100% {
+    opacity: 0.92;
+    transform: translate(-50%, -50%) perspective(720px) rotateY(-8deg) rotateX(4deg) translateZ(30px) scale(1);
+  }
+}
+
+@keyframes extractYSkullAscendScene {
+  0% {
+    opacity: 0;
+    transform: perspective(700px) translate3d(-18px, 46px, 8px) scale(0.56) rotateY(-18deg) rotateX(10deg) rotate(-8deg);
+    filter: brightness(0.85);
+  }
+  14% {
+    opacity: 0.94;
+    transform: perspective(700px) translate3d(-4px, 18px, 28px) scale(0.92) rotateY(-8deg) rotateX(4deg) rotate(-2deg);
+    filter: brightness(1.16);
+  }
+  42% {
+    opacity: 1;
+    transform: perspective(700px) translate3d(6px, -6px, 44px) scale(1.06) rotateY(3deg) rotateX(-4deg) rotate(2deg);
+    filter: brightness(1.24);
+  }
+  74% {
+    opacity: 0.96;
+    transform: perspective(700px) translate3d(16px, -24px, 54px) scale(1.09) rotateY(10deg) rotateX(-8deg) rotate(5deg);
+    filter: brightness(1.08);
+  }
+  100% {
+    opacity: 0;
+    transform: perspective(700px) translate3d(28px, -50px, 66px) scale(0.95) rotateY(16deg) rotateX(-12deg) rotate(9deg);
+    filter: brightness(0.8);
+  }
+}
+
+@keyframes extractYDeathEmbersScene {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) perspective(700px) translateZ(10px) scale(0.86);
+  }
+  16% {
+    opacity: 1;
+    transform: translate(-50%, -50%) perspective(700px) translateZ(26px) scale(1.02);
+  }
+  72% {
+    opacity: 0.92;
+    transform: translate(-50%, -52%) perspective(700px) translateZ(34px) scale(1.07);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -55%) perspective(700px) translateZ(46px) scale(1.14);
+  }
+}
+
+@keyframes extractYDeathEmbersLoop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) perspective(700px) translateZ(12px) scale(0.88);
+  }
+  18% {
+    opacity: 0.98;
+    transform: translate(-50%, -50%) perspective(700px) translateZ(24px) scale(1);
+  }
+  65% {
+    opacity: 0.95;
+    transform: translate(-50%, -51%) perspective(700px) translateZ(32px) scale(1.05);
+  }
+  88% {
+    opacity: 0.45;
+    transform: translate(-50%, -53%) perspective(700px) translateZ(40px) scale(1.09);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -54%) perspective(700px) translateZ(44px) scale(1.12);
+  }
+}
+
+@keyframes extractYDeathCardFade {
+  0% {
+    opacity: 1;
+    transform: perspective(720px) rotateX(0deg) scale(1);
+    filter: brightness(1);
+  }
+  26% {
+    opacity: 0.95;
+    transform: perspective(720px) rotateX(5deg) translateZ(8px) scale(1.02);
+    filter: brightness(1.35) saturate(1.45);
+  }
+  70% {
+    opacity: 0.58;
+    transform: perspective(720px) rotateX(-4deg) translateZ(-6px) scale(0.97);
+    filter: sepia(0.45) brightness(0.9);
+  }
+  100% {
+    opacity: 0.14;
+    transform: perspective(720px) rotateX(-8deg) translateZ(-14px) scale(0.91);
+    filter: grayscale(0.75) brightness(0.55);
+  }
+}
+
+@keyframes extractYSlashSceneOneshot {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) perspective(720px) rotateY(-24deg) rotateX(16deg) translateZ(16px) scale(0.74);
+  }
+  22% {
+    opacity: 1;
+    transform: translate(-50%, -50%) perspective(720px) rotateY(8deg) rotateX(-8deg) translateZ(44px) scale(1.06);
+  }
+  68% {
+    opacity: 0.95;
+    transform: translate(-50%, -50%) perspective(720px) rotateY(0deg) rotateX(0deg) translateZ(38px) scale(1.02);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) perspective(720px) rotateY(16deg) rotateX(-10deg) translateZ(52px) scale(1.12);
+  }
+}
+
+@keyframes extractYSlashPulse3D {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) perspective(720px) rotateY(-20deg) rotateX(14deg) translateZ(20px) scale(0.84);
+  }
+  22% {
+    opacity: 1;
+    transform: translate(-50%, -50%) perspective(720px) rotateY(8deg) rotateX(-6deg) translateZ(42px) scale(1.05);
+  }
+  74% {
+    opacity: 0.94;
+    transform: translate(-50%, -50%) perspective(720px) rotateY(0deg) rotateX(0deg) translateZ(34px) scale(1.01);
+  }
+  100% {
+    opacity: 0.28;
+    transform: translate(-50%, -50%) perspective(720px) rotateY(14deg) rotateX(-8deg) translateZ(46px) scale(1.07);
+  }
+}
+
+@keyframes extractYLightningSceneOneshot {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) perspective(740px) rotateX(10deg) translateZ(8px) scale(0.82);
+    filter: brightness(1.3);
+  }
+  16% {
+    opacity: 1;
+    transform: translate(-50%, -50%) perspective(740px) rotateX(-3deg) translateZ(26px) scale(1.04);
+    filter: brightness(1.24);
+  }
+  42% {
+    opacity: 0.84;
+    transform: translate(-50%, -50%) perspective(740px) rotateY(5deg) translateZ(22px) scale(1.02);
+    filter: brightness(1.02);
+  }
+  64% {
+    opacity: 1;
+    transform: translate(-50%, -50%) perspective(740px) rotateY(-4deg) translateZ(28px) scale(1.05);
+    filter: brightness(1.2);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) perspective(740px) rotateX(-6deg) translateZ(36px) scale(1.09);
+    filter: brightness(0.9);
+  }
+}
+
+@keyframes extractYLightningFlicker {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) perspective(740px) rotateX(6deg) translateZ(16px);
+    filter: brightness(1.1);
+  }
+  14% {
+    opacity: 0.98;
+    transform: translate(-50%, -50%) perspective(740px) rotateX(-2deg) rotateY(4deg) translateZ(26px);
+    filter: brightness(1.18);
+  }
+  36% {
+    opacity: 0.72;
+    transform: translate(-50%, -50%) perspective(740px) rotateX(3deg) rotateY(-4deg) translateZ(20px);
+    filter: brightness(0.96);
+  }
+  60% {
+    opacity: 1;
+    transform: translate(-50%, -50%) perspective(740px) rotateX(-4deg) rotateY(3deg) translateZ(28px);
+    filter: brightness(1.26);
+  }
+  84% {
+    opacity: 0.82;
+    transform: translate(-50%, -50%) perspective(740px) rotateX(2deg) translateZ(22px);
+    filter: brightness(1.05);
+  }
+  100% {
+    opacity: 0.92;
+    transform: translate(-50%, -50%) perspective(740px) rotateX(5deg) translateZ(18px);
+    filter: brightness(1.1);
+  }
+}
+
+@keyframes extractYBannerFloat {
+  0% {
+    opacity: 0;
+    transform: translateX(-50%) perspective(620px) rotateX(10deg) translateY(8px) translateZ(24px) scale(0.88);
+  }
+  18% {
+    opacity: 1;
+    transform: translateX(-50%) perspective(620px) rotateX(2deg) translateY(0px) translateZ(48px) scale(1.04);
+  }
+  62% {
+    opacity: 1;
+    transform: translateX(-50%) perspective(620px) rotateX(-6deg) translateY(-3px) translateZ(54px) scale(1.02);
+  }
+  100% {
+    opacity: 0.96;
+    transform: translateX(-50%) perspective(620px) rotateX(2deg) translateY(0px) translateZ(44px) scale(1);
+  }
+}
+
+@keyframes extractYBannerOneshot {
+  0% {
+    opacity: 0;
+    transform: translateX(-50%) perspective(620px) rotateX(12deg) translateY(10px) translateZ(20px) scale(0.84);
+  }
+  18% {
+    opacity: 1;
+    transform: translateX(-50%) perspective(620px) rotateX(0deg) translateY(0px) translateZ(52px) scale(1.05);
+  }
+  76% {
+    opacity: 1;
+    transform: translateX(-50%) perspective(620px) rotateX(-5deg) translateY(-3px) translateZ(48px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(-50%) perspective(620px) rotateX(-8deg) translateY(-8px) translateZ(38px) scale(0.95);
+  }
+}
+
+@keyframes extractYFadeInSoft {
+  0% { opacity: 0; }
+  25% { opacity: 1; }
+  100% { opacity: 1; }
+}
+
+@keyframes extractYFadeSceneOneshot {
+  0% { opacity: 0; transform: scale(0.9); }
+  18% { opacity: 1; transform: scale(1); }
+  76% { opacity: 0.94; transform: scale(1.02); }
+  100% { opacity: 0; transform: scale(1.05); }
+}
+
+@keyframes extractYCenterSceneOneshot {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.9); }
+  18% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  76% { opacity: 0.94; transform: translate(-50%, -50%) scale(1.02); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.05); }
+}
+
+.animate-extract-y-spin {
+  animation: extractYSpinSlow var(--vfx-spin-dur, 12s) linear infinite;
+}
+
+.animate-extract-y-spin-rev {
+  animation: extractYSpinReverse var(--vfx-spin-dur, 16s) linear infinite;
+}
+
+.animate-extract-y-3d-ring {
+  animation: extractY3dOrbitRingSpin var(--vfx-spin-dur, 5.4s) linear infinite;
+}
+
+.animate-extract-y-3d-ring-counter {
+  animation: extractY3dOrbitRingCounter var(--vfx-spin-dur, 6.2s) linear infinite;
+}
+
+.animate-extract-y-3d-shockwave {
+  animation: extractY3dShockwaveExpand var(--vfx-dur, 1.45s) cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.animate-extract-y-floor-3d {
+  animation: extractYSummonFloorLoop var(--vfx-dur, 3.2s) ease-in-out infinite;
+}
+
+.animate-extract-y-floor-oneshot {
+  animation: extractYSummonFloorOneshot var(--vfx-dur, 2.1s) cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-extract-y-vortex-3d {
+  animation: extractYVortexLoop var(--vfx-dur, 3.4s) ease-in-out infinite;
+}
+
+.animate-extract-y-vortex-oneshot {
+  animation: extractYVortexOneshot var(--vfx-dur, 2.1s) cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-extract-y-orbital-3d {
+  animation: extractYOrbital3D var(--vfx-dur, 3.8s) ease-in-out infinite;
+}
+
+.animate-extract-y-skull {
+  animation: extractYSkullAscendScene var(--vfx-dur, 2.6s) cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-extract-y-skull-loop {
+  animation: extractYSkullAscendScene var(--vfx-dur, 3.2s) ease-in-out infinite;
+}
+
+.animate-extract-y-death-embers {
+  animation: extractYDeathEmbersScene var(--vfx-dur, 2.6s) ease-out forwards;
+}
+
+.animate-extract-y-death-embers-loop {
+  animation: extractYDeathEmbersLoop var(--vfx-dur, 3.2s) ease-in-out infinite;
+}
+
+.animate-extract-y-death-fade {
+  animation: extractYDeathCardFade 2.5s ease-out forwards;
+}
+
+.animate-extract-y-slash {
+  animation: extractYSlashPulse3D var(--vfx-dur, 1.45s) ease-in-out infinite;
+}
+
+.animate-extract-y-slash-oneshot {
+  animation: extractYSlashSceneOneshot var(--vfx-dur, 1.4s) cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-extract-y-lightning {
+  animation: extractYLightningFlicker var(--vfx-dur, 1.15s) ease-in-out infinite;
+}
+
+.animate-extract-y-lightning-oneshot {
+  animation: extractYLightningSceneOneshot var(--vfx-dur, 1.95s) ease-out forwards;
+}
+
+.animate-extract-y-banner {
+  animation: extractYBannerFloat 2.4s ease-in-out infinite;
+}
+
+.animate-extract-y-banner-oneshot {
+  animation: extractYBannerOneshot var(--vfx-dur, 1.95s) ease-out forwards;
+}
+
+.animate-extract-y-soft-in {
+  animation: extractYFadeInSoft 550ms ease-out both;
+}
+
+.animate-extract-y-scene-oneshot {
+  animation: extractYFadeSceneOneshot var(--vfx-dur, 1.4s) ease-out forwards;
+}
+
+.animate-extract-y-center-oneshot {
+  animation: extractYCenterSceneOneshot var(--vfx-dur, 1.4s) ease-out forwards;
+}
+
+@keyframes extractYPrepareRuneOrbit {
+  0% {
+    opacity: 0.42;
+    transform: translate(-50%, -50%) rotate(0deg) scale(0.96);
+  }
+  50% {
+    opacity: 0.78;
+    transform: translate(-50%, -50%) rotate(180deg) scale(1.03);
+  }
+  100% {
+    opacity: 0.42;
+    transform: translate(-50%, -50%) rotate(360deg) scale(0.96);
+  }
+}
+
+@keyframes extractYPrepareBreath {
+  0%, 100% {
+    opacity: 0.55;
+    transform: translate3d(0, 0, 8px) scale(0.98);
+  }
+  50% {
+    opacity: 0.92;
+    transform: translate3d(0, -3px, 16px) scale(1.03);
+  }
+}
+
+@keyframes extractYFromCardAscend {
+  0% {
+    opacity: 1;
+    transform: perspective(900px) translate3d(0, 0, 0) scale(1) rotateY(0deg);
+    filter: brightness(1);
+  }
+  40% {
+    opacity: 1;
+    transform: perspective(900px) translate3d(26px, -6px, 24px) scale(1.04) rotateY(18deg);
+    filter: brightness(1.35) saturate(1.25);
+  }
+  75% {
+    opacity: 0.72;
+    transform: perspective(900px) translate3d(48px, -10px, 12px) scale(0.92) rotateY(42deg);
+    filter: brightness(1.6) contrast(1.1);
+  }
+  100% {
+    opacity: 0.25;
+    transform: perspective(900px) translate3d(58px, -12px, 0px) scale(0.84) rotateY(65deg);
+    filter: brightness(1.1) grayscale(0.45);
+  }
+}
+
+@keyframes extractYToCardEmerge {
+  0% {
+    opacity: 0;
+    transform: perspective(900px) translate3d(-44px, 10px, -12px) scale(0.76) rotateY(-58deg);
+    filter: brightness(1.75) saturate(1.4);
+  }
+  38% {
+    opacity: 0.85;
+    transform: perspective(900px) translate3d(-12px, -4px, 24px) scale(0.96) rotateY(-18deg);
+    filter: brightness(1.4) drop-shadow(0 0 28px rgba(251, 191, 36, 0.85));
+  }
+  68% {
+    opacity: 1;
+    transform: perspective(900px) translate3d(0, -6px, 40px) scale(1.09) rotateY(0deg);
+    filter: brightness(1.15) drop-shadow(0 0 36px rgba(56, 189, 248, 0.9));
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(900px) translate3d(0, 0, 24px) scale(1.02) rotateY(0deg);
+    filter: brightness(1.02) drop-shadow(0 0 18px rgba(251, 191, 36, 0.65));
+  }
+}
+
+@keyframes extractYTransformBridgeBeam {
+  0% {
+    opacity: 0;
+    transform: scaleX(0.2) scaleY(0.6);
+  }
+  30% {
+    opacity: 1;
+    transform: scaleX(1.05) scaleY(1.15);
+  }
+  75% {
+    opacity: 0.92;
+    transform: scaleX(1) scaleY(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(1.15) scaleY(0.7);
+  }
+}
+
+.animate-extract-y-prepare-rune {
+  animation: extractYPrepareRuneOrbit var(--vfx-spin-dur, 7s) linear infinite;
+}
+
+.animate-extract-y-prepare-breath {
+  animation: extractYPrepareBreath var(--vfx-dur, 2.2s) ease-in-out infinite;
+}
+
+.animate-extract-y-from-ascend {
+  animation: extractYFromCardAscend var(--vfx-dur, 2.3s) cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-extract-y-to-emerge {
+  animation: extractYToCardEmerge var(--vfx-dur, 2.3s) cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-extract-y-bridge-beam {
+  animation: extractYTransformBridgeBeam var(--vfx-dur, 2.3s) ease-out forwards;
+}
+
+@keyframes cardTransformInPlace {
+  0% {
+    transform: perspective(900px) scale(0.95) rotateY(-8deg);
+    filter: contrast(1.06) saturate(1.12);
+  }
+  38% {
+    transform: perspective(900px) translateY(-6px) scale(1.07) rotateY(7deg);
+    filter: contrast(1.08) saturate(1.18) drop-shadow(0 0 22px rgba(217, 119, 6, 0.78));
+  }
+  72% {
+    transform: perspective(900px) translateY(-2px) scale(1.03) rotateY(0deg);
+    filter: contrast(1.04) saturate(1.08) drop-shadow(0 0 14px rgba(56, 189, 248, 0.45));
+  }
+  100% {
+    transform: perspective(900px) translateY(0) scale(1) rotateY(0deg);
+    filter: none;
+  }
+}
+
+.animate-card-transform-in-place {
+  animation: cardTransformInPlace 920ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.vfx-paused,
+.vfx-paused * {
+  animation-play-state: paused !important;
+}
+
+
+

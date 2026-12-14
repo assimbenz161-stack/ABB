@@ -1,9 +1,13 @@
 import React, { useState } from 'react';
-import { ArrowLeft, Check, Play, RotateCcw, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Check, Layers, Lock, Play, RotateCcw, ShieldCheck } from 'lucide-react';
 import type { CardData } from '../types/game';
 import { GameCard } from './GameCard';
 import { FantasyArt } from './FantasyArt';
-import { toggleHeroInDeck } from '../game/cardLogic';
+import {
+  getEvolutionPackCards,
+  isEvolutionLockedTier,
+  toggleHeroInDeck,
+} from '../game/cardLogic';
 import { soundEngine } from '../audio/soundEngine';
 
 interface DeckEditViewProps {
@@ -32,6 +36,13 @@ export const DeckEditView: React.FC<DeckEditViewProps> = ({
 
   const handleToggleCard = (cardId: string) => {
     soundEngine.playClick();
+    const card = cards.find((c) => c.id === cardId);
+    if (card && !draftIds.includes(cardId) && isEvolutionLockedTier(card)) {
+      setNotice(
+        `${card.name} is an Evolution Tier (LVL 2–6) — add its LVL 1 card to unlock the Evolution Pack!`
+      );
+      return;
+    }
     setNotice(null);
     setDraftIds((prev) => toggleHeroInDeck(prev, cardId));
   };
@@ -90,7 +101,12 @@ export const DeckEditView: React.FC<DeckEditViewProps> = ({
             type="button"
             onClick={() => {
               soundEngine.playClick();
-              setDraftIds(cards.slice(0, 3).map((c) => c.id));
+              setDraftIds(
+                cards
+                  .filter((c) => !isEvolutionLockedTier(c))
+                  .slice(0, 3)
+                  .map((c) => c.id)
+              );
               setNotice(null);
             }}
             className="btn-bronze-stone px-3 sm:px-4 py-2 rounded-md flex items-center gap-1.5 text-xs font-bold tracking-wider cursor-pointer whitespace-nowrap"
@@ -191,27 +207,47 @@ export const DeckEditView: React.FC<DeckEditViewProps> = ({
           {cards.map((card) => {
             const slotIdx = draftIds.indexOf(card.id);
             const isSelected = slotIdx !== -1;
+            const evoLocked = isEvolutionLockedTier(card);
+            const evoPack = !evoLocked ? getEvolutionPackCards(card, cards) : [];
             return (
               <div key={card.id} className="flex flex-col items-center gap-2.5">
                 <div
-                  className={`rounded-2xl transition-all ${
-                    isSelected ? 'ring-3 ring-amber-400 shadow-[0_0_24px_rgba(245,158,11,0.35)]' : ''
+                  className={`relative rounded-2xl transition-all ${
+                    isSelected
+                      ? 'ring-3 ring-amber-400 shadow-[0_0_24px_rgba(245,158,11,0.35)]'
+                      : evoLocked
+                      ? 'opacity-65 saturate-[0.7]'
+                      : ''
                   }`}
                 >
                   <GameCard card={card} cachedArtMap={cachedArtMap} compact socketLayout="bottom" />
+                  {evoLocked ? (
+                    <span className="pointer-events-none absolute top-2 left-2 z-20 px-2 py-0.5 rounded-full bg-[#120e17]/95 border border-slate-400/70 text-[9px] font-display font-bold tracking-wider text-amber-200 inline-flex items-center gap-1 shadow-lg">
+                      <Lock className="w-3 h-3 text-amber-300" /> EVO TIER · ADD LVL 1
+                    </span>
+                  ) : evoPack.length > 1 ? (
+                    <span className="pointer-events-none absolute top-2 left-2 z-20 px-2 py-0.5 rounded-full bg-[#0e1f30]/95 border border-sky-400/80 text-[9px] font-display font-bold tracking-wider text-sky-200 inline-flex items-center gap-1 shadow-lg">
+                      <Layers className="w-3 h-3 text-sky-300" /> PACK LVL 1→{evoPack.length}
+                    </span>
+                  ) : null}
                 </div>
 
                 <button
                   type="button"
+                  disabled={evoLocked && !isSelected}
                   onClick={() => handleToggleCard(card.id)}
-                  className={`w-[228px] py-2 rounded-lg font-display text-xs font-bold tracking-wider cursor-pointer transition-all ${
-                    isSelected
-                      ? 'btn-bronze-crimson text-amber-100'
-                      : 'btn-bronze-gold text-amber-100'
+                  className={`w-[228px] py-2 rounded-lg font-display text-xs font-bold tracking-wider transition-all ${
+                    evoLocked && !isSelected
+                      ? 'bg-[#1c1a20] border border-[#453e4e] text-[#90859c] cursor-not-allowed'
+                      : isSelected
+                      ? 'btn-bronze-crimson text-amber-100 cursor-pointer'
+                      : 'btn-bronze-gold text-amber-100 cursor-pointer'
                   }`}
                 >
                   {isSelected
                     ? `HERO ${slotIdx + 1} SELECTED (REMOVE)`
+                    : evoLocked
+                    ? 'UNLOCK VIA LVL 1 TRANSFORM'
                     : 'ADD TO CHOSEN HEROES'}
                 </button>
               </div>

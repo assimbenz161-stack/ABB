@@ -1,12 +1,16 @@
 import React, { useEffect } from 'react';
-import { Layers } from 'lucide-react';
+import { Cloud, Layers, LogIn } from 'lucide-react';
 import { MainMenuBackdrop } from './MainMenuBackdrop';
 import { soundEngine } from '../audio/soundEngine';
+import type { CloudUserSummary } from './OptionsModal';
 
 interface MainMenuProps {
   adminActivated: boolean;
   chosenHeroCount: number;
   menuBackgroundUrl?: string;
+  cloudUser?: CloudUserSummary | null;
+  cloudSyncStatus?: 'signed-out' | 'syncing' | 'synced' | 'error';
+  onCloudSignIn?: () => void;
   onStartPlay: () => void;
   onDeckEdit: () => void;
   onOpenOptions: () => void;
@@ -17,6 +21,9 @@ export const MainMenu: React.FC<MainMenuProps> = ({
   adminActivated,
   chosenHeroCount,
   menuBackgroundUrl,
+  cloudUser = null,
+  cloudSyncStatus = 'signed-out',
+  onCloudSignIn,
   onStartPlay,
   onDeckEdit,
   onOpenOptions,
@@ -40,8 +47,47 @@ export const MainMenu: React.FC<MainMenuProps> = ({
     <div className="relative min-h-[100dvh] w-full flex flex-col justify-between overflow-x-hidden overflow-y-auto">
       <MainMenuBackdrop backgroundUrl={menuBackgroundUrl} />
 
-      {/* Top Negative-Space Title Emblem */}
+      {/* Top Negative-Space Title Emblem + Cloud Sync Status */}
       <header className="relative z-10 pt-4 sm:pt-5 px-4 sm:px-6 flex flex-col items-center text-center pointer-events-none">
+        <div className="w-full max-w-6xl flex justify-end mb-1.5 sm:mb-0 sm:absolute sm:top-4 sm:right-5 pointer-events-auto">
+          {cloudUser ? (
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                onOpenOptions();
+              }}
+              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#0d121a]/85 border border-sky-400/45 hover:border-sky-300 text-[11px] font-display font-bold tracking-wider text-sky-100 shadow-lg cursor-pointer transition-colors"
+              title="Open Cloud Save Sync in Options"
+            >
+              <Cloud className="w-3.5 h-3.5 text-emerald-300" />
+              <span className="max-w-[140px] truncate">
+                {cloudUser.displayName || cloudUser.email || 'Cloud Sync'}
+              </span>
+              <span className="text-[9.5px] text-emerald-300">
+                {cloudSyncStatus === 'syncing'
+                  ? '· Syncing'
+                  : cloudSyncStatus === 'error'
+                    ? '· Error'
+                    : '· Synced'}
+              </span>
+            </button>
+          ) : onCloudSignIn ? (
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                onCloudSignIn();
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0d121a]/85 border border-sky-400/50 hover:border-sky-300 text-[11px] font-display font-bold tracking-wider text-sky-100 shadow-lg cursor-pointer transition-colors"
+              title="Sign in with Google to auto-sync your cards, decks & settings across PCs"
+            >
+              <LogIn className="w-3.5 h-3.5 text-sky-300" />
+              Cloud Sync Sign-In
+            </button>
+          ) : null}
+        </div>
+
         <div className="max-w-full px-4 sm:px-8 py-1.5 sm:py-2 rounded-xl bg-[#0d1016]/80 border border-[#8a6a3e]/80 shadow-[0_8px_28px_rgba(0,0,0,0.85)]">
           <svg viewBox="0 0 380 48" className="w-[240px] sm:w-[336px] h-9 sm:h-11 max-w-full">
             <defs>
@@ -126,6 +172,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
 
         <p className="text-[11px] sm:text-xs text-[#b7aa93] tracking-wide mt-1 text-center">
           Press Enter or Space to Start · Click Option for Sound &amp; Admin Tools
+          {chosenHeroCount > 0 ? ` · ${chosenHeroCount} Heroes Ready` : ''}
         </p>
       </main>
     </div>

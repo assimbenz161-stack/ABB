@@ -1,19 +1,29 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   Check,
+  Copy,
   Crown,
+  Layers,
+  Lock,
   Play,
+  RotateCcw,
   Save,
   Search,
+  Shield,
+  Skull,
+  Sparkles,
   Swords,
   Trash2,
 } from 'lucide-react';
-import type { BattleDecksState, CardData, ElementType, RarityTier } from '../types/game';
+import type { BattleDeckEntry, BattleDecksState, CardData, ElementType, RarityTier } from '../types/game';
 import {
   MAX_BATTLE_DECK_COPIES,
   MAX_BATTLE_DECK_SIZE,
   MIN_EQUIPPABLE_BATTLE_DECK,
+  createDefaultEnemyBattleDecks,
+  getEvolutionPackCards,
+  isEvolutionLockedTier,
 } from '../game/cardLogic';
 import { FantasyArt } from './FantasyArt';
 import { BattleCardTile } from './BattleCardTile';
@@ -21,6 +31,10 @@ import { GameCard } from './GameCard';
 import { ElementEmblem } from './PowerSocketIcon';
 import { soundEngine } from '../audio/soundEngine';
 import { getCardStyleSpec } from '../game/cardForgeStyles';
+import {
+  loadPersistedDeckBuilderTab,
+  savePersistedDeckBuilderTab,
+} from '../game/uiStatePersistence';
 
 interface BattleDeckBuilderViewProps {
   cards: CardData[];
@@ -33,6 +47,7 @@ interface BattleDeckBuilderViewProps {
 
 const RARITY_OPTIONS: ('ALL' | RarityTier)[] = ['ALL', 'COMMON', 'UNCOMMON', 'RARE', 'EPIC', 'LEGENDARY'];
 const MAX_SAVED_DECKS = 12;
+type DeckSortBy = 'default' | 'power-asc' | 'attack-desc' | 'health-desc';
 
 function elementChipLabel(element: ElementType): string {
   switch (element) {
@@ -57,20 +72,59 @@ export const BattleDeckBuilderView: React.FC<BattleDeckBuilderViewProps> = ({
   onBack,
   onEnterBattle,
 }) => {
-  const [decks, setDecks] = useState(battleDecks.decks);
-  const [equippedIndex, setEquippedIndex] = useState(battleDecks.equippedIndex);
-  const [activeIdx, setActiveIdx] = useState(battleDecks.equippedIndex);
+  const initialEnemyFallback = useMemo(
+    () =>
+      battleDecks.enemyDecks && battleDecks.enemyDecks.length > 0
+        ? {
+            enemyDecks: battleDecks.enemyDecks,
+            enemyEquippedIndex: battleDecks.enemyEquippedIndex ?? 0,
+          }
+        : createDefaultEnemyBattleDecks(cards, battleDecks.decks[battleDecks.equippedIndex]?.leadHeroId),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
+
+  const [teamMode, setTeamMode] = useState<'player' | 'enemy'>(() =>
+    loadPersistedDeckBuilderTab()
+  );
+  // Remember the army tab so a reload reopens Deck Builder on the same side.
+  useEffect(() => {
+    savePersistedDeckBuilderTab(teamMode);
+  }, [teamMode]);
+  const [playerDecks, setPlayerDecks] = useState<BattleDeckEntry[]>(battleDecks.decks);
+  const [playerEquippedIdx, setPlayerEquippedIdx] = useState<number>(battleDecks.equippedIndex);
+  const [playerActiveIdx, setPlayerActiveIdx] = useState<number>(battleDecks.equippedIndex);
+
+  const [enemyDecks, setEnemyDecks] = useState<BattleDeckEntry[]>(initialEnemyFallback.enemyDecks);
+  const [enemyEquippedIdx, setEnemyEquippedIdx] = useState<number>(
+    initialEnemyFallback.enemyEquippedIndex
+  );
+  const [enemyActiveIdx, setEnemyActiveIdx] = useState<number>(
+    initialEnemyFallback.enemyEquippedIndex
+  );
+
+  const decks = teamMode === 'player' ? playerDecks : enemyDecks;
+  const equippedIndex = teamMode === 'player' ? playerEquippedIdx : enemyEquippedIdx;
+  const activeIdx = teamMode === 'player' ? playerActiveIdx : enemyActiveIdx;
 
   const firstActive = battleDecks.decks[battleDecks.equippedIndex] ?? battleDecks.decks[0];
-  const [draftName, setDraftName] = useState(firstActive?.name ?? 'NEW DECK');
-  const [leadHeroId, setLeadHeroId] = useState(firstActive?.leadHeroId ?? cards[0]?.id ?? '');
-  const [deckIds, setDeckIds] = useState<string[]>(firstActive?.cardIds ?? []);
+  // Initial draft follows the restored army tab (enemy tab shows the enemy equipped deck).
+  const initialDraft =
+    teamMode === 'enemy'
+      ? (initialEnemyFallback.enemyDecks[initialEnemyFallback.enemyEquippedIndex] ??
+        initialEnemyFallback.enemyDecks[0])
+      : firstActive;
+  const [draftName, setDraftName] = useState(initialDraft?.name ?? 'NEW DECK');
+  const [leadHeroId, setLeadHeroId] =
+    useState(initialDraft?.leadHeroId ?? cards[0]?.id ?? '');
+  const [deckIds, setDeckIds] = useState<string[]>(initialDraft?.cardIds ?? []);
   const [notice, setNotice] = useState<string | null>(null);
 
-  // Filters
+  // Filters & sorting
   const [search, setSearch] = useState('');
   const [elementFilter, setElementFilter] = useState<'ALL' | ElementType>('ALL');
   const [rarityFilter, setRarityFilter] = useState<'ALL' | RarityTier>('ALL');
+  const [sortBy, setSortBy] = useState<DeckSortBy>('default');
   const [powerMin, setPowerMin] = useState('0');
   const [powerMax, setPowerMax] = useState('100');
   const [attackMin, setAttackMin] = useState('0');
@@ -107,7 +161,7 @@ export const BattleDeckBuilderView: React.FC<BattleDeckBuilderViewProps> = ({
     const pMax = powerMax === '' ? 100 : Number(powerMax) || 100;
     const aMin = Number(attackMin) || 0;
     const aMax = attackMax === '' ? 1000 : Number(attackMax) || 1000;
-    return cards.filter((c) => {
+    const list = cards.filter((c) => {
       if (elementFilter !== 'ALL' && c.element !== elementFilter) return false;
       if (rarityFilter !== 'ALL' && c.rarity !== rarityFilter) return false;
       if (c.power < pMin || c.power > pMax) return false;
@@ -120,9 +174,41 @@ export const BattleDeckBuilderView: React.FC<BattleDeckBuilderViewProps> = ({
       }
       return true;
     });
-  }, [cards, search, elementFilter, rarityFilter, powerMin, powerMax, attackMin, attackMax]);
+    if (sortBy === 'power-asc') {
+      return [...list].sort((a, b) => a.power - b.power || b.attack - a.attack);
+    }
+    if (sortBy === 'attack-desc') {
+      return [...list].sort((a, b) => b.attack - a.attack || a.power - b.power);
+    }
+    if (sortBy === 'health-desc') {
+      return [...list].sort((a, b) => b.health - a.health || b.attack - a.attack);
+    }
+    return list;
+  }, [cards, search, elementFilter, rarityFilter, sortBy, powerMin, powerMax, attackMin, attackMax]);
 
-  // Mana curve: card counts per 10-power bucket
+  const hasActiveFilters =
+    search.trim() !== '' ||
+    elementFilter !== 'ALL' ||
+    rarityFilter !== 'ALL' ||
+    sortBy !== 'default' ||
+    powerMin !== '0' ||
+    powerMax !== '100' ||
+    attackMin !== '0' ||
+    attackMax !== '1000';
+
+  const clearFilters = () => {
+    soundEngine.playClick();
+    setSearch('');
+    setElementFilter('ALL');
+    setRarityFilter('ALL');
+    setSortBy('default');
+    setPowerMin('0');
+    setPowerMax('100');
+    setAttackMin('0');
+    setAttackMax('1000');
+  };
+
+  // Mana curve & element breakdown
   const manaCurve = useMemo(() => {
     const buckets = Array.from({ length: 10 }, () => 0);
     for (const id of deckIds) {
@@ -140,15 +226,76 @@ export const BattleDeckBuilderView: React.FC<BattleDeckBuilderViewProps> = ({
             deckIds.length
         )
       : 0;
+  const topElements = useMemo(() => {
+    const counts = new Map<ElementType, number>();
+    for (const id of deckIds) {
+      const c = cards.find((card) => card.id === id);
+      if (!c) continue;
+      counts.set(c.element, (counts.get(c.element) ?? 0) + 1);
+    }
+    return Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 3);
+  }, [deckIds, cards]);
 
-  const persist = (next: BattleDecksState) => {
-    setDecks(next.decks);
-    setEquippedIndex(next.equippedIndex);
-    onPersist(next);
+  const buildCombinedState = (overrides?: {
+    nextPlayerDecks?: BattleDeckEntry[];
+    nextPlayerEquippedIdx?: number;
+    nextEnemyDecks?: BattleDeckEntry[];
+    nextEnemyEquippedIdx?: number;
+  }): BattleDecksState => ({
+    decks: overrides?.nextPlayerDecks ?? playerDecks,
+    equippedIndex: overrides?.nextPlayerEquippedIdx ?? playerEquippedIdx,
+    enemyDecks: overrides?.nextEnemyDecks ?? enemyDecks,
+    enemyEquippedIndex: overrides?.nextEnemyEquippedIdx ?? enemyEquippedIdx,
+  });
+
+  const persistCurrentState = (nextState: BattleDecksState) => {
+    setPlayerDecks(nextState.decks);
+    setPlayerEquippedIdx(nextState.equippedIndex);
+    if (nextState.enemyDecks) setEnemyDecks(nextState.enemyDecks);
+    if (typeof nextState.enemyEquippedIndex === 'number') {
+      setEnemyEquippedIdx(nextState.enemyEquippedIndex);
+    }
+    onPersist(nextState);
+  };
+
+  const handleSwitchTeamMode = (nextMode: 'player' | 'enemy') => {
+    if (nextMode === teamMode) return;
+    soundEngine.playClick();
+    // Stash active draft edits onto the outgoing side before switching
+    const cleanName =
+      draftName.trim().toUpperCase().slice(0, 24) ||
+      (teamMode === 'player' ? `DECK ${activeIdx + 1}` : `ENEMY DECK ${activeIdx + 1}`);
+    const updatedOutgoing = decks.map((d, i) =>
+      i === activeIdx ? { ...d, name: cleanName, leadHeroId, cardIds: deckIds } : d
+    );
+    const combined =
+      teamMode === 'player'
+        ? buildCombinedState({ nextPlayerDecks: updatedOutgoing })
+        : buildCombinedState({ nextEnemyDecks: updatedOutgoing });
+    persistCurrentState(combined);
+
+    setTeamMode(nextMode);
+    const targetDecks = nextMode === 'player' ? combined.decks : (combined.enemyDecks ?? enemyDecks);
+    const targetIdx =
+      nextMode === 'player'
+        ? playerActiveIdx
+        : Math.min(enemyActiveIdx, Math.max(0, targetDecks.length - 1));
+    const targetDeck = targetDecks[targetIdx] ?? targetDecks[0];
+    setDraftName(targetDeck?.name ?? (nextMode === 'player' ? 'DECK 1' : 'OBSIDIAN LEGION'));
+    setLeadHeroId(targetDeck?.leadHeroId ?? cards[0]?.id ?? '');
+    setDeckIds(targetDeck?.cardIds ?? []);
+    setNotice(
+      nextMode === 'enemy'
+        ? `Switched to Enemy Army Editor — customize the opponent's Lead Hero & Battle Deck.`
+        : `Switched to Player Army Editor.`
+    );
   };
 
   const commitDraft = (equip: boolean, enterBattle: boolean): BattleDecksState | null => {
-    const name = draftName.trim().toUpperCase().slice(0, 24) || `DECK ${activeIdx + 1}`;
+    const prefix = teamMode === 'player' ? 'DECK' : 'ENEMY DECK';
+    const name = draftName.trim().toUpperCase().slice(0, 24) || `${prefix} ${activeIdx + 1}`;
     if ((equip || enterBattle) && !leadHeroId) {
       setNotice('Choose a Lead Hero before equipping this deck.');
       return null;
@@ -159,22 +306,32 @@ export const BattleDeckBuilderView: React.FC<BattleDeckBuilderViewProps> = ({
       );
       return null;
     }
-    const nextDecks = decks.map((d, i) =>
+    const nextSideDecks = decks.map((d, i) =>
       i === activeIdx ? { ...d, name, leadHeroId, cardIds: deckIds } : d
     );
-    const next: BattleDecksState = {
-      decks: nextDecks,
-      equippedIndex: equip || enterBattle ? activeIdx : equippedIndex,
-    };
-    persist(next);
+    const nextEquipped = equip || enterBattle ? activeIdx : equippedIndex;
+    const next: BattleDecksState =
+      teamMode === 'player'
+        ? buildCombinedState({
+            nextPlayerDecks: nextSideDecks,
+            nextPlayerEquippedIdx: nextEquipped,
+          })
+        : buildCombinedState({
+            nextEnemyDecks: nextSideDecks,
+            nextEnemyEquippedIdx: nextEquipped,
+          });
+
+    persistCurrentState(next);
     setDraftName(name);
     if (enterBattle) {
       soundEngine.playVictory();
-      setNotice(`Equipped "${name}" — entering battle!`);
+      setNotice(`Equipped ${teamMode === 'enemy' ? 'Enemy ' : ''}"${name}" — entering battle!`);
       onEnterBattle(next);
     } else if (equip) {
       soundEngine.playVictory();
-      setNotice(`Saved & equipped "${name}" (${deckIds.length} cards).`);
+      setNotice(
+        `Saved & equipped ${teamMode === 'enemy' ? 'Enemy ' : ''}"${name}" (${deckIds.length} cards).`
+      );
     } else {
       soundEngine.playClick();
       setNotice(`Saved "${name}" (${deckIds.length} cards).`);
@@ -186,11 +343,12 @@ export const BattleDeckBuilderView: React.FC<BattleDeckBuilderViewProps> = ({
     const deck = decks[idx];
     if (!deck) return;
     soundEngine.playClick();
-    setActiveIdx(idx);
+    if (teamMode === 'player') setPlayerActiveIdx(idx);
+    else setEnemyActiveIdx(idx);
     setDraftName(deck.name);
     setLeadHeroId(deck.leadHeroId);
     setDeckIds(deck.cardIds);
-    setNotice(`Loaded deck "${deck.name}".`);
+    setNotice(`Loaded ${teamMode === 'enemy' ? 'Enemy ' : ''}deck "${deck.name}".`);
   };
 
   const createNewDeck = () => {
@@ -199,21 +357,135 @@ export const BattleDeckBuilderView: React.FC<BattleDeckBuilderViewProps> = ({
       return;
     }
     soundEngine.playClick();
-    const entry = {
-      name: `NEW DECK ${decks.length + 1}`,
-      leadHeroId: cards[0]?.id ?? '',
-      cardIds: [] as string[],
+    const fallbackLead =
+      teamMode === 'enemy'
+        ? cards.find((c) => c.id === 'card-abyssal-titan' || c.id === 'card-malakor-lvl1')?.id ??
+          cards[0]?.id ??
+          ''
+        : cards[0]?.id ?? '';
+    const entry: BattleDeckEntry = {
+      name: `${teamMode === 'enemy' ? 'ENEMY LEGION' : 'NEW DECK'} ${decks.length + 1}`,
+      leadHeroId: fallbackLead,
+      cardIds: [],
     };
-    const nextDecks = [...decks, entry];
-    persist({ decks: nextDecks, equippedIndex });
-    setActiveIdx(nextDecks.length - 1);
+    const nextSideDecks = [...decks, entry];
+    const nextState =
+      teamMode === 'player'
+        ? buildCombinedState({ nextPlayerDecks: nextSideDecks })
+        : buildCombinedState({ nextEnemyDecks: nextSideDecks });
+    persistCurrentState(nextState);
+    const newIdx = nextSideDecks.length - 1;
+    if (teamMode === 'player') setPlayerActiveIdx(newIdx);
+    else setEnemyActiveIdx(newIdx);
     setDraftName(entry.name);
     setLeadHeroId(entry.leadHeroId);
     setDeckIds([]);
-    setNotice('New empty deck created — add cards, then Save Deck.');
+    setNotice(`New empty ${teamMode === 'enemy' ? 'enemy ' : ''}deck created — add cards, then Save Deck.`);
+  };
+
+  const duplicateCurrentDeck = () => {
+    if (decks.length >= MAX_SAVED_DECKS) {
+      setNotice(`Deck vault is full (${MAX_SAVED_DECKS} decks max).`);
+      return;
+    }
+    soundEngine.playClick();
+    const copyName = `${draftName.trim().toUpperCase().slice(0, 18) || 'DECK'} COPY`;
+    const entry: BattleDeckEntry = {
+      name: copyName,
+      leadHeroId,
+      cardIds: [...deckIds],
+    };
+    const nextSideDecks = [...decks, entry];
+    const nextState =
+      teamMode === 'player'
+        ? buildCombinedState({ nextPlayerDecks: nextSideDecks })
+        : buildCombinedState({ nextEnemyDecks: nextSideDecks });
+    persistCurrentState(nextState);
+    const newIdx = nextSideDecks.length - 1;
+    if (teamMode === 'player') setPlayerActiveIdx(newIdx);
+    else setEnemyActiveIdx(newIdx);
+    setDraftName(entry.name);
+    setNotice(`Duplicated "${copyName}".`);
+  };
+
+  const deleteCurrentDeck = () => {
+    if (decks.length <= 1) {
+      setNotice('Keep at least one deck in this army vault.');
+      return;
+    }
+    soundEngine.playClick();
+    const removedName = decks[activeIdx]?.name ?? 'Deck';
+    const nextSideDecks = decks.filter((_, i) => i !== activeIdx);
+    const nextEquipped =
+      equippedIndex === activeIdx
+        ? 0
+        : equippedIndex > activeIdx
+        ? equippedIndex - 1
+        : equippedIndex;
+    const nextActive = Math.min(activeIdx, nextSideDecks.length - 1);
+    const nextState =
+      teamMode === 'player'
+        ? buildCombinedState({
+            nextPlayerDecks: nextSideDecks,
+            nextPlayerEquippedIdx: nextEquipped,
+          })
+        : buildCombinedState({
+            nextEnemyDecks: nextSideDecks,
+            nextEnemyEquippedIdx: nextEquipped,
+          });
+    persistCurrentState(nextState);
+    if (teamMode === 'player') setPlayerActiveIdx(nextActive);
+    else setEnemyActiveIdx(nextActive);
+    const loaded = nextSideDecks[nextActive];
+    setDraftName(loaded.name);
+    setLeadHeroId(loaded.leadHeroId);
+    setDeckIds(loaded.cardIds);
+    setNotice(`Deleted "${removedName}".`);
+  };
+
+  const autoFillDeck = () => {
+    const targetSize = Math.min(MAX_BATTLE_DECK_SIZE, Math.max(25, deckIds.length + 10));
+    if (deckIds.length >= MAX_BATTLE_DECK_SIZE) {
+      setNotice(`Deck is already at full capacity (${MAX_BATTLE_DECK_SIZE} cards).`);
+      return;
+    }
+    const candidatePool = (filteredCards.length > 0 ? filteredCards : cards).filter(
+      (c) => !isEvolutionLockedTier(c) && c.id !== leadHeroId
+    );
+    if (candidatePool.length === 0) return;
+
+    const nextIds = [...deckIds];
+    const counts = new Map<string, number>();
+    for (const id of nextIds) counts.set(id, (counts.get(id) ?? 0) + 1);
+
+    let added = 0;
+    for (let round = 0; round < MAX_BATTLE_DECK_COPIES && nextIds.length < targetSize; round++) {
+      for (const c of candidatePool) {
+        if (nextIds.length >= targetSize) break;
+        const cur = counts.get(c.id) ?? 0;
+        if (cur >= MAX_BATTLE_DECK_COPIES) continue;
+        nextIds.push(c.id);
+        counts.set(c.id, cur + 1);
+        added++;
+      }
+    }
+    soundEngine.playClick();
+    setDeckIds(nextIds);
+    setNotice(
+      added > 0
+        ? `Auto-filled +${added} balanced cards (${nextIds.length}/${MAX_BATTLE_DECK_SIZE}).`
+        : 'All matching cards are already at max copies (4×).'
+    );
   };
 
   const addCopy = (card: CardData) => {
+    if (isEvolutionLockedTier(card)) {
+      soundEngine.playClick();
+      setNotice(
+        `${card.name} is an Evolution Tier (LVL 2–6) and cannot be added standalone — add its LVL 1 card to include the full Evolution Pack!`
+      );
+      return;
+    }
     const count = deckCounts.get(card.id) ?? 0;
     if (count >= MAX_BATTLE_DECK_COPIES) {
       setNotice(`${card.name} is already at max copies (${MAX_BATTLE_DECK_COPIES}).`);
@@ -224,7 +496,12 @@ export const BattleDeckBuilderView: React.FC<BattleDeckBuilderViewProps> = ({
       return;
     }
     soundEngine.playClick();
-    setNotice(null);
+    const pack = getEvolutionPackCards(card, cards);
+    setNotice(
+      pack.length > 1
+        ? `Added ${card.name} + linked Evolution Pack (LVL 1 → LVL ${pack.length}) to deck.`
+        : null
+    );
     setDeckIds((prev) => [...prev, card.id]);
   };
 
@@ -240,9 +517,18 @@ export const BattleDeckBuilderView: React.FC<BattleDeckBuilderViewProps> = ({
   };
 
   const setLead = (card: CardData) => {
+    if (isEvolutionLockedTier(card)) {
+      soundEngine.playClick();
+      setNotice(
+        `${card.name} is an Evolution Tier (LVL 2–6) — choose its LVL 1 card or a base hero as Lead Hero.`
+      );
+      return;
+    }
     soundEngine.playClick();
     setLeadHeroId(card.id);
-    setNotice(`${card.name} set as Lead Hero (center Slot 5).`);
+    setNotice(
+      `${card.name} set as ${teamMode === 'enemy' ? 'Enemy ' : ''}Lead Hero (center Slot 5).`
+    );
   };
 
   // Keep the inspect card fully on screen: prefer the tile's right side,
@@ -279,7 +565,13 @@ export const BattleDeckBuilderView: React.FC<BattleDeckBuilderViewProps> = ({
       className="min-h-[100dvh] w-full bg-[#0d1016] text-[#f3ead8] flex flex-col"
     >
       {/* Header */}
-      <header className="relative border-b border-[#5b472f] bg-[#171311] px-4 sm:px-6 py-3 flex items-center gap-3">
+      <header
+        className={`relative border-b px-4 sm:px-6 py-3 flex flex-wrap items-center gap-3 ${
+          teamMode === 'enemy'
+            ? 'border-rose-500/50 bg-gradient-to-r from-[#1d1012] via-[#171112] to-[#1d1012]'
+            : 'border-[#5b472f] bg-[#171311]'
+        }`}
+      >
         <button
           type="button"
           onClick={() => { soundEngine.playClick(); onBack(); }}
@@ -288,31 +580,80 @@ export const BattleDeckBuilderView: React.FC<BattleDeckBuilderViewProps> = ({
           <ArrowLeft className="w-4 h-4" />
           Back
         </button>
-        <h1 className="flex-1 text-center font-display text-base sm:text-xl font-extrabold tracking-[0.14em] text-[#f3cf88] truncate">
-          BATTLE DECK BUILDER - FORGE YOUR ARMY
-        </h1>
-        <span
-          title="Deck Builder"
-          className="hidden sm:flex w-7 h-7 rounded-full items-center justify-center font-display text-[10px] font-extrabold text-[#3a2a12] bg-[radial-gradient(circle_at_35%_30%,#fde68a,#d99b38_60%,#9a631b)] border border-amber-200/70 shadow shrink-0"
+
+        {/* Player Army vs Enemy Army Mode Switcher */}
+        <div
+          role="group"
+          aria-label="Army editor mode"
+          className="inline-flex rounded-lg p-0.5 bg-[#0e0b0a] border border-[#5b472f] shrink-0"
         >
-          +1
-        </span>
+          <button
+            type="button"
+            data-testid="deck-mode-player"
+            onClick={() => handleSwitchTeamMode('player')}
+            className={`px-3 py-1.5 rounded-md font-display text-[11px] font-bold tracking-wider flex items-center gap-1.5 cursor-pointer transition-all ${
+              teamMode === 'player'
+                ? 'bg-gradient-to-b from-amber-500 to-amber-700 text-[#1b1105] shadow-[0_0_10px_rgba(245,158,11,0.45)]'
+                : 'text-[#b8aa93] hover:text-amber-200'
+            }`}
+          >
+            <Shield className="w-3.5 h-3.5" />
+            PLAYER ARMY
+          </button>
+          <button
+            type="button"
+            data-testid="deck-mode-enemy"
+            onClick={() => handleSwitchTeamMode('enemy')}
+            className={`px-3 py-1.5 rounded-md font-display text-[11px] font-bold tracking-wider flex items-center gap-1.5 cursor-pointer transition-all ${
+              teamMode === 'enemy'
+                ? 'bg-gradient-to-b from-rose-600 to-rose-900 text-rose-50 shadow-[0_0_12px_rgba(244,63,94,0.45)]'
+                : 'text-[#b8aa93] hover:text-rose-200'
+            }`}
+          >
+            <Skull className="w-3.5 h-3.5" />
+            ENEMY ARMY
+          </button>
+        </div>
+
+        <h1
+          className={`flex-1 text-center font-display text-sm sm:text-lg font-extrabold tracking-[0.14em] truncate ${
+            teamMode === 'enemy' ? 'text-rose-300' : 'text-[#f3cf88]'
+          }`}
+        >
+          {teamMode === 'enemy'
+            ? 'ENEMY ARMY BUILDER - CUSTOMIZE AI OPPONENT'
+            : 'BATTLE DECK BUILDER - FORGE YOUR ARMY'}
+        </h1>
+
+        <div className="hidden xl:flex items-center gap-2 text-[10px] font-display tracking-wider">
+          <span className="px-2 py-1 rounded bg-[#110e0c] border border-emerald-500/40 text-emerald-200">
+            MAGNETIC SUMMON READY · LVL 1 PACKS LVL 2–6
+          </span>
+          <span className="px-2 py-1 rounded bg-[#110e0c] border border-amber-500/40 text-amber-200">
+            YOURS: {playerDecks[playerEquippedIdx]?.name ?? 'DEFAULT'}
+          </span>
+          <span className="px-2 py-1 rounded bg-[#180d10] border border-rose-500/40 text-rose-200">
+            ENEMY: {enemyDecks[enemyEquippedIdx]?.name ?? 'DEFAULT'}
+          </span>
+        </div>
       </header>
 
       {/* Toolbar: deck identity + saved decks + filters */}
       <section className="border-b border-[#403222] bg-[#141110] px-4 sm:px-6 py-3 space-y-2.5">
         <div className="max-w-[1420px] mx-auto space-y-2.5">
-          {/* Row 1: active deck / saved decks */}
+          {/* Row 1: active deck / saved decks / quick actions */}
           <div className="flex flex-col lg:flex-row lg:items-end gap-2.5 lg:justify-between">
-            <div className="flex items-end gap-2 min-w-0">
+            <div className="flex flex-wrap items-end gap-2 min-w-0">
               <div className="min-w-0">
-                <label className={labelClass} htmlFor="battle-deck-name">ACTIVE NAME:</label>
+                <label className={labelClass} htmlFor="battle-deck-name">
+                  {teamMode === 'enemy' ? 'ENEMY DECK NAME:' : 'ACTIVE NAME:'}
+                </label>
                 <input
                   id="battle-deck-name"
                   value={draftName}
                   onChange={(e) => setDraftName(e.target.value.toUpperCase())}
                   maxLength={24}
-                  className={`${inputClass} w-52 max-w-full font-display font-bold tracking-wider`}
+                  className={`${inputClass} w-48 max-w-full font-display font-bold tracking-wider`}
                   placeholder="DECK NAME"
                 />
               </div>
@@ -321,22 +662,35 @@ export const BattleDeckBuilderView: React.FC<BattleDeckBuilderViewProps> = ({
                 onClick={() => { soundEngine.playClick(); setNotice(`Deck renamed to "${draftName.trim().toUpperCase() || 'UNNAMED'}".`); }}
                 className="btn-bronze-gold px-2.5 py-1.5 rounded font-display text-[10px] font-bold tracking-wider cursor-pointer whitespace-nowrap shrink-0"
               >
-                RENAME DECK
+                RENAME
+              </button>
+              <button
+                type="button"
+                onClick={autoFillDeck}
+                title="Fill deck using current filters up to 25+ cards"
+                className="px-2.5 py-1.5 rounded border border-emerald-500/50 bg-emerald-950/40 hover:bg-emerald-900/50 font-display text-[10px] font-bold tracking-wider text-emerald-200 flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <Sparkles className="w-3 h-3" />
+                AUTO-FILL
               </button>
             </div>
 
-            <div className="flex items-end gap-2 lg:justify-end">
+            <div className="flex flex-wrap items-end gap-2 lg:justify-end">
               <div>
-                <label className={labelClass} htmlFor="battle-saved-decks">SAVED DECKS ({decks.length}):</label>
+                <label className={labelClass} htmlFor="battle-saved-decks">
+                  {teamMode === 'enemy'
+                    ? `ENEMY DECKS (${decks.length}):`
+                    : `SAVED DECKS (${decks.length}):`}
+                </label>
                 <select
                   id="battle-saved-decks"
                   value={activeIdx}
                   onChange={(e) => loadDeck(Number(e.target.value))}
-                  className={`${inputClass} w-56 max-w-full cursor-pointer`}
+                  className={`${inputClass} w-52 max-w-full cursor-pointer`}
                 >
                   {decks.map((deck, i) => (
                     <option key={`${deck.name}-${i}`} value={i}>
-                      DECK {i + 1}: {deck.name}
+                      {teamMode === 'enemy' ? 'FOE' : 'DECK'} {i + 1}: {deck.name}
                       {i === equippedIndex ? '  ✓ EQUIPPED' : ''}
                     </option>
                   ))}
@@ -345,16 +699,35 @@ export const BattleDeckBuilderView: React.FC<BattleDeckBuilderViewProps> = ({
               <button
                 type="button"
                 onClick={createNewDeck}
-                className="btn-bronze-stone px-3 py-1.5 rounded-md text-[10.5px] font-display font-bold tracking-wider whitespace-nowrap cursor-pointer"
+                className="btn-bronze-stone px-2.5 py-1.5 rounded-md text-[10px] font-display font-bold tracking-wider whitespace-nowrap cursor-pointer"
               >
-                + CREATE NEW DECK
+                + NEW DECK
+              </button>
+              <button
+                type="button"
+                onClick={duplicateCurrentDeck}
+                title="Duplicate active deck"
+                className="px-2.5 py-1.5 rounded-md border border-[#5b472f] bg-[#1c1713] hover:border-amber-400/70 text-[10px] font-display font-bold tracking-wider text-[#e5d6bd] inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+              >
+                <Copy className="w-3 h-3" />
+                DUPLICATE
+              </button>
+              <button
+                type="button"
+                disabled={decks.length <= 1}
+                onClick={deleteCurrentDeck}
+                title="Delete active deck"
+                className="px-2.5 py-1.5 rounded-md border border-rose-500/40 bg-rose-950/30 hover:bg-rose-900/45 disabled:opacity-40 disabled:cursor-not-allowed text-[10px] font-display font-bold tracking-wider text-rose-200 inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+              >
+                <Trash2 className="w-3 h-3" />
+                DELETE
               </button>
             </div>
           </div>
 
-          {/* Row 2: filters */}
-          <div className="flex flex-wrap items-end gap-x-4 gap-y-2.5">
-            <div className="min-w-[210px] flex-1 max-w-[320px]">
+          {/* Row 2: filters & sorting */}
+          <div className="flex flex-wrap items-end gap-x-3.5 gap-y-2.5">
+            <div className="min-w-[200px] flex-1 max-w-[280px]">
               <label className={labelClass} htmlFor="battle-deck-search">ADVANCED FILTER &amp; SEARCH:</label>
               <div className="relative">
                 <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#8a7d6a] pointer-events-none" />
@@ -370,7 +743,7 @@ export const BattleDeckBuilderView: React.FC<BattleDeckBuilderViewProps> = ({
 
             <div>
               <span className={labelClass}>ELEMENT / TYPE:</span>
-              <div className="flex flex-wrap gap-1.5 max-w-[430px]">
+              <div className="flex flex-wrap gap-1.5 max-w-[420px]">
                 <button
                   type="button"
                   onClick={() => setElementFilter('ALL')}
@@ -401,20 +774,20 @@ export const BattleDeckBuilderView: React.FC<BattleDeckBuilderViewProps> = ({
             </div>
 
             <div>
-              <span className={labelClass}>POWER RANGE:</span>
+              <span className={labelClass}>POWER:</span>
               <div className="flex items-center gap-1 text-[10px] text-[#8a7d6a]">
-                <input type="number" min={0} max={100} value={powerMin} onChange={(e) => setPowerMin(e.target.value)} className={`${inputClass} w-14`} aria-label="Minimum power" />
+                <input type="number" min={0} max={100} value={powerMin} onChange={(e) => setPowerMin(e.target.value)} className={`${inputClass} w-12`} aria-label="Minimum power" />
                 <span>-</span>
-                <input type="number" min={0} max={100} value={powerMax} onChange={(e) => setPowerMax(e.target.value)} className={`${inputClass} w-14`} aria-label="Maximum power" />
+                <input type="number" min={0} max={100} value={powerMax} onChange={(e) => setPowerMax(e.target.value)} className={`${inputClass} w-12`} aria-label="Maximum power" />
               </div>
             </div>
 
             <div>
-              <span className={labelClass}>ATTACK RANGE:</span>
+              <span className={labelClass}>ATTACK:</span>
               <div className="flex items-center gap-1 text-[10px] text-[#8a7d6a]">
-                <input type="number" min={0} max={1000} step={10} value={attackMin} onChange={(e) => setAttackMin(e.target.value)} className={`${inputClass} w-16`} aria-label="Minimum attack" />
+                <input type="number" min={0} max={1000} step={10} value={attackMin} onChange={(e) => setAttackMin(e.target.value)} className={`${inputClass} w-14`} aria-label="Minimum attack" />
                 <span>-</span>
-                <input type="number" min={0} max={1000} step={10} value={attackMax} onChange={(e) => setAttackMax(e.target.value)} className={`${inputClass} w-16`} aria-label="Maximum attack" />
+                <input type="number" min={0} max={1000} step={10} value={attackMax} onChange={(e) => setAttackMax(e.target.value)} className={`${inputClass} w-14`} aria-label="Maximum attack" />
               </div>
             </div>
 
@@ -424,7 +797,7 @@ export const BattleDeckBuilderView: React.FC<BattleDeckBuilderViewProps> = ({
                 id="battle-deck-rarity"
                 value={rarityFilter}
                 onChange={(e) => setRarityFilter(e.target.value as 'ALL' | RarityTier)}
-                className={`${inputClass} w-32 cursor-pointer`}
+                className={`${inputClass} w-28 cursor-pointer`}
               >
                 {RARITY_OPTIONS.map((r) => (
                   <option key={r} value={r}>
@@ -434,9 +807,35 @@ export const BattleDeckBuilderView: React.FC<BattleDeckBuilderViewProps> = ({
               </select>
             </div>
 
+            <div>
+              <label className={labelClass} htmlFor="battle-deck-sort">SORT BY:</label>
+              <select
+                id="battle-deck-sort"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as DeckSortBy)}
+                className={`${inputClass} w-32 cursor-pointer`}
+              >
+                <option value="default">Collection Order</option>
+                <option value="power-asc">Power (Low→High)</option>
+                <option value="attack-desc">Attack (High→Low)</option>
+                <option value="health-desc">Health (High→Low)</option>
+              </select>
+            </div>
+
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="px-2.5 py-1.5 rounded border border-[#5b472f] bg-[#1a1511] hover:border-amber-400/70 text-[10px] font-display font-bold tracking-wider text-amber-200 inline-flex items-center gap-1 cursor-pointer"
+              >
+                <RotateCcw className="w-3 h-3" />
+                RESET FILTERS
+              </button>
+            )}
+
             <div className="flex items-end gap-2 ml-auto">
               <span className="text-[8.5px] font-display font-bold tracking-[0.14em] text-[#b8aa93] pb-2 hidden xl:inline">
-                SHOW CARD EFFECT TEXT:
+                EFFECT TEXT:
               </span>
               <div className="flex rounded-full overflow-hidden border border-[#5b472f] shrink-0">
                 <button
@@ -460,7 +859,7 @@ export const BattleDeckBuilderView: React.FC<BattleDeckBuilderViewProps> = ({
           </div>
 
           {notice && (
-            <p className="text-[11px] font-semibold text-emerald-300 max-w-[720px]">{notice}</p>
+            <p className="text-[11px] font-semibold text-emerald-300 max-w-[780px]">{notice}</p>
           )}
         </div>
       </section>
@@ -485,12 +884,17 @@ export const BattleDeckBuilderView: React.FC<BattleDeckBuilderViewProps> = ({
             {filteredCards.map((card) => {
               const count = deckCounts.get(card.id) ?? 0;
               const isLead = leadHeroId === card.id;
+              const evoLocked = isEvolutionLockedTier(card);
+              const evoPack = !evoLocked ? getEvolutionPackCards(card, cards) : [];
+              const hasEvoPack = evoPack.length > 1;
               return (
                 <div
                   key={card.id}
                   className={`relative flex justify-center rounded-[11px] transition-all ${
                     isLead
                       ? 'ring-2 ring-amber-400 shadow-[0_0_16px_rgba(251,191,36,0.55)]'
+                      : evoLocked
+                      ? 'opacity-65 saturate-[0.7]'
                       : ''
                   }`}
                 >
@@ -499,7 +903,11 @@ export const BattleDeckBuilderView: React.FC<BattleDeckBuilderViewProps> = ({
                     cachedArtMap={cachedArtMap}
                     variant="hand"
                     isSelected={false}
-                    ariaLabel={`Add ${card.name} to battle deck (${card.power} power, ${card.attack} attack, ${card.health} health)`}
+                    ariaLabel={
+                      evoLocked
+                        ? `${card.name} — Evolution Tier locked (add LVL 1 to unlock pack)`
+                        : `Add ${card.name} to battle deck (${card.power} power, ${card.attack} attack, ${card.health} health)`
+                    }
                     onClick={() => addCopy(card)}
                     onContextMenu={(e) => {
                       e.preventDefault();
@@ -514,6 +922,16 @@ export const BattleDeckBuilderView: React.FC<BattleDeckBuilderViewProps> = ({
                       <Crown className="w-2.5 h-2.5 fill-current" /> LEAD
                     </span>
                   )}
+                  {/* Evolution Pack / Evolution Lock badge */}
+                  {evoLocked ? (
+                    <span className="pointer-events-none absolute -top-1.5 -left-1.5 z-10 px-1.5 py-0.5 rounded-full bg-[#17131a]/95 border border-slate-400/70 text-slate-200 font-display text-[7.5px] font-extrabold flex items-center gap-0.5 shadow-md tracking-wider">
+                      <Lock className="w-2.5 h-2.5 text-amber-300" /> EVO TIER
+                    </span>
+                  ) : hasEvoPack ? (
+                    <span className="pointer-events-none absolute -bottom-1.5 -left-1.5 z-10 px-1.5 py-0.5 rounded-full bg-[#102133]/95 border border-sky-400/80 text-sky-200 font-display text-[7.5px] font-extrabold flex items-center gap-0.5 shadow-md tracking-wider">
+                      <Layers className="w-2.5 h-2.5 text-sky-300" /> PACK 1→{evoPack.length}
+                    </span>
+                  ) : null}
                   {/* In-deck count badge */}
                   {count > 0 && (
                     <span className="pointer-events-none absolute -top-1.5 -right-1.5 z-10 min-w-5 h-5 px-1 rounded-full bg-amber-400 text-[#241a0c] font-display text-[10px] font-extrabold flex items-center justify-center border border-amber-200 shadow tabular-nums">
@@ -523,13 +941,22 @@ export const BattleDeckBuilderView: React.FC<BattleDeckBuilderViewProps> = ({
                   {/* Set Lead Hero */}
                   <button
                     type="button"
+                    disabled={evoLocked}
                     onClick={(e) => { e.stopPropagation(); setLead(card); }}
                     aria-label={`Set ${card.name} as Lead Hero`}
-                    title={isLead ? 'Current Lead Hero' : 'Set as Lead Hero'}
-                    className={`absolute -bottom-1.5 -right-1.5 z-10 w-6 h-6 rounded-full flex items-center justify-center border shadow cursor-pointer transition-colors ${
-                      isLead
-                        ? 'bg-amber-400 border-amber-200 text-[#241a0c] ring-2 ring-amber-300/80 shadow-[0_0_12px_rgba(251,191,36,0.8)]'
-                        : 'bg-black/75 border-amber-400/60 text-amber-300 hover:bg-amber-400 hover:text-[#241a0c]'
+                    title={
+                      evoLocked
+                        ? 'Evolution tiers (LVL 2–6) unlock via LVL 1 Transform'
+                        : isLead
+                        ? 'Current Lead Hero'
+                        : 'Set as Lead Hero'
+                    }
+                    className={`absolute -bottom-1.5 -right-1.5 z-10 w-6 h-6 rounded-full flex items-center justify-center border shadow transition-colors ${
+                      evoLocked
+                        ? 'bg-black/65 border-slate-600/60 text-slate-500 cursor-not-allowed'
+                        : isLead
+                        ? 'bg-amber-400 border-amber-200 text-[#241a0c] ring-2 ring-amber-300/80 shadow-[0_0_12px_rgba(251,191,36,0.8)] cursor-pointer'
+                        : 'bg-black/75 border-amber-400/60 text-amber-300 hover:bg-amber-400 hover:text-[#241a0c] cursor-pointer'
                     }`}
                   >
                     <Crown className="w-3.5 h-3.5" />
@@ -541,11 +968,11 @@ export const BattleDeckBuilderView: React.FC<BattleDeckBuilderViewProps> = ({
         )}
       </main>
 
-      {/* Hover inspect — the game's big card with effect text */}
+      {/* Hover inspect — the game's big card with effect text + Evolution Pack strip */}
       {inspect && (
         <div
           data-testid="deck-card-inspect"
-          className="fixed z-[60] pointer-events-none drop-shadow-[0_18px_40px_rgba(0,0,0,0.95)]"
+          className="fixed z-[60] pointer-events-none drop-shadow-[0_18px_40px_rgba(0,0,0,0.95)] flex flex-col items-center gap-1.5"
           style={inspectStyle(inspect.rect)}
         >
           <GameCard
@@ -557,6 +984,44 @@ export const BattleDeckBuilderView: React.FC<BattleDeckBuilderViewProps> = ({
             showPowerLabel={getCardStyleSpec(inspect.card.cardStyle).layout === 'crest-bar'}
             effectOpen={showEffectText}
           />
+          {(() => {
+            const pack = getEvolutionPackCards(inspect.card, cards);
+            if (pack.length <= 1) return null;
+            return (
+              <div className="w-[240px] rounded-lg border border-sky-400/60 bg-[#0d141e]/95 px-2 py-1.5 shadow-xl">
+                <div className="font-display text-[8px] font-bold tracking-widest text-sky-300 mb-1 flex items-center justify-between">
+                  <span>EVOLUTION PACK (LVL 1→{pack.length})</span>
+                  {isEvolutionLockedTier(inspect.card) && (
+                    <span className="text-amber-300">ADD LVL 1 TO UNLOCK</span>
+                  )}
+                </div>
+                <div className="grid grid-cols-6 gap-1">
+                  {pack.map((tier, idx) => (
+                    <div
+                      key={tier.id}
+                      className={`rounded overflow-hidden border text-center ${
+                        tier.id === inspect.card.id
+                          ? 'border-amber-300 ring-1 ring-amber-300'
+                          : 'border-[#4a3926] opacity-85'
+                      }`}
+                    >
+                      <div className="h-7 w-full bg-[#090b10]">
+                        <FantasyArt
+                          artKey={tier.artKey}
+                          customArtUrl={tier.customArtUrl}
+                          cachedArtMap={cachedArtMap}
+                          alt={tier.name}
+                        />
+                      </div>
+                      <div className="bg-black/90 text-[7px] font-display font-bold text-amber-200 leading-tight py-0.5">
+                        L{idx + 1}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
         </div>
       )}
 
@@ -564,9 +1029,17 @@ export const BattleDeckBuilderView: React.FC<BattleDeckBuilderViewProps> = ({
       <footer className="sticky bottom-0 z-40 border-t border-[#5b472f] bg-[#141110]/98 backdrop-blur-md px-4 sm:px-6 py-2.5 shadow-[0_-8px_24px_rgba(0,0,0,0.85)]">
         <div className="max-w-[1420px] mx-auto flex flex-col lg:flex-row items-stretch gap-2.5">
           {/* Lead Hero Slot */}
-          <section className="fantasy-panel rounded-lg px-3 py-2 w-full lg:w-[190px] shrink-0">
-            <h3 className="font-display text-[10px] font-extrabold tracking-[0.16em] text-[#f3cf88] text-center">
-              LEAD HERO SLOT
+          <section
+            className={`fantasy-panel rounded-lg px-3 py-2 w-full lg:w-[195px] shrink-0 ${
+              teamMode === 'enemy' ? 'border-rose-500/45' : ''
+            }`}
+          >
+            <h3
+              className={`font-display text-[10px] font-extrabold tracking-[0.16em] text-center ${
+                teamMode === 'enemy' ? 'text-rose-300' : 'text-[#f3cf88]'
+              }`}
+            >
+              {teamMode === 'enemy' ? 'ENEMY COMMANDER' : 'LEAD HERO SLOT'}
             </h3>
             {leadCard ? (
               <div
@@ -615,9 +1088,28 @@ export const BattleDeckBuilderView: React.FC<BattleDeckBuilderViewProps> = ({
           {/* Deck contents strip — card pictures at the bottom */}
           <section className="fantasy-panel rounded-lg px-3 py-2 flex-1 min-w-0">
             <div className="flex items-center justify-between gap-3 flex-wrap">
-              <h3 className="font-display text-[11px] font-extrabold tracking-[0.16em] text-[#f3cf88] tabular-nums">
-                DECK CARDS ({deckIds.length} / {MAX_BATTLE_DECK_SIZE})
-              </h3>
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <h3
+                  className={`font-display text-[11px] font-extrabold tracking-[0.16em] tabular-nums ${
+                    teamMode === 'enemy' ? 'text-rose-300' : 'text-[#f3cf88]'
+                  }`}
+                >
+                  {teamMode === 'enemy' ? 'ENEMY CARDS' : 'DECK CARDS'} ({deckIds.length} / {MAX_BATTLE_DECK_SIZE})
+                </h3>
+                {topElements.length > 0 && (
+                  <div className="hidden md:flex items-center gap-1">
+                    {topElements.map(([el, count]) => (
+                      <span
+                        key={el}
+                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#181310] border border-[#4a3723] text-[9px] text-[#d6c9b2]"
+                      >
+                        <ElementEmblem element={el} className="w-3 h-3" />
+                        {count}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
               <div className="flex items-center gap-3">
                 <div className="hidden sm:flex items-end gap-[3px] h-6" title="Total power curve" aria-hidden="true">
                   {manaCurve.map((n, i) => (

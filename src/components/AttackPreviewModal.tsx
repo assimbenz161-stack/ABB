@@ -4,6 +4,7 @@ import type { AttackArtId, CardData } from '../types/game';
 import { BattleCardTile } from './BattleCardTile';
 import { BattleVfxCanvas, type BattleVfxHandle } from './BattleVfxCanvas';
 import { attackArtSpec, computePreviewHitDamage } from '../game/attackVisuals';
+import { cardAttackSequenceSpec, resolveCardAttackPlayback } from '../game/attackSequences';
 import { BUNDLED_ART_URLS } from '../data/artRegistry';
 import { soundEngine } from '../audio/soundEngine';
 
@@ -34,6 +35,8 @@ export const AttackPreviewModal: React.FC<AttackPreviewModalProps> = ({
 
   const [enemyHp, setEnemyHp] = useState(defaultEnemy.health);
   const [isAttacking, setIsAttacking] = useState(false);
+  const [isSequencePlaying, setIsSequencePlaying] = useState(false);
+  const [seqReplayKey, setSeqReplayKey] = useState(1);
   const [isEnemyHit, setIsEnemyHit] = useState(false);
   const [arenaShake, setArenaShake] = useState(false);
 
@@ -46,6 +49,16 @@ export const AttackPreviewModal: React.FC<AttackPreviewModalProps> = ({
   const spec = useMemo(
     () => attackArtSpec(attackArtId, attackerCard.element),
     [attackArtId, attackerCard.element]
+  );
+
+  const attackPlayback = useMemo(
+    () => resolveCardAttackPlayback(attackerCard),
+    [attackerCard]
+  );
+  const attackSeqId = attackPlayback.sequenceId;
+  const attackSeqSpec = useMemo(
+    () => cardAttackSequenceSpec(attackSeqId),
+    [attackSeqId]
   );
 
   const previewDamage = useMemo(
@@ -62,6 +75,7 @@ export const AttackPreviewModal: React.FC<AttackPreviewModalProps> = ({
     clearTimers();
     setEnemyHp(defaultEnemy.health);
     setIsAttacking(false);
+    setIsSequencePlaying(false);
     setIsEnemyHit(false);
     setArenaShake(false);
 
@@ -87,21 +101,28 @@ export const AttackPreviewModal: React.FC<AttackPreviewModalProps> = ({
 
       soundEngine.playAbility(spec.vfxType, spec.isCrit);
       setIsAttacking(true);
-      schedule(() => setIsAttacking(false), 360);
+      schedule(() => setIsAttacking(false), attackPlayback.lungeDurationMs);
 
-      vfxRef.current.spawnShockwave(fromX, fromY, spec.beamColor);
-      vfxRef.current.triggerBeam({
-        fromX,
-        fromY,
-        toX,
-        toY,
-        beamColor: spec.beamColor,
-        beamSecondary: spec.beamSecondary,
-        vfxType: spec.vfxType,
-        damageText: `-${previewDamage}`,
-        isCrit: spec.isCrit,
-        spawnSkulls: spec.spawnSkulls,
-      });
+      if (attackPlayback.sequenceId !== 'none') {
+        setSeqReplayKey((k) => k + 1);
+        setIsSequencePlaying(true);
+        schedule(() => setIsSequencePlaying(false), attackPlayback.durationMs);
+        vfxRef.current.spawnShockwave(toX, toY, spec.beamColor);
+      } else {
+        vfxRef.current.spawnShockwave(fromX, fromY, spec.beamColor);
+        vfxRef.current.triggerBeam({
+          fromX,
+          fromY,
+          toX,
+          toY,
+          beamColor: spec.beamColor,
+          beamSecondary: spec.beamSecondary,
+          vfxType: spec.vfxType,
+          damageText: `-${previewDamage}`,
+          isCrit: spec.isCrit,
+          spawnSkulls: spec.spawnSkulls,
+        });
+      }
 
       const impactDelay = spec.vfxType === 'lightning' ? 90 : 280;
       schedule(() => {
@@ -114,19 +135,20 @@ export const AttackPreviewModal: React.FC<AttackPreviewModalProps> = ({
     };
 
     schedule(fireStrike, 220);
-  }, [clearTimers, defaultEnemy.health, previewDamage, spec]);
+  }, [clearTimers, defaultEnemy.health, previewDamage, spec, attackPlayback]);
 
-  // Play immediately on mount and loop gently every 2.5s so the battle scene keeps demonstrating the art
+  // Play immediately on mount and loop gently so the battle scene keeps demonstrating the art
   useEffect(() => {
     playAttackSequence();
+    const intervalMs = Math.max(2500, attackPlayback.durationMs + 1000);
     const interval = window.setInterval(() => {
       playAttackSequence();
-    }, 2500);
+    }, intervalMs);
     return () => {
       window.clearInterval(interval);
       clearTimers();
     };
-  }, [playAttackSequence, clearTimers]);
+  }, [playAttackSequence, clearTimers, attackPlayback.durationMs]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -160,6 +182,11 @@ export const AttackPreviewModal: React.FC<AttackPreviewModalProps> = ({
               {attackModeLabel && (
                 <span className="px-2 py-0.5 rounded bg-amber-400/15 border border-amber-400/40 font-display text-[10px] font-bold tracking-wider text-amber-200">
                   {attackModeLabel}
+                </span>
+              )}
+              {attackSeqSpec.id !== 'none' && (
+                <span className="px-2 py-0.5 rounded bg-orange-500/15 border border-orange-400/50 font-display text-[10px] font-bold tracking-wider text-orange-200">
+                  {attackSeqSpec.label}
                 </span>
               )}
             </div>
@@ -262,6 +289,8 @@ export const AttackPreviewModal: React.FC<AttackPreviewModalProps> = ({
                   currentHealth={attackerCard.health}
                   maxHealth={attackerCard.health}
                   animState={isAttacking ? 'lunge-up' : 'idle'}
+                  attackSequenceActive={isSequencePlaying && attackSeqSpec.id !== 'none'}
+                  attackSequenceReplayKey={seqReplayKey}
                   ariaLabel={`Attacking unit ${attackerCard.name}`}
                 />
               </div>

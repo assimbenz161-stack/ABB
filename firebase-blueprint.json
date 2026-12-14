@@ -1,0 +1,97 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated player profile root document that gates personal cloud save slots.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Authentication UID of the profile owner."
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 256,
+          "description": "Verified account email address (PII, owner-only access)."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Display name shown in the cloud save header."
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 512,
+          "description": "Optional profile avatar URL."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was first created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was last updated."
+        }
+      },
+      "required": ["uid", "displayName", "createdAt", "updatedAt"]
+    },
+    "CloudSaveSlot": {
+      "title": "CloudSaveSlot",
+      "description": "Per-domain cloud persistence document storing native maps and lists for Abyssal Legends.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Authentication UID."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["settings", "decks", "cards", "presets", "impacts", "archive"],
+          "description": "Save domain identifier matching the document slotId."
+        },
+        "schemaVersion": {
+          "type": "integer",
+          "description": "Schema revision number for forward-compatible hydration."
+        },
+        "payload": {
+          "type": "object",
+          "description": "Structured native Firestore map containing the domain state."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the save slot was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the save slot was last updated."
+        }
+      },
+      "required": ["uid", "category", "schemaVersion", "payload", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Private owner-only user profile document containing PII and anchoring cloud save slots."
+    },
+    "/users/{userId}/saveSlots/{slotId}": {
+      "schema": {
+        "$ref": "#/entities/CloudSaveSlot"
+      },
+      "description": "Private owner-only cloud save subcollection partitioned by domain (settings, decks, cards, presets, impacts, archive)."
+    }
+  }
+}

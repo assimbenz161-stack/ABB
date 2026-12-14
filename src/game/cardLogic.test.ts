@@ -1,31 +1,50 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  DEFAULT_OPTIONS_SECTIONS_OPEN,
   DEFAULT_SETTINGS,
   STORAGE_KEYS,
+  applyCharacterAbilityPresetToCard,
+  applyCrimsonhornLv5ExtractYExample,
   applyTurnStartStatusTicks,
+  cardHasAnyEffects,
   chooseEnemyAction,
   clampNumber,
   clampStatValue,
   computeEvolutionStatProgression,
   createCombatant,
+  deleteCharacterAbilityPreset,
   formatCombatAttackBanner,
   formatStatDisplay,
   formatWheelAbilityBanner,
+  getDefaultNextEvolutionCard,
+  getEvolutionPackCards,
   getExplainBannerText,
+  isEvolutionLockedTier,
+  loadCharacterAbilityPresets,
+  loadPersistedBattleDecks,
   loadPersistedCards,
   loadPersistedDeletedItems,
+  loadPersistedSettings,
+  resetAllCharactersAndApplyCrimsonhornExample,
   resolveBasicStrike,
   resolveSocketAbility,
   roundStat,
   sanitizeBattleDecksState,
+  sanitizeCharacterAbilityPresets,
+  sanitizeDeletedItems,
   sanitizeSettings,
+  saveNamedCharacterAbilityPreset,
+  savePersistedBattleDecks,
   savePersistedCards,
   savePersistedDeletedItems,
   savePersistedDeletedSeedIds,
+  savePersistedSettings,
   stepScrollWheelIndex,
+  stripEffectsFromCard,
   tickSocketCooldowns,
   toggleHeroInDeck,
+  upsertAutoSavedCharacterPreset,
   validateAndBuildCustomCard,
 } from './cardLogic';
 import { sanitizeTargetImpacts } from './targetImpactVisuals';
@@ -37,6 +56,8 @@ import {
   effectAuraForMode,
   effectDurationForMode,
   getCardWheelSlots,
+  getSlotRequiredTurns,
+  isWheelSlotUnlocked,
   stepNonEmptyWheelSlot,
 } from './effectVisuals';
 import { SUMMON_ART_OPTIONS, summonArtColors } from './summonVisuals';
@@ -55,6 +76,10 @@ import {
 import type { ForgePreset } from '../types/game';
 import { SEED_CARDS } from '../data/seedCards';
 import { BUNDLED_CARD_ART } from '../data/artRegistry';
+import {
+  extractWebpFrameSubchunks,
+  muxSingleWebpFramesToAnimatedWebp,
+} from './spriteSheetToGif';
 
 test('clampNumber clamps out-of-range stats cleanly', () => {
   assert.equal(clampNumber(150, 0, 100), 100);
@@ -522,12 +547,20 @@ test('cardWheelAura returns null for uncustomized abilities and renders Life Fou
   assert.equal(cardWheelDurationMs(customizedCard, 'draw', 1500), null);
 });
 
-test('all default SEED_CARDS start with zero effects and buildEffectTextFromSlots formats tweaked library assignments', () => {
+test('all default SEED_CARDS start with zero effects (except Terrabane Draw & LVL 1 Transform) and buildEffectTextFromSlots formats tweaked library assignments', () => {
   for (const card of SEED_CARDS) {
-    assert.equal(card.effectText, '');
+    if (card.id === 'card-terrabane-lvl1') {
+      assert.equal(card.effectText, 'Draw : 1 Card\nTransform : LVL 2 (Survive 2 Turns)');
+    } else if (card.id === 'card-terrabane-lvl2') {
+      assert.equal(card.effectText, 'Draw : 1 Card\nFury : +20% Attack Surge');
+    } else if (card.id.startsWith('card-terrabane-lvl')) {
+      assert.equal(card.effectText, 'Draw : 1 Card');
+    } else {
+      assert.equal(card.effectText, '');
+    }
     assert.equal(card.drawOnSummon, undefined);
   }
-  assert.equal(EFFECT_GALLERY_ITEMS.length, 14);
+  assert.equal(EFFECT_GALLERY_ITEMS.length, 15);
 
   const bareSlots = getCardWheelSlots({});
   assert.equal(buildEffectTextFromSlots(bareSlots), '');
@@ -2713,7 +2746,15 @@ test('5 Extract X characters (Tidemir, Zephyra, Gravehowl, Ironvow, Pyresoul) ha
       assert.equal(seed.element, kit.element);
       assert.equal(seed.cardStyle, kit.cardStyle);
       assert.equal(seed.typeShape, kit.typeShape);
-      assert.equal(seed.effectText, '');
+      if (seed.id === 'card-terrabane-lvl1') {
+        assert.equal(seed.effectText, 'Draw : 1 Card\nTransform : LVL 2 (Survive 2 Turns)');
+      } else if (seed.id === 'card-terrabane-lvl2') {
+        assert.equal(seed.effectText, 'Draw : 1 Card\nFury : +20% Attack Surge');
+      } else if (kit.prefix === 'card-terrabane-lvl') {
+        assert.equal(seed.effectText, 'Draw : 1 Card');
+      } else {
+        assert.equal(seed.effectText, '');
+      }
       assert.equal(Number.isInteger(seed.attack), true);
       assert.equal(Number.isInteger(seed.health), true);
       assert.equal(Number.isInteger(seed.power), true);
@@ -2727,6 +2768,554 @@ test('5 Extract X characters (Tidemir, Zephyra, Gravehowl, Ironvow, Pyresoul) ha
         assert.ok(seed.health > seeds[i - 1].health);
         assert.ok(seed.power > seeds[i - 1].power);
       }
+    }
+  }
+});
+
+test('resetAllCharactersAndApplyCrimsonhornExample clears all other cards and equips Crimsonhorn Lv5 Extract Y Fire/Burn showcase', () => {
+  const dirtyCards = SEED_CARDS.map((card) => ({
+    ...card,
+    effectText: 'Legacy Effect',
+    summonArt: 'void-storm' as const,
+    wheelShape: 'diamond' as const,
+  }));
+
+  const reset = resetAllCharactersAndApplyCrimsonhornExample(dirtyCards);
+  assert.equal(reset.length, SEED_CARDS.length);
+
+  const crimson = reset.find((c) => c.id === 'card-crimsonhorn-lvl5');
+  assert.ok(crimson, 'Crimsonhorn Lv5 must exist in seed deck');
+  assert.equal(crimson.wheelShape, 'octagon');
+  assert.equal(crimson.summonArt, 'crimson-forge');
+  assert.equal(crimson.attackArt, 'flame-slash');
+  assert.ok(crimson.effectSlots?.some((s) => s.enabled && s.effectId === 'burn' && s.value === 85));
+  assert.ok(crimson.effectText.includes('Burn'));
+  assert.equal(crimson.effectRuleMeta?.statusDurationTurns, 3);
+
+  const ignissa = reset.find((c) => c.id === 'card-ignissa-lvl6');
+  assert.ok(ignissa);
+  assert.equal(ignissa.effectText, '');
+  assert.equal(ignissa.effectSlots, undefined);
+  assert.equal(ignissa.summonArt, undefined);
+
+  const directExample = applyCrimsonhornLv5ExtractYExample(stripEffectsFromCard(ignissa));
+  assert.equal(directExample.summonArt, 'crimson-forge');
+});
+
+test('DEFAULT_SETTINGS and sanitizeSettings preserve valid scrollWheelShape options', () => {
+  assert.equal(DEFAULT_SETTINGS.scrollWheelShape, 'octagon');
+  assert.equal(sanitizeSettings({ scrollWheelShape: 'diamond' }).scrollWheelShape, 'diamond');
+  assert.equal(sanitizeSettings({ scrollWheelShape: 'shield' }).scrollWheelShape, 'shield');
+  assert.equal(sanitizeSettings({ scrollWheelShape: 'invalid-shape' }).scrollWheelShape, 'octagon');
+});
+
+test('DEFAULT_SETTINGS and sanitizeSettings correctly handle heroesNeverDie and heroesNeverDieScope', () => {
+  assert.equal(DEFAULT_SETTINGS.heroesNeverDie, false);
+  assert.equal(DEFAULT_SETTINGS.heroesNeverDieScope, 'player');
+
+  const sanitizedTrue = sanitizeSettings({
+    heroesNeverDie: true,
+    heroesNeverDieScope: 'both',
+  });
+  assert.equal(sanitizedTrue.heroesNeverDie, true);
+  assert.equal(sanitizedTrue.heroesNeverDieScope, 'both');
+
+  const sanitizedFallback = sanitizeSettings({
+    heroesNeverDie: false,
+    heroesNeverDieScope: 'invalid' as any,
+  });
+  assert.equal(sanitizedFallback.heroesNeverDie, false);
+  assert.equal(sanitizedFallback.heroesNeverDieScope, 'player');
+});
+
+test('cardHasAnyEffects detects active effects and stripEffectsFromCard clears them while preserving Terrabane attackSequence', () => {
+  const terrabane = SEED_CARDS.find((c) => c.id === 'card-terrabane-lvl1')!;
+  const crimson = applyCrimsonhornLv5ExtractYExample(
+    SEED_CARDS.find((c) => c.id === 'card-crimsonhorn-lvl5')!
+  );
+  assert.equal(cardHasAnyEffects(crimson), true);
+  assert.equal(cardHasAnyEffects(terrabane), true);
+
+  const terrabaneWithEffect = {
+    ...terrabane,
+    summonArt: 'crimson-forge' as const,
+    effectText: 'Custom volcanic effect',
+  };
+  assert.equal(cardHasAnyEffects(terrabaneWithEffect), true);
+  const stripped = stripEffectsFromCard(terrabaneWithEffect);
+  assert.equal(cardHasAnyEffects(stripped), false);
+  assert.equal(stripped.attackSequence, 'terrabane-hammer-strike');
+  assert.equal(stripped.abilitySequence, 'terrabane-ability-draw');
+});
+
+test('sanitizeDeletedItems validates archived deleted effect entries alongside cards and forge presets', () => {
+  const result = sanitizeDeletedItems([
+    {
+      id: 'del-eff-1',
+      deletedAt: 1700000000000,
+      kind: 'effect',
+      title: 'All Card & Battlefield Effects',
+      summary: 'Removed effects from 1 card.',
+      scope: 'all-effects',
+      cardSnapshots: [SEED_CARDS[0]],
+    },
+    {
+      id: 'bad-eff',
+      deletedAt: 1700000000000,
+      kind: 'effect',
+      title: 'Invalid scope',
+      summary: 'Missing valid scope',
+      scope: 'unknown-scope',
+    },
+  ]);
+
+  assert.equal(result.length, 1);
+  assert.equal(result[0].kind, 'effect');
+  if (result[0].kind === 'effect') {
+    assert.equal(result[0].scope, 'all-effects');
+    assert.equal(result[0].cardSnapshots?.length, 1);
+  }
+});
+
+test('Evolution Pack rules: LVL 1 unlocks LVL 1..6 pack, LVL 2-6 are blocked from standalone decks', () => {
+  const terrabaneLv1 = SEED_CARDS.find((c) => c.id === 'card-terrabane-lvl1')!;
+  const terrabaneLv2 = SEED_CARDS.find((c) => c.id === 'card-terrabane-lvl2')!;
+  const terrabaneLv6 = SEED_CARDS.find((c) => c.id === 'card-terrabane-lvl6')!;
+
+  assert.equal(isEvolutionLockedTier(terrabaneLv1), false);
+  assert.equal(isEvolutionLockedTier(terrabaneLv2), true);
+  assert.equal(isEvolutionLockedTier(terrabaneLv6), true);
+
+  const pack = getEvolutionPackCards(terrabaneLv1, SEED_CARDS);
+  assert.equal(pack.length, 6);
+  assert.deepEqual(
+    pack.map((c) => c.id),
+    [
+      'card-terrabane-lvl1',
+      'card-terrabane-lvl2',
+      'card-terrabane-lvl3',
+      'card-terrabane-lvl4',
+      'card-terrabane-lvl5',
+      'card-terrabane-lvl6',
+    ]
+  );
+  assert.equal(getDefaultNextEvolutionCard(terrabaneLv1, SEED_CARDS)?.id, 'card-terrabane-lvl2');
+
+  const sanitized = sanitizeBattleDecksState(
+    {
+      activeDeckId: 'deck-1',
+      decks: [
+        {
+          id: 'deck-1',
+          name: 'Test Deck',
+          leadHeroId: 'card-terrabane-lvl2',
+          cardIds: ['card-terrabane-lvl1', 'card-terrabane-lvl2', 'card-terrabane-lvl4'],
+        },
+      ],
+    },
+    SEED_CARDS
+  );
+  assert.ok(sanitized);
+  assert.equal(sanitized.decks[0].cardIds.includes('card-terrabane-lvl1'), true);
+  assert.equal(sanitized.decks[0].cardIds.includes('card-terrabane-lvl2'), false);
+  assert.equal(sanitized.decks[0].cardIds.includes('card-terrabane-lvl4'), false);
+  assert.notEqual(sanitized.decks[0].leadHeroId, 'card-terrabane-lvl2');
+
+  const t1Slots = getCardWheelSlots(terrabaneLv1);
+  assert.equal(t1Slots[2].effectId, 'transform');
+  assert.equal(getSlotRequiredTurns(t1Slots[2]), 2);
+  assert.equal(isWheelSlotUnlocked(t1Slots[2], 0), false);
+  assert.equal(isWheelSlotUnlocked(t1Slots[2], 1), false);
+  assert.equal(isWheelSlotUnlocked(t1Slots[2], 2), true);
+  assert.equal(stepNonEmptyWheelSlot(t1Slots, 1, 1, 1), 0); // skips locked slot 3 on turn 2
+  assert.equal(stepNonEmptyWheelSlot(t1Slots, 1, 1, 2), 2); // reaches unlocked slot 3 on turn 3
+});
+
+test('Terrabane LVL 1 preserves Slot 1 Strike, Slot 2 Draw 1 Card, and Slot 3 Transform while stripping legacy template fields', () => {
+  const terrabaneLv1 = SEED_CARDS.find((c) => c.id === 'card-terrabane-lvl1')!;
+  const slots = getCardWheelSlots(terrabaneLv1);
+  assert.equal(slots[0].effectId, 'strike');
+  assert.equal(slots[1].effectId, 'draw');
+  assert.equal(slots[1].value, 1);
+  assert.equal(slots[2].effectId, 'transform');
+  assert.equal(slots[2].targetCardId, 'card-terrabane-lvl2');
+  assert.equal(slots[2].requiredTurns, 2);
+
+  // Mock localStorage to verify loadPersistedCards restores missing Draw/Transform and strips legacy templates
+  const store = new Map<string, string>();
+  const prevStorage = (globalThis as { localStorage?: unknown }).localStorage;
+  (globalThis as { localStorage: Storage }).localStorage = {
+    get length() {
+      return store.size;
+    },
+    clear() {
+      store.clear();
+    },
+    getItem(k: string) {
+      return store.get(k) ?? null;
+    },
+    key(i: number) {
+      return Array.from(store.keys())[i] ?? null;
+    },
+    removeItem(k: string) {
+      store.delete(k);
+    },
+    setItem(k: string, v: string) {
+      store.set(k, v);
+    },
+  };
+
+  try {
+    const staleTerrabane = {
+      ...terrabaneLv1,
+      effectTrigger: 'legacy-beam',
+      effectArtByWheel: { draw: 'life-fountain' },
+      effectArtByMode: { ability: 'ember-spark' },
+      effectSlots: [
+        { slotNumber: 1, effectId: 'strike', enabled: true, durationMs: 1500 },
+        { slotNumber: 2, effectId: null, enabled: false, durationMs: 1500 },
+        { slotNumber: 3, effectId: null, enabled: false, durationMs: 1500 },
+        { slotNumber: 4, effectId: null, enabled: false, durationMs: 1500 },
+        { slotNumber: 5, effectId: null, enabled: false, durationMs: 1500 },
+      ],
+    };
+    savePersistedCards([staleTerrabane as unknown as typeof terrabaneLv1]);
+    const loaded = loadPersistedCards();
+    const migrated = loaded.find((c) => c.id === 'card-terrabane-lvl1')!;
+    assert.ok(migrated);
+    assert.equal(migrated.effectTrigger, undefined);
+    assert.equal(migrated.effectArtByWheel, undefined);
+    assert.equal(migrated.effectArtByMode, undefined);
+    const migratedSlots = getCardWheelSlots(migrated);
+    assert.equal(migratedSlots[1].effectId, 'draw');
+    assert.equal(migratedSlots[1].value, 1);
+    assert.equal(migratedSlots[2].effectId, 'transform');
+    assert.equal(migratedSlots[2].requiredTurns, 2);
+
+    const lv2Seed = SEED_CARDS.find((c) => c.id === 'card-terrabane-lvl2')!;
+    const lv2Slots = getCardWheelSlots(lv2Seed);
+    assert.equal(lv2Slots[2].effectId, 'fury');
+    assert.equal(lv2Slots[2].value, 20);
+    assert.equal(lv2Slots[2].enabled, true);
+  } finally {
+    if (prevStorage === undefined) {
+      delete (globalThis as { localStorage?: unknown }).localStorage;
+    } else {
+      (globalThis as { localStorage: unknown }).localStorage = prevStorage;
+    }
+  }
+});
+
+test('muxSingleWebpFramesToAnimatedWebp packs VP8L alpha frames into valid RIFF VP8X/ANIM/ANMF container', () => {
+  const makeMinimalSingleWebp = (fourcc: 'VP8L' | 'VP8 ', payloadBytes: number[]): Uint8Array => {
+    const paddedLen = payloadBytes.length + (payloadBytes.length & 1);
+    const totalRiffPayload = 4 + 8 + paddedLen;
+    const buf = new Uint8Array(8 + totalRiffPayload);
+    buf.set([0x52, 0x49, 0x46, 0x46], 0); // RIFF
+    buf[4] = totalRiffPayload & 0xff;
+    buf[5] = (totalRiffPayload >> 8) & 0xff;
+    buf[6] = (totalRiffPayload >> 16) & 0xff;
+    buf[7] = (totalRiffPayload >> 24) & 0xff;
+    buf.set([0x57, 0x45, 0x42, 0x50], 8); // WEBP
+    for (let i = 0; i < 4; i++) buf[12 + i] = fourcc.charCodeAt(i);
+    buf[16] = payloadBytes.length & 0xff;
+    buf[17] = (payloadBytes.length >> 8) & 0xff;
+    buf[18] = (payloadBytes.length >> 16) & 0xff;
+    buf[19] = (payloadBytes.length >> 24) & 0xff;
+    buf.set(payloadBytes, 20);
+    return buf;
+  };
+
+  const frame1 = makeMinimalSingleWebp('VP8L', [0x2f, 0x00, 0x00, 0x00, 0x10]);
+  const frame2 = makeMinimalSingleWebp('VP8L', [0x2f, 0x00, 0x00, 0x00, 0x20, 0x30]);
+
+  const extracted1 = extractWebpFrameSubchunks(frame1);
+  assert.equal(extracted1.chunks.length, 1);
+  assert.equal(extracted1.hasAlpha, true);
+
+  const animated = muxSingleWebpFramesToAnimatedWebp({
+    width: 64,
+    height: 64,
+    frameWebpPayloads: [frame1, frame2],
+    frameDurationMs: 50,
+    loopCount: 0,
+  });
+
+  assert.ok(animated);
+  assert.equal(String.fromCharCode(...animated.subarray(0, 4)), 'RIFF');
+  assert.equal(String.fromCharCode(...animated.subarray(8, 12)), 'WEBP');
+  assert.equal(String.fromCharCode(...animated.subarray(12, 16)), 'VP8X');
+  assert.equal(animated[20], 0x12); // Alpha (0x10) | Animation (0x02)
+  assert.equal(String.fromCharCode(...animated.subarray(30, 34)), 'ANIM');
+  assert.equal(String.fromCharCode(...animated.subarray(44, 48)), 'ANMF');
+});
+
+test('DEFAULT_OPTIONS_SECTIONS_OPEN expands every options panel by default and migrates previously collapsed panels', () => {
+  for (const key of [
+    'cloud-sync',
+    'sound',
+    'hand-card-hover',
+    'battle-field-sizes',
+    'card-preview-timing',
+    'fade-options',
+    'speed-draw-card',
+    'ai-control-speed',
+    'battle-start-intro',
+    'summon-grow',
+    'explain-banner',
+    'scroll-wheel',
+    'testing',
+    'admin',
+    'store-all-data',
+  ]) {
+    assert.equal(DEFAULT_OPTIONS_SECTIONS_OPEN[key], true, `Expected ${key} default open`);
+  }
+
+  const prevStorage = (globalThis as { localStorage?: unknown }).localStorage;
+  const mem = new Map<string, string>();
+  (globalThis as { localStorage: Storage }).localStorage = {
+    get length() {
+      return mem.size;
+    },
+    clear() {
+      mem.clear();
+    },
+    getItem(k: string) {
+      return mem.has(k) ? mem.get(k)! : null;
+    },
+    key(i: number) {
+      return Array.from(mem.keys())[i] ?? null;
+    },
+    removeItem(k: string) {
+      mem.delete(k);
+    },
+    setItem(k: string, v: string) {
+      mem.set(k, String(v));
+    },
+  };
+
+  try {
+    // Simulate legacy saved settings where options were collapsed and V2 flag is absent
+    savePersistedSettings({
+      ...DEFAULT_SETTINGS,
+      optionsSectionsOpen: {
+        sound: false,
+        'fade-options': false,
+        'speed-draw-card': false,
+        'ai-control-speed': false,
+      },
+    });
+    const migrated = loadPersistedSettings();
+    assert.equal(migrated.optionsSectionsOpen.sound, true);
+    assert.equal(migrated.optionsSectionsOpen['fade-options'], true);
+    assert.equal(migrated.optionsSectionsOpen['cloud-sync'], true);
+    assert.equal(mem.get(STORAGE_KEYS.OPTIONS_SECTIONS_OPEN_V2), '1');
+
+    // Subsequent user collapse stays respected after V2 migration
+    savePersistedSettings({
+      ...migrated,
+      optionsSectionsOpen: {
+        ...migrated.optionsSectionsOpen,
+        'fade-options': false,
+      },
+    });
+    const afterUserCollapse = loadPersistedSettings();
+    assert.equal(afterUserCollapse.optionsSectionsOpen['fade-options'], false);
+  } finally {
+    if (prevStorage === undefined) {
+      delete (globalThis as { localStorage?: unknown }).localStorage;
+    } else {
+      (globalThis as { localStorage: unknown }).localStorage = prevStorage;
+    }
+  }
+});
+
+test('sanitizeBattleDecksState and loadPersistedBattleDecks persist enemyDecks while stripping locked LVL 2-6 tiers', () => {
+  const prevStorage = (globalThis as { localStorage?: unknown }).localStorage;
+  const mem = new Map<string, string>();
+  (globalThis as { localStorage: Storage }).localStorage = {
+    get length() {
+      return mem.size;
+    },
+    clear() {
+      mem.clear();
+    },
+    getItem(k: string) {
+      return mem.has(k) ? mem.get(k)! : null;
+    },
+    key(i: number) {
+      return Array.from(mem.keys())[i] ?? null;
+    },
+    removeItem(k: string) {
+      mem.delete(k);
+    },
+    setItem(k: string, v: string) {
+      mem.set(k, String(v));
+    },
+  };
+
+  try {
+    const initial = loadPersistedBattleDecks(SEED_CARDS, 'card-terrabane-lvl1');
+    assert.ok(initial.enemyDecks && initial.enemyDecks.length >= 1);
+    assert.equal(initial.enemyEquippedIndex, 0);
+
+    const sanitized = sanitizeBattleDecksState(
+      {
+        decks: [{ name: 'PLAYER ONE', leadHeroId: 'card-terrabane-lvl1', cardIds: ['card-shadow-fiend'] }],
+        equippedIndex: 0,
+        enemyDecks: [
+          {
+            name: 'CUSTOM BOSS SQUAD',
+            leadHeroId: 'card-malakor-lvl4',
+            cardIds: ['card-abyssal-titan', 'card-terrabane-lvl3', 'card-ember-drake'],
+          },
+        ],
+        enemyEquippedIndex: 0,
+      },
+      SEED_CARDS
+    );
+    assert.ok(sanitized);
+    assert.ok(sanitized.enemyDecks && sanitized.enemyDecks.length === 1);
+    assert.equal(sanitized.enemyDecks![0].name, 'CUSTOM BOSS SQUAD');
+    // Standalone LVL 4 hero demotes to LVL 1; LVL 3 deck card is stripped
+    assert.equal(sanitized.enemyDecks![0].leadHeroId, 'card-malakor-lvl1');
+    assert.deepEqual(sanitized.enemyDecks![0].cardIds, ['card-abyssal-titan', 'card-ember-drake']);
+
+    savePersistedBattleDecks(sanitized);
+    const reloaded = loadPersistedBattleDecks(SEED_CARDS);
+    assert.equal(reloaded.enemyDecks?.[0]?.name, 'CUSTOM BOSS SQUAD');
+    assert.equal(reloaded.enemyDecks?.[0]?.leadHeroId, 'card-malakor-lvl1');
+  } finally {
+    if (prevStorage === undefined) {
+      delete (globalThis as { localStorage?: unknown }).localStorage;
+    } else {
+      (globalThis as { localStorage: unknown }).localStorage = prevStorage;
+    }
+  }
+});
+
+test('CharacterAbilityPreset auto-save, named save, apply, sanitize, built-in protection, and TERRABANE_POWERS_SYNC_V2 restoration', () => {
+  const prevStorage = (globalThis as { localStorage?: unknown }).localStorage;
+  const mem = new Map<string, string>();
+  (globalThis as { localStorage: Storage }).localStorage = {
+    get length() {
+      return mem.size;
+    },
+    clear() {
+      mem.clear();
+    },
+    getItem(k: string) {
+      return mem.has(k) ? mem.get(k)! : null;
+    },
+    key(i: number) {
+      return Array.from(mem.keys())[i] ?? null;
+    },
+    removeItem(k: string) {
+      mem.delete(k);
+    },
+    setItem(k: string, v: string) {
+      mem.set(k, String(v));
+    },
+  };
+
+  try {
+    // 1. Built-in presets always include Terrabane LVL 1 (Draw + Transform) & LVL 2 (Draw + Fury 20%)
+    const initialPresets = loadCharacterAbilityPresets();
+    const tb1Builtin = initialPresets.find((p) => p.id === 'preset-builtin-terrabane-lvl1');
+    const tb2Builtin = initialPresets.find((p) => p.id === 'preset-builtin-terrabane-lvl2');
+    assert.ok(tb1Builtin?.isBuiltIn);
+    assert.equal(tb1Builtin?.effectSlots[1]?.effectId, 'draw');
+    assert.equal(tb1Builtin?.effectSlots[2]?.effectId, 'transform');
+    assert.equal(tb1Builtin?.effectSlots[2]?.targetCardId, 'card-terrabane-lvl2');
+    assert.ok(tb2Builtin?.isBuiltIn);
+    assert.equal(tb2Builtin?.effectSlots[1]?.effectId, 'draw');
+    assert.equal(tb2Builtin?.effectSlots[2]?.effectId, 'fury');
+    assert.equal(tb2Builtin?.effectSlots[2]?.value, 20);
+
+    // Deleting a built-in preset is a safe no-op
+    const afterAttemptBuiltInDelete = deleteCharacterAbilityPreset('preset-builtin-terrabane-lvl1');
+    assert.ok(afterAttemptBuiltInDelete.some((p) => p.id === 'preset-builtin-terrabane-lvl1'));
+
+    // 2. Auto-save & Named save round-trip + apply to another card
+    const terrabaneLv2 = SEED_CARDS.find((c) => c.id === 'card-terrabane-lvl2')!;
+    const customizedLv2 = {
+      ...terrabaneLv2,
+      effectSlots: getCardWheelSlots(terrabaneLv2).map((s) =>
+        s.slotNumber === 3 ? { ...s, value: 45 } : s
+      ),
+    };
+    const afterAuto = upsertAutoSavedCharacterPreset(customizedLv2);
+    const autoSaved = afterAuto.find((p) => p.id === `preset-auto-${terrabaneLv2.id}`);
+    assert.ok(autoSaved);
+    assert.equal(autoSaved?.isAutoSaved, true);
+    assert.equal(autoSaved?.effectSlots[2]?.value, 45);
+
+    const afterNamed = saveNamedCharacterAbilityPreset('Terrabane Surge 45', customizedLv2);
+    const named = afterNamed.find((p) => p.name === 'Terrabane Surge 45');
+    assert.ok(named);
+    assert.equal(named?.isAutoSaved, false);
+
+    const targetCard = SEED_CARDS.find((c) => c.id === 'card-shadow-fiend')!;
+    const applied = applyCharacterAbilityPresetToCard(targetCard, named!);
+    assert.equal(getCardWheelSlots(applied)[2]?.effectId, 'fury');
+    assert.equal(getCardWheelSlots(applied)[2]?.value, 45);
+    assert.match(applied.effectText, /Fury/);
+
+    // Delete user preset works cleanly
+    const afterDeleteNamed = deleteCharacterAbilityPreset(named!.id);
+    assert.equal(afterDeleteNamed.some((p) => p.id === named!.id), false);
+
+    // 3. sanitizeCharacterAbilityPresets strips forged built-in or malformed items
+    const sanitized = sanitizeCharacterAbilityPresets([
+      null,
+      { id: '', name: 'bad', cardId: 'x', effectSlots: [] },
+      { ...tb1Builtin, isBuiltIn: true },
+      named,
+    ]);
+    assert.equal(sanitized.length, 1);
+    assert.equal(sanitized[0]?.name, 'Terrabane Surge 45');
+
+    // 4. TERRABANE_POWERS_SYNC_V2 safeguards Terrabane LVL 1 & LVL 2 empty slots in loadPersistedCards
+    const strippedLv1 = {
+      ...SEED_CARDS.find((c) => c.id === 'card-terrabane-lvl1')!,
+      effectSlots: [
+        { slotNumber: 1 as const, effectId: 'strike' as const, enabled: true, durationMs: 1500 },
+        { slotNumber: 2 as const, effectId: null, enabled: false, durationMs: 1500 },
+        { slotNumber: 3 as const, effectId: null, enabled: false, durationMs: 1500 },
+        { slotNumber: 4 as const, effectId: null, enabled: false, durationMs: 1500 },
+        { slotNumber: 5 as const, effectId: null, enabled: false, durationMs: 1500 },
+      ],
+      abilitySequence: undefined,
+    };
+    const strippedLv2 = {
+      ...terrabaneLv2,
+      effectSlots: [
+        { slotNumber: 1 as const, effectId: 'strike' as const, enabled: true, durationMs: 1500 },
+        { slotNumber: 2 as const, effectId: null, enabled: false, durationMs: 1500 },
+        { slotNumber: 3 as const, effectId: null, enabled: false, durationMs: 1500 },
+        { slotNumber: 4 as const, effectId: null, enabled: false, durationMs: 1500 },
+        { slotNumber: 5 as const, effectId: null, enabled: false, durationMs: 1500 },
+      ],
+      abilitySequence: undefined,
+    };
+    mem.delete(STORAGE_KEYS.TERRABANE_POWERS_SYNC_V2);
+    savePersistedCards([strippedLv1, strippedLv2]);
+    const syncedCards = loadPersistedCards();
+    const syncedLv1 = syncedCards.find((c) => c.id === 'card-terrabane-lvl1')!;
+    const syncedLv2 = syncedCards.find((c) => c.id === 'card-terrabane-lvl2')!;
+    assert.equal(getCardWheelSlots(syncedLv1)[1]?.effectId, 'draw');
+    assert.equal(getCardWheelSlots(syncedLv1)[2]?.effectId, 'transform');
+    assert.equal(getCardWheelSlots(syncedLv1)[2]?.targetCardId, 'card-terrabane-lvl2');
+    assert.equal(syncedLv1.abilitySequence, 'terrabane-ability-draw');
+    assert.equal(getCardWheelSlots(syncedLv2)[1]?.effectId, 'draw');
+    assert.equal(getCardWheelSlots(syncedLv2)[2]?.effectId, 'fury');
+    assert.equal(getCardWheelSlots(syncedLv2)[2]?.value, 20);
+    assert.equal(mem.get(STORAGE_KEYS.TERRABANE_POWERS_SYNC_V2), '1');
+  } finally {
+    if (prevStorage === undefined) {
+      delete (globalThis as { localStorage?: unknown }).localStorage;
+    } else {
+      (globalThis as { localStorage: unknown }).localStorage = prevStorage;
     }
   }
 });

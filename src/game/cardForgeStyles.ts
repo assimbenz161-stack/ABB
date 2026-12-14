@@ -6728,32 +6728,32 @@ export const CREST_BUTTON_OPTIONS: CrestButtonSpec[] = [
     description: 'Sovereign celestial orrery crown blazing with star lightning',
   },
   {
-    id: 'malc-l1-gem',
+    id: 'mala-l1-gem',
     label: 'MALA L1: MAGMA GEM',
     description: 'Scorched obsidian bezel framing a glowing ember stone',
   },
   {
-    id: 'malc-l2-hex',
+    id: 'mala-l2-hex',
     label: 'MALA L2: CALDERA HEX',
     description: 'Six-sided volcanic iron plate cracked with molten lava',
   },
   {
-    id: 'malc-l3-maul',
+    id: 'mala-l3-maul',
     label: 'MALA L3: TWIN MAULS',
     description: 'Crossed abyssal war-mauls flanking a blazing ruby core',
   },
   {
-    id: 'malc-l4-wings',
+    id: 'mala-l4-wings',
     label: 'MALA L4: INFERNO WINGS',
     description: 'Horned volcanic wings cradling an incandescent magma ruby',
   },
   {
-    id: 'malc-l5-shield',
+    id: 'mala-l5-shield',
     label: 'MALA L5: HELLGATE SHIELD',
     description: 'Abyssal juggernaut shield forged from molten obsidian',
   },
   {
-    id: 'malc-l6-crown',
+    id: 'mala-l6-crown',
     label: 'MALA L6: OVERLORD CROWN',
     description: 'Horned caldera demon crown blazing with hellgate starfire',
   },

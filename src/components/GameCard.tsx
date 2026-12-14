@@ -19,6 +19,12 @@ import {
 } from '../game/cardForgeStyles';
 import { CardFrameOrnament } from './CardFrameOrnament';
 import { formatStatDisplay } from '../game/cardLogic';
+import { useCardDisplaySettings } from './CardDisplaySettingsContext';
+import {
+  isRarityEffectButtonDisabled,
+  shouldShowCardSubtitle,
+  type CardSubtitleContext,
+} from '../game/displaySettings';
 
 export type SocketLayoutMode = 'none' | 'bottom' | 'left' | 'right';
 
@@ -42,6 +48,11 @@ interface GameCardProps {
   cardRef?: React.Ref<HTMLDivElement>;
   effectOpen?: boolean;
   onToggleEffect?: () => void;
+  /**
+   * Hand/field origin for the subtitle display option (Options → Disable subtitle).
+   * 'preview' (default) hides the subtitle only when disabled in both hand and field.
+   */
+  subtitleContext?: CardSubtitleContext;
   compact?: boolean;
   animState?: 'idle' | 'hit' | 'lunge-right' | 'lunge-left';
   entranceKey?: string | number;
@@ -96,6 +107,7 @@ export const GameCard: React.FC<GameCardProps> = ({
   cardRef,
   effectOpen: controlledEffectOpen,
   onToggleEffect,
+  subtitleContext = 'preview',
   compact = false,
   animState = 'idle',
   entranceKey,
@@ -110,10 +122,16 @@ export const GameCard: React.FC<GameCardProps> = ({
   const [internalEffectOpen, setInternalEffectOpen] = useState(false);
   const [tilt, setTilt] = useState({ rx: 0, ry: 0, sx: 50, sy: 50, active: false });
 
+  const displaySettings = useCardDisplaySettings();
+  const rarityEffectDisabled = isRarityEffectButtonDisabled(displaySettings);
+  const showSubtitle = shouldShowCardSubtitle(displaySettings, subtitleContext);
+
   const isEffectOpen =
-    controlledEffectOpen !== undefined ? controlledEffectOpen : internalEffectOpen;
+    (controlledEffectOpen !== undefined ? controlledEffectOpen : internalEffectOpen) &&
+    !rarityEffectDisabled;
 
   const handleToggleEffect = () => {
+    if (rarityEffectDisabled) return;
     soundEngine.playCardOverlay();
     if (onToggleEffect) {
       onToggleEffect();
@@ -555,12 +573,14 @@ export const GameCard: React.FC<GameCardProps> = ({
                     >
                       {card.name}
                     </div>
-                    <div
-                      className="text-[8px] font-semibold tracking-[0.12em] truncate leading-tight mt-0.5"
-                      style={{ color: card.classificationColor || styleSpec.sublineColor }}
-                    >
-                      {subtitleLine}
-                    </div>
+                    {showSubtitle && (
+                      <div
+                        className="text-[8px] font-semibold tracking-[0.12em] truncate leading-tight mt-0.5"
+                        style={{ color: card.classificationColor || styleSpec.sublineColor }}
+                      >
+                        {subtitleLine}
+                      </div>
+                    )}
                   </div>
                 </div>
               ) : (
@@ -579,12 +599,14 @@ export const GameCard: React.FC<GameCardProps> = ({
                     >
                       {card.name}
                     </div>
-                    <div
-                      className="text-[9.5px] font-semibold tracking-wider truncate leading-tight mt-0.5"
-                      style={{ color: card.classificationColor || styleSpec.sublineColor }}
-                    >
-                      {subtitleLine}
-                    </div>
+                    {showSubtitle && (
+                      <div
+                        className="text-[9.5px] font-semibold tracking-wider truncate leading-tight mt-0.5"
+                        style={{ color: card.classificationColor || styleSpec.sublineColor }}
+                      >
+                        {subtitleLine}
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
@@ -625,20 +647,20 @@ export const GameCard: React.FC<GameCardProps> = ({
                 />
               )}
 
-              {/* Persistent Rising Burn Embers Overlay */}
+              {/* Persistent Rising Burn Ember Wisps */}
               {statuses && statuses.burn > 0 && (
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 bottom-0 h-20 overflow-hidden z-10"
+                  className="pointer-events-none absolute inset-x-0 bottom-2 h-16 overflow-hidden z-10"
                   style={{
                     background:
-                      'linear-gradient(to top, rgba(234,88,12,0.28) 0%, transparent 100%)',
+                      'linear-gradient(to top, rgba(234,88,12,0.22) 0%, transparent 100%)',
                   }}
                 >
                   {[18, 42, 68, 86].map((leftPct, i) => (
                     <span
                       key={leftPct}
-                      className="animate-ember-rise absolute bottom-1 w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_8px_#fb923c]"
+                      className="animate-ember-rise absolute bottom-1 w-[2px] h-3 opacity-75 bg-gradient-to-t from-orange-500 via-amber-300 to-transparent"
                       style={{
                         left: `${leftPct}%`,
                         animationDelay: `${i * 0.38}s`,
@@ -781,10 +803,11 @@ export const GameCard: React.FC<GameCardProps> = ({
                   {hasCustomCrestButton && card.crestButton ? (
                     <button
                       type="button"
+                      disabled={rarityEffectDisabled}
                       onClick={handleToggleEffect}
                       aria-expanded={isEffectOpen}
                       aria-label={`Toggle ${card.name} ${card.rarity} effect overlay`}
-                      title="Click to toggle Card Effect Overlay"
+                      title={rarityEffectDisabled ? 'Effect button disabled in Options (search: rarity)' : 'Click to toggle Card Effect Overlay'}
                       className="justify-self-center group relative z-10 inline-flex items-center justify-center p-0.5 cursor-pointer transition-transform duration-150 hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 shrink-0"
                     >
                       <CrestButtonEmblem
@@ -796,10 +819,11 @@ export const GameCard: React.FC<GameCardProps> = ({
                   ) : (
                     <button
                       type="button"
+                      disabled={rarityEffectDisabled}
                       onClick={handleToggleEffect}
                       aria-expanded={isEffectOpen}
                       aria-label={`Toggle ${card.name} ${card.rarity} effect overlay`}
-                      title="Click to toggle Card Effect Overlay"
+                      title={rarityEffectDisabled ? 'Effect button disabled in Options (search: rarity)' : 'Click to toggle Card Effect Overlay'}
                       className="justify-self-center group relative z-10 inline-flex items-center justify-center transition-all duration-150 cursor-pointer hover:scale-[1.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 shrink-0"
                       style={{
                         clipPath: styleSpec.crestClipPath,
@@ -907,7 +931,7 @@ export const GameCard: React.FC<GameCardProps> = ({
                   </div>
                 </div>
 
-                {card.subtitle && (
+                {card.subtitle && showSubtitle && (
                   <div
                     className="px-2.5 py-1 border-t text-center truncate text-[10px] italic tracking-wide shrink-0"
                     style={{
@@ -988,10 +1012,11 @@ export const GameCard: React.FC<GameCardProps> = ({
                   {hasCustomCrestButton && card.crestButton ? (
                     <button
                       type="button"
+                      disabled={rarityEffectDisabled}
                       onClick={handleToggleEffect}
                       aria-expanded={isEffectOpen}
                       aria-label={`Toggle ${card.name} ${card.rarity} effect overlay`}
-                      title="Click to toggle Card Effect Overlay"
+                      title={rarityEffectDisabled ? 'Effect button disabled in Options (search: rarity)' : 'Click to toggle Card Effect Overlay'}
                       className="justify-self-center group relative z-10 inline-flex items-center justify-center p-0.5 cursor-pointer transition-transform duration-150 hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 shrink-0"
                     >
                       <CrestButtonEmblem
@@ -1003,10 +1028,11 @@ export const GameCard: React.FC<GameCardProps> = ({
                   ) : (
                     <button
                       type="button"
+                      disabled={rarityEffectDisabled}
                       onClick={handleToggleEffect}
                       aria-expanded={isEffectOpen}
                       aria-label={`Toggle ${card.name} ${card.rarity} effect overlay`}
-                      title="Click to toggle Card Effect Overlay"
+                      title={rarityEffectDisabled ? 'Effect button disabled in Options (search: rarity)' : 'Click to toggle Card Effect Overlay'}
                       className="justify-self-center group relative z-10 flex flex-col items-center justify-center px-1.5 sm:px-2 py-0.5 rounded-md border hover:scale-[1.05] transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 shrink-0"
                       style={{
                         borderColor: rarityTheme.border,
@@ -1097,7 +1123,7 @@ export const GameCard: React.FC<GameCardProps> = ({
                   </div>
                 </div>
 
-                {card.subtitle && (
+                {card.subtitle && showSubtitle && (
                   <div
                     className="px-2.5 py-1 border-t text-center truncate text-[10px] italic tracking-wide shrink-0"
                     style={{

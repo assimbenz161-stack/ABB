@@ -1,11 +1,14 @@
 import React from 'react';
-import type { CardWheelSlot, WheelEffectId } from '../types/game';
+import type { CardWheelSlot, WheelEffectId, WheelShapeId } from '../types/game';
 import {
   WHEEL_EFFECT_META,
   getCardWheelSlots,
+  getSlotRequiredTurns,
   isWheelSlotActive,
+  isWheelSlotUnlocked,
   resolveSlotValue,
 } from '../game/effectVisuals';
+import { EXTRACT_Y_TEXTURE_URLS } from '../game/battlefieldVfxExtractY';
 
 export interface ScrollWheelSlotDef {
   id: 'strike' | 'heal' | 'shield' | 'lightning' | 'curse';
@@ -78,6 +81,25 @@ export function getWheelSlotTitle(slots: CardWheelSlot[], index: number): string
 const HEX_CLIP = 'polygon(50% 2%, 94% 25%, 94% 75%, 50% 98%, 6% 75%, 6% 25%)';
 const OCT_CLIP =
   'polygon(30% 3%, 70% 3%, 97% 30%, 97% 70%, 70% 97%, 30% 97%, 3% 70%, 3% 30%)';
+const CIRCLE_CLIP = 'circle(48% at 50% 50%)';
+const DIAMOND_CLIP = 'polygon(50% 2%, 98% 50%, 50% 98%, 2% 50%)';
+const SHIELD_CLIP = 'polygon(50% 2%, 94% 18%, 90% 64%, 50% 98%, 10% 64%, 6% 18%)';
+
+export const WHEEL_SHAPE_OPTIONS: {
+  id: WheelShapeId;
+  label: string;
+  clipPath: string;
+}[] = [
+  { id: 'octagon', label: 'Octagon', clipPath: OCT_CLIP },
+  { id: 'hexagon', label: 'Hexagon', clipPath: HEX_CLIP },
+  { id: 'circle', label: 'Circle Orb', clipPath: CIRCLE_CLIP },
+  { id: 'diamond', label: 'Diamond', clipPath: DIAMOND_CLIP },
+  { id: 'shield', label: 'Shield', clipPath: SHIELD_CLIP },
+];
+
+export function wheelShapeClipPath(shape?: WheelShapeId): string {
+  return WHEEL_SHAPE_OPTIONS.find((s) => s.id === shape)?.clipPath ?? OCT_CLIP;
+}
 
 // Horizontal curve offsets forming the C-arc alongside the card edge (top/bottom closer, middle curved out)
 const ARC_X_OFFSETS = [0, 14, 21, 14, 0];
@@ -387,6 +409,27 @@ export function WheelEffectGlyph({
         </svg>
       );
 
+    case 'transform':
+      return (
+        <svg viewBox="0 0 28 28" className="w-[68%] h-[68%]" fill="none">
+          <polygon
+            points="14,3.2 22.8,14 14,24.8 5.2,14"
+            fill={active ? '#0284c7' : '#0c4a6e'}
+            stroke={active ? '#fde047' : '#7dd3fc'}
+            strokeWidth="1.4"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M14 7.4 L18.4 11.8 M14 7.4 L9.6 11.8 M14 7.4 V20.4"
+            stroke={active ? '#fef9c3' : '#bae6fd'}
+            strokeWidth="1.9"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <circle cx="14" cy="14" r="2.2" fill={active ? '#fef08a' : '#38bdf8'} />
+        </svg>
+      );
+
     case 'overcharge':
     case 'lightning':
     default:
@@ -449,29 +492,37 @@ export const WheelEffectBadge: React.FC<{
 interface CardScrollWheelProps {
   selectedIndex: number;
   slots?: CardWheelSlot[];
+  shape?: WheelShapeId;
+  showRuneHalo?: boolean;
+  haloColor?: string;
   alignLeft?: boolean;
   anchorOffsetX?: number;
   anchorOffsetY?: number;
   compact?: boolean;
   inline?: boolean;
   interactive?: boolean;
+  turnsSurvived?: number;
   onSelectSlot?: (index: number) => void;
 }
 
 /**
- * Dark-fantasy hexagonal curved scroll wheel displayed beside a field card or forge preview.
- * Empty/disabled slots appear as empty recessed hex sockets, while filled slots render their
- * effect icon and glow brightly when selected.
+ * Dark-fantasy curved scroll wheel displayed beside a field card or studio preview.
+ * Supports selectable node shapes (octagon, hexagon, circle, diamond, shield) and renders
+ * the Extract Y arcane rune halo centered cleanly on the active socket.
  */
 export const CardScrollWheel: React.FC<CardScrollWheelProps> = ({
   selectedIndex,
   slots,
+  shape = 'octagon',
+  showRuneHalo = true,
+  haloColor,
   alignLeft = false,
   anchorOffsetX = 0,
   anchorOffsetY = 0,
   compact = false,
   inline = false,
   interactive = false,
+  turnsSurvived,
   onSelectSlot,
 }) => {
   const resolvedSlots: CardWheelSlot[] =
@@ -496,11 +547,10 @@ export const CardScrollWheel: React.FC<CardScrollWheelProps> = ({
     ((selectedIndex % resolvedSlots.length) + resolvedSlots.length) % resolvedSlots.length;
   const activeSlot = resolvedSlots[safeIndex];
   const activeModeAttr = activeSlot?.enabled && activeSlot.effectId ? activeSlot.effectId : 'empty';
+  const nodeClipPath = wheelShapeClipPath(shape);
 
   const containerStyle: React.CSSProperties = inline
-    ? {
-        transform: `translateY(-50%)`,
-      }
+    ? undefined!
     : {
         transform: `translate3d(${alignLeft ? -anchorOffsetX : anchorOffsetX}px, ${anchorOffsetY}px, 88px) translateY(-50%) scale(var(--scroll-wheel-scale, 1))`,
         opacity: 'var(--scroll-wheel-opacity, 1)' as unknown as number,
@@ -512,17 +562,22 @@ export const CardScrollWheel: React.FC<CardScrollWheelProps> = ({
       data-testid="card-scroll-wheel"
       data-selected-index={safeIndex}
       data-selected-mode={activeModeAttr}
+      data-wheel-shape={shape}
       aria-hidden={interactive ? undefined : 'true'}
       style={containerStyle}
       className={`${
         interactive ? 'pointer-events-auto' : 'pointer-events-none'
-      } absolute top-1/2 z-[85] select-none transition-transform duration-150 ${
-        alignLeft ? 'right-[calc(100%+4px)]' : 'left-[calc(100%+4px)]'
+      } ${
+        inline
+          ? 'relative z-[85] select-none shrink-0 ml-1.5 pr-5'
+          : `absolute top-1/2 z-[85] select-none transition-transform duration-150 ${
+              alignLeft ? 'right-[calc(100%+4px)]' : 'left-[calc(100%+4px)]'
+            }`
       }`}
     >
       <div
         className={`animate-scroll-wheel relative flex flex-col items-center gap-1.5 py-1 ${
-          compact ? 'scale-[0.82]' : 'scale-95 sm:scale-100'
+          compact ? 'scale-[0.86]' : 'scale-95 sm:scale-100'
         }`}
       >
         {/* Curved Metallic Dark-Bronze Arc Rail */}
@@ -560,44 +615,54 @@ export const CardScrollWheel: React.FC<CardScrollWheelProps> = ({
           const active = isWheelSlotActive(slot);
           const effectId = active ? slot.effectId! : null;
           const meta = effectId ? WHEEL_EFFECT_META[effectId] : null;
-          const isSelected = idx === safeIndex && active;
+          const unlocked = !active || isWheelSlotUnlocked(slot, turnsSurvived);
+          const reqTurns = effectId === 'transform' ? getSlotRequiredTurns(slot) : 0;
+          const isSelected = idx === safeIndex && active && unlocked;
           const xCurve = ARC_X_OFFSETS[idx] ?? 0;
           const tx = alignLeft ? -xCurve : xCurve;
+          const activeGlow = haloColor ?? meta?.glow ?? 'rgba(168,85,247,0.9)';
 
           const nodeContent = (
             <div
-              className="relative w-9 h-10 flex items-center justify-center"
+              className="relative w-9 h-9 flex items-center justify-center"
               style={{
-                clipPath: HEX_CLIP,
+                clipPath: nodeClipPath,
                 background: !active
                   ? 'linear-gradient(155deg, #3c404b 0%, #1d2027 60%, #101216 100%)'
+                  : !unlocked
+                  ? 'linear-gradient(155deg, #525866 0%, #262932 60%, #111318 100%)'
                   : isSelected && meta
                   ? `linear-gradient(155deg, ${meta.secondary} 0%, ${meta.color} 55%, #190d26 100%)`
-                  : 'linear-gradient(155deg, #7e7767 0%, #34302a 55%, #171514 100%)',
+                  : 'linear-gradient(155deg, #8b7e6b 0%, #37322c 55%, #171514 100%)',
                 padding: '2.5px',
               }}
             >
-              {/* Inner Dark Beveled Hexagon Well */}
+              {/* Inner Dark Beveled Socket Well */}
               <div
                 className="w-full h-full flex items-center justify-center"
                 style={{
-                  clipPath: HEX_CLIP,
+                  clipPath: nodeClipPath,
                   background: !active
                     ? 'radial-gradient(circle at 50% 42%, #181a20 0%, #0d0e13 85%)'
+                    : !unlocked
+                    ? 'radial-gradient(circle at 50% 42%, #1f222c 0%, #0d0f14 85%)'
                     : isSelected && meta
                     ? `radial-gradient(circle at 50% 42%, ${meta.color}cc 0%, #1d102b 78%, #0c0812 100%)`
                     : 'radial-gradient(circle at 50% 35%, #2b2926 0%, #171619 75%, #0e0e13 100%)',
                 }}
               >
                 {active && effectId ? (
-                  <WheelEffectGlyph effectId={effectId} active={isSelected} />
+                  <div className={`w-full h-full flex items-center justify-center ${!unlocked ? 'opacity-45 grayscale-[35%]' : ''}`}>
+                    <WheelEffectGlyph effectId={effectId} active={isSelected} />
+                  </div>
                 ) : (
-                  /* Empty hex socket icon (subdued hollow inner hex outline, no ability glyph) */
-                  <svg viewBox="0 0 28 28" className="w-[54%] h-[54%]" fill="none">
-                    <polygon
-                      points="14,3 23.5,8.5 23.5,19.5 14,25 4.5,19.5 4.5,8.5"
+                  <svg viewBox="0 0 28 28" className="w-[52%] h-[52%]" fill="none">
+                    <circle
+                      cx="14"
+                      cy="14"
+                      r="8"
                       stroke="#343844"
-                      strokeWidth="1.2"
+                      strokeWidth="1.3"
                       strokeDasharray="2.5 2"
                       opacity="0.7"
                     />
@@ -613,32 +678,54 @@ export const CardScrollWheel: React.FC<CardScrollWheelProps> = ({
               data-testid={`scroll-wheel-node-${effectId ?? `empty-${slot.slotNumber}`}`}
               data-slot-number={slot.slotNumber}
               data-empty={active ? 'false' : 'true'}
+              data-locked={active && !unlocked ? 'true' : 'false'}
               data-selected={isSelected ? 'true' : 'false'}
               style={{
-                transform: `translateX(${tx}px) scale(${
-                  isSelected ? 1.26 : active ? 0.94 : 0.88
+                transform: `translate3d(${tx}px, 0px, ${isSelected ? 26 : active ? 10 : 4}px) scale(${
+                  isSelected ? 1.24 : active && unlocked ? 0.94 : 0.86
                 })`,
-                opacity: active ? 1 : 0.72,
+                transformStyle: 'preserve-3d',
+                opacity: !active ? 0.72 : !unlocked ? 0.62 : 1,
                 filter:
                   isSelected && meta
                     ? `drop-shadow(0 0 12px ${meta.glow}) drop-shadow(0 4px 10px rgba(0,0,0,0.95))`
                     : 'drop-shadow(0 3px 6px rgba(0,0,0,0.9))',
               }}
-              className="relative flex items-center justify-center transition-all duration-150"
+              className={`relative flex items-center justify-center transition-all duration-200 ${
+                isSelected ? 'z-20' : 'z-10'
+              }`}
             >
+              {active && !unlocked && (
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -bottom-1 left-1/2 -translate-x-1/2 z-30 w-4 h-4 rounded-full bg-[#0b0e14]/95 border border-slate-500/70 flex items-center justify-center shadow"
+                >
+                  <svg viewBox="0 0 16 16" className="w-2.5 h-2.5 text-slate-300" fill="none" stroke="currentColor" strokeWidth="1.6">
+                    <rect x="3.5" y="7" width="9" height="6.5" rx="1.2" />
+                    <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" />
+                  </svg>
+                </span>
+              )}
+
               {interactive && onSelectSlot ? (
                 <button
                   type="button"
                   onClick={() => onSelectSlot(idx)}
-                  disabled={!active}
+                  disabled={!active || !unlocked}
                   title={
-                    active && meta
-                      ? `Slot ${slot.slotNumber}: ${meta.label} (${meta.formatShortDetail(
-                          resolveSlotValue(slot)
-                        )})`
-                      : `Slot ${slot.slotNumber}: Empty Slot`
+                    !active
+                      ? `Slot ${slot.slotNumber}: Empty Slot`
+                      : !unlocked
+                        ? `Slot ${slot.slotNumber}: Locked — Survive ${reqTurns} Turns (${turnsSurvived ?? 0}/${reqTurns})`
+                        : meta
+                          ? `Slot ${slot.slotNumber}: ${meta.label} (${meta.formatShortDetail(
+                              resolveSlotValue(slot)
+                            )})`
+                          : `Slot ${slot.slotNumber}`
                   }
-                  className={active ? 'cursor-pointer focus:outline-none' : 'cursor-not-allowed'}
+                  className={
+                    active && unlocked ? 'cursor-pointer focus:outline-none' : 'cursor-not-allowed'
+                  }
                 >
                   {nodeContent}
                 </button>

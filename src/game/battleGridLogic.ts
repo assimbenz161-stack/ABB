@@ -1,15 +1,20 @@
 import {
   clampNumber,
   clampStatValue,
+  getDefaultNextEvolutionCard,
   getElementalMultiplier,
+  isEvolutionLockedTier,
   roundStat,
 } from './cardLogic';
 import { resolveBattleModeActionVisual } from './attackVisuals';
 import {
   WHEEL_EFFECT_META,
   getCardWheelSlots,
+  getSlotRequiredTurns,
+  isWheelSlotUnlocked,
   resolveSlotValue,
 } from './effectVisuals';
+import { SEED_CARDS } from '../data/seedCards';
 import {
   createActiveBoardTargetImpact,
   effectModeToTargetImpactId,
@@ -64,6 +69,26 @@ export interface BattleGridState {
   enemiesDefeated: number;
 }
 
+export interface CombatRuleOptions {
+  allCardsCostOnePower?: boolean;
+  heroesNeverDie?: boolean;
+  heroesNeverDieScope?: 'player' | 'both';
+}
+
+export function isUnitProtectedByHeroesNeverDie(
+  unit: BattleBoardUnit | null | undefined,
+  slotIndex: number,
+  side: 'player' | 'enemy',
+  options?: CombatRuleOptions
+): boolean {
+  if (!options?.heroesNeverDie || !unit) return false;
+  const isHero = unit.isCommander || slotIndex === CENTER_SLOT_INDEX;
+  if (!isHero) return false;
+  const scope = options.heroesNeverDieScope ?? 'player';
+  if (scope === 'both') return true;
+  return side === 'player';
+}
+
 export interface GridCombatHitEvent {
   side: 'player' | 'enemy';
   fromSlot: number;
@@ -77,6 +102,8 @@ export interface GridCombatHitEvent {
   color: string;
   secondary: string;
   ko: boolean;
+  transformedFromCard?: CardData;
+  transformedToCard?: CardData;
 }
 
 export interface TargetImpactTickEvent {
@@ -149,6 +176,7 @@ export function createBoardUnit(card: CardData, uid: string, isCommander = false
     attack: clampStatValue(card.attack, 0, 1000),
     isCommander,
     hasAttacked: false,
+    turnsSurvived: 0,
   };
 }
 
@@ -161,7 +189,8 @@ export interface BattleDeckInput {
 export function createInitialBattleGridState(
   allCards: CardData[],
   chosenHeroIds: string[],
-  battleDeck?: BattleDeckInput | null
+  battleDeck?: BattleDeckInput | null,
+  enemyBattleDeck?: BattleDeckInput | null
 ): BattleGridState {
   const fallbackCard = allCards[0];
   const heroCards = chosenHeroIds
@@ -175,7 +204,11 @@ export function createInitialBattleGridState(
     : undefined;
   const primaryHero = battleLeadCard || heroCards[0] || fallbackCard;
 
+  const enemyLeadCard = enemyBattleDeck?.leadHeroId
+    ? allCards.find((c) => c.id === enemyBattleDeck.leadHeroId)
+    : undefined;
   const enemyCommander =
+    enemyLeadCard ||
     allCards.find((c) => c.id === 'card-abyssal-titan' && c.id !== primaryHero.id) ||
     allCards.find((c) => c.id !== primaryHero.id) ||
     fallbackCard;
@@ -189,18 +222,20 @@ export function createInitialBattleGridState(
 
   // Build Player reserve deck -> draw 5 into hand -> rest stays in DECK.
   // Default pool is 25 cards (20 left); an equipped Battle Deck uses its own size.
-  const otherPlayerPool = allCards.filter((c) => c.id !== primaryHero.id);
-  const battlePoolSource = otherPlayerPool.length > 0 ? otherPlayerPool : allCards;
+  const playableCards = allCards.filter((c) => !isEvolutionLockedTier(c));
+  const playableSource = playableCards.length > 0 ? playableCards : allCards;
+  const otherPlayerPool = playableSource.filter((c) => c.id !== primaryHero.id);
+  const battlePoolSource = otherPlayerPool.length > 0 ? otherPlayerPool : playableSource;
 
   const battleDeckCards = (battleDeck?.cardIds ?? [])
-    .map((id) => battlePoolSource.find((c) => c.id === id))
-    .filter((c): c is CardData => Boolean(c))
+    .map((id) => allCards.find((c) => c.id === id))
+    .filter((c): c is CardData => Boolean(c && c.id !== primaryHero.id && !isEvolutionLockedTier(c)))
     .map((c) => ({ ...c, sockets: [...c.sockets] }));
 
   let fullPlayerPool: CardData[];
   if (battleDeckCards.length >= 6) {
     fullPlayerPool = battleDeckCards;
-    // Pad tiny decks up to a playable 25-card pool by cycling the card collection
+    // Pad tiny decks up to a playable 25-card pool by cycling the playable card collection
     let padCursor = 0;
     while (fullPlayerPool.length < 25 && battlePoolSource.length > 0) {
       const src = battlePoolSource[padCursor % battlePoolSource.length];
@@ -214,14 +249,28 @@ export function createInitialBattleGridState(
   const playerHand = fullPlayerPool.slice(0, 5);
   const playerDeck = fullPlayerPool.slice(5);
 
-  // Build Enemy 29-card reserve deck -> draw 5 into hand -> 24 left in DECK
-  const otherEnemyPool = allCards.filter((c) => c.id !== enemyCommander.id);
-  const fullEnemyPool = buildDeckPool(
-    otherEnemyPool.length > 0 ? otherEnemyPool : allCards,
-    29
-  );
+  // Build Enemy reserve deck -> draw 5 into hand -> rest in DECK (respects equipped custom Enemy Deck if >= 6 cards)
+  const otherEnemyPool = playableSource.filter((c) => c.id !== enemyCommander.id);
+  const enemyPoolSource = otherEnemyPool.length > 0 ? otherEnemyPool : playableSource;
+  const customEnemyDeckCards = (enemyBattleDeck?.cardIds ?? [])
+    .map((id) => allCards.find((c) => c.id === id))
+    .filter((c): c is CardData => Boolean(c && c.id !== enemyCommander.id && !isEvolutionLockedTier(c)))
+    .map((c) => ({ ...c, sockets: [...c.sockets] }));
+
+  let fullEnemyPool: CardData[];
+  if (customEnemyDeckCards.length >= 6) {
+    fullEnemyPool = customEnemyDeckCards;
+    let padCursor = 0;
+    while (fullEnemyPool.length < 25 && enemyPoolSource.length > 0) {
+      const src = enemyPoolSource[padCursor % enemyPoolSource.length];
+      fullEnemyPool.push({ ...src, sockets: [...src.sockets] });
+      padCursor++;
+    }
+  } else {
+    fullEnemyPool = buildDeckPool(enemyPoolSource, 29);
+  }
   const enemyHand = fullEnemyPool.slice(0, 5);
-  const enemyDeck = fullEnemyPool.slice(5); // 24 cards
+  const enemyDeck = fullEnemyPool.slice(5);
 
   const startingPower = getTurnMaxPower(1);
 
@@ -265,7 +314,10 @@ export function getElementBeamColors(element: CardData['element']): { color: str
   }
 }
 
-export function checkBattleGridVictory(state: BattleGridState): {
+export function checkBattleGridVictory(
+  state: BattleGridState,
+  options?: CombatRuleOptions
+): {
   finished: boolean;
   victory: boolean;
 } {
@@ -274,10 +326,19 @@ export function checkBattleGridVictory(state: BattleGridState): {
   const enemyCommanderAlive = state.enemyBoard.some((u) => u?.isCommander && u.currentHealth > 0);
   const anyEnemyAlive = state.enemyBoard.some((u) => u && u.currentHealth > 0);
 
+  const heroesNeverDie = Boolean(options?.heroesNeverDie);
+  const scope = options?.heroesNeverDieScope ?? 'player';
+
   if (!enemyCommanderAlive || !anyEnemyAlive) {
+    if (heroesNeverDie && scope === 'both') {
+      return { finished: false, victory: false };
+    }
     return { finished: true, victory: true };
   }
   if (!playerCommanderAlive || !anyPlayerAlive) {
+    if (heroesNeverDie) {
+      return { finished: false, victory: false };
+    }
     return { finished: true, victory: false };
   }
   return { finished: false, victory: false };
@@ -290,7 +351,7 @@ export function summonCardToSlot(
   slotIndex: number,
   uid: string,
   skipDraw: boolean = false,
-  options?: { allCardsCostOnePower?: boolean }
+  options?: CombatRuleOptions
 ): {
   nextState: BattleGridState;
   summoned: boolean;
@@ -387,8 +448,14 @@ export function summonCardToSlot(
       const target = enemyBoard[targetSlot];
       if (!target || target.currentHealth <= 0) continue;
 
-      const nextHp = roundStat(Math.max(0, target.currentHealth - onSummonDmg));
-      const ko = nextHp <= 0;
+      const targetSide = side === 'player' ? 'enemy' : 'player';
+      const isProtected = isUnitProtectedByHeroesNeverDie(target, targetSlot, targetSide, options);
+      const nextHp = roundStat(
+        isProtected
+          ? Math.max(1, target.currentHealth - onSummonDmg)
+          : Math.max(0, target.currentHealth - onSummonDmg)
+      );
+      const ko = !isProtected && nextHp <= 0;
       dmgAcc = roundStat(dmgAcc + onSummonDmg);
       if (ko) {
         enemyBoard[targetSlot] = null;
@@ -488,7 +555,8 @@ export function resolveBoardUnitAttack(
   targetSlot: number,
   modeOverride?: EffectModeId,
   targetImpacts?: TargetImpactsMap,
-  wheelEffectOverride?: WheelEffectId
+  wheelEffectOverride?: WheelEffectId,
+  options?: CombatRuleOptions
 ): {
   nextState: BattleGridState;
   event: GridCombatHitEvent | null;
@@ -504,6 +572,10 @@ export function resolveBoardUnitAttack(
     return { nextState: state, event: null };
   }
 
+  const defSide = attackerSide === 'player' ? 'enemy' : 'player';
+  const defenderProtected = isUnitProtectedByHeroesNeverDie(defender, targetSlot, defSide, options);
+  const attackerProtected = isUnitProtectedByHeroesNeverDie(attacker, attackerSlot, attackerSide, options);
+
   const mode: EffectModeId =
     modeOverride ?? attacker.card.attackMode ?? attacker.card.effectTrigger?.mode ?? 'strike';
   const elemMult = getElementalMultiplier(attacker.card.element, defender.card.element);
@@ -517,12 +589,19 @@ export function resolveBoardUnitAttack(
       ? 0.9
       : 1;
   const damage = clampNumber(Math.round(rawBase * modeFactor), 6, 560);
-  const nextHp = roundStat(Math.max(0, defender.currentHealth - damage), 0);
-  const ko = nextHp <= 0;
+  const nextHp = roundStat(
+    defenderProtected
+      ? Math.max(1, defender.currentHealth - damage)
+      : Math.max(0, defender.currentHealth - damage),
+    0
+  );
+  const ko = !defenderProtected && nextHp <= 0;
 
   let selfHeal = 0;
   let shieldAmount = 0;
-  let nextAttackerHp = attacker.currentHealth;
+  let nextAttackerHp = attackerProtected
+    ? Math.max(1, attacker.currentHealth)
+    : attacker.currentHealth;
   if (mode === 'heal') {
     selfHeal = roundStat(
       Math.min(attacker.maxHealth - attacker.currentHealth, Math.max(6, Math.round(damage * 0.45))),
@@ -696,7 +775,9 @@ export function resolveBoardWheelEffectTrigger(
   effectId: WheelEffectId,
   skipDraw = false,
   slotValueOverride?: number,
-  targetImpacts?: TargetImpactsMap
+  targetImpacts?: TargetImpactsMap,
+  options?: CombatRuleOptions,
+  allCards: CardData[] = SEED_CARDS
 ): {
   nextState: BattleGridState;
   triggered: boolean;
@@ -722,6 +803,68 @@ export function resolveBoardWheelEffectTrigger(
   );
   const amount = slotValueOverride ?? resolveSlotValue(matchedSlot, effectId);
   const meta = WHEEL_EFFECT_META[effectId];
+
+  if (effectId === 'transform') {
+    if (!matchedSlot || !isWheelSlotUnlocked(matchedSlot, caster.turnsSurvived ?? 0)) {
+      return { nextState: state, triggered: false, event: null, intendedDraw: 0 };
+    }
+    const requiredTurns =
+      slotValueOverride !== undefined ? slotValueOverride : getSlotRequiredTurns(matchedSlot);
+    if ((caster.turnsSurvived ?? 0) < requiredTurns) {
+      return { nextState: state, triggered: false, event: null, intendedDraw: 0 };
+    }
+
+    const cardPool = allCards.length > 0 ? allCards : SEED_CARDS;
+    const explicitTarget = matchedSlot.targetCardId
+      ? cardPool.find((c) => c.id === matchedSlot.targetCardId) ??
+        SEED_CARDS.find((c) => c.id === matchedSlot.targetCardId)
+      : undefined;
+    const targetCard =
+      explicitTarget ??
+      getDefaultNextEvolutionCard(caster.card, cardPool) ??
+      getDefaultNextEvolutionCard(caster.card, SEED_CARDS);
+    if (!targetCard) {
+      return { nextState: state, triggered: false, event: null, intendedDraw: 0 };
+    }
+
+    const nextMaxHp = clampStatValue(targetCard.health, 1, 1000);
+    const hpBonus = Math.max(0, nextMaxHp - caster.maxHealth);
+    const nextHp = clampStatValue(Math.min(nextMaxHp, caster.currentHealth + hpBonus), 1, 1000);
+    const nextAtk = clampStatValue(targetCard.attack, 0, 1000);
+
+    board[unitSlot] = {
+      ...caster,
+      card: { ...targetCard, sockets: [...targetCard.sockets] },
+      currentHealth: nextHp,
+      maxHealth: nextMaxHp,
+      attack: nextAtk,
+      hasAttacked: true,
+      turnsSurvived: 0,
+    };
+
+    return {
+      nextState: {
+        ...state,
+        playerBoard: side === 'player' ? board : state.playerBoard,
+        enemyBoard: side === 'player' ? state.enemyBoard : board,
+      },
+      triggered: true,
+      intendedDraw: 0,
+      event: {
+        side,
+        fromSlot: unitSlot,
+        toSlot: unitSlot,
+        damage: 0,
+        mode: 'lightning',
+        label: `${caster.card.name} -> ${targetCard.name}`,
+        color: meta.color,
+        secondary: meta.secondary,
+        ko: false,
+        transformedFromCard: caster.card,
+        transformedToCard: targetCard,
+      },
+    };
+  }
 
   if (effectId === 'draw') {
     const deck = side === 'player' ? state.playerDeck : state.enemyDeck;
@@ -885,12 +1028,17 @@ export function resolveBoardWheelEffectTrigger(
   }
 
   const target = oppBoard[targetSlot]!;
+  const targetSide = side === 'player' ? 'enemy' : 'player';
+  const isProtected = isUnitProtectedByHeroesNeverDie(target, targetSlot, targetSide, options);
   const elemMult = getElementalMultiplier(caster.card.element, target.card.element);
 
   if (effectId === 'burn' || effectId === 'poison') {
     const damage = clampNumber(Math.round(caster.attack * 0.55 * elemMult) + amount, 10, 700);
-    const nextHp = roundStat(Math.max(0, target.currentHealth - damage), 0);
-    const ko = nextHp <= 0;
+    const nextHp = roundStat(
+      isProtected ? Math.max(1, target.currentHealth - damage) : Math.max(0, target.currentHealth - damage),
+      0
+    );
+    const ko = !isProtected && nextHp <= 0;
     board[unitSlot] = { ...caster, hasAttacked: true };
     if (ko) {
       oppBoard[targetSlot] = null;
@@ -932,8 +1080,11 @@ export function resolveBoardWheelEffectTrigger(
 
   if (effectId === 'curse') {
     const damage = clampNumber(Math.round(caster.attack * 0.48 * elemMult), 8, 480);
-    const nextHp = roundStat(Math.max(0, target.currentHealth - damage), 0);
-    const ko = nextHp <= 0;
+    const nextHp = roundStat(
+      isProtected ? Math.max(1, target.currentHealth - damage) : Math.max(0, target.currentHealth - damage),
+      0
+    );
+    const ko = !isProtected && nextHp <= 0;
     const atkFactor = Math.max(0.25, (100 - amount) / 100);
     board[unitSlot] = { ...caster, hasAttacked: true };
     if (ko) {
@@ -981,8 +1132,11 @@ export function resolveBoardWheelEffectTrigger(
   if (effectId === 'overcharge' || effectId === 'fury') {
     const boostedAtk = Math.min(1000, Math.round(caster.attack * ((100 + amount) / 100)));
     const damage = clampNumber(Math.round(boostedAtk * 0.58 * elemMult), 10, 720);
-    const nextHp = roundStat(Math.max(0, target.currentHealth - damage), 0);
-    const ko = nextHp <= 0;
+    const nextHp = roundStat(
+      isProtected ? Math.max(1, target.currentHealth - damage) : Math.max(0, target.currentHealth - damage),
+      0
+    );
+    const ko = !isProtected && nextHp <= 0;
     board[unitSlot] = attachUnitTargetImpact(
       { ...caster, attack: boostedAtk, hasAttacked: true },
       'overcharge',
@@ -1024,8 +1178,11 @@ export function resolveBoardWheelEffectTrigger(
 
   if (effectId === 'drain' || effectId === 'blood') {
     const damage = clampNumber(Math.round(caster.attack * 0.48 * elemMult) + amount, 10, 680);
-    const nextHp = roundStat(Math.max(0, target.currentHealth - damage), 0);
-    const ko = nextHp <= 0;
+    const nextHp = roundStat(
+      isProtected ? Math.max(1, target.currentHealth - damage) : Math.max(0, target.currentHealth - damage),
+      0
+    );
+    const ko = !isProtected && nextHp <= 0;
     const siphonAmount = effectId === 'drain' ? 50 : amount;
     const actualHeal = roundStat(
       Math.min(caster.maxHealth - caster.currentHealth, siphonAmount)
@@ -1081,8 +1238,11 @@ export function resolveBoardWheelEffectTrigger(
       ? amount
       : Math.round(caster.attack * 0.52 * elemMult) + amount;
   const damage = clampNumber(isExecuteCrit ? baseDmg * 2 : baseDmg, 10, 820);
-  const nextHp = roundStat(Math.max(0, target.currentHealth - damage), 0);
-  const ko = nextHp <= 0;
+  const nextHp = roundStat(
+    isProtected ? Math.max(1, target.currentHealth - damage) : Math.max(0, target.currentHealth - damage),
+    0
+  );
+  const ko = !isProtected && nextHp <= 0;
   board[unitSlot] = { ...caster, hasAttacked: true };
   if (ko) {
     oppBoard[targetSlot] = null;
@@ -1146,8 +1306,12 @@ export function beginNextPlayerTurn(state: BattleGridState): BattleGridState {
     playerMaxPower: nextMaxPower,
     enemyPower: nextMaxPower,
     enemyMaxPower: nextMaxPower,
-    playerBoard: drawn.playerBoard.map((u) => (u ? { ...u, hasAttacked: false } : null)),
-    enemyBoard: drawn.enemyBoard.map((u) => (u ? { ...u, hasAttacked: false } : null)),
+    playerBoard: drawn.playerBoard.map((u) =>
+      u ? { ...u, hasAttacked: false, turnsSurvived: (u.turnsSurvived ?? 0) + 1 } : null
+    ),
+    enemyBoard: drawn.enemyBoard.map((u) =>
+      u ? { ...u, hasAttacked: false, turnsSurvived: (u.turnsSurvived ?? 0) + 1 } : null
+    ),
   };
 }
 
@@ -1220,7 +1384,8 @@ export function pickEnemyAttackPair(
 export function processBoardTargetImpactTicks(
   state: BattleGridState,
   side: 'player' | 'enemy',
-  timing: 'start-of-turn' | 'end-of-turn'
+  timing: 'start-of-turn' | 'end-of-turn',
+  options?: CombatRuleOptions
 ): {
   nextState: BattleGridState;
   events: TargetImpactTickEvent[];
@@ -1235,6 +1400,7 @@ export function processBoardTargetImpactTicks(
     const unit = board[slot];
     if (!unit || unit.currentHealth <= 0 || !unit.activeImpacts?.length) continue;
 
+    const isProtected = isUnitProtectedByHeroesNeverDie(unit, slot, side, options);
     let hp = unit.currentHealth;
     let ko = false;
     const remainingImpacts: ActiveBoardTargetImpact[] = [];
@@ -1258,9 +1424,9 @@ export function processBoardTargetImpactTicks(
           hp = roundStat(hp + heal);
         } else if (impact.tickDamage > 0) {
           dmg = impact.tickDamage;
-          hp = roundStat(Math.max(0, hp - dmg));
+          hp = roundStat(isProtected ? Math.max(1, hp - dmg) : Math.max(0, hp - dmg));
           if (side === 'enemy') totalPlayerDmg += dmg;
-          if (hp <= 0) ko = true;
+          if (!isProtected && hp <= 0) ko = true;
         }
       }
 
@@ -1310,4 +1476,106 @@ export function processBoardTargetImpactTicks(
     events,
   };
 }
+
+export interface SlotBoundingRect {
+  index: number;
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+/**
+ * Resolves the target open player slot for drag-and-drop summoning.
+ * First checks generous padded hit-boxes around open slots; if the pointer lands
+ * in a gap or near the player board row, magnetically snaps to the nearest open slot.
+ */
+export function findMagneticOpenSlot(
+  clientX: number,
+  clientY: number,
+  slotRects: SlotBoundingRect[],
+  boardOccupancy: (unknown | null)[],
+  options?: {
+    padX?: number;
+    padY?: number;
+    maxSnapDistancePx?: number;
+    rowTopMarginPx?: number;
+    rowBottomMarginPx?: number;
+  }
+): number | null {
+  if (slotRects.length === 0) return null;
+
+  const padX = options?.padX ?? 18;
+  const padY = options?.padY ?? 22;
+  const maxSnapDist = options?.maxSnapDistancePx ?? 135;
+  const rowTopMargin = options?.rowTopMarginPx ?? 72;
+  const rowBottomMargin = options?.rowBottomMarginPx ?? 84;
+
+  // 1. Exact hit inside any open slot rect takes immediate priority
+  for (const r of slotRects) {
+    if (boardOccupancy[r.index] !== null) continue;
+    if (clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom) {
+      return r.index;
+    }
+  }
+
+  // 2. Padded hit around an open slot (if cursor is in the gap near an empty slot, pick closest center)
+  let bestPaddedIdx: number | null = null;
+  let bestPaddedDistSq = Infinity;
+  for (const r of slotRects) {
+    if (boardOccupancy[r.index] !== null) continue;
+    if (
+      clientX >= r.left - padX &&
+      clientX <= r.right + padX &&
+      clientY >= r.top - padY &&
+      clientY <= r.bottom + padY
+    ) {
+      const cx = (r.left + r.right) * 0.5;
+      const cy = (r.top + r.bottom) * 0.5;
+      const distSq = (clientX - cx) ** 2 + (clientY - cy) ** 2;
+      if (distSq < bestPaddedDistSq) {
+        bestPaddedDistSq = distSq;
+        bestPaddedIdx = r.index;
+      }
+    }
+  }
+  if (bestPaddedIdx !== null) return bestPaddedIdx;
+
+  // 3. Magnetic snap inside player battlefield row band (even across larger gaps or just above/below slots)
+  let minTop = Infinity;
+  let maxBottom = -Infinity;
+  let minLeft = Infinity;
+  let maxRight = -Infinity;
+  for (const r of slotRects) {
+    if (r.top < minTop) minTop = r.top;
+    if (r.bottom > maxBottom) maxBottom = r.bottom;
+    if (r.left < minLeft) minLeft = r.left;
+    if (r.right > maxRight) maxRight = r.right;
+  }
+
+  if (
+    clientY < minTop - rowTopMargin ||
+    clientY > maxBottom + rowBottomMargin ||
+    clientX < minLeft - maxSnapDist ||
+    clientX > maxRight + maxSnapDist
+  ) {
+    return null;
+  }
+
+  let bestSnapIdx: number | null = null;
+  let bestSnapDistSq = maxSnapDist * maxSnapDist;
+  for (const r of slotRects) {
+    if (boardOccupancy[r.index] !== null) continue;
+    const cx = (r.left + r.right) * 0.5;
+    const cy = (r.top + r.bottom) * 0.5;
+    const distSq = (clientX - cx) ** 2 + (clientY - cy) ** 2;
+    if (distSq <= bestSnapDistSq) {
+      bestSnapDistSq = distSq;
+      bestSnapIdx = r.index;
+    }
+  }
+
+  return bestSnapIdx;
+}
+
 

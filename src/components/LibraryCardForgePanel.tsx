@@ -21,10 +21,12 @@ import type {
   ArtPresetKey,
   AttackIconId,
   CardAttackRange,
+  CardAttackSequenceId,
   CardData,
   CardFrameId,
   CardStyleId,
   CrestButtonId,
+  DeletedArchiveItem,
   ElementType,
   ForgePreset,
   HealthIconId,
@@ -36,6 +38,7 @@ import { ART_PRESET_OPTIONS, FantasyArt } from './FantasyArt';
 import { BUNDLED_ART_URLS } from '../data/artRegistry';
 import { SEED_CARDS } from '../data/seedCards';
 import { GameCard } from './GameCard';
+import { BattleCardTile } from './BattleCardTile';
 import {
   CrestButtonEmblem,
   ElementEmblem,
@@ -54,6 +57,13 @@ import {
   validateAndBuildCustomCard,
 } from '../game/cardLogic';
 import {
+  DEFAULT_CARD_ATTACK_SMOOTHNESS,
+  DEFAULT_CARD_ATTACK_SPEED,
+  clampAttackSmoothness,
+  clampAttackSpeed,
+  resolveCardAttackSequenceId,
+} from '../game/attackSequences';
+import {
   ATTACK_ICON_OPTIONS,
   CARD_ATTACK_RANGES,
   CARD_CLASSIFICATIONS,
@@ -70,6 +80,11 @@ import {
   getTypeShapeSpec,
 } from '../game/cardForgeStyles';
 import { soundEngine } from '../audio/soundEngine';
+import {
+  clearForgeDraft,
+  loadForgeDraft,
+  saveForgeDraft,
+} from '../game/uiStatePersistence';
 import { FrameShapeSwatch } from './CardFrameOrnament';
 import {
   FullCharactersPresetsModal,
@@ -84,6 +99,9 @@ interface LibraryCardForgePanelProps {
   onUpdateCard?: (card: CardData) => void;
   onCancelEdit?: () => void;
   onDeletePresetToArchive?: (preset: ForgePreset) => void;
+  onDeleteEffectsToArchive?: (
+    entry: Omit<Extract<DeletedArchiveItem, { kind: 'effect' }>, 'id' | 'deletedAt' | 'kind'>
+  ) => void;
   presetsSyncKey?: number;
   onAddToBattleDeck?: (cardId: string) => boolean;
   equippedBattleDeckName?: string;
@@ -1090,6 +1108,7 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
   onUpdateCard,
   onCancelEdit,
   onDeletePresetToArchive,
+  onDeleteEffectsToArchive,
   presetsSyncKey = 0,
   onAddToBattleDeck,
   equippedBattleDeckName,
@@ -1154,7 +1173,31 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
   const [cardWidth, setCardWidth] = useState(DEFAULT_FORGE_STATE.cardWidth);
   const [cardHeight, setCardHeight] = useState(DEFAULT_FORGE_STATE.cardHeight);
   const [presets, setPresets] = useState<ForgePreset[]>(() => loadPersistedForgePresets());
-  const [selectedPresetId, setSelectedPresetId] = useState<string>('');
+  const [selectedPresetId, setSelectedPresetId] = useState<string>(() => {
+    try {
+      return localStorage.getItem('abyssal_forge_last_preset_v1') ?? '';
+    } catch {
+      return '';
+    }
+  });
+  useEffect(() => {
+    try {
+      if (selectedPresetId) {
+        localStorage.setItem('abyssal_forge_last_preset_v1', selectedPresetId);
+      } else {
+        localStorage.removeItem('abyssal_forge_last_preset_v1');
+      }
+    } catch {}
+  }, [selectedPresetId]);
+  // Re-apply the last selected preset (character) on mount so a reload
+  // reopens the Forge with that character loaded — not the default card.
+  const restoredPresetRef = useRef(false);
+  useEffect(() => {
+    if (restoredPresetRef.current || isEditingCard || !selectedPresetId) return;
+    restoredPresetRef.current = true;
+    handleApplyPreset(selectedPresetId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [presets, allCards]);
   const [extractKitTab, setExtractKitTab] = useState<
     | 'voltreaver'
     | 'frostveil'
@@ -1184,7 +1227,40 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
   const [presetsPreviewModalOpen, setPresetsPreviewModalOpen] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
   const [savedCard, setSavedCard] = useState<CardData | null>(null);
+  // Live-preview rendering mode: full normal card vs compact hand tile vs summoned field tile.
+  const [forgePreviewView, setForgePreviewView] = useState<'normal' | 'hand' | 'field'>(() => {
+    try {
+      const saved = localStorage.getItem('abyssal_forge_preview_view_v1');
+      return saved === 'hand' || saved === 'field' ? saved : 'normal';
+    } catch {
+      return 'normal';
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem('abyssal_forge_preview_view_v1', forgePreviewView);
+    } catch {}
+  }, [forgePreviewView]);
   const [deckNotice, setDeckNotice] = useState<string | null>(null);
+  const [attackSequence, setAttackSequence] = useState<CardAttackSequenceId>('none');
+  const [attackSpeed, setAttackSpeed] = useState<number>(DEFAULT_CARD_ATTACK_SPEED);
+  const [attackSmoothness, setAttackSmoothness] = useState<number>(DEFAULT_CARD_ATTACK_SMOOTHNESS);
+  // --- Forge draft persistence: restore the last character + every edit after reload ---
+  const isEditingCard = Boolean(editingCard);
+  const forgeDraftRestoredRef = useRef(false);
+  const forgeDraftSaveTimerRef = useRef<number | null>(null);
+  useEffect(() => {
+    return () => {
+      if (forgeDraftSaveTimerRef.current !== null) {
+        window.clearTimeout(forgeDraftSaveTimerRef.current);
+      }
+    };
+  }, []);
+  // Kits (Extract X kit parts) stay hidden by default — user opens them on demand.
+  const [kitsOpen, setKitsOpen] = useState(false);
+  // Gallery keyboard focus (roving index into filteredGalleryOptions) for Panel 3.
+  const [galleryFocusIndex, setGalleryFocusIndex] = useState(0);
+  const galleryItemRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const colorPopoverRef = useRef<HTMLDivElement | null>(null);
 
@@ -1212,6 +1288,200 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
   useEffect(() => {
     setPresets(loadPersistedForgePresets());
   }, [presetsSyncKey]);
+
+  // Autosave the draft on every edit (debounced 400ms) so a reload always
+  // brings back the last character and every change, exactly as left.
+  useEffect(() => {
+    if (isEditingCard) return;
+    if (forgeDraftSaveTimerRef.current !== null) {
+      window.clearTimeout(forgeDraftSaveTimerRef.current);
+    }
+    forgeDraftSaveTimerRef.current = window.setTimeout(() => {
+      saveForgeDraft({
+        name,
+        subtitle,
+        subtitleEnabled,
+        rarity,
+        selectedElements,
+        classification,
+        nameColor,
+        classificationColor,
+        effectText,
+        effectTextEnabled,
+        power,
+        attackRange,
+        attack,
+        health,
+        attackIcon,
+        attackColor,
+        attackIconColor,
+        attackSize,
+        attackOffsetX,
+        attackOffsetY,
+        healthIcon,
+        healthColor,
+        healthIconColor,
+        healthSize,
+        healthOffsetX,
+        healthOffsetY,
+        cardFrame,
+        cardStyle,
+        crestButton,
+        powerStyle,
+        typeShape,
+        typeWidth,
+        typeHeight,
+        typeOffsetX,
+        typeOffsetY,
+        cardWidth,
+        cardHeight,
+        artKey,
+        customArtUrl: customArtUrl.length <= 400_000 ? customArtUrl : '',
+        artScale,
+        artPanX,
+        artPanY,
+        attackSequence,
+        attackSpeed,
+        attackSmoothness,
+        extractKitTab,
+        kitsOpen,
+        gallerySearch,
+      });
+    }, 400);
+    return () => {
+      if (forgeDraftSaveTimerRef.current !== null) {
+        window.clearTimeout(forgeDraftSaveTimerRef.current);
+      }
+    };
+  }, [
+    isEditingCard,
+    name,
+    subtitle,
+    subtitleEnabled,
+    rarity,
+    selectedElements,
+    classification,
+    nameColor,
+    classificationColor,
+    effectText,
+    effectTextEnabled,
+    power,
+    attackRange,
+    attack,
+    health,
+    attackIcon,
+    attackColor,
+    attackIconColor,
+    attackSize,
+    attackOffsetX,
+    attackOffsetY,
+    healthIcon,
+    healthColor,
+    healthIconColor,
+    healthSize,
+    healthOffsetX,
+    healthOffsetY,
+    cardFrame,
+    cardStyle,
+    crestButton,
+    powerStyle,
+    typeShape,
+    typeWidth,
+    typeHeight,
+    typeOffsetX,
+    typeOffsetY,
+    cardWidth,
+    cardHeight,
+    artKey,
+    customArtUrl,
+    artScale,
+    artPanX,
+    artPanY,
+    attackSequence,
+    attackSpeed,
+    attackSmoothness,
+    extractKitTab,
+    kitsOpen,
+    gallerySearch,
+  ]);
+
+  // Restore the saved draft once on mount (plain "create" sessions only, not Modify).
+  useEffect(() => {
+    if (forgeDraftRestoredRef.current || isEditingCard) return;
+    forgeDraftRestoredRef.current = true;
+    const draft = loadForgeDraft<Record<string, unknown>>();
+    if (!draft) return;
+    const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
+    const num = (v: unknown): number | undefined =>
+      typeof v === 'number' && Number.isFinite(v) ? v : undefined;
+    const bool = (v: unknown): boolean | undefined =>
+      typeof v === 'boolean' ? v : undefined;
+    if (str(draft.name) !== undefined) setName(str(draft.name) as string);
+    if (str(draft.subtitle) !== undefined) setSubtitle(str(draft.subtitle) as string);
+    if (bool(draft.subtitleEnabled) !== undefined)
+      setSubtitleEnabled(bool(draft.subtitleEnabled) as boolean);
+    if (str(draft.rarity) !== undefined) setRarity(str(draft.rarity) as RarityTier);
+    if (Array.isArray(draft.selectedElements)) {
+      const els = (draft.selectedElements as unknown[]).filter(
+        (e): e is ElementType => typeof e === 'string'
+      );
+      if (els.length > 0) setSelectedElements(els.slice(0, 2));
+    }
+    if (str(draft.classification) !== undefined)
+      setClassification(str(draft.classification) as string);
+    if (str(draft.nameColor) !== undefined) setNameColor(str(draft.nameColor));
+    if (str(draft.classificationColor) !== undefined)
+      setClassificationColor(str(draft.classificationColor));
+    if (str(draft.effectText) !== undefined) setEffectText(str(draft.effectText) as string);
+    if (bool(draft.effectTextEnabled) !== undefined)
+      setEffectTextEnabled(bool(draft.effectTextEnabled) as boolean);
+    if (num(draft.power) !== undefined) setPower(num(draft.power) as number);
+    if (str(draft.attackRange) !== undefined)
+      setAttackRange(str(draft.attackRange) as CardAttackRange);
+    if (num(draft.attack) !== undefined) setAttack(num(draft.attack) as number);
+    if (num(draft.health) !== undefined) setHealth(num(draft.health) as number);
+    if (str(draft.attackIcon) !== undefined) setAttackIcon(str(draft.attackIcon) as AttackIconId);
+    if (str(draft.attackColor) !== undefined) setAttackColor(str(draft.attackColor));
+    if (str(draft.attackIconColor) !== undefined) setAttackIconColor(str(draft.attackIconColor));
+    if (num(draft.attackSize) !== undefined) setAttackSize(num(draft.attackSize) as number);
+    if (num(draft.attackOffsetX) !== undefined) setAttackOffsetX(num(draft.attackOffsetX) as number);
+    if (num(draft.attackOffsetY) !== undefined) setAttackOffsetY(num(draft.attackOffsetY) as number);
+    if (str(draft.healthIcon) !== undefined) setHealthIcon(str(draft.healthIcon) as HealthIconId);
+    if (str(draft.healthColor) !== undefined) setHealthColor(str(draft.healthColor));
+    if (str(draft.healthIconColor) !== undefined) setHealthIconColor(str(draft.healthIconColor));
+    if (num(draft.healthSize) !== undefined) setHealthSize(num(draft.healthSize) as number);
+    if (num(draft.healthOffsetX) !== undefined) setHealthOffsetX(num(draft.healthOffsetX) as number);
+    if (num(draft.healthOffsetY) !== undefined) setHealthOffsetY(num(draft.healthOffsetY) as number);
+    if (str(draft.cardFrame) !== undefined) setCardFrame(str(draft.cardFrame) as CardFrameId);
+    if (str(draft.cardStyle) !== undefined) setCardStyle(str(draft.cardStyle) as CardStyleId);
+    if (str(draft.crestButton) !== undefined) setCrestButton(str(draft.crestButton) as CrestButtonId);
+    if (str(draft.powerStyle) !== undefined) setPowerStyle(str(draft.powerStyle) as PowerStyleId);
+    if (str(draft.typeShape) !== undefined) setTypeShape(str(draft.typeShape) as TypeShapeId);
+    if (num(draft.typeWidth) !== undefined) setTypeWidth(num(draft.typeWidth) as number);
+    if (num(draft.typeHeight) !== undefined) setTypeHeight(num(draft.typeHeight) as number);
+    if (num(draft.typeOffsetX) !== undefined) setTypeOffsetX(num(draft.typeOffsetX) as number);
+    if (num(draft.typeOffsetY) !== undefined) setTypeOffsetY(num(draft.typeOffsetY) as number);
+    if (num(draft.cardWidth) !== undefined) setCardWidth(num(draft.cardWidth) as number);
+    if (num(draft.cardHeight) !== undefined) setCardHeight(num(draft.cardHeight) as number);
+    if (str(draft.artKey) !== undefined) setArtKey(str(draft.artKey) as ArtPresetKey);
+    // Custom uploads can be huge data-URLs — only persist reasonably small ones.
+    if (typeof draft.customArtUrl === 'string' && draft.customArtUrl.length <= 400_000) {
+      setCustomArtUrl(draft.customArtUrl);
+    }
+    if (num(draft.artScale) !== undefined) setArtScale(num(draft.artScale) as number);
+    if (num(draft.artPanX) !== undefined) setArtPanX(num(draft.artPanX) as number);
+    if (num(draft.artPanY) !== undefined) setArtPanY(num(draft.artPanY) as number);
+    if (str(draft.attackSequence) !== undefined)
+      setAttackSequence(str(draft.attackSequence) as CardAttackSequenceId);
+    if (num(draft.attackSpeed) !== undefined) setAttackSpeed(clampAttackSpeed(num(draft.attackSpeed)));
+    if (num(draft.attackSmoothness) !== undefined)
+      setAttackSmoothness(clampAttackSmoothness(num(draft.attackSmoothness)));
+    if (str(draft.extractKitTab) !== undefined)
+      setExtractKitTab(str(draft.extractKitTab) as typeof extractKitTab);
+    if (bool(draft.kitsOpen) !== undefined) setKitsOpen(bool(draft.kitsOpen) as boolean);
+    if (str(draft.gallerySearch) !== undefined) setGallerySearch(str(draft.gallerySearch) as string);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const lastLoadedEditCardIdRef = useRef<string | null>(null);
   useEffect(() => {
@@ -1271,6 +1541,9 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
     setArtScale(editingCard.artScale ?? 100);
     setArtPanX(editingCard.artPanX ?? 0);
     setArtPanY(editingCard.artPanY ?? 0);
+    setAttackSequence(resolveCardAttackSequenceId(editingCard));
+    setAttackSpeed(clampAttackSpeed(editingCard.attackSpeed));
+    setAttackSmoothness(clampAttackSmoothness(editingCard.attackSmoothness));
     setErrors([]);
     setSavedCard(null);
     setDeckNotice(null);
@@ -1344,6 +1617,17 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
       artScale,
       artPanX,
       artPanY,
+      attackSequence,
+      attackSpeed,
+      attackSmoothness,
+      customAttackGifUrl: editingCard?.customAttackGifUrl,
+      customAttackStripUrl: editingCard?.customAttackStripUrl,
+      customAttackFrameCount: editingCard?.customAttackFrameCount,
+      customAttackReplacesCard: editingCard?.customAttackReplacesCard,
+      customAttackBoxWidthPct: editingCard?.customAttackBoxWidthPct,
+      customAttackBoxHeightPct: editingCard?.customAttackBoxHeightPct,
+      customAttackCenterLeftPct: editingCard?.customAttackCenterLeftPct,
+      customAttackCenterTopPct: editingCard?.customAttackCenterTopPct,
       sockets: ['burn', 'fury', 'crit', 'armor', 'haste'],
     }),
     [
@@ -1390,6 +1674,17 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
       artScale,
       artPanX,
       artPanY,
+      attackSequence,
+      attackSpeed,
+      attackSmoothness,
+      editingCard?.customAttackGifUrl,
+      editingCard?.customAttackStripUrl,
+      editingCard?.customAttackFrameCount,
+      editingCard?.customAttackReplacesCard,
+      editingCard?.customAttackBoxWidthPct,
+      editingCard?.customAttackBoxHeightPct,
+      editingCard?.customAttackCenterLeftPct,
+      editingCard?.customAttackCenterTopPct,
     ]
   );
 
@@ -1455,6 +1750,17 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
       artScale,
       artPanX,
       artPanY,
+      attackSequence,
+      attackSpeed,
+      attackSmoothness,
+      customAttackGifUrl: editingCard?.customAttackGifUrl,
+      customAttackStripUrl: editingCard?.customAttackStripUrl,
+      customAttackFrameCount: editingCard?.customAttackFrameCount,
+      customAttackReplacesCard: editingCard?.customAttackReplacesCard,
+      customAttackBoxWidthPct: editingCard?.customAttackBoxWidthPct,
+      customAttackBoxHeightPct: editingCard?.customAttackBoxHeightPct,
+      customAttackCenterLeftPct: editingCard?.customAttackCenterLeftPct,
+      customAttackCenterTopPct: editingCard?.customAttackCenterTopPct,
       sockets:
         editingCard?.sockets && editingCard.sockets.length > 0
           ? editingCard.sockets
@@ -1474,6 +1780,9 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
         id: editingCard.id,
         isCustom: editingCard.isCustom,
         createdAt: editingCard.createdAt,
+        attackSequence,
+        attackSpeed,
+        attackSmoothness,
         ...(editingCard.effectSlots ? { effectSlots: editingCard.effectSlots } : {}),
         ...(editingCard.effectArtByWheel
           ? { effectArtByWheel: editingCard.effectArtByWheel }
@@ -2838,6 +3147,54 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
     });
   }, [gallerySearch]);
 
+  // Keep the roving gallery focus index valid as the filter changes.
+  useEffect(() => {
+    setGalleryFocusIndex((prev) =>
+      filteredGalleryOptions.length === 0
+        ? 0
+        : Math.min(prev, filteredGalleryOptions.length - 1)
+    );
+  }, [filteredGalleryOptions.length]);
+
+  // Keyboard navigation for the Panel 3 photo gallery (small thumbnails).
+  const handleGalleryKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const count = filteredGalleryOptions.length;
+    if (count === 0) return;
+    const cols = 4; // matches grid-cols-4 below
+    let next: number | null = null;
+    switch (e.key) {
+      case 'ArrowRight':
+        next = (galleryFocusIndex + 1) % count;
+        break;
+      case 'ArrowLeft':
+        next = (galleryFocusIndex - 1 + count) % count;
+        break;
+      case 'ArrowDown':
+        next = Math.min(galleryFocusIndex + cols, count - 1);
+        break;
+      case 'ArrowUp':
+        next = Math.max(galleryFocusIndex - cols, 0);
+        break;
+      case 'Home':
+        next = 0;
+        break;
+      case 'End':
+        next = count - 1;
+        break;
+      case 'PageDown':
+        next = Math.min(galleryFocusIndex + cols * 4, count - 1);
+        break;
+      case 'PageUp':
+        next = Math.max(galleryFocusIndex - cols * 4, 0);
+        break;
+      default:
+        return;
+    }
+    e.preventDefault();
+    setGalleryFocusIndex(next);
+    galleryItemRefs.current[next]?.focus();
+  };
+
   const applyCardToForge = (card: CardData, noticeLabel?: string) => {
     setName(card.name);
     setSubtitle(card.subtitle ?? DEFAULT_FORGE_STATE.subtitle);
@@ -2885,6 +3242,9 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
     setArtScale(card.artScale ?? 100);
     setArtPanX(card.artPanX ?? 0);
     setArtPanY(card.artPanY ?? 0);
+    setAttackSequence(resolveCardAttackSequenceId(card));
+    setAttackSpeed(clampAttackSpeed(card.attackSpeed));
+    setAttackSmoothness(clampAttackSmoothness(card.attackSmoothness));
     setSavedCard(null);
     if (noticeLabel) {
       setPresetNotice(`Loaded "${noticeLabel}"`);
@@ -3182,9 +3542,16 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
     setArtScale(DEFAULT_FORGE_STATE.artScale);
     setArtPanX(DEFAULT_FORGE_STATE.artPanX);
     setArtPanY(DEFAULT_FORGE_STATE.artPanY);
+    setAttackSequence('none');
+    setAttackSpeed(DEFAULT_CARD_ATTACK_SPEED);
+    setAttackSmoothness(DEFAULT_CARD_ATTACK_SMOOTHNESS);
+    setKitsOpen(false);
+    setGallerySearch('');
+    setGalleryFocusIndex(0);
     setErrors([]);
     setSavedCard(null);
     setDeckNotice(null);
+    clearForgeDraft();
   };
 
   const activePresetLabel = useMemo(() => {
@@ -3448,8 +3815,8 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
           </h2>
           <p className="text-xs sm:text-sm text-[#c8b99f] mt-0.5">
             {editingCard
-              ? 'Update this card’s metadata, stats, frame, style, or portrait and save your changes.'
-              : 'Forge custom units by defining card metadata, stats, frame, style, and visual portrait.'}
+              ? 'Update this card’s metadata, stats, frame, style, or portrait — changes persist locally and sync to cloud automatically.'
+              : 'Forge custom units or Mix Extract X kits — forged cards & presets persist locally and sync across PCs.'}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#b8aa93]">
@@ -3477,9 +3844,8 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
         </div>
       </div>
 
-      {/* Revealed Kit Parts Strip (hidden until a preset is selected in Panel 4) */}
-      {Boolean(selectedPresetId) && (
-        <div className="rounded-xl border border-[#5b472f] bg-gradient-to-b from-[#171411] to-[#0f0e0c] px-4 py-3 shadow-[0_8px_24px_rgba(0,0,0,0.55)] space-y-2.5">
+      {/* Extract X kit parts — hidden by default, opened on demand via SHOW KIT PARTS */}
+      <div className="rounded-xl border border-[#5b472f] bg-gradient-to-b from-[#171411] to-[#0f0e0c] px-4 py-3 shadow-[0_8px_24px_rgba(0,0,0,0.55)] space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-display text-xs font-bold tracking-wider text-sky-200">
@@ -3512,6 +3878,7 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
                   onClick={() => {
                     soundEngine.playClick();
                     setExtractKitTab(tab.id);
+                    setKitsOpen(true);
                   }}
                   className={`px-2.5 py-1 rounded border font-display text-[10px] font-bold tracking-wider cursor-pointer transition-colors ${
                     extractKitTab === tab.id
@@ -3525,19 +3892,24 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
 
               <button
                 type="button"
+                aria-expanded={kitsOpen}
+                aria-controls="forge-kit-parts-body"
                 onClick={() => {
                   soundEngine.playClick();
-                  setSelectedPresetId('');
-                  setPresetNotice(null);
+                  setKitsOpen((v) => !v);
                 }}
                 className="btn-bronze-stone px-2.5 py-1 rounded font-display text-[10px] font-bold tracking-wider text-amber-100 cursor-pointer inline-flex items-center gap-1"
               >
-                <X className="w-3 h-3" />
-                HIDE KIT PARTS
+                <ChevronDown
+                  className={`w-3 h-3 transition-transform ${kitsOpen ? 'rotate-180' : ''}`}
+                />
+                {kitsOpen ? 'HIDE KIT PARTS' : 'SHOW KIT PARTS'}
               </button>
             </div>
           </div>
 
+          {kitsOpen && (
+            <div id="forge-kit-parts-body" className="space-y-2.5">
           {(extractKitTab === 'voltreaver' || extractKitTab === 'all') && (
             <div className="space-y-2">
               <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-4 gap-2.5">
@@ -4571,13 +4943,14 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
               </div>
             );
           })}
+            </div>
+          )}
         </div>
-      )}
 
       {/* 4-Panel Studio Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-stretch">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-start">
         {/* ================= 1. CARD IDENTITY & METADATA ================= */}
-        <section className="rounded-xl border border-[#6e5635] bg-gradient-to-b from-[#1a1511] to-[#110f0d] p-4 shadow-[0_12px_30px_rgba(0,0,0,0.65)] flex flex-col gap-3.5">
+        <section className="xl:sticky xl:top-4 rounded-xl border border-[#6e5635] bg-gradient-to-b from-[#1a1511] to-[#110f0d] p-4 shadow-[0_12px_30px_rgba(0,0,0,0.65)] flex flex-col gap-3.5">
           <h3 className="font-display text-sm font-bold tracking-wider text-[#f3cf88] border-b border-[#3f3122] pb-2">
             1. CARD IDENTITY &amp; METADATA
           </h3>
@@ -5066,7 +5439,7 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
         </section>
 
         {/* ================= 2. STATS & ATTRIBUTES ================= */}
-        <section className="rounded-xl border border-[#6e5635] bg-gradient-to-b from-[#1a1511] to-[#110f0d] p-4 shadow-[0_12px_30px_rgba(0,0,0,0.65)] flex flex-col gap-3.5">
+        <section className="xl:sticky xl:top-4 rounded-xl border border-[#6e5635] bg-gradient-to-b from-[#1a1511] to-[#110f0d] p-4 shadow-[0_12px_30px_rgba(0,0,0,0.65)] flex flex-col gap-3.5">
           <h3 className="font-display text-sm font-bold tracking-wider text-[#f3cf88] border-b border-[#3f3122] pb-2">
             2. STATS &amp; ATTRIBUTES
           </h3>
@@ -6504,7 +6877,7 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
         </section>
 
         {/* ================= 3. PORTRAIT & ARTWORK SELECTION ================= */}
-        <section className="rounded-xl border border-[#6e5635] bg-gradient-to-b from-[#1a1511] to-[#110f0d] p-4 shadow-[0_12px_30px_rgba(0,0,0,0.65)] flex flex-col gap-3">
+        <section className="xl:sticky xl:top-4 rounded-xl border border-[#6e5635] bg-gradient-to-b from-[#1a1511] to-[#110f0d] p-4 shadow-[0_12px_30px_rgba(0,0,0,0.65)] flex flex-col gap-3">
           <h3 className="font-display text-sm font-bold tracking-wider text-[#f3cf88] border-b border-[#3f3122] pb-2">
             3. PORTRAIT &amp; ARTWORK SELECTION
           </h3>
@@ -6557,7 +6930,9 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
                 OR CHOOSE FROM GALLERY
               </span>
               <span className="font-mono-nums text-[9.5px] text-amber-300/90">
-                {filteredGalleryOptions.length} / {ART_PRESET_OPTIONS.length}
+                {filteredGalleryOptions.length > 0
+                  ? `${Math.min(galleryFocusIndex + 1, filteredGalleryOptions.length)} / ${filteredGalleryOptions.length} · ${ART_PRESET_OPTIONS.length}`
+                  : `0 / ${ART_PRESET_OPTIONS.length}`}
               </span>
             </div>
 
@@ -6567,7 +6942,7 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
                 type="text"
                 value={gallerySearch}
                 onChange={(e) => setGallerySearch(e.target.value)}
-                placeholder="Filter photos (e.g. Tidemir, Fiend, Lv 3)..."
+                placeholder="Filter photos (←→↑↓ navigate, Enter select)..."
                 aria-label="Filter gallery photos"
                 className="w-full rounded-md border border-[#4a3a27] bg-[#0e0c0b] pl-7 pr-7 py-1 text-[11px] text-[#f5ebd6] placeholder:text-[#6e614e] focus:outline-none focus:border-amber-400"
               />
@@ -6585,31 +6960,46 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
 
             <div
               data-testid="forge-photo-gallery-scroll"
-              className="grid grid-cols-2 gap-2 h-[340px] overflow-y-scroll forge-gallery-scroll rounded-lg border border-[#3f3122] bg-[#0d0a08]/80 p-2 pr-1.5 content-start"
+              role="listbox"
+              aria-label="Portrait photo gallery — use arrow keys to browse, Enter to select"
+              tabIndex={-1}
+              onKeyDown={handleGalleryKeyDown}
+              className="grid grid-cols-4 gap-1.5 h-[300px] overflow-y-scroll forge-gallery-scroll rounded-lg border border-[#3f3122] bg-[#0d0a08]/80 p-1.5 content-start focus:outline-none focus:border-amber-400/70"
             >
               {filteredGalleryOptions.length === 0 ? (
-                <div className="col-span-2 py-12 text-center text-[11px] text-[#9b8c76]">
+                <div className="col-span-4 py-12 text-center text-[11px] text-[#9b8c76]">
                   No portraits match &ldquo;{gallerySearch}&rdquo;.
                 </div>
               ) : (
-                filteredGalleryOptions.map((opt) => {
+                filteredGalleryOptions.map((opt, idx) => {
                   const isSelected = !customArtUrl && artKey === opt.key;
+                  const isFocused = idx === galleryFocusIndex;
                   const displayTitle = GALLERY_PORTRAIT_META[opt.key] ?? opt.label;
                   return (
                     <button
                       key={opt.key}
+                      ref={(el) => {
+                        galleryItemRefs.current[idx] = el;
+                      }}
                       type="button"
-                      aria-pressed={isSelected}
+                      role="option"
+                      aria-selected={isSelected}
+                      aria-label={displayTitle}
+                      title={`${displayTitle} — Enter to select`}
+                      tabIndex={isFocused ? 0 : -1}
+                      onFocus={() => setGalleryFocusIndex(idx)}
                       onClick={() => {
                         soundEngine.playClick();
                         setCustomArtUrl('');
                         setArtKey(opt.key);
                         setSavedCard(null);
                       }}
-                      className={`relative rounded-lg overflow-hidden border text-left cursor-pointer transition-all ${
+                      className={`relative rounded-md overflow-hidden border text-left cursor-pointer transition-all focus:outline-none ${
                         isSelected
-                          ? 'border-2 border-amber-400 shadow-[0_0_14px_rgba(251,191,36,0.35)] bg-[#281f15]'
-                          : 'border-[#4a3a27] bg-[#14110f] hover:border-amber-400/70'
+                          ? 'border-2 border-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.35)] bg-[#281f15]'
+                          : isFocused
+                            ? 'border-amber-300 ring-1 ring-amber-300/70 bg-[#1d1710]'
+                            : 'border-[#4a3a27] bg-[#14110f] hover:border-amber-400/70'
                       }`}
                     >
                       <div className="aspect-[4/3] w-full overflow-hidden bg-[#0b0d12]">
@@ -6619,15 +7009,15 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
                           alt={displayTitle}
                         />
                       </div>
-                      <div className="px-2 py-1 bg-[#14110e] border-t border-[#3b2f21] text-[10px] font-semibold text-[#e6d7bd] truncate">
+                      <div className="px-1 py-0.5 bg-[#14110e] border-t border-[#3b2f21] text-[8.5px] font-semibold text-[#e6d7bd] truncate">
                         {displayTitle}
                       </div>
                       {isSelected && (
                         <span
                           aria-hidden="true"
-                          className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-amber-400 text-[#1d1509] flex items-center justify-center shadow"
+                          className="absolute top-1 right-1 w-3.5 h-3.5 rounded-full bg-amber-400 text-[#1d1509] flex items-center justify-center shadow"
                         >
-                          <Check className="w-2.5 h-2.5" strokeWidth={4} />
+                          <Check className="w-2 h-2" strokeWidth={4} />
                         </span>
                       )}
                     </button>
@@ -6635,6 +7025,9 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
                 })
               )}
             </div>
+            <p className="mt-1 text-[9px] text-[#8f7f69]">
+              Keyboard: ← → ↑ ↓ move · Home/End · PgUp/PgDn · Enter/Space select
+            </p>
           </div>
 
           {/* Portrait Scale & Pan */}
@@ -6703,7 +7096,7 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
         </section>
 
         {/* ================= 4. LIVE CARD FORGE PREVIEW ================= */}
-        <section className="rounded-xl border border-[#6e5635] bg-gradient-to-b from-[#1a1511] to-[#110f0d] p-4 shadow-[0_12px_30px_rgba(0,0,0,0.65)] flex flex-col items-center gap-3">
+        <section className="xl:sticky xl:top-4 rounded-xl border border-[#6e5635] bg-gradient-to-b from-[#1a1511] to-[#110f0d] p-4 shadow-[0_12px_30px_rgba(0,0,0,0.65)] flex flex-col items-center gap-3">
           <h3 className="self-start font-display text-sm font-bold tracking-wider text-[#f3cf88] border-b border-[#3f3122] pb-2 w-full">
             4. LIVE CARD FORGE PREVIEW
           </h3>
@@ -7385,7 +7778,7 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
                     setPresetNotice(null);
                   }}
                   aria-label="Clear selected preset"
-                  title="Clear preset selection & hide Kit Parts"
+                  title="Clear preset selection"
                   className="p-1.5 rounded border border-[#4a3a27] bg-[#1a1511] hover:border-amber-400 text-[#d8c7ab] cursor-pointer shrink-0"
                 >
                   <X className="w-3 h-3" />
@@ -7549,15 +7942,98 @@ export const LibraryCardForgePanel: React.FC<LibraryCardForgePanelProps> = ({
             </div>
           </div>
 
+          {/* Preview as: Normal (full card) / Hand (compact hand tile) / Field (summoned monster tile) */}
+          <div className="w-full space-y-1">
+            <div className="flex items-center gap-1.5" role="group" aria-label="Forge preview view">
+              <span className="text-[9.5px] font-display font-bold tracking-widest text-[#b8aa93] mr-0.5">
+                PREVIEW AS:
+              </span>
+              {(
+                [
+                  ['normal', 'NORMAL'],
+                  ['hand', 'HAND'],
+                  ['field', 'FIELD'],
+                ] as const
+              ).map(([mode, label]) => (
+                <button
+                  key={mode}
+                  type="button"
+                  data-testid={`forge-preview-view-${mode}`}
+                  aria-pressed={forgePreviewView === mode}
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setForgePreviewView(mode);
+                  }}
+                  className={`px-2.5 py-1 rounded-md border font-display text-[10px] font-bold tracking-wider cursor-pointer transition-all ${
+                    forgePreviewView === mode
+                      ? 'border-amber-400 bg-[#362715] text-amber-100 shadow-[0_0_10px_rgba(251,191,36,0.28)]'
+                      : 'border-[#4a3a27] bg-[#16120f] text-[#b8a78f] hover:border-[#8a6a3e]'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <p className="text-[9.5px] text-[#9c8c75] leading-snug">
+              {forgePreviewView === 'normal' &&
+                'Normal: the full card exactly as in the library/inspect views (title shown).'}
+              {forgePreviewView === 'hand' &&
+                'Hand: the compact tile as held in hand (wrapped name plate, smaller stat bar) — portrait shown clear here for forging.'}
+              {forgePreviewView === 'field' &&
+                'Field: the summoned-monster tile as deployed — its header/title differs from the normal card, matching battle (portrait shown clear here for forging).'}
+            </p>
+          </div>
+
           <div className="flex-1 w-full overflow-x-auto flex items-center justify-center py-4 min-h-[340px]">
-            <GameCard
-              card={previewCard}
-              cachedArtMap={cachedArtMap}
-              socketLayout="none"
-              compact
-              previewHalo
-              showPowerLabel={getCardStyleSpec(cardStyle).layout === 'crest-bar'}
-            />
+            {forgePreviewView === 'normal' && (
+              <GameCard
+                card={previewCard}
+                cachedArtMap={cachedArtMap}
+                socketLayout="none"
+                compact
+                previewHalo
+                showPowerLabel={getCardStyleSpec(cardStyle).layout === 'crest-bar'}
+              />
+            )}
+            {forgePreviewView === 'hand' && (
+              <BattleCardTile
+                card={previewCard}
+                cachedArtMap={cachedArtMap}
+                variant="hand"
+                namePlateWrap
+                clearPortraitPreview
+                cardScale={1.65}
+                ariaLabel={`Hand preview of ${previewCard.name}`}
+              />
+            )}
+            {forgePreviewView === 'field' && (
+              <div className="relative flex items-center justify-center rounded-xl border border-[#6a5233] bg-[#090b10] px-8 py-6 overflow-visible">
+                <img
+                  src={cachedArtMap['bg-arena'] || BUNDLED_ART_URLS.arenaBg}
+                  alt=""
+                  aria-hidden="true"
+                  className="absolute inset-0 w-full h-full object-cover opacity-70 rounded-xl"
+                />
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 bg-gradient-to-b from-black/50 via-transparent to-black/75 rounded-xl"
+                />
+                <span
+                  aria-hidden="true"
+                  className="absolute bottom-3 left-1/2 -translate-x-1/2 w-48 h-9 rounded-[50%] bg-amber-400/15 border border-amber-300/40 shadow-[0_0_18px_rgba(251,191,36,0.25)]"
+                />
+                <div className="relative z-10">
+                  <BattleCardTile
+                    card={previewCard}
+                    cachedArtMap={cachedArtMap}
+                    variant="board"
+                    clearPortraitPreview
+                    cardScale={1.65}
+                    ariaLabel={`Field preview of ${previewCard.name}`}
+                  />
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="text-[10.5px] font-display font-bold tracking-wider text-[#d8c7ab] text-center">
