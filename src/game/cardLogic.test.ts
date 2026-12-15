@@ -289,19 +289,19 @@ test('toggleHeroInDeck enforces up to 3 chosen heroes', () => {
 });
 
 test('scrollWheelDurationMs and explain text settings default and sanitize cleanly', () => {
-  assert.equal(DEFAULT_SETTINGS.scrollWheelDurationMs, 2000);
+  assert.equal(DEFAULT_SETTINGS.scrollWheelDurationMs, 1250);
   assert.equal(DEFAULT_SETTINGS.explainTextStyle, 'hover-nameplate');
   assert.equal(DEFAULT_SETTINGS.explainTextFont, 'display');
   assert.equal(DEFAULT_SETTINGS.explainTextHoverEnabled, true);
-  assert.equal(DEFAULT_SETTINGS.allCardsCostOnePower, false);
+  assert.equal(DEFAULT_SETTINGS.allCardsCostOnePower, true);
 
   const sanitized = sanitizeSettings({});
-  assert.equal(sanitized.scrollWheelDurationMs, 2000);
+  assert.equal(sanitized.scrollWheelDurationMs, 1250);
   assert.equal(sanitized.explainTextStyle, 'hover-nameplate');
   assert.equal(sanitized.explainTextFont, 'display');
   assert.equal(sanitized.explainTextHoverEnabled, true);
   assert.equal(sanitized.showCardHoverNameplates, false);
-  assert.equal(sanitized.allCardsCostOnePower, false);
+  assert.equal(sanitized.allCardsCostOnePower, true);
 
   const clamped = sanitizeSettings({
     scrollWheelDurationMs: 40,
@@ -550,14 +550,12 @@ test('cardWheelAura returns null for uncustomized abilities and renders Life Fou
   assert.equal(cardWheelDurationMs(customizedCard, 'draw', 1500), null);
 });
 
-test('all default SEED_CARDS start with zero effects (except Terrabane Draw & LVL 1 Transform) and buildEffectTextFromSlots formats tweaked library assignments', () => {
+test('all default SEED_CARDS start with zero effects (except Terrabane & Malakor LVL 1 Transform) and buildEffectTextFromSlots formats tweaked library assignments', () => {
   for (const card of SEED_CARDS) {
     if (card.id === 'card-terrabane-lvl1') {
       assert.equal(card.effectText, 'Draw : 1 Card\nTransform : LVL 2 (Survive 2 Turns)');
-    } else if (card.id === 'card-terrabane-lvl2') {
-      assert.equal(card.effectText, 'Draw : 1 Card\nFury : +20% Attack Surge');
-    } else if (card.id.startsWith('card-terrabane-lvl')) {
-      assert.equal(card.effectText, 'Draw : 1 Card');
+    } else if (card.id === 'card-malakor-lvl1') {
+      assert.equal(card.effectText, 'Transform : LVL 2 (Survive 2 Turns)');
     } else {
       assert.equal(card.effectText, '');
     }
@@ -581,8 +579,8 @@ test('all default SEED_CARDS start with zero effects (except Terrabane Draw & LV
 });
 
 test('small hover preview settings and 6-second longer hover preview bounds sanitize cleanly', () => {
-  assert.equal(DEFAULT_SETTINGS.smallHoverScale, 1.15);
-  assert.equal(DEFAULT_SETTINGS.smallHoverDelayMs, 0);
+  assert.equal(DEFAULT_SETTINGS.smallHoverScale, 1.05);
+  assert.equal(DEFAULT_SETTINGS.smallHoverDelayMs, 50);
   assert.equal(DEFAULT_SETTINGS.smallHoverDurationMs, 150);
 
   const custom = sanitizeSettings({
@@ -2751,10 +2749,8 @@ test('5 Extract X characters (Tidemir, Zephyra, Gravehowl, Ironvow, Pyresoul) ha
       assert.equal(seed.typeShape, kit.typeShape);
       if (seed.id === 'card-terrabane-lvl1') {
         assert.equal(seed.effectText, 'Draw : 1 Card\nTransform : LVL 2 (Survive 2 Turns)');
-      } else if (seed.id === 'card-terrabane-lvl2') {
-        assert.equal(seed.effectText, 'Draw : 1 Card\nFury : +20% Attack Surge');
-      } else if (kit.prefix === 'card-terrabane-lvl') {
-        assert.equal(seed.effectText, 'Draw : 1 Card');
+      } else if (seed.id === 'card-malakor-lvl1') {
+        assert.equal(seed.effectText, 'Transform : LVL 2 (Survive 2 Turns)');
       } else {
         assert.equal(seed.effectText, '');
       }
@@ -2813,8 +2809,8 @@ test('DEFAULT_SETTINGS and sanitizeSettings preserve valid scrollWheelShape opti
 });
 
 test('DEFAULT_SETTINGS and sanitizeSettings correctly handle heroesNeverDie and heroesNeverDieScope', () => {
-  assert.equal(DEFAULT_SETTINGS.heroesNeverDie, false);
-  assert.equal(DEFAULT_SETTINGS.heroesNeverDieScope, 'player');
+  assert.equal(DEFAULT_SETTINGS.heroesNeverDie, true);
+  assert.equal(DEFAULT_SETTINGS.heroesNeverDieScope, 'both');
 
   const sanitizedTrue = sanitizeSettings({
     heroesNeverDie: true,
@@ -2828,7 +2824,7 @@ test('DEFAULT_SETTINGS and sanitizeSettings correctly handle heroesNeverDie and 
     heroesNeverDieScope: 'invalid' as any,
   });
   assert.equal(sanitizedFallback.heroesNeverDie, false);
-  assert.equal(sanitizedFallback.heroesNeverDieScope, 'player');
+  assert.equal(sanitizedFallback.heroesNeverDieScope, 'both');
 });
 
 test('cardHasAnyEffects detects active effects and stripEffectsFromCard clears them while preserving Terrabane attackSequence', () => {
@@ -2997,9 +2993,8 @@ test('Terrabane LVL 1 preserves Slot 1 Strike, Slot 2 Draw 1 Card, and Slot 3 Tr
 
     const lv2Seed = SEED_CARDS.find((c) => c.id === 'card-terrabane-lvl2')!;
     const lv2Slots = getCardWheelSlots(lv2Seed);
-    assert.equal(lv2Slots[2].effectId, 'fury');
-    assert.equal(lv2Slots[2].value, 20);
-    assert.equal(lv2Slots[2].enabled, true);
+    assert.equal(lv2Slots[2].effectId, null);
+    assert.equal(lv2Slots[2].enabled, false);
   } finally {
     if (prevStorage === undefined) {
       delete (globalThis as { localStorage?: unknown }).localStorage;
@@ -3053,7 +3048,8 @@ test('muxSingleWebpFramesToAnimatedWebp packs VP8L alpha frames into valid RIFF 
   assert.equal(String.fromCharCode(...animated.subarray(44, 48)), 'ANMF');
 });
 
-test('DEFAULT_OPTIONS_SECTIONS_OPEN expands every options panel by default and migrates previously collapsed panels', () => {
+test('DEFAULT_OPTIONS_SECTIONS_OPEN reflects 2026-12-14 backup default panel visibility and preserves user toggles', () => {
+  assert.equal(DEFAULT_OPTIONS_SECTIONS_OPEN['store-all-data'], true);
   for (const key of [
     'cloud-sync',
     'sound',
@@ -3069,9 +3065,8 @@ test('DEFAULT_OPTIONS_SECTIONS_OPEN expands every options panel by default and m
     'scroll-wheel',
     'testing',
     'admin',
-    'store-all-data',
   ]) {
-    assert.equal(DEFAULT_OPTIONS_SECTIONS_OPEN[key], true, `Expected ${key} default open`);
+    assert.equal(DEFAULT_OPTIONS_SECTIONS_OPEN[key], false, `Expected ${key} collapsed by default`);
   }
 
   const prevStorage = (globalThis as { localStorage?: unknown }).localStorage;
@@ -3098,32 +3093,16 @@ test('DEFAULT_OPTIONS_SECTIONS_OPEN expands every options panel by default and m
   };
 
   try {
-    // Simulate legacy saved settings where options were collapsed and V2 flag is absent
     savePersistedSettings({
       ...DEFAULT_SETTINGS,
       optionsSectionsOpen: {
-        sound: false,
-        'fade-options': false,
-        'speed-draw-card': false,
-        'ai-control-speed': false,
+        ...DEFAULT_OPTIONS_SECTIONS_OPEN,
+        sound: true,
       },
     });
-    const migrated = loadPersistedSettings();
-    assert.equal(migrated.optionsSectionsOpen.sound, true);
-    assert.equal(migrated.optionsSectionsOpen['fade-options'], true);
-    assert.equal(migrated.optionsSectionsOpen['cloud-sync'], true);
-    assert.equal(mem.get(STORAGE_KEYS.OPTIONS_SECTIONS_OPEN_V2), '1');
-
-    // Subsequent user collapse stays respected after V2 migration
-    savePersistedSettings({
-      ...migrated,
-      optionsSectionsOpen: {
-        ...migrated.optionsSectionsOpen,
-        'fade-options': false,
-      },
-    });
-    const afterUserCollapse = loadPersistedSettings();
-    assert.equal(afterUserCollapse.optionsSectionsOpen['fade-options'], false);
+    const loaded = loadPersistedSettings();
+    assert.equal(loaded.optionsSectionsOpen.sound, true);
+    assert.equal(loaded.optionsSectionsOpen['store-all-data'], true);
   } finally {
     if (prevStorage === undefined) {
       delete (globalThis as { localStorage?: unknown }).localStorage;
@@ -3159,8 +3138,11 @@ test('sanitizeBattleDecksState and loadPersistedBattleDecks persist enemyDecks w
 
   try {
     const initial = loadPersistedBattleDecks(SEED_CARDS, 'card-terrabane-lvl1');
-    assert.ok(initial.enemyDecks && initial.enemyDecks.length >= 1);
-    assert.equal(initial.enemyEquippedIndex, 0);
+    assert.ok(initial.enemyDecks && initial.enemyDecks.length >= 2);
+    assert.equal(initial.equippedIndex, 1);
+    assert.equal(initial.decks[1].name, 'MAL');
+    assert.equal(initial.enemyEquippedIndex, 1);
+    assert.equal(initial.enemyDecks[1].name, 'ENEMY LEGION 2');
 
     const sanitized = sanitizeBattleDecksState(
       {
@@ -3244,7 +3226,7 @@ test('CharacterAbilityPreset auto-save, named save, apply, sanitize, built-in pr
     const customizedLv2 = {
       ...terrabaneLv2,
       effectSlots: getCardWheelSlots(terrabaneLv2).map((s) =>
-        s.slotNumber === 3 ? { ...s, value: 45 } : s
+        s.slotNumber === 3 ? { ...s, effectId: 'fury' as const, enabled: true, value: 45 } : s
       ),
     };
     const afterAuto = upsertAutoSavedCharacterPreset(customizedLv2);
@@ -3278,7 +3260,7 @@ test('CharacterAbilityPreset auto-save, named save, apply, sanitize, built-in pr
     assert.equal(sanitized.length, 1);
     assert.equal(sanitized[0]?.name, 'Terrabane Surge 45');
 
-    // 4. TERRABANE_POWERS_SYNC_V2 safeguards Terrabane LVL 1 & LVL 2 empty slots in loadPersistedCards
+    // 4. BACKUP_DEFAULT_2026_12_14_V1 safeguards Terrabane LVL 1 & Malakor LVL 1 while keeping Terrabane LVL 2 clean
     const strippedLv1 = {
       ...SEED_CARDS.find((c) => c.id === 'card-terrabane-lvl1')!,
       effectSlots: [
@@ -3290,19 +3272,18 @@ test('CharacterAbilityPreset auto-save, named save, apply, sanitize, built-in pr
       ],
       abilitySequence: undefined,
     };
-    const strippedLv2 = {
+    const dirtyLv2 = {
       ...terrabaneLv2,
       effectSlots: [
         { slotNumber: 1 as const, effectId: 'strike' as const, enabled: true, durationMs: 1500 },
-        { slotNumber: 2 as const, effectId: null, enabled: false, durationMs: 1500 },
-        { slotNumber: 3 as const, effectId: null, enabled: false, durationMs: 1500 },
+        { slotNumber: 2 as const, effectId: 'draw' as const, enabled: true, durationMs: 1500, value: 1 },
+        { slotNumber: 3 as const, effectId: 'fury' as const, enabled: true, durationMs: 1500, value: 20 },
         { slotNumber: 4 as const, effectId: null, enabled: false, durationMs: 1500 },
         { slotNumber: 5 as const, effectId: null, enabled: false, durationMs: 1500 },
       ],
-      abilitySequence: undefined,
     };
-    mem.delete(STORAGE_KEYS.TERRABANE_POWERS_SYNC_V2);
-    savePersistedCards([strippedLv1, strippedLv2]);
+    mem.delete(STORAGE_KEYS.BACKUP_DEFAULT_2026_12_14_V1);
+    savePersistedCards([strippedLv1, dirtyLv2]);
     const syncedCards = loadPersistedCards();
     const syncedLv1 = syncedCards.find((c) => c.id === 'card-terrabane-lvl1')!;
     const syncedLv2 = syncedCards.find((c) => c.id === 'card-terrabane-lvl2')!;
@@ -3310,10 +3291,9 @@ test('CharacterAbilityPreset auto-save, named save, apply, sanitize, built-in pr
     assert.equal(getCardWheelSlots(syncedLv1)[2]?.effectId, 'transform');
     assert.equal(getCardWheelSlots(syncedLv1)[2]?.targetCardId, 'card-terrabane-lvl2');
     assert.equal(syncedLv1.abilitySequence, 'terrabane-ability-draw');
-    assert.equal(getCardWheelSlots(syncedLv2)[1]?.effectId, 'draw');
-    assert.equal(getCardWheelSlots(syncedLv2)[2]?.effectId, 'fury');
-    assert.equal(getCardWheelSlots(syncedLv2)[2]?.value, 20);
-    assert.equal(mem.get(STORAGE_KEYS.TERRABANE_POWERS_SYNC_V2), '1');
+    assert.equal(getCardWheelSlots(syncedLv2)[1]?.effectId, null);
+    assert.equal(getCardWheelSlots(syncedLv2)[2]?.effectId, null);
+    assert.equal(mem.get(STORAGE_KEYS.BACKUP_DEFAULT_2026_12_14_V1), '1');
   } finally {
     if (prevStorage === undefined) {
       delete (globalThis as { localStorage?: unknown }).localStorage;

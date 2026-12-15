@@ -69,27 +69,27 @@ test('shouldShowHandCardName reflects disableNameInHand (name text in hand)', ()
   assert.equal(shouldShowHandCardName({}), true);
 });
 
-test('sanitizeSettings defaults and preserves the new display toggles; card-display section starts open', () => {
+test('sanitizeSettings defaults and preserves display toggles matching 2026-12-14 backup defaults', () => {
   const fresh = sanitizeSettings({});
-  assert.equal(fresh.disableSubtitleInHand, false);
+  assert.equal(fresh.disableSubtitleInHand, true);
   assert.equal(fresh.disableNameInHand, false);
-  assert.equal(fresh.disableSubtitleInField, false);
+  assert.equal(fresh.disableSubtitleInField, true);
   assert.equal(fresh.disableFieldCardHoverScale, false);
   assert.equal(fresh.disableRarityEffectButton, false);
-  assert.equal(DEFAULT_SETTINGS.disableSubtitleInHand, false);
+  assert.equal(DEFAULT_SETTINGS.disableSubtitleInHand, true);
   assert.equal(DEFAULT_SETTINGS.disableNameInHand, false);
   assert.equal(DEFAULT_SETTINGS.disableFieldCardHoverScale, false);
-  assert.equal(DEFAULT_SETTINGS.optionsSectionsOpen['card-display'], true);
+  assert.equal(DEFAULT_SETTINGS.optionsSectionsOpen['card-display'], false);
 
   const restored = sanitizeSettings({
-    disableSubtitleInHand: true,
-    disableNameInHand: true,
+    disableSubtitleInHand: false,
+    disableNameInHand: false,
     disableFieldCardHoverScale: true,
-    disableRarityEffectButton: true,
+    disableRarityEffectButton: false,
   });
-  assert.equal(restored.disableSubtitleInHand, true);
-  assert.equal(restored.disableNameInHand, true);
-  assert.equal(restored.disableSubtitleInField, false);
+  assert.equal(restored.disableSubtitleInHand, false);
+  assert.equal(restored.disableNameInHand, false);
+  assert.equal(restored.disableSubtitleInField, true);
   assert.equal(restored.disableFieldCardHoverScale, true);
-  assert.equal(restored.disableRarityEffectButton, true);
+  assert.equal(restored.disableRarityEffectButton, false);
 });

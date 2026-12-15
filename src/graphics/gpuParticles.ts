@@ -312,13 +312,14 @@ export class GpuParticleSystem {
     mid.z += 1.9;
     mid.x += (Math.random() - 0.5) * 0.9;
     const curve = new THREE.QuadraticBezierCurve3(from, mid.clone(), to);
-    const radius =
-      vfxType === 'flame' || vfxType === 'lightning' || vfxType === 'void' ? 0.12 : 0.075;
-    const geo = new THREE.TubeGeometry(curve, 22, radius, 8, false);
+    const coreRadius =
+      vfxType === 'flame' || vfxType === 'lightning' || vfxType === 'void' ? 0.085 : 0.055;
+    const outerRadius = coreRadius * 2.15;
+    const geo = new THREE.TubeGeometry(curve, 24, coreRadius, 8, false);
     const mat = new THREE.MeshBasicMaterial({
-      color: new THREE.Color(beamColor),
+      color: new THREE.Color(beamSecondary),
       transparent: true,
-      opacity: 0.95,
+      opacity: 0.98,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       toneMapped: false,
@@ -326,7 +327,19 @@ export class GpuParticleSystem {
     const mesh = new THREE.Mesh(geo, mat);
     this.group.add(mesh);
 
-    if (this.beams.length >= MAX_BEAMS) {
+    const haloGeo = new THREE.TubeGeometry(curve, 24, outerRadius, 8, false);
+    const haloMat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(beamColor),
+      transparent: true,
+      opacity: 0.55,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    const haloMesh = new THREE.Mesh(haloGeo, haloMat);
+    this.group.add(haloMesh);
+
+    while (this.beams.length >= MAX_BEAMS) {
       const oldest = this.beams.shift();
       if (oldest) {
         this.group.remove(oldest.mesh);
@@ -334,7 +347,10 @@ export class GpuParticleSystem {
         oldest.mesh.material.dispose();
       }
     }
-    this.beams.push({ mesh, age: 0, duration: 0.36, active: true });
+    this.beams.push(
+      { mesh, age: 0, duration: 0.38, active: true },
+      { mesh: haloMesh, age: 0, duration: 0.44, active: true }
+    );
 
     // Trail sparks along the spell curve (zero per-point allocation)
     const count = Math.round(30 * this.density);

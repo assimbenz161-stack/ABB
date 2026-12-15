@@ -41,6 +41,8 @@ export const STORAGE_KEYS = {
   OPTIONS_SECTIONS_OPEN_V2: 'abyssal_legends_options_open_v2',
   GRAPHICS_CINEMA_TUNE_V1: 'abyssal_legends_graphics_cinema_tune_v1',
   GRAPHICS_CINEMA_TUNE_V2: 'abyssal_legends_graphics_cinema_tune_v2',
+  BACKUP_DEFAULT_2026_12_14_V1: 'abyssal_legends_backup_default_2026_12_14_v1',
+  BACKUP_DEFAULT_DECKS_2026_12_14_V1: 'abyssal_legends_backup_default_decks_2026_12_14_v1',
 };
 
 /** Battle Deck Builder limits (see BattleDeckBuilderView). */
@@ -1130,11 +1132,9 @@ export function loadPersistedCards(): CardData[] {
       localStorage.setItem(STORAGE_KEYS.TERRABANE_POWERS_SYNC_V2, '1');
       localStorage.setItem(STORAGE_KEYS.TERRABANE_LVL2_ATTACKS_V1, '1');
       localStorage.setItem(STORAGE_KEYS.LEGACY_VISUAL_ART_STRIP_V1, '1');
-      const seededFresh = resetAllCharactersAndApplyCrimsonhornExample(SEED_CARDS).map((c) =>
-        c.id.startsWith('card-terrabane-lvl') ? applyTerrabaneDrawAbilityExample(c) : c
-      );
-      localStorage.setItem(STORAGE_KEYS.CARDS, JSON.stringify(seededFresh));
-      return seededFresh;
+      localStorage.setItem(STORAGE_KEYS.BACKUP_DEFAULT_2026_12_14_V1, '1');
+      localStorage.setItem(STORAGE_KEYS.CARDS, JSON.stringify(SEED_CARDS));
+      return SEED_CARDS;
     }
     const parsed = JSON.parse(raw) as CardData[];
     if (!Array.isArray(parsed)) return SEED_CARDS;
@@ -1480,6 +1480,33 @@ export function loadPersistedCards(): CardData[] {
       localStorage.setItem(STORAGE_KEYS.TERRABANE_LVL2_ATTACKS_V1, '1');
     }
 
+    // One-time migration: align Terrabane LVL 1 (Draw + Transform -> LVL 2), Malakor LVL 1 (Transform -> LVL 2),
+    // and clean Terrabane LVL 2-6 / Crimsonhorn LVL 5 to match the 2026-12-14 backup default state.
+    if (!localStorage.getItem(STORAGE_KEYS.BACKUP_DEFAULT_2026_12_14_V1)) {
+      const seedById = new Map(SEED_CARDS.map((s) => [s.id, s]));
+      merged = merged.map((c) => {
+        if (c.isCustom) return c;
+        if (
+          c.id.startsWith('card-terrabane-lvl') ||
+          c.id === 'card-malakor-lvl1' ||
+          c.id === 'card-crimsonhorn-lvl5'
+        ) {
+          const updatedSeed = seedById.get(c.id);
+          if (updatedSeed) {
+            changed = true;
+            return { ...updatedSeed };
+          }
+        }
+        return c;
+      });
+      localStorage.setItem(STORAGE_KEYS.BACKUP_DEFAULT_2026_12_14_V1, '1');
+      localStorage.setItem(STORAGE_KEYS.TERRABANE_DRAW_SLOT2_V1, '1');
+      localStorage.setItem(STORAGE_KEYS.TERRABANE_TRANSFORM_SLOT3_V1, '1');
+      localStorage.setItem(STORAGE_KEYS.TERRABANE_LVL2_ATK_SLOT3_V1, '1');
+      localStorage.setItem(STORAGE_KEYS.TERRABANE_POWERS_SYNC_V2, '1');
+      localStorage.setItem(STORAGE_KEYS.TERRABANE_LVL2_ATTACKS_V1, '1');
+    }
+
     if (changed) {
       localStorage.setItem(STORAGE_KEYS.CARDS, JSON.stringify(merged));
     }
@@ -1541,6 +1568,19 @@ export function createDefaultEnemyBattleDecks(
     }
   }
 
+  const byId = new Set(poolToUse.map((c) => c.id));
+  const legion2Pattern = ['card-malakor-lvl1', 'card-prismal-lvl1', 'card-malachar-lvl1'].filter((id) =>
+    byId.has(id)
+  );
+  const legion2CardIds: string[] = [];
+  if (legion2Pattern.length > 0) {
+    for (let round = 0; round < 4; round++) {
+      legion2CardIds.push(...legion2Pattern);
+    }
+  } else {
+    legion2CardIds.push(...cardIds.slice(0, 12));
+  }
+
   return {
     enemyDecks: [
       {
@@ -1548,8 +1588,13 @@ export function createDefaultEnemyBattleDecks(
         leadHeroId: preferredEnemyLead?.id ?? '',
         cardIds,
       },
+      {
+        name: 'ENEMY LEGION 2',
+        leadHeroId: preferredEnemyLead?.id ?? '',
+        cardIds: legion2CardIds,
+      },
     ],
-    enemyEquippedIndex: 0,
+    enemyEquippedIndex: 1,
   };
 }
 
@@ -1639,15 +1684,51 @@ export function loadPersistedBattleDecks(
     if (raw) {
       const sanitized = sanitizeBattleDecksState(JSON.parse(raw), allCards);
       if (sanitized) {
-        if (sanitized.enemyDecks && sanitized.enemyDecks.length > 0) {
-          return sanitized;
-        }
         const playerLead = sanitized.decks[sanitized.equippedIndex]?.leadHeroId;
-        const defaults = createDefaultEnemyBattleDecks(allCards, playerLead);
-        return {
-          ...sanitized,
-          ...defaults,
-        };
+        const enemyDefaults = createDefaultEnemyBattleDecks(allCards, playerLead);
+        let result: BattleDecksState =
+          sanitized.enemyDecks && sanitized.enemyDecks.length > 0
+            ? sanitized
+            : { ...sanitized, ...enemyDefaults };
+
+        if (localStorage.getItem(STORAGE_KEYS.BACKUP_DEFAULT_DECKS_2026_12_14_V1) !== '1') {
+          const byId = new Set(allCards.filter((c) => !isEvolutionLockedTier(c)).map((c) => c.id));
+          const malLeadId = byId.has('card-malachar-lvl1') ? 'card-malachar-lvl1' : result.decks[0]?.leadHeroId ?? '';
+          const malIds: string[] = [];
+          for (const id of ['card-terrabane-lvl1', 'card-malakor-lvl1', 'card-prismal-lvl1']) {
+            if (byId.has(id)) {
+              for (let copy = 0; copy < 4; copy++) malIds.push(id);
+            }
+          }
+          if (malIds.length >= MIN_EQUIPPABLE_BATTLE_DECK) {
+            const existingMalIdx = result.decks.findIndex((d) => d.name === 'MAL');
+            if (existingMalIdx >= 0) {
+              result.equippedIndex = existingMalIdx;
+            } else {
+              result = {
+                ...result,
+                decks: [...result.decks, { name: 'MAL', leadHeroId: malLeadId, cardIds: malIds }],
+                equippedIndex: result.decks.length,
+              };
+            }
+          }
+          const curEnemyDecks = result.enemyDecks ?? enemyDefaults.enemyDecks;
+          const legion2 = enemyDefaults.enemyDecks.find((d) => d.name === 'ENEMY LEGION 2');
+          if (legion2) {
+            const existingL2Idx = curEnemyDecks.findIndex((d) => d.name === 'ENEMY LEGION 2');
+            if (existingL2Idx >= 0) {
+              result.enemyDecks = curEnemyDecks;
+              result.enemyEquippedIndex = existingL2Idx;
+            } else {
+              result.enemyDecks = [...curEnemyDecks, legion2];
+              result.enemyEquippedIndex = curEnemyDecks.length;
+            }
+          }
+          localStorage.setItem(STORAGE_KEYS.BACKUP_DEFAULT_DECKS_2026_12_14_V1, '1');
+          localStorage.setItem(STORAGE_KEYS.BATTLE_DECKS, JSON.stringify(result));
+        }
+
+        return result;
       }
     }
   } catch {
@@ -1656,26 +1737,60 @@ export function loadPersistedBattleDecks(
 
   const playablePool = allCards.filter((c) => !isEvolutionLockedTier(c));
   const poolToUse = playablePool.length > 0 ? playablePool : allCards;
+  const byId = new Set(poolToUse.map((c) => c.id));
+
   const lead =
     poolToUse.find((c) => c.id === defaultLeadHeroId) ??
     allCards.find((c) => c.id === defaultLeadHeroId && !isEvolutionLockedTier(c)) ??
     poolToUse[0];
-  const others = poolToUse.filter((c) => c.id !== lead?.id);
+  const hordeListIds = [
+    'card-abyssal-titan',
+    'card-ember-drake',
+    'card-solar-valkyrie',
+    'card-venom-hydra',
+    'card-storm-archon',
+    'card-void-reaper',
+    'card-iron-colossus',
+    'card-frost-wraith',
+    'card-blood-knight',
+    'card-oracle-wyrm',
+    'card-abyssal-oracle',
+  ].filter((id) => byId.has(id));
   const cardIds: string[] = [];
-  if (others.length > 0 && lead) {
-    // Starter army: include LVL 1 base heroes + non-evolution units (never standalone LVL 2-6)
+  if (hordeListIds.length >= 10) {
     for (let round = 0; round < 3 && cardIds.length < MAX_BATTLE_DECK_SIZE; round++) {
-      for (const c of others) {
-        if (cardIds.length >= MAX_BATTLE_DECK_SIZE) break;
-        cardIds.push(c.id);
+      cardIds.push(...hordeListIds);
+    }
+  } else {
+    const others = poolToUse.filter((c) => c.id !== lead?.id);
+    if (others.length > 0 && lead) {
+      for (let round = 0; round < 3 && cardIds.length < MAX_BATTLE_DECK_SIZE; round++) {
+        for (const c of others) {
+          if (cardIds.length >= MAX_BATTLE_DECK_SIZE) break;
+          cardIds.push(c.id);
+        }
       }
     }
   }
 
+  const malLeadId = byId.has('card-malachar-lvl1') ? 'card-malachar-lvl1' : lead?.id ?? '';
+  const malIds: string[] = [];
+  for (const id of ['card-terrabane-lvl1', 'card-malakor-lvl1', 'card-prismal-lvl1']) {
+    if (byId.has(id)) {
+      for (let copy = 0; copy < 4; copy++) malIds.push(id);
+    }
+  }
+  const hasMalDeck = malIds.length >= MIN_EQUIPPABLE_BATTLE_DECK;
+
   const defaults = createDefaultEnemyBattleDecks(allCards, lead?.id);
+  const decks: BattleDecksState['decks'] = [
+    { name: 'ABYSSAL HORDE', leadHeroId: lead?.id ?? '', cardIds },
+    ...(hasMalDeck ? [{ name: 'MAL', leadHeroId: malLeadId, cardIds: malIds }] : []),
+  ];
+
   return {
-    decks: [{ name: 'ABYSSAL HORDE', leadHeroId: lead?.id ?? '', cardIds }],
-    equippedIndex: 0,
+    decks,
+    equippedIndex: hasMalDeck ? 1 : 0,
     ...defaults,
   };
 }
@@ -1690,23 +1805,23 @@ export function savePersistedBattleDecks(state: BattleDecksState): void {
 
 /** Which Options blocks start open. Saved per block id in settings. */
 export const DEFAULT_OPTIONS_SECTIONS_OPEN: Record<string, boolean> = {
-  'cloud-sync': true,
-  sound: true,
-  'advanced-graphics': true,
-  'hand-card-hover': true,
-  'battle-field-sizes': true,
-  'card-preview-timing': true,
-  'fade-options': true,
-  'speed-draw-card': true,
-  'ai-control-speed': true,
-  'battle-start-intro': true,
-  'summon-grow': true,
-  'explain-banner': true,
-  'card-display': true,
-  'scroll-wheel': true,
+  'cloud-sync': false,
+  sound: false,
+  'advanced-graphics': false,
+  'hand-card-hover': false,
+  'battle-field-sizes': false,
+  'card-preview-timing': false,
+  'fade-options': false,
+  'speed-draw-card': false,
+  'ai-control-speed': false,
+  'battle-start-intro': false,
+  'summon-grow': false,
+  'explain-banner': false,
+  'card-display': false,
+  'scroll-wheel': false,
   'arena-explore': false,
-  testing: true,
-  admin: true,
+  testing: false,
+  admin: false,
   'store-all-data': true,
 };
 
@@ -1843,6 +1958,7 @@ export const GRAPHICS_QUALITY_PRESETS: Record<
 
 export const DEFAULT_ADVANCED_GRAPHICS: import('../types/game').AdvancedGraphicsSettings = {
   ...GRAPHICS_QUALITY_PRESETS.max,
+  hdrBloom: false,
 };
 
 export function sanitizeAdvancedGraphics(
@@ -1928,6 +2044,7 @@ export function sanitizeAdvancedGraphics(
 }
 
 export const DEFAULT_ARENA_EXPLORE: import('../types/game').ArenaExploreSettings = {
+  gameplay3dEnabled: true,
   cameraDistance: 24,
   cameraPitchDeg: 0,
   cameraYawDeg: 0,
@@ -1966,6 +2083,7 @@ export function sanitizeArenaExplore(
     return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
   };
   return {
+    gameplay3dEnabled: boolOr(raw.gameplay3dEnabled, Boolean(DEFAULT_ARENA_EXPLORE.gameplay3dEnabled)),
     cameraDistance: numClamp(raw.cameraDistance, DEFAULT_ARENA_EXPLORE.cameraDistance, 16, 34),
     cameraPitchDeg: numClamp(raw.cameraPitchDeg, DEFAULT_ARENA_EXPLORE.cameraPitchDeg, -25, 25),
     cameraYawDeg: numClamp(raw.cameraYawDeg, DEFAULT_ARENA_EXPLORE.cameraYawDeg, -25, 25),
@@ -1991,75 +2109,75 @@ export function sanitizeArenaExplore(
   };
 }
 
-/** Default values for every option. RESET ALL writes these back. */
+/** Default values for every option (aligned with abyssal-legends-full-backup-2026-12-14). RESET ALL writes these back. */
 export const DEFAULT_SETTINGS: GameSettings = {
-  soundVolume: 70,
+  soundVolume: 100,
   ambientEnabled: true,
   adminActivated: true,
-  handPreviewMode: 'preview',
-  handEnlargeScale: 1.3,
-  handPreviewFadeInMs: 400,
-  handPreviewFadeOutMs: 400,
-  fieldPreviewFadeInMs: 1000,
-  fieldPreviewFadeOutMs: 500,
+  handPreviewMode: 'enlarge',
+  handEnlargeScale: 1.5,
+  handPreviewFadeInMs: 300,
+  handPreviewFadeOutMs: 150,
+  fieldPreviewFadeInMs: 450,
+  fieldPreviewFadeOutMs: 100,
   handPreviewAppearMs: 1000,
-  handPreviewDisappearMs: 300,
-  fieldPreviewAppearMs: 2000,
-  fieldPreviewDisappearMs: 500,
-  cardDrawSpeedMs: 2800,
-  handSpreadSpeedMs: 2600,
-  monsterSlotScale: 1.0,
-  heroSlotScale: 1.0,
-  handCardScale: 1.0,
-  enemyHandCardScale: 1.0,
-  deckScale: 1.0,
-  graveyardScale: 1.0,
-  slotGapScale: 1.0,
-  smallHoverScale: 1.15,
-  smallHoverDelayMs: 0,
+  handPreviewDisappearMs: 50,
+  fieldPreviewAppearMs: 3700,
+  fieldPreviewDisappearMs: 100,
+  cardDrawSpeedMs: 1000,
+  handSpreadSpeedMs: 900,
+  monsterSlotScale: 1.1,
+  heroSlotScale: 1,
+  handCardScale: 1.1,
+  enemyHandCardScale: 1.1,
+  deckScale: 1,
+  graveyardScale: 1,
+  slotGapScale: 0.9,
+  smallHoverScale: 1.05,
+  smallHoverDelayMs: 50,
   smallHoverDurationMs: 150,
-  rightClickPreviewScale: 1.0,
-  hoverPreviewScale: 1.0,
-  powerBadgeScale: 1.0,
-  powerBadgeOffsetX: 0,
-  powerBadgeOffsetY: 0,
-  previewPositionMode: 'center',
-  aiControlSpeedMs: 520,
-  aiSummonDelayMs: 520,
-  aiAttackDelayMs: 560,
-  aiTransitionDelayMs: 420,
-  cardDragSpeedMs: 450,
+  rightClickPreviewScale: 1.8,
+  hoverPreviewScale: 1.1,
+  powerBadgeScale: 0.9,
+  powerBadgeOffsetX: 2,
+  powerBadgeOffsetY: 3,
+  previewPositionMode: 'follow-card',
+  aiControlSpeedMs: 700,
+  aiSummonDelayMs: 700,
+  aiAttackDelayMs: 380,
+  aiTransitionDelayMs: 100,
+  cardDragSpeedMs: 1200,
   drawMultipleSpeed: 2,
   heroStartSpeedMs: 900,
   startAlertSpeedMs: 2200,
-  startAlertSize: 1.0,
-  playBattleIntro: true,
-  summonEnlargeDelayMs: 150,
-  introFadeInMs: 1000,
-  heroPortraitShowMs: 3000,
+  startAlertSize: 1,
+  playBattleIntro: false,
+  summonEnlargeDelayMs: 590,
+  introFadeInMs: 550,
+  heroPortraitShowMs: 5600,
   heroCardTransformMs: 700,
-  heroSummonTransitionMs: 1200,
+  heroSummonTransitionMs: 2250,
   introTextOffsetX: 0,
   introTextOffsetY: 0,
   introTextDepth: 0,
   introTextRotateX: 0,
   introTextRotateY: 0,
   introTextRotateZ: 0,
-  scrollWheelDurationMs: 2000,
-  scrollWheelScale: 1.0,
-  scrollWheelOpacity: 1.0,
+  scrollWheelDurationMs: 1250,
+  scrollWheelScale: 1,
+  scrollWheelOpacity: 1,
   scrollWheelSideBySlot: ['auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto'],
   scrollWheelShape: 'octagon',
   explainTextStyle: 'hover-nameplate',
   explainTextFont: 'display',
   explainTextHoverEnabled: true,
   showCardHoverNameplates: false,
-  allCardsCostOnePower: false,
-  heroesNeverDie: false,
-  heroesNeverDieScope: 'player',
-  disableSubtitleInHand: false,
+  allCardsCostOnePower: true,
+  heroesNeverDie: true,
+  heroesNeverDieScope: 'both',
+  disableSubtitleInHand: true,
   disableNameInHand: false,
-  disableSubtitleInField: false,
+  disableSubtitleInField: true,
   disableFieldCardHoverScale: false,
   disableRarityEffectButton: false,
   advancedGraphics: { ...DEFAULT_ADVANCED_GRAPHICS },
@@ -2081,29 +2199,37 @@ export function loadPersistedSettings(): GameSettings {
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.SETTINGS);
     if (!raw) {
-      return {
+      const fresh: GameSettings = {
         ...DEFAULT_SETTINGS,
         advancedGraphics: { ...DEFAULT_ADVANCED_GRAPHICS },
+        arenaExplore: { ...DEFAULT_ARENA_EXPLORE },
         optionsSectionsOpen: { ...DEFAULT_OPTIONS_SECTIONS_OPEN },
       };
+      localStorage.setItem(STORAGE_KEYS.OPTIONS_SECTIONS_OPEN_V2, '1');
+      localStorage.setItem(STORAGE_KEYS.GRAPHICS_CINEMA_TUNE_V1, '1');
+      localStorage.setItem(STORAGE_KEYS.GRAPHICS_CINEMA_TUNE_V2, '1');
+      localStorage.setItem(STORAGE_KEYS.BACKUP_DEFAULT_2026_12_14_V1, '1');
+      localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(fresh));
+      return fresh;
     }
     const hydrated = sanitizeSettings(JSON.parse(raw));
     let dirty = false;
+    if (localStorage.getItem(STORAGE_KEYS.BACKUP_DEFAULT_2026_12_14_V1) !== '1') {
+      localStorage.setItem(STORAGE_KEYS.BACKUP_DEFAULT_2026_12_14_V1, '1');
+      dirty = true;
+    }
     if (localStorage.getItem(STORAGE_KEYS.OPTIONS_SECTIONS_OPEN_V2) !== '1') {
       hydrated.optionsSectionsOpen = { ...DEFAULT_OPTIONS_SECTIONS_OPEN };
       localStorage.setItem(STORAGE_KEYS.OPTIONS_SECTIONS_OPEN_V2, '1');
       dirty = true;
     }
     if (localStorage.getItem(STORAGE_KEYS.GRAPHICS_CINEMA_TUNE_V1) !== '1') {
-      hydrated.advancedGraphics = { ...GRAPHICS_QUALITY_PRESETS.max };
+      hydrated.advancedGraphics = { ...DEFAULT_ADVANCED_GRAPHICS };
       localStorage.setItem(STORAGE_KEYS.GRAPHICS_CINEMA_TUNE_V1, '1');
       dirty = true;
     }
     if (localStorage.getItem(STORAGE_KEYS.GRAPHICS_CINEMA_TUNE_V2) !== '1') {
-      hydrated.advancedGraphics = {
-        ...GRAPHICS_QUALITY_PRESETS.max,
-        card3dMeshes: false,
-      };
+      hydrated.advancedGraphics = { ...DEFAULT_ADVANCED_GRAPHICS };
       localStorage.setItem(STORAGE_KEYS.GRAPHICS_CINEMA_TUNE_V2, '1');
       dirty = true;
     }
@@ -2115,6 +2241,7 @@ export function loadPersistedSettings(): GameSettings {
     return {
       ...DEFAULT_SETTINGS,
       advancedGraphics: { ...DEFAULT_ADVANCED_GRAPHICS },
+      arenaExplore: { ...DEFAULT_ARENA_EXPLORE },
       optionsSectionsOpen: { ...DEFAULT_OPTIONS_SECTIONS_OPEN },
     };
   }
@@ -2124,61 +2251,61 @@ export function loadPersistedSettings(): GameSettings {
 export function sanitizeSettings(input: unknown): GameSettings {
   const parsed = input && typeof input === 'object' ? (input as Partial<GameSettings>) : {};
   return {
-      soundVolume: clampNumber(parsed.soundVolume ?? 70, 0, 100),
-      ambientEnabled: parsed.ambientEnabled !== undefined ? Boolean(parsed.ambientEnabled) : true,
-      adminActivated: parsed.adminActivated !== undefined ? Boolean(parsed.adminActivated) : true,
-      handPreviewMode: parsed.handPreviewMode === 'enlarge' ? 'enlarge' : 'preview',
-      handEnlargeScale: Math.max(1.0, Math.min(2.0, parsed.handEnlargeScale ?? 1.3)),
-      handPreviewFadeInMs: clampNumber(parsed.handPreviewFadeInMs ?? 400, 0, 2000),
-      handPreviewFadeOutMs: clampNumber(parsed.handPreviewFadeOutMs ?? 400, 0, 2000),
-      fieldPreviewFadeInMs: clampNumber(parsed.fieldPreviewFadeInMs ?? 1000, 0, 2000),
-      fieldPreviewFadeOutMs: clampNumber(parsed.fieldPreviewFadeOutMs ?? 500, 0, 2000),
-      handPreviewAppearMs: clampNumber(parsed.handPreviewAppearMs ?? 1000, 0, 6000),
-      handPreviewDisappearMs: clampNumber(parsed.handPreviewDisappearMs ?? 300, 0, 2000),
-      fieldPreviewAppearMs: clampNumber(parsed.fieldPreviewAppearMs ?? 2000, 0, 6000),
-      fieldPreviewDisappearMs: clampNumber(parsed.fieldPreviewDisappearMs ?? 500, 0, 2000),
-      cardDrawSpeedMs: clampNumber(parsed.cardDrawSpeedMs ?? 2800, 600, 6000),
-      handSpreadSpeedMs: clampNumber(parsed.handSpreadSpeedMs ?? 2600, 400, 4000),
-      monsterSlotScale: Math.max(0.6, Math.min(1.5, parsed.monsterSlotScale ?? 1.0)),
-      heroSlotScale: Math.max(0.6, Math.min(1.5, parsed.heroSlotScale ?? 1.0)),
-      handCardScale: Math.max(0.6, Math.min(1.5, parsed.handCardScale ?? 1.0)),
-      enemyHandCardScale: Math.max(0.6, Math.min(1.5, parsed.enemyHandCardScale ?? 1.0)),
-      deckScale: Math.max(0.6, Math.min(1.5, parsed.deckScale ?? 1.0)),
-      graveyardScale: Math.max(0.6, Math.min(1.5, parsed.graveyardScale ?? 1.0)),
-      slotGapScale: Math.max(0.5, Math.min(2.0, parsed.slotGapScale ?? 1.0)),
-      smallHoverScale: Math.max(1.0, Math.min(1.5, parsed.smallHoverScale ?? 1.15)),
-      smallHoverDelayMs: clampNumber(parsed.smallHoverDelayMs ?? 0, 0, 2000),
-      smallHoverDurationMs: clampNumber(parsed.smallHoverDurationMs ?? 150, 50, 1000),
-      rightClickPreviewScale: Math.max(0.5, Math.min(2.0, parsed.rightClickPreviewScale ?? 1.0)),
-      hoverPreviewScale: Math.max(0.5, Math.min(2.0, parsed.hoverPreviewScale ?? 1.0)),
-      powerBadgeScale: Math.max(0.6, Math.min(1.6, parsed.powerBadgeScale ?? 1.0)),
-      powerBadgeOffsetX: clampNumber(parsed.powerBadgeOffsetX ?? 0, -60, 60),
-      powerBadgeOffsetY: clampNumber(parsed.powerBadgeOffsetY ?? 0, -60, 60),
-      previewPositionMode: parsed.previewPositionMode === 'follow-card' ? 'follow-card' : 'center',
-      aiControlSpeedMs: clampNumber(parsed.aiControlSpeedMs ?? 520, 200, 2000),
-      aiSummonDelayMs: clampNumber(parsed.aiSummonDelayMs ?? 520, 100, 3000),
-      aiAttackDelayMs: clampNumber(parsed.aiAttackDelayMs ?? 560, 100, 3000),
-      aiTransitionDelayMs: clampNumber(parsed.aiTransitionDelayMs ?? 420, 100, 3000),
-      cardDragSpeedMs: clampNumber(parsed.cardDragSpeedMs ?? 450, 100, 1500),
-      drawMultipleSpeed: clampNumber(parsed.drawMultipleSpeed ?? 2, 1, 20),
-      heroStartSpeedMs: clampNumber(parsed.heroStartSpeedMs ?? 900, 300, 3000),
-      startAlertSpeedMs: clampNumber(parsed.startAlertSpeedMs ?? 2200, 1000, 6000),
-      startAlertSize: Math.max(0.6, Math.min(1.6, parsed.startAlertSize ?? 1.0)),
-      playBattleIntro: parsed.playBattleIntro !== false,
-      summonEnlargeDelayMs: clampNumber(parsed.summonEnlargeDelayMs ?? 150, 0, 2000),
-      introFadeInMs: clampNumber(parsed.introFadeInMs ?? 1000, 300, 3000),
-      heroPortraitShowMs: clampNumber(parsed.heroPortraitShowMs ?? 3000, 1000, 8000),
-      heroCardTransformMs: clampNumber(parsed.heroCardTransformMs ?? 700, 300, 3000),
-      heroSummonTransitionMs: clampNumber(parsed.heroSummonTransitionMs ?? 1200, 300, 4000),
+      soundVolume: clampNumber(parsed.soundVolume ?? DEFAULT_SETTINGS.soundVolume, 0, 100),
+      ambientEnabled: parsed.ambientEnabled !== undefined ? Boolean(parsed.ambientEnabled) : DEFAULT_SETTINGS.ambientEnabled,
+      adminActivated: parsed.adminActivated !== undefined ? Boolean(parsed.adminActivated) : DEFAULT_SETTINGS.adminActivated,
+      handPreviewMode: parsed.handPreviewMode === 'preview' ? 'preview' : (parsed.handPreviewMode === 'enlarge' ? 'enlarge' : DEFAULT_SETTINGS.handPreviewMode),
+      handEnlargeScale: Math.max(1.0, Math.min(2.0, parsed.handEnlargeScale ?? DEFAULT_SETTINGS.handEnlargeScale)),
+      handPreviewFadeInMs: clampNumber(parsed.handPreviewFadeInMs ?? DEFAULT_SETTINGS.handPreviewFadeInMs, 0, 2000),
+      handPreviewFadeOutMs: clampNumber(parsed.handPreviewFadeOutMs ?? DEFAULT_SETTINGS.handPreviewFadeOutMs, 0, 2000),
+      fieldPreviewFadeInMs: clampNumber(parsed.fieldPreviewFadeInMs ?? DEFAULT_SETTINGS.fieldPreviewFadeInMs, 0, 2000),
+      fieldPreviewFadeOutMs: clampNumber(parsed.fieldPreviewFadeOutMs ?? DEFAULT_SETTINGS.fieldPreviewFadeOutMs, 0, 2000),
+      handPreviewAppearMs: clampNumber(parsed.handPreviewAppearMs ?? DEFAULT_SETTINGS.handPreviewAppearMs, 0, 6000),
+      handPreviewDisappearMs: clampNumber(parsed.handPreviewDisappearMs ?? DEFAULT_SETTINGS.handPreviewDisappearMs, 0, 2000),
+      fieldPreviewAppearMs: clampNumber(parsed.fieldPreviewAppearMs ?? DEFAULT_SETTINGS.fieldPreviewAppearMs, 0, 6000),
+      fieldPreviewDisappearMs: clampNumber(parsed.fieldPreviewDisappearMs ?? DEFAULT_SETTINGS.fieldPreviewDisappearMs, 0, 2000),
+      cardDrawSpeedMs: clampNumber(parsed.cardDrawSpeedMs ?? DEFAULT_SETTINGS.cardDrawSpeedMs, 600, 6000),
+      handSpreadSpeedMs: clampNumber(parsed.handSpreadSpeedMs ?? DEFAULT_SETTINGS.handSpreadSpeedMs, 400, 4000),
+      monsterSlotScale: Math.max(0.6, Math.min(1.5, parsed.monsterSlotScale ?? DEFAULT_SETTINGS.monsterSlotScale)),
+      heroSlotScale: Math.max(0.6, Math.min(1.5, parsed.heroSlotScale ?? DEFAULT_SETTINGS.heroSlotScale)),
+      handCardScale: Math.max(0.6, Math.min(1.5, parsed.handCardScale ?? DEFAULT_SETTINGS.handCardScale)),
+      enemyHandCardScale: Math.max(0.6, Math.min(1.5, parsed.enemyHandCardScale ?? DEFAULT_SETTINGS.enemyHandCardScale)),
+      deckScale: Math.max(0.6, Math.min(1.5, parsed.deckScale ?? DEFAULT_SETTINGS.deckScale)),
+      graveyardScale: Math.max(0.6, Math.min(1.5, parsed.graveyardScale ?? DEFAULT_SETTINGS.graveyardScale)),
+      slotGapScale: Math.max(0.5, Math.min(2.0, parsed.slotGapScale ?? DEFAULT_SETTINGS.slotGapScale)),
+      smallHoverScale: Math.max(1.0, Math.min(1.5, parsed.smallHoverScale ?? DEFAULT_SETTINGS.smallHoverScale)),
+      smallHoverDelayMs: clampNumber(parsed.smallHoverDelayMs ?? DEFAULT_SETTINGS.smallHoverDelayMs, 0, 2000),
+      smallHoverDurationMs: clampNumber(parsed.smallHoverDurationMs ?? DEFAULT_SETTINGS.smallHoverDurationMs, 50, 1000),
+      rightClickPreviewScale: Math.max(0.5, Math.min(2.0, parsed.rightClickPreviewScale ?? DEFAULT_SETTINGS.rightClickPreviewScale)),
+      hoverPreviewScale: Math.max(0.5, Math.min(2.0, parsed.hoverPreviewScale ?? DEFAULT_SETTINGS.hoverPreviewScale)),
+      powerBadgeScale: Math.max(0.6, Math.min(1.6, parsed.powerBadgeScale ?? DEFAULT_SETTINGS.powerBadgeScale)),
+      powerBadgeOffsetX: clampNumber(parsed.powerBadgeOffsetX ?? DEFAULT_SETTINGS.powerBadgeOffsetX, -60, 60),
+      powerBadgeOffsetY: clampNumber(parsed.powerBadgeOffsetY ?? DEFAULT_SETTINGS.powerBadgeOffsetY, -60, 60),
+      previewPositionMode: parsed.previewPositionMode === 'center' ? 'center' : (parsed.previewPositionMode === 'follow-card' ? 'follow-card' : DEFAULT_SETTINGS.previewPositionMode),
+      aiControlSpeedMs: clampNumber(parsed.aiControlSpeedMs ?? DEFAULT_SETTINGS.aiControlSpeedMs, 200, 2000),
+      aiSummonDelayMs: clampNumber(parsed.aiSummonDelayMs ?? DEFAULT_SETTINGS.aiSummonDelayMs, 100, 3000),
+      aiAttackDelayMs: clampNumber(parsed.aiAttackDelayMs ?? DEFAULT_SETTINGS.aiAttackDelayMs, 100, 3000),
+      aiTransitionDelayMs: clampNumber(parsed.aiTransitionDelayMs ?? DEFAULT_SETTINGS.aiTransitionDelayMs, 100, 3000),
+      cardDragSpeedMs: clampNumber(parsed.cardDragSpeedMs ?? DEFAULT_SETTINGS.cardDragSpeedMs, 100, 1500),
+      drawMultipleSpeed: clampNumber(parsed.drawMultipleSpeed ?? DEFAULT_SETTINGS.drawMultipleSpeed, 1, 20),
+      heroStartSpeedMs: clampNumber(parsed.heroStartSpeedMs ?? DEFAULT_SETTINGS.heroStartSpeedMs, 300, 3000),
+      startAlertSpeedMs: clampNumber(parsed.startAlertSpeedMs ?? DEFAULT_SETTINGS.startAlertSpeedMs, 1000, 6000),
+      startAlertSize: Math.max(0.6, Math.min(1.6, parsed.startAlertSize ?? DEFAULT_SETTINGS.startAlertSize)),
+      playBattleIntro: typeof parsed.playBattleIntro === 'boolean' ? parsed.playBattleIntro : DEFAULT_SETTINGS.playBattleIntro,
+      summonEnlargeDelayMs: clampNumber(parsed.summonEnlargeDelayMs ?? DEFAULT_SETTINGS.summonEnlargeDelayMs, 0, 2000),
+      introFadeInMs: clampNumber(parsed.introFadeInMs ?? DEFAULT_SETTINGS.introFadeInMs, 300, 3000),
+      heroPortraitShowMs: clampNumber(parsed.heroPortraitShowMs ?? DEFAULT_SETTINGS.heroPortraitShowMs, 1000, 8000),
+      heroCardTransformMs: clampNumber(parsed.heroCardTransformMs ?? DEFAULT_SETTINGS.heroCardTransformMs, 300, 3000),
+      heroSummonTransitionMs: clampNumber(parsed.heroSummonTransitionMs ?? DEFAULT_SETTINGS.heroSummonTransitionMs, 300, 4000),
       introTextOffsetX: clampNumber(parsed.introTextOffsetX ?? 0, -400, 400),
       introTextOffsetY: clampNumber(parsed.introTextOffsetY ?? 0, -300, 300),
       introTextDepth: clampNumber(parsed.introTextDepth ?? 0, -600, 600),
       introTextRotateX: clampNumber(parsed.introTextRotateX ?? 0, -90, 90),
       introTextRotateY: clampNumber(parsed.introTextRotateY ?? 0, -90, 90),
       introTextRotateZ: clampNumber(parsed.introTextRotateZ ?? 0, -180, 180),
-      scrollWheelDurationMs: clampNumber(parsed.scrollWheelDurationMs ?? 2000, 500, 10000),
-      scrollWheelScale: Math.max(0.6, Math.min(1.8, parsed.scrollWheelScale ?? 1.0)),
-      scrollWheelOpacity: Math.max(0.2, Math.min(1.0, parsed.scrollWheelOpacity ?? 1.0)),
+      scrollWheelDurationMs: clampNumber(parsed.scrollWheelDurationMs ?? DEFAULT_SETTINGS.scrollWheelDurationMs, 500, 10000),
+      scrollWheelScale: Math.max(0.6, Math.min(1.8, parsed.scrollWheelScale ?? DEFAULT_SETTINGS.scrollWheelScale)),
+      scrollWheelOpacity: Math.max(0.2, Math.min(1.0, parsed.scrollWheelOpacity ?? DEFAULT_SETTINGS.scrollWheelOpacity)),
       scrollWheelSideBySlot: Array.from({ length: 9 }, (_, i) => {
         const rawSide = Array.isArray(parsed.scrollWheelSideBySlot)
           ? parsed.scrollWheelSideBySlot[i]
@@ -2210,26 +2337,43 @@ export function sanitizeSettings(input: unknown): GameSettings {
       explainTextHoverEnabled:
         typeof parsed.explainTextHoverEnabled === 'boolean'
           ? parsed.explainTextHoverEnabled
-          : true,
+          : DEFAULT_SETTINGS.explainTextHoverEnabled,
       showCardHoverNameplates:
         typeof parsed.showCardHoverNameplates === 'boolean'
           ? parsed.showCardHoverNameplates
-          : false,
+          : DEFAULT_SETTINGS.showCardHoverNameplates,
       allCardsCostOnePower:
         typeof parsed.allCardsCostOnePower === 'boolean'
           ? parsed.allCardsCostOnePower
-          : false,
+          : DEFAULT_SETTINGS.allCardsCostOnePower,
       heroesNeverDie:
         typeof parsed.heroesNeverDie === 'boolean'
           ? parsed.heroesNeverDie
-          : false,
+          : Boolean(DEFAULT_SETTINGS.heroesNeverDie),
       heroesNeverDieScope:
-        parsed.heroesNeverDieScope === 'both' ? 'both' : 'player',
-      disableSubtitleInHand: Boolean(parsed.disableSubtitleInHand),
-      disableNameInHand: Boolean(parsed.disableNameInHand),
-      disableSubtitleInField: Boolean(parsed.disableSubtitleInField),
-      disableFieldCardHoverScale: Boolean(parsed.disableFieldCardHoverScale),
-      disableRarityEffectButton: Boolean(parsed.disableRarityEffectButton),
+        parsed.heroesNeverDieScope === 'player'
+          ? 'player'
+          : (parsed.heroesNeverDieScope === 'both' ? 'both' : DEFAULT_SETTINGS.heroesNeverDieScope),
+      disableSubtitleInHand:
+        typeof parsed.disableSubtitleInHand === 'boolean'
+          ? parsed.disableSubtitleInHand
+          : Boolean(DEFAULT_SETTINGS.disableSubtitleInHand),
+      disableNameInHand:
+        typeof parsed.disableNameInHand === 'boolean'
+          ? parsed.disableNameInHand
+          : Boolean(DEFAULT_SETTINGS.disableNameInHand),
+      disableSubtitleInField:
+        typeof parsed.disableSubtitleInField === 'boolean'
+          ? parsed.disableSubtitleInField
+          : Boolean(DEFAULT_SETTINGS.disableSubtitleInField),
+      disableFieldCardHoverScale:
+        typeof parsed.disableFieldCardHoverScale === 'boolean'
+          ? parsed.disableFieldCardHoverScale
+          : Boolean(DEFAULT_SETTINGS.disableFieldCardHoverScale),
+      disableRarityEffectButton:
+        typeof parsed.disableRarityEffectButton === 'boolean'
+          ? parsed.disableRarityEffectButton
+          : Boolean(DEFAULT_SETTINGS.disableRarityEffectButton),
       advancedGraphics: sanitizeAdvancedGraphics(parsed.advancedGraphics),
       arenaExplore: sanitizeArenaExplore(parsed.arenaExplore),
       optionsSectionsOpen: loadOptionsSectionsOpen(parsed.optionsSectionsOpen),
@@ -2365,6 +2509,10 @@ export function formatCombatAttackBanner(params: {
 export function savePersistedSettings(settings: GameSettings): void {
   try {
     localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
+    localStorage.setItem(STORAGE_KEYS.BACKUP_DEFAULT_2026_12_14_V1, '1');
+    localStorage.setItem(STORAGE_KEYS.OPTIONS_SECTIONS_OPEN_V2, '1');
+    localStorage.setItem(STORAGE_KEYS.GRAPHICS_CINEMA_TUNE_V1, '1');
+    localStorage.setItem(STORAGE_KEYS.GRAPHICS_CINEMA_TUNE_V2, '1');
   } catch {
     // Ignore
   }

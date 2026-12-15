@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { Cloud, Layers, LogIn } from 'lucide-react';
+import { Box, Cloud, Layers, LogIn } from 'lucide-react';
 import { MainMenuBackdrop } from './MainMenuBackdrop';
 import { soundEngine } from '../audio/soundEngine';
 import type { CloudUserSummary } from './OptionsModal';
@@ -15,6 +15,7 @@ interface MainMenuProps {
   onDeckEdit: () => void;
   onOpenOptions: () => void;
   onOpenLibraries: () => void;
+  onOpen3DRigStudio?: () => void;
 }
 
 export const MainMenu: React.FC<MainMenuProps> = ({
@@ -28,6 +29,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
   onDeckEdit,
   onOpenOptions,
   onOpenLibraries,
+  onOpen3DRigStudio,
 }) => {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -167,6 +169,20 @@ export const MainMenu: React.FC<MainMenuProps> = ({
               <Layers className="w-4 h-4 text-amber-300" />
               Cards Libraries
             </button>
+            {onOpen3DRigStudio && (
+              <button
+                type="button"
+                data-testid="menu-open-3d-studio"
+                onClick={() => {
+                  soundEngine.playClick();
+                  onOpen3DRigStudio();
+                }}
+                className="btn-bronze-stone border border-cyan-400/55 px-4 sm:px-5 py-2.5 rounded-lg flex items-center gap-2 font-display text-xs sm:text-sm font-bold tracking-wider text-cyan-100 cursor-pointer whitespace-nowrap"
+              >
+                <Box className="w-4 h-4 text-cyan-300" />
+                3D Rig Studio
+              </button>
+            )}
           </div>
         )}
 

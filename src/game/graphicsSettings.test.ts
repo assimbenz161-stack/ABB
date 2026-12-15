@@ -2,13 +2,20 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DEFAULT_ADVANCED_GRAPHICS,
+  DEFAULT_ARENA_EXPLORE,
   DEFAULT_OPTIONS_SECTIONS_OPEN,
   DEFAULT_SETTINGS,
   GRAPHICS_QUALITY_PRESETS,
   sanitizeAdvancedGraphics,
+  sanitizeArenaExplore,
   sanitizeSettings,
 } from './cardLogic';
 import { computeEffectiveDpr, getShadowMapResolution } from '../graphics/rendererFactory';
+import {
+  createDefaultCardRigProfile,
+  evaluateRigTrack,
+  RIG_TRACK_IDS,
+} from '../graphics/creatureRig3D';
 import { SEED_CARDS } from '../data/seedCards';
 import {
   resolveCardAbilityPlayback,
@@ -17,15 +24,16 @@ import {
   resolveMovieEditorPresetForSequence,
 } from './attackSequences';
 
-test('DEFAULT_ADVANCED_GRAPHICS and DEFAULT_OPTIONS_SECTIONS_OPEN include advanced-graphics defaults', () => {
-  assert.equal(DEFAULT_OPTIONS_SECTIONS_OPEN['advanced-graphics'], true);
+test('DEFAULT_ADVANCED_GRAPHICS and DEFAULT_OPTIONS_SECTIONS_OPEN include 2026-12-14 backup defaults', () => {
+  assert.equal(DEFAULT_OPTIONS_SECTIONS_OPEN['advanced-graphics'], false);
+  assert.equal(DEFAULT_OPTIONS_SECTIONS_OPEN['store-all-data'], true);
   assert.ok(DEFAULT_SETTINGS.advancedGraphics);
   assert.deepEqual(DEFAULT_SETTINGS.advancedGraphics, DEFAULT_ADVANCED_GRAPHICS);
   assert.equal(DEFAULT_ADVANCED_GRAPHICS.preset, 'max');
   assert.equal(DEFAULT_ADVANCED_GRAPHICS.rendererBackend, 'auto');
   assert.equal(DEFAULT_ADVANCED_GRAPHICS.targetFps, 0);
   assert.equal(DEFAULT_ADVANCED_GRAPHICS.card3dMeshes, false);
-  assert.equal(DEFAULT_ADVANCED_GRAPHICS.hdrBloom, true);
+  assert.equal(DEFAULT_ADVANCED_GRAPHICS.hdrBloom, false);
   assert.equal(DEFAULT_ADVANCED_GRAPHICS.foilIridescence, true);
   assert.equal(DEFAULT_ADVANCED_GRAPHICS.dissolveShaders, true);
   assert.equal(DEFAULT_ADVANCED_GRAPHICS.edgeGlowShaders, true);
@@ -35,6 +43,7 @@ test('DEFAULT_ADVANCED_GRAPHICS and DEFAULT_OPTIONS_SECTIONS_OPEN include advanc
   assert.ok(DEFAULT_ADVANCED_GRAPHICS.bloomThreshold >= 0.84);
   assert.ok(DEFAULT_ADVANCED_GRAPHICS.bloomStrength <= 0.65);
   assert.ok(DEFAULT_ADVANCED_GRAPHICS.toneMappingExposure <= 1.1);
+  assert.equal(DEFAULT_ARENA_EXPLORE.gameplay3dEnabled, true);
 });
 
 test('GRAPHICS_QUALITY_PRESETS covers low through max with max unlocking uncapped FPS and full fidelity', () => {
@@ -186,5 +195,19 @@ test('resolveMovieEditorPresetForSequence and playback resolvers honor custom Mo
   assert.equal(abilityPlayback.boxHeightPct, 132);
   assert.equal(abilityPlayback.centerTopPct, '44%');
   assert.equal(abilityPlayback.replacesStaticCard, false);
+});
+
+test('sanitizeArenaExplore preserves gameplay3dEnabled and creatureRig3D evaluates all 4 animation tracks cleanly', () => {
+  assert.equal(sanitizeArenaExplore(undefined).gameplay3dEnabled, true);
+  assert.equal(sanitizeArenaExplore({ gameplay3dEnabled: false }).gameplay3dEnabled, false);
+
+  const profile = createDefaultCardRigProfile('card-malakor-lvl1');
+  assert.deepEqual(Object.keys(profile.tracks), [...RIG_TRACK_IDS]);
+
+  const attackTrack = profile.tracks.Attack_Spell;
+  const poseStart = evaluateRigTrack(attackTrack, 0);
+  const poseImpact = evaluateRigTrack(attackTrack, 0.76);
+  assert.ok((poseImpact.weaponThrust ?? 0) > (poseStart.weaponThrust ?? 0));
+  assert.ok((poseImpact.auraPulse ?? 0) > (poseStart.auraPulse ?? 0));
 });
 

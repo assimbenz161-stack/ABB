@@ -2557,6 +2557,7 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
 
                   <div className="pt-2 border-t border-[#4b3a26] grid grid-cols-2 sm:grid-cols-3 gap-1.5">
                     {[
+                      { key: 'gameplay3dEnabled', label: 'FULL 3D ARENA' },
                       { key: 'showTorchGlows', label: 'TORCH GLOWS' },
                       { key: 'showCenterDivider', label: 'CENTER DIVIDER' },
                       { key: 'showMedallionHalo', label: '3D RUNE HALO' },
@@ -2687,6 +2688,34 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
                   );
                 })}
               </div>
+
+              <button
+                type="button"
+                data-testid="restore-2026-backup-button"
+                disabled={isBackupBusy}
+                onClick={async () => {
+                  if (!onImportBackup) return;
+                  setIsBackupBusy(true);
+                  setBackupError(null);
+                  setBackupMessage(null);
+                  try {
+                    const res = await fetch('/assets/aistudio/abyssal-legends-full-backup-2026-12-14__2__e27d903b.json');
+                    if (!res.ok) throw new Error('Failed to load bundled backup');
+                    const json = (await res.json()) as unknown;
+                    await onImportBackup(json, { ...DEFAULT_BACKUP_SELECTION });
+                    soundEngine.playClick();
+                    setBackupMessage('Restored 2026-12-14 default backup settings, decks, and cards.');
+                  } catch {
+                    setBackupError('Could not restore the bundled 2026-12-14 backup.');
+                  } finally {
+                    setIsBackupBusy(false);
+                  }
+                }}
+                className="w-full py-2 px-3 rounded-md border border-cyan-400/60 bg-gradient-to-b from-[#162b38] to-[#0f1a24] hover:brightness-110 flex items-center justify-center gap-1.5 font-display text-[10.5px] font-bold tracking-wider text-cyan-100 cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw className="w-3.5 h-3.5 text-cyan-300" />
+                LOAD 2026-12-14 DEFAULT BACKUP (.JSON)
+              </button>
 
               <button
                 type="button"

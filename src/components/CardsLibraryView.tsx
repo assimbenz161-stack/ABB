@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   BookOpen,
+  Box,
   Edit3,
   Film,
   Grid,
@@ -32,6 +33,7 @@ import { WheelEffectBadge } from './CardScrollWheel';
 import { LibraryCardForgePanel } from './LibraryCardForgePanel';
 import { LibraryAbilitiesAnimationsStudio } from './LibraryAbilitiesAnimationsStudio';
 import { LibraryMovieStudio } from './LibraryMovieStudio';
+import { Studio3DRigWorkspace } from './Studio3DRigWorkspace';
 import { TutorialExtractYShowcase } from './TutorialExtractYShowcase';
 import { AiProgressBar, useSmoothAiProgress } from './AiProgressBar';
 import { DEFAULT_AI_GENERATE_STAGES } from '../utils/aiProgress';
@@ -94,7 +96,7 @@ interface CardsLibraryViewProps {
 
 export type MainCategory = 'art-forge' | 'general';
 type GeneralSubTab = 'tutorial' | 'all' | 'arena-art' | 'deleted';
-export type ArtForgeSubTab = 'abilities-animations' | 'card-forge' | 'movie' | 'combat-rules';
+export type ArtForgeSubTab = 'abilities-animations' | 'card-forge' | 'movie' | 'rig-3d' | 'combat-rules';
 
 const ARENA_ART_ASSETS = [
   {
@@ -383,6 +385,8 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
                 ? 'Action Studio — WebP & WebGL2 Transformation'
                 : mainCategory === 'art-forge' && artForgeSubTab === 'movie'
                 ? 'Movie Sheet-to-WebP Studio & 60fps Animation Tuning'
+                : mainCategory === 'art-forge' && artForgeSubTab === 'rig-3d'
+                ? '3D Modeling, Bone Rigging & Keyframe Animation Studio'
                 : mainCategory === 'art-forge' && artForgeSubTab === 'combat-rules'
                 ? 'Combat Rules & Turn Phases'
                 : mainCategory === 'general' && generalSubTab === 'deleted'
@@ -542,6 +546,22 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
             >
               <Film className="w-3.5 h-3.5 text-amber-300" />
               MOVIE
+            </button>
+            <button
+              type="button"
+              data-testid="tab-rig-3d"
+              onClick={() => {
+                soundEngine.playClick();
+                setArtForgeSubTab('rig-3d');
+              }}
+              className={`px-4 py-1.5 rounded font-display text-xs font-bold tracking-wider flex items-center gap-2 cursor-pointer transition-all ${
+                artForgeSubTab === 'rig-3d'
+                  ? 'btn-bronze-gold text-amber-100 shadow'
+                  : 'btn-bronze-stone text-[#cfc2ab]'
+              }`}
+            >
+              <Box className="w-3.5 h-3.5 text-cyan-300" />
+              3D RIG STUDIO
             </button>
             <button
               type="button"
@@ -1505,6 +1525,13 @@ export const CardsLibraryView: React.FC<CardsLibraryViewProps> = ({
               setActionSyncFromMovieKey((k) => k + 1);
               setArtForgeSubTab('abilities-animations');
             }}
+          />
+        )}
+
+        {mainCategory === 'art-forge' && artForgeSubTab === 'rig-3d' && (
+          <Studio3DRigWorkspace
+            cards={cards}
+            onTestInArena={onTestInArena}
           />
         )}
 

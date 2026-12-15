@@ -1115,6 +1115,14 @@ export default function App() {
             setOptionsOpen(true);
           }}
           onOpenLibraries={() => setScreen('libraries')}
+          onOpen3DRigStudio={() => {
+            setLibrariesNav({
+              mainCategory: 'art-forge',
+              artForgeSubTab: 'rig-3d',
+              key: Date.now(),
+            });
+            setScreen('libraries');
+          }}
         />
       )}
 

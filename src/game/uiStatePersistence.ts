@@ -47,7 +47,7 @@ export function savePersistedAppScreen(screen: string): void {
 export interface PersistedLibrariesTabs {
   mainCategory: 'art-forge' | 'general';
   generalSubTab: 'tutorial' | 'all' | 'arena-art' | 'deleted';
-  artForgeSubTab: 'abilities-animations' | 'card-forge' | 'movie' | 'combat-rules';
+  artForgeSubTab: 'abilities-animations' | 'card-forge' | 'movie' | 'rig-3d' | 'combat-rules';
 }
 
 const LIBRARIES_TABS_DEFAULT: PersistedLibrariesTabs = {
@@ -73,6 +73,7 @@ export function loadPersistedLibrariesTabs(): PersistedLibrariesTabs {
       artForgeSubTab:
         parsed.artForgeSubTab === 'card-forge' ||
         parsed.artForgeSubTab === 'movie' ||
+        parsed.artForgeSubTab === 'rig-3d' ||
         parsed.artForgeSubTab === 'combat-rules'
           ? parsed.artForgeSubTab
           : 'abilities-animations',

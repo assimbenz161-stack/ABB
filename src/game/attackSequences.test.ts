@@ -145,15 +145,19 @@ test('TERRABANE_ATTACK_STAGES and MALAKOR_ATTACK_STAGES expose 6 labeled frames 
   });
 });
 
-test('resolveCardAttackSequenceId enables Terrabane Lv1-Lv6 and Malakor v1 by default and respects overrides', () => {
-  for (let lvl = 1; lvl <= 6; lvl++) {
+test('resolveCardAttackSequenceId enables Terrabane Lv1 and Malakor v1 by default and respects overrides', () => {
+  const terrabane1 = SEED_CARDS.find((c) => c.id === 'card-terrabane-lvl1')!;
+  assert.ok(terrabane1, 'SEED_CARDS should include card-terrabane-lvl1');
+  assert.equal(terrabane1.attackSequence, 'terrabane-hammer-strike');
+  assert.equal(defaultAttackSequenceForCard(terrabane1), 'terrabane-hammer-strike');
+  assert.equal(resolveCardAttackSequenceId(terrabane1), 'terrabane-hammer-strike');
+
+  for (let lvl = 2; lvl <= 6; lvl++) {
     const terrabane = SEED_CARDS.find((c) => c.id === `card-terrabane-lvl${lvl}`)!;
     assert.ok(terrabane, `SEED_CARDS should include card-terrabane-lvl${lvl}`);
-    const expectedSeq =
-      lvl === 1 ? 'terrabane-hammer-strike' : TERRABANE_LVL2_MONOLITH_QUAKE_ID;
-    assert.equal(terrabane.attackSequence, expectedSeq);
-    assert.equal(defaultAttackSequenceForCard(terrabane), expectedSeq);
-    assert.equal(resolveCardAttackSequenceId(terrabane), expectedSeq);
+    assert.equal(terrabane.attackSequence, undefined);
+    assert.equal(defaultAttackSequenceForCard(terrabane), TERRABANE_LVL2_MONOLITH_QUAKE_ID);
+    assert.equal(resolveCardAttackSequenceId(terrabane), TERRABANE_LVL2_MONOLITH_QUAKE_ID);
   }
 
   // Malakor LVL 1 (v1) defaults to malakor-caldera-strike while LVL 2+ stays 'none'
@@ -402,8 +406,10 @@ test('Terrabane LVL 2 exposes exactly two selectable Extract Y attacks (Quake de
     TERRABANE_LVL2_BASALT_CLEAVE_ID
   );
 
-  // Seed LVL 2 defaults to Attack A and playback preserves the Granite Sentinel static card.
-  const lvl2 = SEED_CARDS.find((c) => c.id === 'card-terrabane-lvl2')!;
+  // Build Extract Y default LVL 2 uses Attack A and playback preserves the Granite Sentinel static card.
+  const lvl2Seed = SEED_CARDS.find((c) => c.id === 'card-terrabane-lvl2')!;
+  assert.equal(lvl2Seed.attackSequence, undefined);
+  const lvl2 = buildTerrabaneDefaultExtractYCard(lvl2Seed);
   assert.equal(lvl2.attackSequence, TERRABANE_LVL2_MONOLITH_QUAKE_ID);
   const playbackA = resolveCardAttackPlayback(lvl2);
   assert.equal(playbackA.sequenceId, TERRABANE_LVL2_MONOLITH_QUAKE_ID);
@@ -414,9 +420,6 @@ test('Terrabane LVL 2 exposes exactly two selectable Extract Y attacks (Quake de
   assert.equal(playbackB.sequenceId, TERRABANE_LVL2_BASALT_CLEAVE_ID);
   assert.equal(playbackB.durationMs, 1840);
   assert.equal(playbackB.replacesStaticCard, false);
-
-  // Reset-to-default gives LVL 1 the hammer and LVL 2 Attack A.
-  assert.equal(buildTerrabaneDefaultExtractYCard(lvl2).attackSequence, TERRABANE_LVL2_MONOLITH_QUAKE_ID);
 });
 
 test('All 4 LVL 1 hero HD Extract Y summon assets exist on disk and expose 6 stages', () => {
@@ -449,9 +452,14 @@ test('All 4 LVL 1 hero HD Extract Y summon assets exist on disk and expose 6 sta
 });
 
 test('resolveCardSummonSequenceId and resolveCardSummonPlayback support Terrabane, Malakor v1, and custom Movie summons', () => {
-  for (let lvl = 1; lvl <= 6; lvl++) {
+  const terrabane1 = SEED_CARDS.find((c) => c.id === 'card-terrabane-lvl1')!;
+  assert.equal(terrabane1.summonSequence, 'terrabane-summon-rise');
+  assert.equal(defaultSummonSequenceForCard(terrabane1), 'terrabane-summon-rise');
+  assert.equal(resolveCardSummonSequenceId(terrabane1), 'terrabane-summon-rise');
+
+  for (let lvl = 2; lvl <= 6; lvl++) {
     const terrabane = SEED_CARDS.find((c) => c.id === `card-terrabane-lvl${lvl}`)!;
-    assert.equal(terrabane.summonSequence, 'terrabane-summon-rise');
+    assert.equal(terrabane.summonSequence, undefined);
     assert.equal(defaultSummonSequenceForCard(terrabane), 'terrabane-summon-rise');
     assert.equal(resolveCardSummonSequenceId(terrabane), 'terrabane-summon-rise');
   }

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Compass, Heart, Home, LogOut, Maximize2, Minimize2, Play, RotateCcw, Settings, Skull, Swords, Trophy, X, Zap } from 'lucide-react';
+import { Box, Compass, Heart, Home, LogOut, Maximize2, Minimize2, Play, RotateCcw, Settings, Skull, Swords, Trophy, X, Zap } from 'lucide-react';
 import type {
   ArenaExploreSettings,
   BattleBoardUnit,
@@ -3304,26 +3304,49 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
           )}
         </button>
         {onUpdateSettings && (
-          <button
-            type="button"
-            tabIndex={-1}
-            data-testid="arena-explore-toggle"
-            onClick={(e) => {
-              e.currentTarget.blur();
-              soundEngine.playClick();
-              setArenaExploreOpen((v) => !v);
-            }}
-            aria-label="Arena Explore Controls"
-            aria-expanded={arenaExploreOpen}
-            title="Arena Explore — Live Camera, Shadows, Shaders & HUD Layers"
-            className={`w-7 h-7 rounded-md flex items-center justify-center border opacity-100 transition-colors duration-150 cursor-pointer shadow-lg ${
-              arenaExploreOpen
-                ? 'bg-[#3c424f] border-[#a4adb9] text-white'
-                : 'bg-[#23272e]/95 border-[#565d6a] text-[#d6dbe4] hover:bg-[#313640] hover:border-[#8e96a6] hover:text-white'
-            }`}
-          >
-            <Compass className="w-3.5 h-3.5" />
-          </button>
+          <>
+            <button
+              type="button"
+              tabIndex={-1}
+              data-testid="toggle-3d-gameplay"
+              onClick={(e) => {
+                e.currentTarget.blur();
+                const next = !(arenaExplore.gameplay3dEnabled !== false);
+                soundEngine.playToggle(next);
+                updateArenaExplore({ gameplay3dEnabled: next });
+              }}
+              aria-label={arenaExplore.gameplay3dEnabled !== false ? 'Switch to Classic 2D View' : 'Switch to Full 3D Arena'}
+              aria-pressed={arenaExplore.gameplay3dEnabled !== false}
+              title="Toggle Full-Angle 3D Rigged Arena vs Classic 2D"
+              className={`w-7 h-7 rounded-md flex items-center justify-center border opacity-100 transition-colors duration-150 cursor-pointer shadow-lg ${
+                arenaExplore.gameplay3dEnabled !== false
+                  ? 'bg-[#172834] border-cyan-400/75 text-cyan-200 hover:bg-[#1f3646]'
+                  : 'bg-[#23272e]/95 border-[#565d6a] text-[#9aa3b2] hover:bg-[#313640]'
+              }`}
+            >
+              <Box className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              tabIndex={-1}
+              data-testid="arena-explore-toggle"
+              onClick={(e) => {
+                e.currentTarget.blur();
+                soundEngine.playClick();
+                setArenaExploreOpen((v) => !v);
+              }}
+              aria-label="Arena Explore Controls"
+              aria-expanded={arenaExploreOpen}
+              title="Arena Explore — Live Camera, Shadows, Shaders & HUD Layers"
+              className={`w-7 h-7 rounded-md flex items-center justify-center border opacity-100 transition-colors duration-150 cursor-pointer shadow-lg ${
+                arenaExploreOpen
+                  ? 'bg-[#3c424f] border-[#a4adb9] text-white'
+                  : 'bg-[#23272e]/95 border-[#565d6a] text-[#d6dbe4] hover:bg-[#313640] hover:border-[#8e96a6] hover:text-white'
+              }`}
+            >
+              <Compass className="w-3.5 h-3.5" />
+            </button>
+          </>
         )}
       </div>
 
@@ -3488,6 +3511,7 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
           {/* Enable/Disable Feature Toggles */}
           <div className="grid grid-cols-2 gap-1.5 border-t border-[#4b3a26] pt-2">
             {[
+              { key: 'gameplay3dEnabled', label: 'FULL 3D ARENA' },
               { key: 'showTorchGlows', label: 'TORCH GLOWS' },
               { key: 'showCenterDivider', label: 'CENTER DIVIDER' },
               { key: 'showMedallionHalo', label: '3D RUNE HALO' },
@@ -3700,7 +3724,11 @@ export const TacticalBattleView: React.FC<TacticalBattleViewProps> = ({
       >
         <div
           ref={arenaScrollRef}
-          className="w-full overflow-x-auto sm:overflow-visible no-scrollbar px-2 sm:px-0 py-1 flex sm:justify-center sm:items-center lg:[transform:rotateX(4deg)] [transform-style:preserve-3d]"
+          className={`w-full overflow-x-auto sm:overflow-visible no-scrollbar px-2 sm:px-0 py-1 flex sm:justify-center sm:items-center [transform-style:preserve-3d] transition-transform duration-300 ${
+            arenaExplore.gameplay3dEnabled !== false && !introActive
+              ? 'lg:[transform:rotateX(11deg)]'
+              : 'lg:[transform:rotateX(4deg)]'
+          }`}
         >
           <div
             className="mx-auto shrink-0 relative [transform-style:preserve-3d]"

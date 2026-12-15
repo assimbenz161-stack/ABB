@@ -3048,6 +3048,8 @@ export interface GameSettings {
 }
 
 export interface ArenaExploreSettings {
+  /** Full-angle 3D Arena Stage with live rigged 3D avatars, vortexes & glowing spell beams. */
+  gameplay3dEnabled?: boolean;
   /** 3D camera distance along Z axis (16 to 34, default 24). */
   cameraDistance: number;
   /** 3D camera vertical tilt pitch in degrees (-25 to 25, default 0). */
@@ -3092,6 +3094,54 @@ export interface ArenaExploreSettings {
   showSidePiles: boolean;
   /** Show the top Explain & Battle Status banner. */
   showExplainBanner: boolean;
+}
+
+export type RigAnimationTrackId = 'Idle' | 'Attack_Spell' | 'Inspect' | 'Impact';
+export type RigEasingMode = 'smooth' | 'linear' | 'ease-in' | 'ease-out' | 'snap';
+
+export interface RigBonePose {
+  spinePitch?: number;
+  spineYaw?: number;
+  chestTwist?: number;
+  headPitch?: number;
+  headYaw?: number;
+  leftShoulderZ?: number;
+  leftShoulderX?: number;
+  leftElbowX?: number;
+  rightShoulderZ?: number;
+  rightShoulderX?: number;
+  rightElbowX?: number;
+  pelvisY?: number;
+  wingSpread?: number;
+  weaponThrust?: number;
+  auraPulse?: number;
+}
+
+export interface RigKeyframe {
+  id: string;
+  timeSec: number;
+  easing: RigEasingMode;
+  pose: RigBonePose;
+  eventLabel?: string;
+}
+
+export interface RigClipTrack {
+  trackId: RigAnimationTrackId;
+  durationSec: number;
+  loop: boolean;
+  keyframes: RigKeyframe[];
+}
+
+export interface CardRigProfile {
+  cardId: string;
+  wireframe?: boolean;
+  showSkeleton?: boolean;
+  showParticles?: boolean;
+  modelScale?: number;
+  rimIntensity?: number;
+  metalnessBias?: number;
+  tracks: Record<RigAnimationTrackId, RigClipTrack>;
+  updatedAt: number;
 }
 
 export type GraphicsQualityPreset = 'low' | 'medium' | 'high' | 'ultra' | 'max';

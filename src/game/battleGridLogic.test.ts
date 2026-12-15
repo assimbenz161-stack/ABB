@@ -757,10 +757,21 @@ test('createInitialBattleGridState honors custom enemyBattleDeck leadHeroId and 
 });
 
 test('Terrabane LVL 2 Slot 3 Fury boosts ATK by default +20% and obeys adjustable custom percentages', () => {
-  const terrabaneLv2 = SEED_CARDS.find((c) => c.id === 'card-terrabane-lvl2')!;
-  assert.equal(terrabaneLv2.power, 16);
-  assert.equal(terrabaneLv2.attack, 18);
-  assert.equal(terrabaneLv2.health, 120);
+  const terrabaneLv2Seed = SEED_CARDS.find((c) => c.id === 'card-terrabane-lvl2')!;
+  assert.equal(terrabaneLv2Seed.power, 16);
+  assert.equal(terrabaneLv2Seed.attack, 18);
+  assert.equal(terrabaneLv2Seed.health, 120);
+
+  const terrabaneLv2 = {
+    ...terrabaneLv2Seed,
+    effectSlots: [
+      { slotNumber: 1 as const, effectId: 'strike' as const, enabled: true, durationMs: 1500 },
+      { slotNumber: 2 as const, effectId: 'draw' as const, enabled: true, durationMs: 1500, value: 1 },
+      { slotNumber: 3 as const, effectId: 'fury' as const, enabled: true, durationMs: 1500, value: 20 },
+      { slotNumber: 4 as const, effectId: null, enabled: false, durationMs: 1500 },
+      { slotNumber: 5 as const, effectId: null, enabled: false, durationMs: 1500 },
+    ],
+  };
 
   const lv2Slots = getCardWheelSlots(terrabaneLv2);
   assert.equal(lv2Slots[2].effectId, 'fury');

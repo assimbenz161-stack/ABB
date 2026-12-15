@@ -15,6 +15,17 @@ import {
 import { BattleTextureManager } from './textureManager';
 import { CardMeshPool, type PooledCard3D } from './cardMeshPool';
 import { GpuParticleSystem } from './gpuParticles';
+import {
+  createCreatureRig3D,
+  evaluateRigTrack,
+  getCardRigProfile,
+  type CreatureRigInstance,
+} from './creatureRig3D';
+import {
+  createArcaneVortexMaterial,
+  type ArcaneVortexMaterialHandle,
+} from './vortexShader';
+import type { CardRigProfile, RigAnimationTrackId } from '../types/game';
 import type {
   BattleVfxHandle,
   BeamTriggerPayload,
@@ -61,7 +72,25 @@ interface ArenaDecor {
   rightTorch: THREE.PointLight;
   rimLight: THREE.PointLight;
   medallionHalo: THREE.Mesh;
+  vortexMesh: THREE.Mesh;
+  vortexMatHandle: ArcaneVortexMaterialHandle;
+  pylonsGroup: THREE.Group;
   dispose: () => void;
+}
+
+interface ActiveRigEntry {
+  key: string;
+  cardId: string;
+  rig: CreatureRigInstance;
+  profile: CardRigProfile;
+  currentPos: THREE.Vector3;
+  targetPos: THREE.Vector3;
+  currentScale: number;
+  targetScale: number;
+  currentYaw: number;
+  targetYaw: number;
+  activeTrack: RigAnimationTrackId;
+  trackStartSec: number;
 }
 
 const CAMERA_Z = 24;
@@ -293,7 +322,7 @@ export const BattleScene3D = forwardRef<BattleVfxHandle, BattleScene3DProps>((pr
     particles.configure(graphics.gpuParticles, graphics.particleDensity);
     particlesRef.current = particles;
 
-    // Dark-fantasy lighting rig + delicate center aura ring (no opaque blocks over the painted cavern backdrop)
+    // Dark-fantasy lighting rig + swirling arcane vortex centerpiece + sculpted flanking pylons
     const buildArenaDecor = (shadowRes: number): ArenaDecor => {
       const group = new THREE.Group();
       scene.add(group);
@@ -313,11 +342,53 @@ export const BattleScene3D = forwardRef<BattleVfxHandle, BattleScene3DProps>((pr
       medallionHalo.position.set(0, 0.1, -0.35);
       group.add(medallionHalo);
 
+      // Dual-tone swirling TSL Arcane Vortex in center arena
+      const vortexGeo = new THREE.PlaneGeometry(6.8, 6.8);
+      const vortexMatHandle = createArcaneVortexMaterial();
+      const vortexMesh = new THREE.Mesh(vortexGeo, vortexMatHandle.material);
+      vortexMesh.position.set(0, 0.05, -0.45);
+      vortexMesh.rotation.x = -0.18;
+      group.add(vortexMesh);
+
+      // Sculpted obsidian arena rim pylons along the outer flanks (never blocking center slots)
+      const pylonsGroup = new THREE.Group();
+      const pylonGeo = new THREE.CylinderGeometry(0.28, 0.44, 3.2, 6);
+      const pylonMat = new THREE.MeshStandardMaterial({
+        color: 0x1b1e28,
+        roughness: 0.58,
+        metalness: 0.62,
+      });
+      const runeCapGeo = new THREE.OctahedronGeometry(0.24, 0);
+      const runeCapMat = new THREE.MeshStandardMaterial({
+        color: 0xf59e0b,
+        emissive: 0xf97316,
+        emissiveIntensity: 1.4,
+        roughness: 0.2,
+        metalness: 0.3,
+        toneMapped: false,
+      });
+      for (const [px, py] of [
+        [-11.6, -2.2],
+        [11.6, -2.2],
+        [-11.6, 2.2],
+        [11.6, 2.2],
+      ] as const) {
+        const pillar = new THREE.Mesh(pylonGeo, pylonMat);
+        pillar.position.set(px, py, -1.2);
+        pillar.rotation.x = Math.PI * 0.36;
+        pylonsGroup.add(pillar);
+
+        const crystal = new THREE.Mesh(runeCapGeo, runeCapMat);
+        crystal.position.set(px, py + 0.55, -0.45);
+        pylonsGroup.add(crystal);
+      }
+      group.add(pylonsGroup);
+
       // Moody 3-Point + Flickering Torch Lighting for sculpted metallic card bevels
-      const hemi = new THREE.HemisphereLight(0x526488, 0x120c09, 0.48);
+      const hemi = new THREE.HemisphereLight(0x526488, 0x120c09, 0.54);
       group.add(hemi);
 
-      const keyLight = new THREE.DirectionalLight(0xffe0b5, 1.75);
+      const keyLight = new THREE.DirectionalLight(0xffe0b5, 1.85);
       keyLight.position.set(4.5, 6.5, 16);
       keyLight.castShadow = shadowRes > 0;
       if (shadowRes > 0) {
@@ -351,10 +422,19 @@ export const BattleScene3D = forwardRef<BattleVfxHandle, BattleScene3DProps>((pr
         rightTorch,
         rimLight,
         medallionHalo,
+        vortexMesh,
+        vortexMatHandle,
+        pylonsGroup,
         dispose: () => {
           scene.remove(group);
           medGeo.dispose();
           medMat.dispose();
+          vortexGeo.dispose();
+          vortexMatHandle.dispose();
+          pylonGeo.dispose();
+          pylonMat.dispose();
+          runeCapGeo.dispose();
+          runeCapMat.dispose();
         },
       };
     };
@@ -378,6 +458,9 @@ export const BattleScene3D = forwardRef<BattleVfxHandle, BattleScene3DProps>((pr
       pipelineRef.current?.resize(vw, vh, curG);
     };
     window.addEventListener('resize', onResize);
+
+    let activeRigGroup: THREE.Group | null = null;
+    let activeRigMap: Map<string, ActiveRigEntry> | null = null;
 
     const start = async () => {
       const curProps = latestPropsRef.current;
@@ -411,6 +494,13 @@ export const BattleScene3D = forwardRef<BattleVfxHandle, BattleScene3DProps>((pr
 
       on3dStateChange?.(curG.card3dMeshes, true);
 
+      const rigGroup = new THREE.Group();
+      scene.add(rigGroup);
+      const rigMap = new Map<string, ActiveRigEntry>();
+      activeRigGroup = rigGroup;
+      activeRigMap = rigMap;
+      const seenRigKeys = new Set<string>();
+
       let lastTs = performance.now();
       let accumulatorMs = 0;
 
@@ -421,6 +511,7 @@ export const BattleScene3D = forwardRef<BattleVfxHandle, BattleScene3DProps>((pr
         const p = latestPropsRef.current;
         const g = p.settings.advancedGraphics ?? DEFAULT_ADVANCED_GRAPHICS;
         const explore = p.settings.arenaExplore ?? DEFAULT_ARENA_EXPLORE;
+        const gameplay3d = explore.gameplay3dEnabled !== false;
         const targetFps = g.targetFps;
 
         const elapsedMs = Math.min(80, Math.max(0, now - lastTs));
@@ -438,7 +529,7 @@ export const BattleScene3D = forwardRef<BattleVfxHandle, BattleScene3DProps>((pr
         const dt = Math.max(0.001, elapsedMs / 1000);
         const timeSec = now * 0.001;
 
-        // 1. Update atmospheric lighting, subtle center halo, ambient embers, Arena Explore camera & micro-shake
+        // 1. Update atmospheric lighting, swirling arcane vortex, center halo, ambient embers, camera & micro-shake
         if (decorRef.current) {
           decorRef.current.group.visible = g.arena3dAtmosphere;
           if (g.arena3dAtmosphere) {
@@ -455,6 +546,14 @@ export const BattleScene3D = forwardRef<BattleVfxHandle, BattleScene3DProps>((pr
             const medMat = decorRef.current.medallionHalo.material as THREE.MeshBasicMaterial;
             medMat.opacity = p.selectedAttackerSlot !== null ? 0.28 : 0.1 + Math.sin(timeSec * 2.0) * 0.04;
 
+            decorRef.current.vortexMesh.visible = gameplay3d && explore.showMedallionHalo;
+            decorRef.current.pylonsGroup.visible = gameplay3d;
+            if (decorRef.current.vortexMesh.visible) {
+              const clashBoost = p.attackingSlot || p.hitSlot ? 1.55 : p.selectedAttackerSlot !== null ? 1.25 : 0.82;
+              decorRef.current.vortexMatHandle.uniforms.uIntensity.value = clashBoost;
+              decorRef.current.vortexMesh.rotation.z = -timeSec * 0.14;
+            }
+
             if (g.gpuParticles && explore.ambientEmberRate > 0.01 && Math.random() < dt * 7.5 * Math.min(2, g.particleDensity) * explore.ambientEmberRate) {
               particles.spawnAmbientEmber();
             }
@@ -465,7 +564,9 @@ export const BattleScene3D = forwardRef<BattleVfxHandle, BattleScene3DProps>((pr
           camera.fov = explore.cameraFov;
           camera.updateProjectionMatrix();
         }
-        const pitchRad = THREE.MathUtils.degToRad(explore.cameraPitchDeg);
+        const effectivePitchDeg =
+          gameplay3d && Math.abs(explore.cameraPitchDeg) < 0.5 ? -6 : explore.cameraPitchDeg;
+        const pitchRad = THREE.MathUtils.degToRad(effectivePitchDeg);
         const yawRad = THREE.MathUtils.degToRad(explore.cameraYawDeg);
         const camDist = explore.cameraDistance || CAMERA_Z;
         const baseOrbitX = Math.sin(yawRad) * camDist * 0.42;
@@ -487,6 +588,123 @@ export const BattleScene3D = forwardRef<BattleVfxHandle, BattleScene3DProps>((pr
           camera.position.z += (baseOrbitZ - camera.position.z) * Math.min(1, dt * 8);
         }
         camera.lookAt(0, 0, 0);
+
+        // 1B. Sync Live 3D Rigged Creature Avatars anchored above deployed cards
+        seenRigKeys.clear();
+        if (gameplay3d && !p.introActive) {
+          const libById = libByIdRef.current;
+          const rigLerp = Math.min(1, dt * 12);
+
+          const syncSideRigs = (side: 'player' | 'enemy') => {
+            const board = side === 'player' ? p.grid.playerBoard : p.grid.enemyBoard;
+            const refs = side === 'player' ? p.playerSlotRefs.current : p.enemySlotRefs.current;
+
+            for (let idx = 0; idx < board.length; idx++) {
+              const unit = board[idx];
+              const el = refs[idx];
+              if (!unit || !el) continue;
+              const rect = el.getBoundingClientRect();
+              if (rect.width <= 0 || rect.height <= 0) continue;
+
+              const libCard = libById.get(unit.card.id) ?? unit.card;
+              const key = `${unit.uid}`;
+              seenRigKeys.add(key);
+
+              let entry = rigMap.get(key);
+              if (entry && entry.cardId !== libCard.id) {
+                rigGroup.remove(entry.rig.rootGroup);
+                entry.rig.dispose();
+                rigMap.delete(key);
+                entry = undefined;
+              }
+              if (!entry) {
+                const rig = createCreatureRig3D(libCard);
+                const profile = getCardRigProfile(libCard.id);
+                rig.setWireframe(Boolean(profile.wireframe));
+                rig.setSkeletonVisible(false);
+                rig.setRimAndMetalness(profile.rimIntensity ?? 1.1, profile.metalnessBias ?? 0);
+                rigGroup.add(rig.rootGroup);
+                entry = {
+                  key,
+                  cardId: libCard.id,
+                  rig,
+                  profile,
+                  currentPos: new THREE.Vector3(),
+                  targetPos: new THREE.Vector3(),
+                  currentScale: 0.4,
+                  targetScale: 0.4,
+                  currentYaw: side === 'enemy' ? 0.25 : -0.25,
+                  targetYaw: side === 'enemy' ? 0.25 : -0.25,
+                  activeTrack: 'Idle',
+                  trackStartSec: timeSec - idx * 0.37,
+                };
+                rigMap.set(key, entry);
+              }
+
+              const isAttacking = p.attackingSlot?.side === side && p.attackingSlot.slot === idx;
+              const isHit = p.hitSlot?.side === side && p.hitSlot.slot === idx;
+              const isSelected = side === 'player' && p.selectedAttackerSlot === idx;
+              const desiredTrack: RigAnimationTrackId = isAttacking
+                ? 'Attack_Spell'
+                : isHit
+                  ? 'Impact'
+                  : isSelected
+                    ? 'Inspect'
+                    : 'Idle';
+
+              if (entry.activeTrack !== desiredTrack) {
+                entry.activeTrack = desiredTrack;
+                entry.trackStartSec = desiredTrack === 'Idle' ? timeSec - idx * 0.37 : timeSec;
+              }
+
+              const track = entry.profile.tracks[entry.activeTrack];
+              const pose = evaluateRigTrack(track, Math.max(0, timeSec - entry.trackStartSec));
+              entry.rig.applyPose(pose);
+
+              // Anchor creature gracefully at the upper-back crest of the card so the card stats remain crisp
+              const targetZ = isAttacking ? 1.55 : isSelected ? 1.1 : 0.72;
+              const anchorX = rect.left + rect.width * 0.5;
+              const anchorY = rect.top + rect.height * (side === 'enemy' ? 0.14 : 0.08);
+              screenToWorld(anchorX, anchorY, targetZ, entry.targetPos);
+              if (isAttacking) {
+                entry.targetPos.y += side === 'player' ? 0.75 : -0.75;
+              }
+
+              const worldScale = screenSizeToWorldScale(rect.width, rect.height, targetZ);
+              const commanderMult = idx === 4 || unit.isCommander ? 1.24 : 0.96;
+              entry.targetScale = Math.max(
+                0.34,
+                Math.min(1.15, worldScale.sx * 0.62 * commanderMult * (entry.profile.modelScale || 1))
+              );
+              entry.targetYaw = side === 'enemy' ? 0.24 - (idx - 4) * 0.08 : -0.24 - (idx - 4) * 0.08;
+
+              if (entry.currentPos.lengthSq() < 0.0001) {
+                entry.currentPos.copy(entry.targetPos);
+                entry.currentScale = entry.targetScale;
+                entry.currentYaw = entry.targetYaw;
+              } else {
+                entry.currentPos.lerp(entry.targetPos, rigLerp);
+                entry.currentScale += (entry.targetScale - entry.currentScale) * rigLerp;
+                entry.currentYaw += (entry.targetYaw - entry.currentYaw) * rigLerp;
+              }
+
+              entry.rig.rootGroup.position.copy(entry.currentPos);
+              entry.rig.rootGroup.scale.setScalar(entry.currentScale);
+              entry.rig.rootGroup.rotation.set(0.28, entry.currentYaw, 0);
+            }
+          };
+
+          syncSideRigs('enemy');
+          syncSideRigs('player');
+        }
+
+        for (const [key, entry] of rigMap.entries()) {
+          if (!seenRigKeys.has(key)) {
+            rigGroup.remove(entry.rig.rootGroup);
+            entry.rig.dispose();
+            rigMap.delete(key);
+          }
+        }
 
         // 2. Sync 3D Beveled Card Meshes (skipped completely when disabled so 2D cards stay ultra-fast)
         const activeKeys = activeKeySetRef.current;
@@ -812,6 +1030,14 @@ export const BattleScene3D = forwardRef<BattleVfxHandle, BattleScene3DProps>((pr
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('resize', onResize);
       particles.dispose();
+      if (activeRigMap && activeRigGroup) {
+        for (const entry of activeRigMap.values()) {
+          activeRigGroup.remove(entry.rig.rootGroup);
+          entry.rig.dispose();
+        }
+        activeRigMap.clear();
+        scene.remove(activeRigGroup);
+      }
       pool?.dispose();
       poolRef.current = null;
       decorRef.current?.dispose();
